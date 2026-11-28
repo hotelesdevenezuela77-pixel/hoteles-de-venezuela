@@ -42,6 +42,7 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { useBcvExchangeRate } from "../hooks/useBcvExchangeRate";
 import type { PreRegistrationPayload, PreRegistrationBadgeFlags } from "../types/preRegistration";
+import type { BedroomGroupConfig } from "../types/hdvV13";
 import { FlexibleBedroomConfigurator } from "../components/units/FlexibleBedroomConfigurator";
 import {
   SERVICE_CATEGORIES_V15,
@@ -290,6 +291,7 @@ export function PreRegistro() {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<"card_form" | "bedrooms_config">("card_form");
+  const [configuredBedroomGroups, setConfiguredBedroomGroups] = useState<BedroomGroupConfig[]>([]);
 
   // =========================================================================
   // NUEVOS ESTADOS DEL DEPARTAMENTO DE VENTAS Y SINCRONIZACIÓN FINANCIERA V13
@@ -2660,6 +2662,68 @@ export function PreRegistro() {
                   )}
                 </div>
 
+                {/* RESUMEN COMPACTO E INFORMATIVO DE DORMITORIOS FLEXIBLES V13 (OPCIONAL • SIN FRICCIÓN) */}
+                {(() => {
+                  const totalBedroomsFromGroups = configuredBedroomGroups.reduce(
+                    (acc, g) => acc + (Array.isArray(g.bedroom_numbers) ? Math.max(1, g.bedroom_numbers.length) : 1),
+                    0
+                  );
+                  const totalConfiguredUnitsOrBedrooms =
+                    configuredBedroomGroups.length > 0
+                      ? totalBedroomsFromGroups
+                      : realRoomsInventory.length;
+                  const statusLabel =
+                    configuredBedroomGroups.length > 0
+                      ? `${totalConfiguredUnitsOrBedrooms} ${
+                          totalConfiguredUnitsOrBedrooms === 1 ? "dormitorio configurado" : "dormitorios configurados"
+                        } (${configuredBedroomGroups.length} ${
+                          configuredBedroomGroups.length === 1 ? "grupo V13" : "grupos V13"
+                        })`
+                      : realRoomsInventory.length > 0
+                      ? `${realRoomsInventory.length} ${
+                          realRoomsInventory.length === 1 ? "habitación registrada" : "habitaciones registradas"
+                        } · Desglose V13 opcional`
+                      : "0 dormitorios configurados · Opcional";
+
+                  return (
+                    <div className="p-4 rounded-2xl bg-white/10 border border-[#00C8D4]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                      <div className="flex items-start gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-[#00C8D4] text-slate-950 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                          <BedDouble className="w-4.5 h-4.5 stroke-[2.2]" />
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-[#00C8D4]">
+                              Dormitorios Flexibles (V13)
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-white text-[10px] font-black">
+                              {statusLabel}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-200 leading-relaxed max-w-xl">
+                            La configuración detallada de habitaciones y camas es <strong>opcional en este paso</strong>: puedes activar tu ficha oficial ahora mismo con un clic y agregar o editar tus dormitorios cuando lo desees.
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab("bedrooms_config");
+                          if (typeof window !== "undefined") {
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-[#00C8D4] text-white hover:text-slate-950 border border-[#00C8D4]/50 text-[11px] font-black transition-all inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
+                      >
+                        <BedDouble className="w-3.5 h-3.5" />
+                        <span>Configurar dormitorios ahora</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })()}
+
                 {/* C. CHECK OBLIGATORIO DE TÉRMINOS, CONDICIONES Y DERECHOS DE IMAGEN */}
                 <label className="flex items-start gap-3 p-4 rounded-2xl bg-white/10 border border-white/25 cursor-pointer hover:bg-white/15 transition-colors">
                   <input
@@ -2987,10 +3051,22 @@ export function PreRegistro() {
           <div className="space-y-6">
             <FlexibleBedroomConfigurator
               unitName={title}
-              initialBedroomsCount={realRoomsInventory.length}
-              initialGroups={[]}
+              initialBedroomsCount={
+                configuredBedroomGroups.length > 0
+                  ? configuredBedroomGroups.reduce(
+                      (acc, g) =>
+                        acc + (Array.isArray(g.bedroom_numbers) ? Math.max(1, g.bedroom_numbers.length) : 1),
+                      0
+                    )
+                  : realRoomsInventory.length
+              }
+              initialGroups={configuredBedroomGroups}
               onSave={(savedGroups) => {
-                alert(`¡Distribución de ${savedGroups.length} grupos de dormitorios guardada correctamente en JSONB!`);
+                setConfiguredBedroomGroups(savedGroups);
+                setActiveTab("card_form");
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
               }}
             />
           </div>
