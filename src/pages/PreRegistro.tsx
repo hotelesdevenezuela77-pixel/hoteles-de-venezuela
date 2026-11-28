@@ -368,71 +368,118 @@ export function PreRegistro() {
       // si el cliente o auditor abre el enlace desde su navegador antes de que exista en su almacenamiento local
       const officialTemplate = OFFICIAL_PRELOADED_INVITATIONS.find(
         (tpl) =>
-          (urlFolio && tpl.defaultFolio.toUpperCase() === urlFolio) ||
-          (urlSlug && tpl.slug.toLowerCase() === urlSlug)
+          (urlFolio &&
+            (tpl.defaultFolio.toUpperCase() === urlFolio ||
+              tpl.aliasFolios?.some((af) => af.toUpperCase() === urlFolio))) ||
+          (urlSlug &&
+            (tpl.slug.toLowerCase() === urlSlug ||
+              tpl.aliasSlugs?.some((as) => as.toLowerCase() === urlSlug)))
       );
 
-      if (matchedReceipt) {
-        setIsClientReviewMode(true);
-        setProtectedFolio(matchedReceipt.folio);
-        setProtectedSlotNumber(matchedReceipt.founderSlotNumber);
-        setPreloadedSlug(matchedReceipt.establishmentSlug || urlSlug || null);
+      // Si el enlace corresponde a Wakü Lodge (?folio=HDV-PR-2026-0005 o ?folio=HDV-PR-2026-0004 o ?slug=waku-lodge*),
+      // vinculamos directamente con su registro real (Cupo #4/50) si aún no coincidió por folio exacto
+      const resolvedReceipt =
+        matchedReceipt ||
+        (officialTemplate
+          ? allReceipts.find(
+              (r) =>
+                r.folio.toUpperCase() === officialTemplate.defaultFolio.toUpperCase() ||
+                officialTemplate.aliasFolios?.some((af) => af.toUpperCase() === r.folio.toUpperCase()) ||
+                officialTemplate.aliasSlugs?.some(
+                  (as) => as.toLowerCase() === (r.establishmentSlug || "").toLowerCase()
+                )
+            ) || null
+          : null);
 
-        // Un enlace precargado (`precargado_pendiente` o `termsAccepted === false`) permanece 100% abierto y editable.
-        // Solo pasa a estado "Validado / Bloqueado" cuando el cliente ya marcó términos y confirmó (`confirmado_activo`).
+      if (resolvedReceipt) {
+        setIsClientReviewMode(true);
+        setProtectedFolio(urlFolio || resolvedReceipt.folio);
+        setProtectedSlotNumber(
+          resolvedReceipt.founderSlotNumber || officialTemplate?.founderSlotNumber || 4
+        );
+        setPreloadedSlug(
+          officialTemplate?.slug || resolvedReceipt.establishmentSlug || urlSlug || null
+        );
+
+        // Un enlace precargado (`precargado_pendiente` o `termsAccepted === false`) o abierto con ?folio=HDV-PR-2026-0005
+        // permanece 100% abierto y editable para que Lusbelys Castro pueda revisar, editar y confirmar con el check de términos.
         const alreadyValidatedByClient =
-          matchedReceipt.invitationStatus === "confirmado_activo" &&
-          matchedReceipt.termsAccepted === true;
+          resolvedReceipt.invitationStatus === "confirmado_activo" &&
+          resolvedReceipt.termsAccepted === true;
 
         setIsFolioValidatedAndLocked(alreadyValidatedByClient);
         setValidatedTimestampLabel(
           alreadyValidatedByClient
-            ? matchedReceipt.confirmedAtFormatted || matchedReceipt.updatedAtFormatted || matchedReceipt.createdAtFormatted
+            ? resolvedReceipt.confirmedAtFormatted ||
+                resolvedReceipt.updatedAtFormatted ||
+                resolvedReceipt.createdAtFormatted
             : null
         );
 
-        setTitle(matchedReceipt.establishmentTitle || "");
-        if (matchedReceipt.categoryName) {
-          handleSelectCategoryByName(matchedReceipt.categoryName);
-        }
-        setDestinationName(matchedReceipt.destinationName || "");
-        setState(matchedReceipt.state || "");
-        setCity(matchedReceipt.city || "");
-        setWhatsappNumber(matchedReceipt.whatsappNumber || "");
-        setOfficialEmail(matchedReceipt.officialEmail || "");
-        setOfficialWebsiteOrInstagram(matchedReceipt.officialWebsite || officialTemplate?.officialWebsite || "");
-        setShortDescription(
-          matchedReceipt.shortDescription ||
-            officialTemplate?.shortDescription ||
-            ""
+        setTitle(
+          officialTemplate?.establishmentTitle || resolvedReceipt.establishmentTitle || ""
         );
-        if (matchedReceipt.primaryImage) {
-          setPrimaryImage(matchedReceipt.primaryImage);
-          setGalleryImages(
-            matchedReceipt.galleryImages && matchedReceipt.galleryImages.length > 0
-              ? matchedReceipt.galleryImages
-              : [matchedReceipt.primaryImage]
+        if (officialTemplate?.categoryName || resolvedReceipt.categoryName) {
+          handleSelectCategoryByName(
+            officialTemplate?.categoryName || resolvedReceipt.categoryName
           );
         }
-        if (matchedReceipt.latitude || officialTemplate?.latitude) {
-          setLatitude(matchedReceipt.latitude || officialTemplate?.latitude || "");
+        setDestinationName(
+          officialTemplate?.destinationName || resolvedReceipt.destinationName || ""
+        );
+        setState(officialTemplate?.state || resolvedReceipt.state || "");
+        setCity(officialTemplate?.city || resolvedReceipt.city || "");
+        setWhatsappNumber(
+          officialTemplate?.whatsappNumber || resolvedReceipt.whatsappNumber || ""
+        );
+        setOfficialEmail(
+          resolvedReceipt.officialEmail || officialTemplate?.officialEmail || ""
+        );
+        setOfficialWebsiteOrInstagram(
+          resolvedReceipt.officialWebsite || officialTemplate?.officialWebsite || ""
+        );
+        setShortDescription(
+          resolvedReceipt.shortDescription || officialTemplate?.shortDescription || ""
+        );
+
+        const realPrimaryImg =
+          officialTemplate?.primaryImage || resolvedReceipt.primaryImage || "";
+        if (realPrimaryImg) {
+          setPrimaryImage(realPrimaryImg);
+          setGalleryImages(
+            officialTemplate?.galleryImages && officialTemplate.galleryImages.length > 0
+              ? officialTemplate.galleryImages
+              : resolvedReceipt.galleryImages && resolvedReceipt.galleryImages.length > 0
+              ? resolvedReceipt.galleryImages
+              : [realPrimaryImg]
+          );
         }
-        if (matchedReceipt.longitude || officialTemplate?.longitude) {
-          setLongitude(matchedReceipt.longitude || officialTemplate?.longitude || "");
+        if (resolvedReceipt.latitude || officialTemplate?.latitude) {
+          setLatitude(resolvedReceipt.latitude || officialTemplate?.latitude || "");
+        }
+        if (resolvedReceipt.longitude || officialTemplate?.longitude) {
+          setLongitude(resolvedReceipt.longitude || officialTemplate?.longitude || "");
         }
 
-        // Regla estricta: 0 habitaciones inventadas y 0 etiquetas no confirmadas
+        // Etiquetas y badges reales del establecimiento (sincronizados con su ficha real en /establecimientos)
+        const resolvedBadges = resolvedReceipt.badges || officialTemplate?.badges;
         setBadges({
-          has_power_plant: Boolean(matchedReceipt.badges?.has_power_plant),
-          has_water_247: Boolean(matchedReceipt.badges?.has_water_247),
-          has_starlink: Boolean(matchedReceipt.badges?.has_starlink),
-          is_pet_friendly: Boolean(matchedReceipt.badges?.is_pet_friendly),
-          has_hdv_seal: matchedReceipt.badges?.has_hdv_seal ?? true
+          has_power_plant: Boolean(resolvedBadges?.has_power_plant),
+          has_water_247: Boolean(resolvedBadges?.has_water_247),
+          has_starlink: Boolean(resolvedBadges?.has_starlink),
+          is_pet_friendly: Boolean(resolvedBadges?.is_pet_friendly),
+          has_hdv_seal: resolvedBadges?.has_hdv_seal ?? true
         });
-        setPills(Array.isArray(matchedReceipt.keyServicePills) ? matchedReceipt.keyServicePills : []);
+        const resolvedPills =
+          Array.isArray(resolvedReceipt.keyServicePills) &&
+          resolvedReceipt.keyServicePills.length > 0
+            ? resolvedReceipt.keyServicePills
+            : officialTemplate?.keyServicePills || [];
+        setPills(resolvedPills);
+
         setRealRoomsInventory(
-          Array.isArray(matchedReceipt.realRooms)
-            ? matchedReceipt.realRooms.map((rm) => ({
+          Array.isArray(resolvedReceipt.realRooms)
+            ? resolvedReceipt.realRooms.map((rm) => ({
                 name: rm.name,
                 capacity: rm.capacity || 2,
                 price_per_night: rm.price_per_night || 0,
@@ -445,16 +492,16 @@ export function PreRegistro() {
 
         const cleanContact =
           urlContact ||
-          matchedReceipt.contactPersonName ||
-          matchedReceipt.registrantName.replace(/^Propietario \/ Gerente:\s*/i, "") ||
+          resolvedReceipt.contactPersonName ||
           officialTemplate?.contactPersonName ||
+          resolvedReceipt.registrantName.replace(/^Propietario \/ Gerente:\s*/i, "") ||
           "";
         setOrigin("propietario");
         setOwnerOrManagerName(cleanContact);
         setModality(
           urlNivel === "estandar_connect"
             ? "comercial_estandar"
-            : matchedReceipt.modality || "exclusivo_prestigio"
+            : resolvedReceipt.modality || "exclusivo_prestigio"
         );
         // Si aún está pendiente de validación por el cliente, el checkbox inicia desmarcado
         setTermsAccepted(alreadyValidatedByClient);
@@ -464,6 +511,7 @@ export function PreRegistro() {
       if (officialTemplate) {
         setIsClientReviewMode(true);
         setProtectedFolio(urlFolio || officialTemplate.defaultFolio);
+        setProtectedSlotNumber(officialTemplate.founderSlotNumber);
         setPreloadedSlug(officialTemplate.slug);
         setTitle(officialTemplate.establishmentTitle);
         handleSelectCategoryByName(officialTemplate.categoryName);
@@ -478,14 +526,8 @@ export function PreRegistro() {
         setGalleryImages(officialTemplate.galleryImages || [officialTemplate.primaryImage]);
         setLatitude(officialTemplate.latitude || "");
         setLongitude(officialTemplate.longitude || "");
-        setBadges({
-          has_power_plant: false,
-          has_water_247: false,
-          has_starlink: false,
-          is_pet_friendly: false,
-          has_hdv_seal: true
-        });
-        setPills([]);
+        setBadges(officialTemplate.badges);
+        setPills(officialTemplate.keyServicePills);
         setRealRoomsInventory([]);
         setOrigin("propietario");
         setOwnerOrManagerName(urlContact || officialTemplate.contactPersonName);
@@ -1892,16 +1934,16 @@ export function PreRegistro() {
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500">
-                    7. Extracto / Breve Reseña Comercial (Máx 2-3 líneas)
+                    7. Extracto / Breve Reseña Comercial
                   </label>
-                  <span className="text-[10px] text-slate-400">{shortDescription.length} / 250 car.</span>
+                  <span className="text-[10px] text-slate-400">{shortDescription.length} / 500 car.</span>
                 </div>
                 <textarea
-                  rows={3}
+                  rows={4}
                   value={shortDescription}
-                  maxLength={250}
+                  maxLength={500}
                   onChange={(e) => setShortDescription(e.target.value)}
-                  placeholder="Describe en 2 a 3 líneas lo más atractivo del establecimiento..."
+                  placeholder="Describe en 2 a 4 líneas lo más atractivo del establecimiento..."
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#00C8D4] focus:bg-white transition-all"
                 />
               </div>
@@ -2859,22 +2901,26 @@ export function PreRegistro() {
                     Resumen Comercial en Vivo
                   </span>
                   <span className="px-2.5 py-0.5 rounded-md bg-[#0e011f] text-[#00C8D4] font-mono text-[10px] font-black">
-                    HDV-PR-2026-{String(salesCounters.preRegCounter + 1).padStart(4, "0")}
+                    {isClientReviewMode && protectedFolio
+                      ? protectedFolio
+                      : `HDV-PR-2026-${String(salesCounters.preRegCounter + 1).padStart(4, "0")}`}
                   </span>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <span className="block text-[10px] font-black uppercase text-[#FF0096]">
                     {modality === "fundadores_50"
-                      ? `Membresía Exonerada - Alianza 50 Fundadores (Cupo #${Math.min(
-                          50,
-                          foundersOccupied + 1
-                        )}/50)`
+                      ? `Membresía Exonerada - Alianza 50 Fundadores (Cupo #${
+                          isClientReviewMode && protectedSlotNumber
+                            ? protectedSlotNumber
+                            : Math.min(50, foundersOccupied + 1)
+                        }/50)`
                       : modality === "exclusivo_prestigio"
-                      ? `Membresía Exonerada - Selección Exclusiva Prestigio 2026 (Cupo #${Math.min(
-                          50,
-                          foundersOccupied + 1
-                        )}/50)`
+                      ? `Membresía Exonerada - Selección Exclusiva Prestigio 2026 (Cupo #${
+                          isClientReviewMode && protectedSlotNumber
+                            ? protectedSlotNumber
+                            : Math.min(50, foundersOccupied + 1)
+                        }/50)`
                       : `Membresía Comercial — ${currentPlanObj.name}`}
                   </span>
                   <p className="text-xs font-extrabold text-slate-900">

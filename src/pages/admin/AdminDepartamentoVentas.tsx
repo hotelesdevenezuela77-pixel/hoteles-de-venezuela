@@ -88,25 +88,25 @@ export function AdminDepartamentoVentas() {
   // =========================================================================
   // GENERADOR UNIVERSAL DE PRE-REGISTRO PRECARGADO (MODO CLARO EJECUTIVO HDV)
   // =========================================================================
-  const [selectedDirectorySlug, setSelectedDirectorySlug] = useState<string>("waku-lodge-canaima");
-  const [preloadTitle, setPreloadTitle] = useState<string>("Wakü Lodge Canaima");
-  const [preloadSlug, setPreloadSlug] = useState<string>("waku-lodge-canaima");
-  const [preloadCategory, setPreloadCategory] = useState<string>("Campamento / Eco-Lodge");
+  const [selectedDirectorySlug, setSelectedDirectorySlug] = useState<string>("waku-lodge");
+  const [preloadTitle, setPreloadTitle] = useState<string>("Wakü Lodge");
+  const [preloadSlug, setPreloadSlug] = useState<string>("waku-lodge");
+  const [preloadCategory, setPreloadCategory] = useState<string>("Hotel Boutique");
   const [preloadDestination, setPreloadDestination] = useState<string>("Canaima");
   const [preloadCity, setPreloadCity] = useState<string>("Laguna de Canaima");
   const [preloadState, setPreloadState] = useState<string>("Bolívar");
-  const [preloadWhatsapp, setPreloadWhatsapp] = useState<string>("+58 414 8882233");
+  const [preloadWhatsapp, setPreloadWhatsapp] = useState<string>("+58 414-8686659");
   const [preloadContactPerson, setPreloadContactPerson] = useState<string>("Lusbelys Castro");
-  const [preloadWebsite, setPreloadWebsite] = useState<string>("https://wakulodge.com");
-  const [preloadEmail, setPreloadEmail] = useState<string>("");
+  const [preloadWebsite, setPreloadWebsite] = useState<string>("wakulodge.com");
+  const [preloadEmail, setPreloadEmail] = useState<string>("info@wakulodge.com");
   const [preloadDescription, setPreloadDescription] = useState<string>(
-    "Campamento y resort ecológico de ultra-lujo frente a la mítica Laguna de Canaima con vistas directas a los saltos y tepuyes."
+    "Ubicado a orillas de la Laguna de Canaima, Wakü Lodge es un boutique lodge con casi 50 años de trayectoria (desde 1978) que ofrece hospitalidad con propósito en plena selva. Integra descanso confortable, gastronomía gourmet, Wi-Fi satelital y expediciones guiadas al Salto Ángel y los saltos de la laguna, junto a una labor activa de rehabilitación de fauna rescatada para vivir Canaima de forma auténtica y segura."
   );
   const [preloadPrimaryImage, setPreloadPrimaryImage] = useState<string>(
-    "https://images.unsplash.com/photo-1586375300773-8384e3e4916f?w=800&auto=format&fit=crop"
+    "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_cover_1795791827356_w7xyy.webp"
   );
-  const [preloadLatitude, setPreloadLatitude] = useState<string>("6.244200");
-  const [preloadLongitude, setPreloadLongitude] = useState<string>("-62.852900");
+  const [preloadLatitude, setPreloadLatitude] = useState<string>("6.241100");
+  const [preloadLongitude, setPreloadLongitude] = useState<string>("-62.851900");
   const [preloadBenefitLevel, setPreloadBenefitLevel] = useState<
     "prestigio_top50" | "estandar_connect"
   >("prestigio_top50");
@@ -136,25 +136,22 @@ export function AdminDepartamentoVentas() {
     const found = ESTABLISHMENTS_MOCK.find((item) => item.slug === slugVal);
     if (!found) return;
 
+    const isWaku = found.slug === "waku-lodge" || found.slug === "waku-lodge-canaima";
     setPreloadTitle(found.name || "");
     setPreloadSlug(found.slug || "");
-    setPreloadCategory(
-      found.slug === "waku-lodge-canaima"
-        ? "Campamento / Eco-Lodge"
-        : found.category_name || "Posada Boutique"
-    );
+    setPreloadCategory(isWaku ? "Hotel Boutique" : found.category_name || "Posada Boutique");
     setPreloadDestination(found.destination_name || "");
     const addrParts = (found.address || "").split(",").map((s) => s.trim()).filter(Boolean);
     setPreloadCity(addrParts[0] || found.destination_name || "");
     setPreloadState(addrParts[addrParts.length - 1] || found.destination_name || "");
     setPreloadWhatsapp(found.whatsapp || found.phone || "");
-    setPreloadContactPerson(found.slug === "waku-lodge-canaima" ? "Lusbelys Castro" : "");
+    setPreloadContactPerson(isWaku ? "Lusbelys Castro" : "");
     setPreloadWebsite(found.website || "");
     setPreloadEmail(found.email || "");
     setPreloadDescription(found.description || "");
     setPreloadPrimaryImage(found.primary_image || "");
-    setPreloadLatitude(found.slug === "waku-lodge-canaima" ? "6.244200" : "");
-    setPreloadLongitude(found.slug === "waku-lodge-canaima" ? "-62.852900" : "");
+    setPreloadLatitude(isWaku ? "6.241100" : "");
+    setPreloadLongitude(isWaku ? "-62.851900" : "");
   };
 
   const handleGeneratePreloadedLink = async (e: React.FormEvent) => {
@@ -645,10 +642,12 @@ export function AdminDepartamentoVentas() {
                   onChange={(e) => handleSelectDirectoryEstablishment(e.target.value)}
                   className="w-full px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 focus:border-[#00C8D4] text-xs font-black text-slate-900 focus:outline-none cursor-pointer"
                 >
-                  <option value="waku-lodge-canaima">
-                    ★ Wakü Lodge Canaima (Canaima, Bolívar — Contacto: Lusbelys Castro)
+                  <option value="waku-lodge">
+                    ★ Wakü Lodge (Canaima, Bolívar — Contacto: Lusbelys Castro • Cupo #4/50)
                   </option>
-                  {ESTABLISHMENTS_MOCK.filter((item) => item.slug !== "waku-lodge-canaima").map(
+                  {ESTABLISHMENTS_MOCK.filter(
+                    (item) => item.slug !== "waku-lodge" && item.slug !== "waku-lodge-canaima"
+                  ).map(
                     (est) => (
                       <option key={est.slug} value={est.slug}>
                         {est.name} ({est.destination_name} — {est.category_name})

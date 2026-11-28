@@ -1878,7 +1878,9 @@ export async function updateSalesPreRegistrationReceipt(
 
 export interface PreloadedInvitationTemplate {
   defaultFolio: string;
+  aliasFolios?: string[];
   slug: string;
+  aliasSlugs?: string[];
   establishmentId?: number | string | null;
   establishmentTitle: string;
   categoryName: string;
@@ -1896,38 +1898,71 @@ export interface PreloadedInvitationTemplate {
   contactPersonName: string;
   modality: MembershipModality;
   planId: string;
+  founderSlotNumber: number;
+  badges: {
+    has_power_plant: boolean;
+    has_water_247: boolean;
+    has_starlink: boolean;
+    is_pet_friendly: boolean;
+    has_hdv_seal: boolean;
+  };
+  keyServicePills: string[];
 }
 
 /**
  * Catálogo de Invitaciones Oficiales Precargadas (Expediciones y Clientes VIP):
- * Garantiza que el enlace enviado por WhatsApp o correo funcione de inmediato en
- * cualquier dispositivo móvil o navegador del cliente con 0 datos ficticios.
+ * Sincronizado 1:1 con los datos reales verificados de Supabase (`establishments` y `hdv_sales_v13_state`)
+ * para que el enlace enviado por WhatsApp o correo refleje exactamente la fotografía oficial,
+ * descripción real, etiquetas confirmadas y número de cupo (#4 / 50).
  */
 export const OFFICIAL_PRELOADED_INVITATIONS: PreloadedInvitationTemplate[] = [
   {
-    defaultFolio: "HDV-PR-2026-0005",
-    slug: "waku-lodge-canaima",
-    establishmentId: 99903,
-    establishmentTitle: "Wakü Lodge Canaima",
-    categoryName: "Campamento / Eco-Lodge",
+    defaultFolio: "HDV-PR-2026-0004",
+    aliasFolios: ["HDV-PR-2026-0004", "HDV-PR-2026-0005"],
+    slug: "waku-lodge",
+    aliasSlugs: ["waku-lodge", "waku-lodge-canaima"],
+    establishmentId: 5,
+    establishmentTitle: "Wakü Lodge",
+    categoryName: "Hotel Boutique",
     destinationName: "Canaima",
     state: "Bolívar",
     city: "Laguna de Canaima",
-    whatsappNumber: "+58 414 8882233",
-    officialEmail: "",
-    officialWebsite: "https://wakulodge.com",
+    whatsappNumber: "+58 414-8686659",
+    officialEmail: "info@wakulodge.com",
+    officialWebsite: "wakulodge.com",
     shortDescription:
-      "Campamento y resort ecológico de ultra-lujo frente a la mítica Laguna de Canaima con vistas directas a los saltos y tepuyes.",
+      "Ubicado a orillas de la Laguna de Canaima, Wakü Lodge es un boutique lodge con casi 50 años de trayectoria (desde 1978) que ofrece hospitalidad con propósito en plena selva. Integra descanso confortable, gastronomía gourmet, Wi-Fi satelital y expediciones guiadas al Salto Ángel y los saltos de la laguna, junto a una labor activa de rehabilitación de fauna rescatada para vivir Canaima de forma auténtica y segura.",
     primaryImage:
-      "https://images.unsplash.com/photo-1586375300773-8384e3e4916f?w=800&auto=format&fit=crop",
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_cover_1795791827356_w7xyy.webp",
     galleryImages: [
-      "https://images.unsplash.com/photo-1586375300773-8384e3e4916f?w=800&auto=format&fit=crop"
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_cover_1795791827356_w7xyy.webp",
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795791871184_3n6xb.webp",
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795791872542_8ljjw.webp",
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795791873402_stmaa.webp",
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795791874435_qsfhv.webp",
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795791875187_m6nwq.webp",
+      "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795791875955_msfl5.webp"
     ],
-    latitude: "6.244200",
-    longitude: "-62.852900",
+    latitude: "6.241100",
+    longitude: "-62.851900",
     contactPersonName: "Lusbelys Castro",
     modality: "exclusivo_prestigio",
-    planId: "complejos"
+    planId: "premium",
+    founderSlotNumber: 4,
+    badges: {
+      has_power_plant: false,
+      has_water_247: false,
+      has_starlink: true,
+      is_pet_friendly: false,
+      has_hdv_seal: true
+    },
+    keyServicePills: [
+      "Excursiones al Salto Ángel",
+      "Alimentación gourmet",
+      "Bar lounge",
+      "Wi-Fi satelital",
+      "Atención personalizada bilingüe"
+    ]
   }
 ];
 
@@ -2353,11 +2388,24 @@ export async function confirmPreloadedPreRegistration(
   const cleanFolio = (input.folio || "").trim().toUpperCase();
   const cleanSlug = (input.establishmentSlug || "").trim().toLowerCase();
 
+  const isWakuAliasFolio =
+    cleanFolio === "HDV-PR-2026-0005" || cleanFolio === "HDV-PR-2026-0004";
+  const isWakuAliasSlug =
+    cleanSlug === "waku-lodge" || cleanSlug === "waku-lodge-canaima";
+
   let targetReceipt =
     receipts.find((r) => r.folio.toUpperCase() === cleanFolio) ||
     receipts.find(
       (r) => cleanSlug && r.establishmentSlug && r.establishmentSlug.toLowerCase() === cleanSlug
     ) ||
+    (isWakuAliasFolio || isWakuAliasSlug
+      ? receipts.find(
+          (r) =>
+            r.folio.toUpperCase() === "HDV-PR-2026-0004" ||
+            r.establishmentSlug?.toLowerCase() === "waku-lodge" ||
+            normalizeEstablishmentName(r.establishmentTitle).includes("waku lodge")
+        )
+      : null) ||
     null;
 
   // Si el cliente abrió el enlace desde otro dispositivo antes de que la precarga estuviera en su storage local,
@@ -2546,11 +2594,28 @@ export async function ensureWakuLodgePreloadedInvitation(): Promise<SalesPreRegi
   const receipts = getSalesReceipts();
   const existingWaku = receipts.find(
     (r) =>
-      r.establishmentSlug?.toLowerCase() === wakuTemplate.slug ||
+      r.folio === "HDV-PR-2026-0004" ||
+      r.establishmentSlug?.toLowerCase() === "waku-lodge" ||
+      r.establishmentSlug?.toLowerCase() === "waku-lodge-canaima" ||
       normalizeEstablishmentName(r.establishmentTitle).includes("waku lodge")
   );
   if (existingWaku) {
-    return existingWaku;
+    // Asegurar que la ficha de Wakü Lodge conserve sus datos reales completos, etiquetas y cupo #4/50
+    return {
+      ...existingWaku,
+      founderSlotNumber: existingWaku.founderSlotNumber || wakuTemplate.founderSlotNumber,
+      primaryImage: wakuTemplate.primaryImage,
+      galleryImages: wakuTemplate.galleryImages,
+      shortDescription: existingWaku.shortDescription || wakuTemplate.shortDescription,
+      officialEmail: existingWaku.officialEmail || wakuTemplate.officialEmail,
+      officialWebsite: existingWaku.officialWebsite || wakuTemplate.officialWebsite,
+      contactPersonName: existingWaku.contactPersonName || wakuTemplate.contactPersonName,
+      badges: existingWaku.badges || wakuTemplate.badges,
+      keyServicePills:
+        Array.isArray(existingWaku.keyServicePills) && existingWaku.keyServicePills.length > 0
+          ? existingWaku.keyServicePills
+          : wakuTemplate.keyServicePills
+    };
   }
 
   return createOrUpdatePreloadedInvitation({
