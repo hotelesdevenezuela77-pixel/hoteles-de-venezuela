@@ -625,23 +625,23 @@ export function AdminPanel() {
   const approvedEsts = establishments.filter(e => e.status === "approved").length;
   const rejectedEsts = establishments.filter(e => e.status === "rejected").length;
 
-  // Chart 1: monthly growth mock merged with actual counts
+  // Chart 1: crecimiento mensual real sin valores simulados
   const monthlyData = [
-    { month: 'Feb', establecimientos: 2, usuarios: 1 },
-    { month: 'Mar', establecimientos: 45, usuarios: 3 },
-    { month: 'Abr', establecimientos: 15, usuarios: 1 },
-    { month: 'May', establecimientos: establishments.length || 5, usuarios: users.length || 3 }
+    { month: 'Feb', establecimientos: 0, usuarios: 0 },
+    { month: 'Mar', establecimientos: 0, usuarios: 0 },
+    { month: 'Abr', establecimientos: 0, usuarios: 0 },
+    { month: 'May', establecimientos: establishments.length, usuarios: users.length }
   ];
 
-  // Chart 2: Donut Status
+  // Chart 2: Donut Status (100% conteos reales)
   const statusData = [
-    { name: 'Aprobados', value: approvedEsts || 62 },
-    { name: 'Pendientes', value: pendingApprovalsCount || 4 },
-    { name: 'Rechazados', value: rejectedEsts || 1 }
+    { name: 'Aprobados', value: approvedEsts || 0 },
+    { name: 'Pendientes', value: pendingApprovalsCount || 0 },
+    { name: 'Rechazados', value: rejectedEsts || 0 }
   ];
   const STATUS_COLORS = { approved: '#10B981', pending: '#FCD34D', rejected: '#EF4444' };
 
-  // Chart 3: grouping by category
+  // Chart 3: grouping by category (sin fallback ficticio)
   const categoryGroups: Record<string, number> = {};
   establishments.forEach(e => {
     const cat = e.categories?.name || e.category_name || "Otros";
@@ -651,17 +651,8 @@ export function AdminPanel() {
     name,
     count: categoryGroups[name]
   }));
-  if (categoryData.length === 0) {
-    categoryData.push(
-      { name: 'Hoteles', count: 32 },
-      { name: 'Posadas', count: 18 },
-      { name: 'Marinas', count: 5 },
-      { name: 'Restaurantes', count: 4 },
-      { name: 'Sitios', count: 3 }
-    );
-  }
 
-  // Chart 4: grouping by destination
+  // Chart 4: grouping by destination (sin fallback ficticio)
   const destinationGroups: Record<string, number> = {};
   establishments.forEach(e => {
     const dest = e.destinations?.name || e.destination_name || "Otros";
@@ -671,26 +662,17 @@ export function AdminPanel() {
     name,
     count: destinationGroups[name]
   }));
-  if (destinationData.length === 0) {
-    destinationData.push(
-      { name: 'Morrocoy', count: 26 },
-      { name: 'Caracas', count: 8 },
-      { name: 'Barquisimeto', count: 5 },
-      { name: 'Mérida', count: 3 },
-      { name: 'Los Roques', count: 2 }
-    );
-  }
 
-  // Chart 5: users count by role
+  // Chart 5: users count by role (100% conteos reales)
   const roleGroups: Record<string, number> = {};
   users.forEach(u => {
     roleGroups[u.role] = (roleGroups[u.role] || 0) + 1;
   });
   const roleData = [
-    { name: 'Administradores', value: roleGroups['admin'] || 2 },
-    { name: 'Propietarios', value: roleGroups['business_owner'] || 2 },
-    { name: 'Usuarios', value: roleGroups['user'] || 3 },
-    { name: 'Agente', value: roleGroups['agent'] || 1 }
+    { name: 'Administradores', value: roleGroups['admin'] || 0 },
+    { name: 'Propietarios', value: roleGroups['business_owner'] || 0 },
+    { name: 'Usuarios', value: roleGroups['user'] || 0 },
+    { name: 'Agente', value: roleGroups['agent'] || 0 }
   ];
 
   const COLORS = ['#FF00FF', '#00F5FF', '#FF6B6B', '#4ECDC4', '#45B7D1'];

@@ -72,44 +72,18 @@ export function OwnerWhatsAppCRMModule({
         }));
       }
 
-      // 2. Fusionar con leads locales (simulados/guardados)
+      // 2. Fusionar con leads locales reales (excluyendo cualquier demo-1 o demo-2 antiguo)
       const rawLocal = localStorage.getItem(localKey);
       let localLeads: WhatsAppLeadItem[] = [];
       if (rawLocal) {
         try {
-          localLeads = JSON.parse(rawLocal);
+          const parsed = JSON.parse(rawLocal);
+          localLeads = Array.isArray(parsed)
+            ? parsed.filter((l: any) => !String(l?.id || "").startsWith("demo-"))
+            : [];
         } catch (e) {
           console.warn("Error leyendo leads locales de WhatsApp:", e);
         }
-      }
-
-      // Si no hay leads ni en DB ni en local, generar ejemplos orientativos iniciales
-      if (fetchedLeads.length === 0 && localLeads.length === 0) {
-        localLeads = [
-          {
-            id: "demo-1",
-            establishment_id: establishmentId,
-            establishment_name: establishmentName,
-            visitor_name: "María Alejandra Pérez",
-            visitor_phone: "+584141234567",
-            message: "Hola, me gustaría cotizar una habitación matrimonial para este fin de semana con desayuno incluido.",
-            source_page: "https://hotelesdevenezuela.com/establecimiento/posada-perla-negra",
-            status: "nuevo",
-            created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString()
-          },
-          {
-            id: "demo-2",
-            establishment_id: establishmentId,
-            establishment_name: establishmentName,
-            visitor_name: "Carlos Eduardo Mendoza",
-            visitor_phone: "+584249876543",
-            message: "Buenas tardes, ¿tienen disponibilidad para 4 adultos en temporada de vacaciones?",
-            source_page: "https://hotelesdevenezuela.com/establecimiento/posada-perla-negra",
-            status: "en_gestion",
-            created_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString()
-          }
-        ];
-        localStorage.setItem(localKey, JSON.stringify(localLeads));
       }
 
       // Combinar sin duplicar

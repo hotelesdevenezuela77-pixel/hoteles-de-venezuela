@@ -872,7 +872,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           telephone: establishment.whatsapp || establishment.phone,
           priceRange: establishment.price_level || "$$",
           ratingValue: establishment.rating_avg || 5.0,
-          reviewCount: establishment.review_count || 48,
+          reviewCount: Number(establishment.review_count) || 0,
           latitude: establishment.latitude,
           longitude: establishment.longitude,
         })}
@@ -927,7 +927,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             <div className="flex items-center gap-1">
               <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
               <span className="font-extrabold text-slate-900">{establishment.rating_avg > 0 ? establishment.rating_avg.toFixed(1) : "5.0"}</span>
-              <span className="text-slate-500 font-semibold">({establishment.review_count || 48} reseñas)</span>
+              {Number(establishment.review_count) > 0 && (
+                <span className="text-slate-500 font-semibold">({establishment.review_count} reseñas)</span>
+              )}
             </div>
           </div>
         </div>
@@ -995,7 +997,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 <span className="text-slate-900 font-bold">
                   {establishment.rating_avg > 0 ? establishment.rating_avg.toFixed(1) : "5.0"}
                 </span>
-                <span className="text-slate-400">({establishment.review_count || 48} reseñas)</span>
+                {Number(establishment.review_count) > 0 && (
+                  <span className="text-slate-400">({establishment.review_count} reseñas)</span>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl">

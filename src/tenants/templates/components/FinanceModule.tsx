@@ -55,49 +55,17 @@ export function FinanceModule({ establishmentId, primaryColor, secondaryColor, a
       console.warn("[PMS Finanzas] Falló consulta remota, cargando de almacenamiento local seguro.");
       const localData = localStorage.getItem(localKey);
       if (localData) {
-        setTransactions(JSON.parse(localData));
+        try {
+          const parsed = JSON.parse(localData);
+          const withoutMocks = Array.isArray(parsed)
+            ? parsed.filter((t: any) => !["f1", "f2", "f3", "f4"].includes(String(t?.id)))
+            : [];
+          setTransactions(withoutMocks);
+        } catch {
+          setTransactions([]);
+        }
       } else {
-        // Valores mock iniciales de prueba (para ver estadísticas)
-        const mockTransactions: Transaction[] = [
-          {
-            id: "f1",
-            establishment_id: establishmentId,
-            type: "income",
-            amount: 850.00,
-            category: "Reservas",
-            description: "Reserva Suite 204 - 3 noches (Google Pay)",
-            created_at: new Date(Date.now() - 18000000).toISOString()
-          },
-          {
-            id: "f2",
-            establishment_id: establishmentId,
-            type: "expense",
-            amount: 320.00,
-            category: "Nómina",
-            description: "Pago día extra personal de limpieza",
-            created_at: new Date(Date.now() - 86400000).toISOString()
-          },
-          {
-            id: "f3",
-            establishment_id: establishmentId,
-            type: "income",
-            amount: 120.00,
-            category: "Club POS",
-            description: "Consumo Restaurante Beach Club - Suite 102",
-            created_at: new Date(Date.now() - 172800000).toISOString()
-          },
-          {
-            id: "f4",
-            establishment_id: establishmentId,
-            type: "expense",
-            amount: 150.00,
-            category: "Mantenimiento",
-            description: "Repuestos bomba de piscina de agua salada",
-            created_at: new Date(Date.now() - 259200000).toISOString()
-          }
-        ];
-        setTransactions(mockTransactions);
-        localStorage.setItem(localKey, JSON.stringify(mockTransactions));
+        setTransactions([]);
       }
     } finally {
       setLoading(false);

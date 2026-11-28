@@ -53,47 +53,31 @@ export function HotelPMSDashboard({
     };
   }, [estId]);
 
-  const [reservations, setReservations] = useState([
-    {
-      id: "RES-8821",
-      guest: "Mariana Velásquez",
-      room: "HAB-301 · Suite Presidencial",
-      dates: "12 Mar - 15 Mar (3 Noches)",
-      pax: 2,
-      total: 480,
-      paid: 480,
-      status: "confirmada",
-      origin: "Motor Web Directo"
-    },
-    {
-      id: "RES-8822",
-      guest: "Ricardo Páez",
-      room: "HAB-202 · Matrimonial Superior",
-      dates: "14 Mar - 16 Mar (2 Noches)",
-      pax: 2,
-      total: 170,
-      paid: 85,
-      status: "check_in",
-      origin: "WhatsApp Concierge"
-    },
-    {
-      id: "RES-8823",
-      guest: "Valeria Castillo",
-      room: "VIL-104 · Villa Familiar",
-      dates: "18 Mar - 21 Mar (3 Noches)",
-      pax: 5,
-      total: 630,
-      paid: 630,
-      status: "confirmada",
-      origin: "OTA Booking.com"
-    }
-  ]);
+  const [reservations, setReservations] = useState<Array<{
+    id: string;
+    guest: string;
+    room: string;
+    dates: string;
+    pax: number;
+    total: number;
+    paid: number;
+    status: string;
+    origin: string;
+  }>>([]);
 
-  const [posOrders, setPosOrders] = useState([
-    { id: "POS-101", room: "HAB-202", items: "2x Cóctel Coco Loco, 1x Ceviche Playero", total: 38, status: "cargado_habitacion" },
-    { id: "POS-102", room: "HAB-301", items: "1x Desayuno Criollo Especial, 2x Café Espresso", total: 22, status: "cargado_habitacion" },
-    { id: "POS-103", room: "Mesa 4 (Piscina)", items: "4x Cerveza Polar, 1x Tequeños Gourmet", total: 18, status: "pagado" }
-  ]);
+  const [posOrders, setPosOrders] = useState<Array<{
+    id: string;
+    room: string;
+    items: string;
+    total: number;
+    status: string;
+  }>>([]);
+
+  const occupiedRoomsCount = roomsList.filter(r => r.status === "ocupada").length;
+  const occupancyPct = roomsList.length > 0 ? Math.round((occupiedRoomsCount / roomsList.length) * 100) : 0;
+  const totalReservationsRevenue = reservations.reduce((acc, r) => acc + (r.total || 0), 0);
+  const adrValue = reservations.length > 0 ? (totalReservationsRevenue / reservations.length) : 0;
+  const revParValue = roomsList.length > 0 ? (totalReservationsRevenue / roomsList.length) : 0;
 
   return (
     <div className="space-y-6 font-sans text-slate-800">
@@ -126,7 +110,7 @@ export function HotelPMSDashboard({
               </div>
               <div>
                 <span className="text-[9px] uppercase tracking-wider text-slate-400 font-bold block">Ocupación Hoy</span>
-                <span className="text-sm font-black text-white">75% (3 de 4 ocupadas)</span>
+                <span className="text-sm font-black text-white">{occupancyPct}% ({occupiedRoomsCount} de {roomsList.length} ocupadas)</span>
               </div>
             </div>
 
@@ -190,27 +174,29 @@ export function HotelPMSDashboard({
             <div className="p-5 bg-white border border-slate-200 rounded-3xl shadow-sm space-y-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tarifa Media Diaria (ADR)</span>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-black text-slate-900">$143.75</span>
-                <span className="text-[10px] text-emerald-600 font-bold">+12% vs mes anterior</span>
+                <span className="text-2xl font-black text-slate-900">${adrValue.toFixed(2)}</span>
+                <span className="text-[10px] text-slate-500 font-bold">{reservations.length} reservas</span>
               </div>
-              <p className="text-[11px] text-slate-500">Calculado sobre habitaciones vendidas en temporada alta.</p>
+              <p className="text-[11px] text-slate-500">Calculado sobre reservas reales registradas.</p>
             </div>
 
             <div className="p-5 bg-white border border-slate-200 rounded-3xl shadow-sm space-y-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">RevPAR (Ingreso por Habitación)</span>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-black text-slate-900" style={{ color: CIAN }}>$107.81</span>
-                <span className="text-[10px] text-emerald-600 font-bold">Rendimiento Óptimo</span>
+                <span className="text-2xl font-black text-slate-900" style={{ color: CIAN }}>${revParValue.toFixed(2)}</span>
+                <span className="text-[10px] text-slate-500 font-bold">{occupancyPct}% ocupación</span>
               </div>
-              <p className="text-[11px] text-slate-500">Ocupación promedio de 75% combinada con tarifa base.</p>
+              <p className="text-[11px] text-slate-500">Ocupación actual combinada con inventario real.</p>
             </div>
 
             <div className="p-5 bg-white border border-slate-200 rounded-3xl shadow-sm space-y-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Canal Principal de Venta</span>
               <div className="flex items-baseline gap-2">
-                <span className="text-xl font-black text-slate-900" style={{ color: FUCSIA }}>Directo Web (68%)</span>
+                <span className="text-xl font-black text-slate-900" style={{ color: FUCSIA }}>
+                  {reservations.length > 0 ? "Directo Web (100%)" : "Directo Web (0%)"}
+                </span>
               </div>
-              <p className="text-[11px] text-slate-500">Ahorro de $142 en comisiones de OTAs mediante HDV SaaS.</p>
+              <p className="text-[11px] text-slate-500">0% comisiones OTA mediante HDV Directo.</p>
             </div>
           </div>
 

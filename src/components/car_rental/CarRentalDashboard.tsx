@@ -24,128 +24,15 @@ export const CarRentalDashboard: React.FC<CarRentalDashboardProps> = ({
 
   const [activeTab, setActiveTab] = useState<"flota" | "contratos" | "mantenimiento">("flota");
 
-  // Mock Vehicles
-  const [vehicles, setVehicles] = useState<RentalVehicle[]>([
-    {
-      id: "VEH-01",
-      plate_number: "AA123BC",
-      make: "Toyota",
-      model: "Fortuner 4x4",
-      year: 2024,
-      category: "suv_4x4",
-      transmission: "automatico",
-      daily_rate_usd: 120,
-      status: "alquilado",
-      mileage_km: 18450,
-      fuel_level_fraction: 0.9,
-      insurance_policy_number: "POL-SEGUROS-8891",
-      color: "Blanco Perlado"
-    },
-    {
-      id: "VEH-02",
-      plate_number: "AB987DE",
-      make: "Toyota",
-      model: "Corolla Sedan",
-      year: 2023,
-      category: "sedan",
-      transmission: "automatico",
-      daily_rate_usd: 65,
-      status: "disponible",
-      mileage_km: 32100,
-      fuel_level_fraction: 1.0,
-      insurance_policy_number: "POL-SEGUROS-8892",
-      color: "Plata"
-    },
-    {
-      id: "VEH-03",
-      plate_number: "AC456FG",
-      make: "Toyota",
-      model: "Hilux Doble Cabina",
-      year: 2024,
-      category: "camioneta_pickup",
-      transmission: "sincronico",
-      daily_rate_usd: 110,
-      status: "alquilado",
-      mileage_km: 24300,
-      fuel_level_fraction: 0.75,
-      insurance_policy_number: "POL-SEGUROS-8893",
-      color: "Gris Oscuro"
-    },
-    {
-      id: "VEH-04",
-      plate_number: "AD111JK",
-      make: "Hyundai",
-      model: "Grand i10",
-      year: 2023,
-      category: "economico",
-      transmission: "automatico",
-      daily_rate_usd: 45,
-      status: "disponible",
-      mileage_km: 41200,
-      fuel_level_fraction: 1.0,
-      insurance_policy_number: "POL-SEGUROS-8894",
-      color: "Azul Eléctrico"
-    },
-    {
-      id: "VEH-05",
-      plate_number: "AE999BL",
-      make: "Toyota",
-      model: "Land Cruiser Blindada Nivel 5",
-      year: 2024,
-      category: "blindado",
-      transmission: "automatico",
-      daily_rate_usd: 350,
-      status: "reservado",
-      mileage_km: 12000,
-      fuel_level_fraction: 1.0,
-      insurance_policy_number: "POL-BLINDADOS-001",
-      color: "Negro Cosmos"
-    }
-  ]);
+  // Vehicles (arranque en cero sin flota ni contratos ficticios)
+  const [vehicles, setVehicles] = useState<RentalVehicle[]>([]);
 
-  // Mock Contracts
-  const [contracts] = useState<RentalContract[]>([
-    {
-      id: "CTR-801",
-      contract_number: "RAC-2026-042",
-      vehicle_id: "VEH-01",
-      vehicle_summary: "Toyota Fortuner 4x4 (AA123BC)",
-      customer_name: "Guillermo Sanabria",
-      customer_id_document: "V-18.442.109",
-      customer_phone: "+58 414-2223344",
-      start_date: "08/09/2026",
-      end_date: "14/09/2026",
-      days_count: 6,
-      total_usd: 720,
-      security_deposit_usd: 500,
-      initial_mileage_km: 18450,
-      initial_fuel_level: "Full (1/1)",
-      status: "activo",
-      created_at: "Ayer"
-    },
-    {
-      id: "CTR-802",
-      contract_number: "RAC-2026-043",
-      vehicle_id: "VEH-03",
-      vehicle_summary: "Toyota Hilux Doble Cabina (AC456FG)",
-      customer_name: "Minera & Logística del Sur C.A.",
-      customer_id_document: "J-40192831-2",
-      customer_phone: "+58 412-9998877",
-      start_date: "05/09/2026",
-      end_date: "12/09/2026",
-      days_count: 7,
-      total_usd: 770,
-      security_deposit_usd: 600,
-      initial_mileage_km: 24300,
-      initial_fuel_level: "Full (1/1)",
-      status: "activo",
-      created_at: "Hace 4 días"
-    }
-  ]);
+  // Contracts (arranque en cero)
+  const [contracts] = useState<RentalContract[]>([]);
 
   const rentedCount = vehicles.filter(v => v.status === "alquilado").length;
   const availableCount = vehicles.filter(v => v.status === "disponible").length;
-  const occupancyPct = Math.round((rentedCount / vehicles.length) * 100);
+  const occupancyPct = vehicles.length > 0 ? Math.round((rentedCount / vehicles.length) * 100) : 0;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-20 selection:bg-[#00C8D4] selection:text-slate-950">

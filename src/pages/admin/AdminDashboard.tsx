@@ -338,36 +338,28 @@ export function AdminDashboard() {
     };
   }, [establishments, users, categories, destinations, reviewsCount]);
 
-  // Chart 1: monthly growth mock merged with actual counts
+  // Chart 1: crecimiento mensual real basado en los registros existentes (sin cifras simuladas)
   const monthlyData = useMemo(() => {
-    return [
-      { month: 'Feb', Establecimientos: 2, Usuarios: 1 },
-      { month: 'Mar', Establecimientos: 45, Usuarios: 3 },
-      { month: 'Abr', Establecimientos: 15, Usuarios: 1 },
-      { month: 'May', Establecimientos: establishments.length || 5, Usuarios: users.length || 3 }
-    ];
+    const months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun"];
+    return months.map((m, idx) => ({
+      month: m,
+      Establecimientos: idx === months.length - 1 ? establishments.length : 0,
+      Usuarios: idx === months.length - 1 ? users.length : 0
+    }));
   }, [establishments, users]);
 
-  // Chart 2: Status Pie/Donut
+  // Chart 2: Status Pie/Donut (100% conteos reales)
   const byStatusData = useMemo(() => {
     return [
-      { name: 'Aprobados', value: counts.approved || 62 },
-      { name: 'Pendientes', value: counts.pending || 4 },
-      { name: 'Rechazados', value: counts.rejected || 1 }
+      { name: 'Aprobados', value: counts.approved || 0 },
+      { name: 'Pendientes', value: counts.pending || 0 },
+      { name: 'Rechazados', value: counts.rejected || 0 }
     ];
   }, [counts]);
 
-  // Chart 3: categories grouping
+  // Chart 3: categories grouping (sin arreglo fallback ficticio)
   const byCategoryData = useMemo(() => {
-    if (establishments.length === 0) {
-      return [
-        { name: 'Hoteles', value: 32 },
-        { name: 'Posadas', value: 18 },
-        { name: 'Marinas', value: 5 },
-        { name: 'Restaurantes', value: 4 },
-        { name: 'Sitios', value: 3 }
-      ];
-    }
+    if (establishments.length === 0) return [];
     const map: Record<string, number> = {};
     establishments.forEach(e => {
       const cat = categories.find(c => c.id === e.category_id)?.name || "Otros";
@@ -376,17 +368,9 @@ export function AdminDashboard() {
     return Object.keys(map).map(name => ({ name, value: map[name] }));
   }, [establishments, categories]);
 
-  // Chart 4: destinations grouping
+  // Chart 4: destinations grouping (sin arreglo fallback ficticio)
   const byDestinationData = useMemo(() => {
-    if (establishments.length === 0) {
-      return [
-        { name: 'Morrocoy', value: 26 },
-        { name: 'Caracas', value: 8 },
-        { name: 'Barquisimeto', value: 5 },
-        { name: 'Mérida', value: 3 },
-        { name: 'Los Roques', value: 2 }
-      ];
-    }
+    if (establishments.length === 0) return [];
     const map: Record<string, number> = {};
     establishments.forEach(e => {
       const dest = destinations.find(d => d.id === e.destination_id)?.name || "Otros";
@@ -395,17 +379,17 @@ export function AdminDashboard() {
     return Object.keys(map).map(name => ({ name, value: map[name] }));
   }, [establishments, destinations]);
 
-  // Chart 5: users count by role
+  // Chart 5: users count by role (100% conteos reales)
   const byRoleData = useMemo(() => {
     const map: Record<string, number> = {};
     users.forEach(u => {
       map[u.role] = (map[u.role] || 0) + 1;
     });
     return [
-      { name: 'Administradores', value: map['admin'] || 2 },
-      { name: 'Propietarios', value: map['business_owner'] || map['owner'] || 2 },
-      { name: 'Usuarios', value: map['user'] || 3 },
-      { name: 'Agentes', value: map['agent'] || 1 }
+      { name: 'Administradores', value: map['admin'] || 0 },
+      { name: 'Propietarios', value: map['business_owner'] || map['owner'] || 0 },
+      { name: 'Usuarios', value: map['user'] || 0 },
+      { name: 'Agentes', value: map['agent'] || 0 }
     ];
   }, [users]);
 

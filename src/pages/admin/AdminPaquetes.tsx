@@ -105,15 +105,7 @@ export function AdminPaquetes() {
       } catch (err) {
         const localPackKey = "hdv_mock_tour_packages";
         const localPacks = JSON.parse(localStorage.getItem(localPackKey) || "[]");
-        if (localPacks.length === 0) {
-          const defaults = [
-            { id: 1, name: "Escapada Romántica Los Roques", slug: "los-roques-escapada", description: "Vuelo ida y vuelta, estadía en posada premium, paseo a cayos y comidas incluidas.", durationDays: 3, durationNights: 2, pricePerPerson: 450, minPersons: 2, maxPersons: 6, includedServices: "Vuelos, Posada, Comidas, Paseo en lancha", featuredImage: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=600&q=80", category: "playa", difficultyLevel: "facil", status: "active", isFeatured: true, isActive: true, destinations: "Los Roques", departureLocation: "Maiquetía" },
-            { id: 2, name: "Aventura Selva Canaima", slug: "aventura-canaima", description: "Excursión de 4 días al Salto Ángel con pernocta en hamacas frente a la caída de agua más alta.", durationDays: 4, durationNights: 3, pricePerPerson: 650, minPersons: 1, maxPersons: 12, includedServices: "Vuelo charter, comidas completas, traslados, curiara", featuredImage: "https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&w=600&q=80", category: "aventura", difficultyLevel: "moderado", status: "active", isFeatured: false, isActive: true, destinations: "Canaima", departureLocation: "Puerto Ordaz" },
-          ];
-          localStorage.setItem(localPackKey, JSON.stringify(defaults));
-          return defaults;
-        }
-        return localPacks;
+        return Array.isArray(localPacks) ? localPacks : [];
       }
     },
     staleTime: 15000,

@@ -1753,72 +1753,26 @@ export function OwnerDashboard() {
         console.warn("Error leyendo fotos de localStorage:", e);
       }
 
-      // Combine with local rooms in localStorage
+      // Combine with local rooms in localStorage (filtrando cualquier plantilla antigua id 101, 102, 103 no real)
       const localRoomsKey = "hdv_custom_rooms";
-      const localRooms = JSON.parse(localStorage.getItem(localRoomsKey) || "[]")
-        .filter((r: any) => Number(r.establishment_id) === Number(estId));
+      const defaultMockRoomNames = new Set([
+        "apartamento suite vista al mar",
+        "habitacion matrimonial executive",
+        "habitación matrimonial executive",
+        "apartamento duplex familiar",
+        "apartamento dúplex familiar"
+      ]);
+      const localRooms = JSON.parse(localStorage.getItem(localRoomsKey) || "[]").filter(
+        (r: any) =>
+          Number(r.establishment_id) === Number(estId) &&
+          !defaultMockRoomNames.has(String(r.name || "").trim().toLowerCase())
+      );
 
       const combined = [...dbRooms, ...localRooms];
 
-      if (combined.length > 0) {
-        setRooms(combined);
-      } else {
-        // Pre-poblar las 3 unidades reales del sitio web para que sean 100% editables inmediatamente
-        const defaultRooms = [
-          {
-            id: 101,
-            establishment_id: estId,
-            name: "Apartamento Suite Vista al Mar",
-            category: "Suite Familiar",
-            price_per_night: 75,
-            capacity: 4,
-            quantity: 2,
-            description: "Espaciosa suite frente a la costa con balcón privado, cama King, aire acondicionado central y cocina equipada.",
-            amenities: "wifi,aire,balcon,vista_mar,cocina_equipada,tv_cable",
-            primary_image: "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop",
-            photos: ["https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop"],
-            is_active: true
-          },
-          {
-            id: 102,
-            establishment_id: estId,
-            name: "Habitación Matrimonial Executive",
-            category: "Matrimonial VIP",
-            price_per_night: 55,
-            capacity: 2,
-            quantity: 3,
-            description: "Diseñada para parejas buscando descanso absoluto con lencería de hilo de algodón, baño privado con ducha panorámica y frigobar.",
-            amenities: "wifi,aire,banio_privado,nevera,caja_fuerte",
-            primary_image: "https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop",
-            photos: ["https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop"],
-            is_active: true
-          },
-          {
-            id: 103,
-            establishment_id: estId,
-            name: "Apartamento Dúplex Familiar",
-            category: "Apartamento Completo",
-            price_per_night: 110,
-            capacity: 6,
-            quantity: 1,
-            description: "Dos niveles con capacidad hasta 6 personas, ideal para grupos y familias con sala de estar, comedor y terraza.",
-            amenities: "wifi,aire,balcon,cocina_equipada,tv_cable",
-            primary_image: "https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop",
-            photos: ["https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop"],
-            is_active: true
-          }
-        ];
-        setRooms(defaultRooms);
-
-        // Guardar automáticamente en localStorage para que el sitio web y CMS los reconozcan
-        try {
-          const localRoomsKey = "hdv_custom_rooms";
-          const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
-          const nonEst = existing.filter((r: any) => Number(r.establishment_id) !== Number(estId));
-          localStorage.setItem(localRoomsKey, JSON.stringify([...nonEst, ...defaultRooms]));
-          window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
-        } catch (e) { }
-      }
+      // Si no hay habitaciones reales registradas en Supabase ni en almacenamiento local,
+      // dejamos el arreglo limpio en [] sin pre-poblar ni contaminar hdv_custom_rooms.
+      setRooms(combined);
     } catch (err) {
       console.error("Error fetching rooms:", err);
     } finally {

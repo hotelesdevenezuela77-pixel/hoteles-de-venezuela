@@ -114,15 +114,7 @@ export function AdminReseñas() {
       } catch (err) {
         const localReviewKey = "hdv_mock_reviews";
         const localReviews = JSON.parse(localStorage.getItem(localReviewKey) || "[]");
-        if (localReviews.length === 0) {
-          const defaults = [
-            { id: 101, user_name: "Mariana Silva", establishmentName: "Posada Galápagos · Los Roques", establishmentId: 2, rating: 5, comment: "Excelente posada, muy buena atención y comida riquísima.", createdAt: new Date().toISOString() },
-            { id: 102, user_name: "Carlos Mendoza", establishmentName: "Hotel Eurobuilding · Caracas", establishmentId: 5, rating: 4, comment: "El servicio impecable, aunque el check-in demoró unos minutos.", createdAt: new Date().toISOString() },
-          ];
-          localStorage.setItem(localReviewKey, JSON.stringify(defaults));
-          return defaults;
-        }
-        return localReviews;
+        return Array.isArray(localReviews) ? localReviews : [];
       }
     },
     staleTime: 15000,

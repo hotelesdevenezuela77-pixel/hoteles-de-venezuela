@@ -181,9 +181,9 @@ export function AdminAnaliticas() {
       const localRes = JSON.parse(localStorage.getItem(localResKey) || "[]");
       const allReservations = [...dbRes, ...localRes];
 
-      // 5. Fetch destinations & categories
-      let destCount = 12;
-      let catCount = 8;
+      // 5. Fetch destinations & categories (conteos reales sin valores fijos de relleno)
+      let destCount = 0;
+      let catCount = 0;
       try {
         const { count: dCount } = await supabase.from("destinations").select("*", { count: "exact", head: true });
         if (dCount !== null) destCount = dCount;
@@ -216,13 +216,13 @@ export function AdminAnaliticas() {
           pending: allEsts.filter((e: any) => e.status === "pending").length,
           rejected: allEsts.filter((e: any) => e.status === "rejected").length,
           featured: allEsts.filter((e: any) => e.is_featured || e.isFeatured).length,
-          users: dbUsers.length > 0 ? dbUsers.length : 14,
+          users: dbUsers.length,
           categories: catCount,
           destinations: destCount,
           reviews: allReviews.length,
           avgRating,
-          tourPackages: 6,
-          activeTourPackages: 4,
+          tourPackages: 0,
+          activeTourPackages: 0,
           reservations: allReservations.length,
           pendingReservations: allReservations.filter((r: any) => r.status === "pending").length,
           confirmedReservations: allReservations.filter((r: any) => r.status === "confirmed").length
@@ -230,25 +230,25 @@ export function AdminAnaliticas() {
         byCategory,
         byDestination,
         byRole: [
-          { name: "Clientes / Turistas", value: dbUsers.filter((u: any) => u.role === "user").length || 10 },
-          { name: "Propietarios", value: dbUsers.filter((u: any) => u.role === "owner").length || 3 },
-          { name: "Administradores", value: dbUsers.filter((u: any) => u.role === "admin").length || 1 }
+          { name: "Clientes / Turistas", value: dbUsers.filter((u: any) => u.role === "user").length },
+          { name: "Propietarios", value: dbUsers.filter((u: any) => u.role === "owner" || u.role === "business_owner").length },
+          { name: "Administradores", value: dbUsers.filter((u: any) => u.role === "admin").length }
         ],
         monthlyEsts: [
-          { month: "Ene", establishments: Math.floor(allEsts.length * 0.6) },
-          { month: "Feb", establishments: Math.floor(allEsts.length * 0.7) },
-          { month: "Mar", establishments: Math.floor(allEsts.length * 0.8) },
-          { month: "Abr", establishments: Math.floor(allEsts.length * 0.85) },
-          { month: "May", establishments: Math.floor(allEsts.length * 0.95) },
+          { month: "Ene", establishments: 0 },
+          { month: "Feb", establishments: 0 },
+          { month: "Mar", establishments: 0 },
+          { month: "Abr", establishments: 0 },
+          { month: "May", establishments: 0 },
           { month: "Jun", establishments: allEsts.length }
         ],
         monthlyUsers: [
-          { month: "Ene", users: 5 },
-          { month: "Feb", users: 8 },
-          { month: "Mar", users: 10 },
-          { month: "Abr", users: 11 },
-          { month: "May", users: 13 },
-          { month: "Jun", users: dbUsers.length || 14 }
+          { month: "Ene", users: 0 },
+          { month: "Feb", users: 0 },
+          { month: "Mar", users: 0 },
+          { month: "Abr", users: 0 },
+          { month: "May", users: 0 },
+          { month: "Jun", users: dbUsers.length }
         ],
         recentActivity: allEsts.slice(0, 5).map((e: any) => ({
           id: e.id,

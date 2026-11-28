@@ -146,54 +146,17 @@ export function AdminAgenda() {
     const key = "hdv_agenda_events";
     const local = localStorage.getItem(key);
     if (local) {
-      setEvents(JSON.parse(local));
+      try {
+        const parsed = JSON.parse(local);
+        const realOnly = Array.isArray(parsed)
+          ? parsed.filter((ev: any) => !String(ev?.id || "").startsWith("seed-"))
+          : [];
+        setEvents(realOnly);
+      } catch {
+        setEvents([]);
+      }
     } else {
-      // Generar datos semilla por defecto para una experiencia visual hermosa
-      const today = new Date();
-      const seed: AgendaEvent[] = [
-        {
-          id: "seed-1",
-          title: "Visita Comercial a Sabbia Los Roques",
-          description: "Inspección de las nuevas habitaciones y firma de acuerdo de comisión del 12%.",
-          start_date: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 10, 0).toISOString(),
-          end_date: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0).toISOString(),
-          event_type: "visita",
-          status: "pendiente",
-          color: "#10b981"
-        },
-        {
-          id: "seed-2",
-          title: "Llamada de seguimiento Hesperia",
-          description: "Revisar tasas de cambio preferenciales y tarifas dinámicas cargadas en el channel manager.",
-          start_date: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 14, 30).toISOString(),
-          end_date: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1, 15, 30).toISOString(),
-          event_type: "seguimiento",
-          status: "pendiente",
-          color: "#3b82f6"
-        },
-        {
-          id: "seed-3",
-          title: "Auditoría de Logs del Planificador de IA",
-          description: "Verificar costos por token consumido y tasa de conversión del motor Centaurus.",
-          start_date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 9, 0).toISOString(),
-          end_date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 11, 0).toISOString(),
-          event_type: "tarea",
-          status: "completado",
-          color: "#eab308"
-        },
-        {
-          id: "seed-4",
-          title: "URGENTE: Resolver disputa de pasarela de pago",
-          description: "Reclamación de tarjeta internacional en reserva de posada La Ardileña.",
-          start_date: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 16, 0).toISOString(),
-          end_date: new Date(today.getFullYear(), today.getMonth(), today.getDate(), 18, 0).toISOString(),
-          event_type: "urgente",
-          status: "en_progreso",
-          color: "#ef4444"
-        }
-      ];
-      setEvents(seed);
-      localStorage.setItem(key, JSON.stringify(seed));
+      setEvents([]);
     }
   };
 

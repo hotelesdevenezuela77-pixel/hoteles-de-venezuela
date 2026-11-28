@@ -15,256 +15,23 @@ import { getBcvExchangeRate } from "./useBcvExchangeRate";
 
 const DEFAULT_EXCHANGE_RATE = getBcvExchangeRate(); // Tasa USD a VED / BS
 
-// Datos iniciales de demostración en vivo (Ej: El Mundo de los Niños)
-const INITIAL_POOLS: ParkPool[] = [
-  {
-    id: "pool-1",
-    establishment_id: 1,
-    pool_code: "P-INFANTIL",
-    name: "1. Piscina Infantil Splash & Barco Pirata",
-    status: "open",
-    bathers_count: 145,
-    max_capacity: 250,
-    saturation_level: "medium",
-    lifeguard_name: "Carlos Mendoza"
-  },
-  {
-    id: "pool-2",
-    establishment_id: 1,
-    pool_code: "P-OLAS",
-    name: "2. Piscina Gigante de Olas Central",
-    status: "open",
-    bathers_count: 320,
-    max_capacity: 400,
-    saturation_level: "high",
-    lifeguard_name: "Ana Rivas & Pedro Ruiz"
-  },
-  {
-    id: "pool-3",
-    establishment_id: 1,
-    pool_code: "P-TOBOGANES",
-    name: "3. Complejo de Toboganes Extremos",
-    status: "open",
-    bathers_count: 180,
-    max_capacity: 200,
-    saturation_level: "high",
-    lifeguard_name: "José Gutiérrez"
-  },
-  {
-    id: "pool-4",
-    establishment_id: 1,
-    pool_code: "P-RIO",
-    name: "4. Río Lento & Cascadas Tropicales",
-    status: "open",
-    bathers_count: 95,
-    max_capacity: 300,
-    saturation_level: "low",
-    lifeguard_name: "Mariana Silva"
-  },
-  {
-    id: "pool-5",
-    establishment_id: 1,
-    pool_code: "P-VIP",
-    name: "5. Piscina Relax & Jacuzzis Familiares",
-    status: "open",
-    bathers_count: 40,
-    max_capacity: 80,
-    saturation_level: "low",
-    lifeguard_name: "David Colmenares"
-  }
-];
+// Datos iniciales en cero (se alimenta de registros reales en Supabase)
+const INITIAL_POOLS: ParkPool[] = [];
 
-const INITIAL_BOATS: ParkBoat[] = [
-  {
-    id: "boat-1",
-    establishment_id: 1,
-    boat_code: "BOT-01",
-    name: "Lago #1 - Cisne Blanco",
-    status: "sailing",
-    max_capacity: 4,
-    passengers_count: 4,
-    lifejackets_in_use: 4,
-    departure_time: new Date(Date.now() - 12 * 60000).toISOString(),
-    expected_return_time: new Date(Date.now() + 18 * 60000).toISOString()
-  },
-  {
-    id: "boat-2",
-    establishment_id: 1,
-    boat_code: "BOT-02",
-    name: "Lago #2 - Flamenco Rosa",
-    status: "sailing",
-    max_capacity: 4,
-    passengers_count: 3,
-    lifejackets_in_use: 3,
-    departure_time: new Date(Date.now() - 5 * 60000).toISOString(),
-    expected_return_time: new Date(Date.now() + 25 * 60000).toISOString()
-  },
-  {
-    id: "boat-3",
-    establishment_id: 1,
-    boat_code: "BOT-03",
-    name: "Lago #3 - Dragón Verde",
-    status: "docked",
-    max_capacity: 4,
-    passengers_count: 0,
-    lifejackets_in_use: 0
-  },
-  {
-    id: "boat-4",
-    establishment_id: 1,
-    boat_code: "BOT-04",
-    name: "Lago #4 - Patito Dorado",
-    status: "docked",
-    max_capacity: 4,
-    passengers_count: 0,
-    lifejackets_in_use: 0
-  },
-  {
-    id: "boat-5",
-    establishment_id: 1,
-    boat_code: "BOT-05",
-    name: "Lago #5 - Caribe Azul",
-    status: "maintenance",
-    max_capacity: 4,
-    passengers_count: 0,
-    lifejackets_in_use: 0
-  }
-];
+const INITIAL_BOATS: ParkBoat[] = [];
 
-const INITIAL_TICKETS: ParkTicket[] = [
-  {
-    id: "t-101",
-    establishment_id: 1,
-    ticket_code: "HDV-MN-7701",
-    guest_name: "Familia Pérez Colmenarez",
-    adults_count: 2,
-    children_count: 2,
-    has_boat_ride: true,
-    has_food_package: true,
-    vip_access: true,
-    purchase_source: "web",
-    price_usd: 48,
-    price_bs: 48 * DEFAULT_EXCHANGE_RATE,
-    status: "used",
-    created_at: new Date().toISOString(),
-    used_at: new Date(Date.now() - 45 * 60000).toISOString()
-  },
-  {
-    id: "t-102",
-    establishment_id: 1,
-    ticket_code: "HDV-MN-7702",
-    guest_name: "Alejandro Torrealba",
-    adults_count: 3,
-    children_count: 1,
-    has_boat_ride: true,
-    has_food_package: false,
-    vip_access: false,
-    purchase_source: "web",
-    price_usd: 35,
-    price_bs: 35 * DEFAULT_EXCHANGE_RATE,
-    status: "used",
-    created_at: new Date().toISOString(),
-    used_at: new Date(Date.now() - 20 * 60000).toISOString()
-  },
-  {
-    id: "t-103",
-    establishment_id: 1,
-    ticket_code: "HDV-MN-7703",
-    guest_name: "María Fernanda López",
-    adults_count: 1,
-    children_count: 2,
-    has_boat_ride: false,
-    has_food_package: true,
-    vip_access: false,
-    purchase_source: "taquilla",
-    price_usd: 25,
-    price_bs: 25 * DEFAULT_EXCHANGE_RATE,
-    status: "used",
-    created_at: new Date().toISOString(),
-    used_at: new Date(Date.now() - 5 * 60000).toISOString()
-  },
-  {
-    id: "t-104",
-    establishment_id: 1,
-    ticket_code: "HDV-MN-7704",
-    guest_name: "Gabriel Castillo (Boleto Web Pendiente)",
-    adults_count: 2,
-    children_count: 1,
-    has_boat_ride: true,
-    has_food_package: true,
-    vip_access: false,
-    purchase_source: "web",
-    price_usd: 32,
-    price_bs: 32 * DEFAULT_EXCHANGE_RATE,
-    status: "valid",
-    created_at: new Date().toISOString()
-  }
-];
+const INITIAL_TICKETS: ParkTicket[] = [];
 
-const INITIAL_EXPENSES: ParkExpense[] = [
-  {
-    id: "exp-1",
-    establishment_id: 1,
-    category: "cloro_quimicos",
-    description: "Recarga de Cloro granulado 90% y Sulfato de Aluminio (Piscinas 1 a 5)",
-    amount_usd: 120,
-    amount_bs: 120 * DEFAULT_EXCHANGE_RATE,
-    logged_by: "Ing. Operaciones",
-    created_at: new Date(Date.now() - 180 * 60000).toISOString()
-  },
-  {
-    id: "exp-2",
-    establishment_id: 1,
-    category: "combustible_botes",
-    description: "Combustible 40L para bombas del Lago de Botes",
-    amount_usd: 35,
-    amount_bs: 35 * DEFAULT_EXCHANGE_RATE,
-    logged_by: "Encargado Muelle",
-    created_at: new Date(Date.now() - 120 * 60000).toISOString()
-  }
-];
+const INITIAL_EXPENSES: ParkExpense[] = [];
 
-const INITIAL_ORDERS: ParkOrder[] = [
-  {
-    id: "ord-101",
-    establishment_id: 1,
-    order_number: "CMD-001",
-    location_type: "choza",
-    location_identifier: "Choza VIP #04",
-    customer_name: "Familia Pérez",
-    items: [
-      { id: "i1", name: "Combo Pescado Frito + Tobo Soles", quantity: 2, unit_price_usd: 18 },
-      { id: "i2", name: "Helados de Barquilla Infantil", quantity: 2, unit_price_usd: 3.5 }
-    ],
-    total_usd: 43,
-    total_bs: 43 * DEFAULT_EXCHANGE_RATE,
-    status: "delivered",
-    created_at: new Date(Date.now() - 30 * 60000).toISOString()
-  },
-  {
-    id: "ord-102",
-    establishment_id: 1,
-    order_number: "CMD-002",
-    location_type: "toldo",
-    location_identifier: "Toldo de Playa #12",
-    customer_name: "Alejandro Torrealba",
-    items: [
-      { id: "i3", name: "Nuggets de Pollo con Papas", quantity: 2, unit_price_usd: 8 },
-      { id: "i4", name: "Refrescos 600ml", quantity: 3, unit_price_usd: 2 }
-    ],
-    total_usd: 22,
-    total_bs: 22 * DEFAULT_EXCHANGE_RATE,
-    status: "preparing",
-    created_at: new Date(Date.now() - 10 * 60000).toISOString()
-  }
-];
+const INITIAL_ORDERS: ParkOrder[] = [];
 
 export function useParkComplexRealtime(establishmentId: number = 1) {
   const [capacity, setCapacity] = useState<ParkCapacity>({
     establishment_id: establishmentId,
-    max_capacity: 3500,
-    current_adults: 480,
-    current_children: 310
+    max_capacity: 0,
+    current_adults: 0,
+    current_children: 0
   });
 
   const [tickets, setTickets] = useState<ParkTicket[]>(INITIAL_TICKETS);
@@ -373,8 +140,8 @@ export function useParkComplexRealtime(establishmentId: number = 1) {
   // Cálculo consolidado de KPIs en tiempo real
   const kpis: ParkKpiSummary = (() => {
     const totalInPark = capacity.current_adults + capacity.current_children;
-    const maxCapacity = capacity.max_capacity || 3500;
-    const occupancyPercentage = Math.min(100, Math.round((totalInPark / maxCapacity) * 100));
+    const maxCapacity = capacity.max_capacity || 0;
+    const occupancyPercentage = maxCapacity > 0 ? Math.min(100, Math.round((totalInPark / maxCapacity) * 100)) : 0;
 
     // Entradas vendidas / canjeadas
     const usedTickets = tickets.filter(t => t.status === "used");

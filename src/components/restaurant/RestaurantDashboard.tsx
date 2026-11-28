@@ -25,67 +25,21 @@ export const RestaurantDashboard: React.FC<RestaurantDashboardProps> = ({
 
   const [activeTab, setActiveTab] = useState<"mesas" | "comandas" | "menu" | "reservas">("mesas");
 
-  // Mock tables
-  const [tables, setTables] = useState<RestaurantTable[]>([
-    { id: "T1", table_number: "Mesa 01", zone: "salon_principal", capacity: 4, status: "occupied", current_guests: 3, server_name: "Carlos M.", current_total_usd: 85, opened_at: "13:20" },
-    { id: "T2", table_number: "Mesa 02", zone: "salon_principal", capacity: 2, status: "available" },
-    { id: "T3", table_number: "Terraza 01", zone: "terraza", capacity: 6, status: "occupied", current_guests: 5, server_name: "Valentina R.", current_total_usd: 140, opened_at: "12:45" },
-    { id: "T4", table_number: "Terraza 02", zone: "terraza", capacity: 4, status: "reserved", server_name: "Valentina R." },
-    { id: "T5", table_number: "Toldo Playa 01", zone: "playa_toldo", capacity: 8, status: "occupied", current_guests: 6, server_name: "Andrés G.", current_total_usd: 210, opened_at: "11:30" },
-    { id: "T6", table_number: "VIP Lounge", zone: "area_vip", capacity: 10, status: "available" },
-  ]);
+  // Mesas (arranque en cero sin datos simulados)
+  const [tables, setTables] = useState<RestaurantTable[]>([]);
 
-  // Mock kitchen orders
-  const [orders, setOrders] = useState<RestaurantOrder[]>([
-    {
-      id: "ORD-101",
-      establishment_id: establishment?.id || 1,
-      order_number: "CMD-089",
-      table_number: "Terraza 01",
-      customer_name: "Familia Gómez",
-      items: [
-        { menu_item_id: "D1", name: "Pargo Frito Playero (800g)", quantity: 2, unit_price_usd: 28, notes: "Tostones extra crujientes" },
-        { menu_item_id: "D2", name: "Ceviche Mixto de la Costa", quantity: 1, unit_price_usd: 16 },
-        { menu_item_id: "D3", name: "Cocada Natural con Ron Añejo", quantity: 3, unit_price_usd: 8 }
-      ],
-      total_usd: 108,
-      status: "preparing",
-      created_at: "13:42"
-    },
-    {
-      id: "ORD-102",
-      establishment_id: establishment?.id || 1,
-      order_number: "CMD-090",
-      table_number: "Toldo Playa 01",
-      customer_name: "Alejandro Silva",
-      items: [
-        { menu_item_id: "D4", name: "Fosforera Margariteña", quantity: 2, unit_price_usd: 18 },
-        { menu_item_id: "D5", name: "Balde de Cervezas Nacionales (6 uds)", quantity: 2, unit_price_usd: 15 }
-      ],
-      total_usd: 66,
-      status: "ready",
-      created_at: "13:35"
-    }
-  ]);
+  // Comandas de cocina (arranque en cero)
+  const [orders, setOrders] = useState<RestaurantOrder[]>([]);
 
-  // Mock Menu
-  const [menuItems] = useState<MenuItem[]>([
-    { id: "D1", name: "Pargo Frito Playero con Tostones y Ensalada", category: "principales", price_usd: 28, available: true, description: "Pargo fresco del día acompañado de tostones caribeños, queso llanero y ensalada rallada." },
-    { id: "D2", name: "Ceviche Mixto Tradicional con Ají Dulce", category: "entradas", price_usd: 16, available: true, description: "Pesca blanca, calamar y camarones marinados en limón criollo y toque de ají dulce margariteño." },
-    { id: "D3", name: "Cocada Imperial con Ron Añejo", category: "cocteleria", price_usd: 8, available: true, description: "Pulpa de coco natural, leche condensada, canela y shot de ron venezolano." },
-    { id: "D4", name: "Fosforera de Mariscos Especial", category: "principales", price_usd: 18, available: true, description: "Tradicional sopa concentrada de mariscos de las costas de Sucre y Nueva Esparta." },
-    { id: "D5", name: "Tequeños Gourmet de Queso de Mano (8 uds)", category: "entradas", price_usd: 10, available: true, description: "Servidos con salsa tártara playera y reducción de papelón con maracuyá." }
-  ]);
+  // Menú (arranque en cero)
+  const [menuItems] = useState<MenuItem[]>([]);
 
-  // Mock Reservations
-  const [reservations] = useState<TableReservation[]>([
-    { id: "R1", establishment_id: establishment?.id || 1, guest_name: "Dra. Patricia Mendoza", guest_phone: "+58 414-8889900", table_number: "Terraza 02", pax: 4, reservation_time: "15:00", status: "confirmed", special_requests: "Celebración de aniversario, mesa con vista directa al mar" },
-    { id: "R2", establishment_id: establishment?.id || 1, guest_name: "Ing. Roberto Alarcón", guest_phone: "+58 412-3334455", table_number: "VIP Lounge", pax: 8, reservation_time: "19:30", status: "confirmed", special_requests: "Menú degustación con maridaje" }
-  ]);
+  // Reservas (arranque en cero)
+  const [reservations] = useState<TableReservation[]>([]);
 
   // Quick stats
   const occupiedCount = tables.filter(t => t.status === "occupied").length;
-  const occupancyPct = Math.round((occupiedCount / tables.length) * 100);
+  const occupancyPct = tables.length > 0 ? Math.round((occupiedCount / tables.length) * 100) : 0;
   const activeSalesUsd = tables.reduce((sum, t) => sum + (t.current_total_usd || 0), 0);
 
   const handleUpdateOrderStatus = (orderId: string, newStatus: RestaurantOrder["status"]) => {

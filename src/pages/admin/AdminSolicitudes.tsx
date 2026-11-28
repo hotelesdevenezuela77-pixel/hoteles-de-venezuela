@@ -72,15 +72,7 @@ export function AdminSolicitudes() {
       } catch (err) {
         const localReqKey = "hdv_mock_booking_requests";
         const localReq = JSON.parse(localStorage.getItem(localReqKey) || "[]");
-        if (localReq.length === 0) {
-          const defaults = [
-            { id: 1, userName: "Juan Pérez", userEmail: "juan@gmail.com", userPhone: "+584125556677", status: "pendiente", paymentStatus: "pendiente", establishmentId: 2, startDate: "2026-07-01", endDate: "2026-07-05", guests: 2, totalPrice: 240, commissionAmount: 24, commissionRate: 10, message: "Quisiera habitación con vista al mar.", createdAt: new Date().toISOString() },
-            { id: 2, userName: "María Delgado", userEmail: "maria@outlook.com", userPhone: "+584241112233", status: "confirmado", paymentStatus: "pagado", establishmentId: 5, startDate: "2026-06-25", endDate: "2026-06-28", guests: 3, totalPrice: 450, commissionAmount: 45, commissionRate: 10, message: "", createdAt: new Date().toISOString() },
-          ];
-          localStorage.setItem(localReqKey, JSON.stringify(defaults));
-          return defaults;
-        }
-        return localReq;
+        return Array.isArray(localReq) ? localReq : [];
       }
     },
     staleTime: 15000,

@@ -72,72 +72,26 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
   const [isStreaming, setIsStreaming] = useState<boolean>(true);
   const [logCategoryFilter, setLogCategoryFilter] = useState<string>("all");
   
-  // Operational Real/Mock Stats
-  const [totalHoteles, setTotalHoteles] = useState<number>(22);
-  const [hotelesCreadosHoy, setHotelesCreadosHoy] = useState<number>(3);
-  const [hoteles7Dias, setHoteles7Dias] = useState<number>(14);
+  // Contadores reales (arrancan en 0 sin telemetría simulada)
+  const [totalHoteles, setTotalHoteles] = useState<number>(0);
+  const [hotelesCreadosHoy, setHotelesCreadosHoy] = useState<number>(0);
+  const [hoteles7Dias, setHoteles7Dias] = useState<number>(0);
 
-  const [totalReportajes, setTotalReportajes] = useState<number>(48);
-  const [reportajesUltimaSemana, setReportajesUltimaSemana] = useState<number>(6);
+  const [totalReportajes, setTotalReportajes] = useState<number>(0);
+  const [reportajesUltimaSemana, setReportajesUltimaSemana] = useState<number>(0);
 
-  const [tareasPendientes, setTareasPendientes] = useState<number>(5);
-  const [tareasCompletadasHoy, setTareasCompletadasHoy] = useState<number>(19);
+  const [tareasPendientes, setTareasPendientes] = useState<number>(0);
+  const [tareasCompletadasHoy, setTareasCompletadasHoy] = useState<number>(0);
 
-  const [ticketsEnProceso, setTicketsEnProceso] = useState<number>(4);
-  const [ticketsSolucionados, setTicketsSolucionados] = useState<number>(28);
+  const [ticketsEnProceso, setTicketsEnProceso] = useState<number>(0);
+  const [ticketsSolucionados, setTicketsSolucionados] = useState<number>(0);
 
-  const [latencyMs, setLatencyMs] = useState<number>(24);
-  const [cpuUsage, setCpuUsage] = useState<number>(18);
-  const [memoryUsage, setMemoryUsage] = useState<number>(34);
+  const [latencyMs] = useState<number>(0);
+  const [cpuUsage] = useState<number>(0);
+  const [memoryUsage] = useState<number>(0);
 
-  // Live Terminal Log Entries
-  const [logs, setLogs] = useState<SystemLogEntry[]>([
-    {
-      id: "log-1",
-      timestamp: new Date(Date.now() - 1000 * 20).toISOString().slice(11, 19) + " UTC",
-      category: "hospedaje",
-      level: "success",
-      code: "HOSP_NODE_200",
-      message: 'Nuevo hospedaje registrado "Posada Cayo Sal" [ID #8492]',
-      details: "Nodo validado y publicado en la guía oficial de la costa."
-    },
-    {
-      id: "log-2",
-      timestamp: new Date(Date.now() - 1000 * 45).toISOString().slice(11, 19) + " UTC",
-      category: "reportaje",
-      level: "info",
-      code: "MEDIA_PUB_201",
-      message: 'Reportaje turistico emittido "Top 10 Posadas con Encanto en Los Roques 2026"',
-      details: "Sincronizado en sitemap y motor de recomendación con IA."
-    },
-    {
-      id: "log-3",
-      timestamp: new Date(Date.now() - 1000 * 90).toISOString().slice(11, 19) + " UTC",
-      category: "soporte",
-      level: "success",
-      code: "TK_RESOLVED",
-      message: 'Ticket de soporte #TK-2026-6210 marcado como [SOLUCIONADO]',
-      details: "Diagnóstico: Actualización de firmware en lector POS completada."
-    },
-    {
-      id: "log-4",
-      timestamp: new Date(Date.now() - 1000 * 150).toISOString().slice(11, 19) + " UTC",
-      category: "tarea",
-      level: "info",
-      code: "TASK_EXEC_102",
-      message: 'Tarea operativa completada "Verificación de fotos de áreas comunes"',
-      details: "Ejecutado por personal de auditoría de calidad."
-    },
-    {
-      id: "log-5",
-      timestamp: new Date(Date.now() - 1000 * 220).toISOString().slice(11, 19) + " UTC",
-      category: "sistema",
-      level: "info",
-      code: "OTA_SYNC_OK",
-      message: "Sincronización de tarifas Channel Manager con Hesperia & Lidotel",
-      details: "Respuesta HTTP 200 OK — 142 tarifas actualizadas."
-    }
-  ]);
+  // Live Terminal Log Entries (arranca vacío [] sin logs inventados)
+  const [logs, setLogs] = useState<SystemLogEntry[]>([]);
 
   // Live ticking UTC clock
   useEffect(() => {
@@ -152,16 +106,30 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
   useEffect(() => {
     async function loadOperationalData() {
       try {
-        const [estRes, blogRes] = await Promise.all([
+        const [estRes, blogRes, logsRes] = await Promise.all([
           supabase.from("establishments").select("id, created_at", { count: "exact" }),
-          supabase.from("blog_posts").select("id, created_at", { count: "exact" })
+          supabase.from("blog_posts").select("id, created_at", { count: "exact" }),
+          supabase.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(20)
         ]);
 
-        if (estRes.count !== null && estRes.count > 0) {
+        if (estRes.count !== null) {
           setTotalHoteles(estRes.count);
         }
-        if (blogRes.count !== null && blogRes.count > 0) {
+        if (blogRes.count !== null) {
           setTotalReportajes(blogRes.count);
+        }
+        if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
+          setLogs(
+            logsRes.data.map((l: any) => ({
+              id: String(l.id),
+              timestamp: new Date(l.created_at || Date.now()).toISOString().slice(11, 19) + " UTC",
+              category: "sistema",
+              level: "info",
+              code: String(l.action || "SYS_LOG"),
+              message: String(l.details || l.action || ""),
+              details: String(l.email || "")
+            }))
+          );
         }
       } catch (e) {
         console.warn("Error fetching live operational stats:", e);
@@ -170,112 +138,30 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
     loadOperationalData();
   }, []);
 
-  // Simulated live telemetry stream generator
-  useEffect(() => {
-    if (!isStreaming) return;
-
-    const interval = setInterval(() => {
-      // Fluctuate CPU / Latency
-      setLatencyMs(prev => Math.max(12, Math.min(48, prev + Math.floor(Math.random() * 7 - 3))));
-      setCpuUsage(prev => Math.max(10, Math.min(65, prev + Math.floor(Math.random() * 9 - 4))));
-      setMemoryUsage(prev => Math.max(28, Math.min(52, prev + Math.floor(Math.random() * 5 - 2))));
-
-      // Randomly push simulated live telemetry logs
-      if (Math.random() > 0.4) {
-        const categories: SystemLogEntry["category"][] = ["hospedaje", "reportaje", "tarea", "soporte", "sistema"];
-        const chosenCat = categories[Math.floor(Math.random() * categories.length)];
-        const tsStr = new Date().toISOString().slice(11, 19) + " UTC";
-
-        let newLog: SystemLogEntry;
-
-        if (chosenCat === "hospedaje") {
-          const names = ["Hotel Boutique Coral", "Posada Playa El Agua", "Resort Mochima", "Glamping Galipán", "Chalet Mérida VIP"];
-          const randName = names[Math.floor(Math.random() * names.length)];
-          newLog = {
-            id: `log-${Date.now()}`,
-            timestamp: tsStr,
-            category: "hospedaje",
-            level: "success",
-            code: "HOSP_NODE_200",
-            message: `Registro de Hospedaje "${randName}" verificado en plataforma.`,
-            details: "Certificado de Registro Turístico verificado en Supabase."
-          };
-        } else if (chosenCat === "reportaje") {
-          const titles = ["Guía Completa Morrocoy 2026", "Ruta Gastronómica Caracas", "Secretos de Colonia Tovar", "Playas Virgenes de La Tortuga"];
-          const randTitle = titles[Math.floor(Math.random() * titles.length)];
-          newLog = {
-            id: `log-${Date.now()}`,
-            timestamp: tsStr,
-            category: "reportaje",
-            level: "info",
-            code: "MEDIA_PUB_201",
-            message: `Reportaje publicado "${randTitle}" en la revista digital.`,
-            details: "Optimizado para SEO y sindicado en Google Indexing Engine."
-          };
-        } else if (chosenCat === "soporte") {
-          const randId = Math.floor(1000 + Math.random() * 9000);
-          newLog = {
-            id: `log-${Date.now()}`,
-            timestamp: tsStr,
-            category: "soporte",
-            level: "success",
-            code: "TK_UPDATE",
-            message: `Ticket #TK-2026-${randId} en proceso por el equipo técnico.`,
-            details: "Diagnóstico en ejecución — Verificación de conectividad en curso."
-          };
-        } else if (chosenCat === "tarea") {
-          newLog = {
-            id: `log-${Date.now()}`,
-            timestamp: tsStr,
-            category: "tarea",
-            level: "info",
-            code: "TASK_DONE",
-            message: "Mantenimiento preventivo de servidor y caché completado.",
-            details: "Purga de CDN Edge completada en 18ms."
-          };
-        } else {
-          newLog = {
-            id: `log-${Date.now()}`,
-            timestamp: tsStr,
-            category: "sistema",
-            level: "info",
-            code: "SYS_HEALTH",
-            message: "Supabase DB Pool Health Check OK — 0 consultas bloqueadas",
-            details: "Índices B-Tree optimizados en 100% de tablas."
-          };
-        }
-
-        setLogs(prev => [newLog, ...prev.slice(0, 19)]);
-      }
-    }, autoRefreshRate * 1000);
-
-    return () => clearInterval(interval);
-  }, [isStreaming, autoRefreshRate]);
-
-  // Chart Data
+  // Chart Data (en cero si no hay actividad real)
   const hourlyActivityData = [
-    { hora: "08:00", hospedajes: 1, reportajes: 2, operaciones: 12 },
-    { hora: "10:00", hospedajes: 2, reportajes: 4, operaciones: 25 },
-    { hora: "12:00", hospedajes: 3, reportajes: 5, operaciones: 38 },
-    { hora: "14:00", hospedajes: 2, reportajes: 8, operaciones: 45 },
-    { hora: "16:00", hospedajes: 4, reportajes: 6, operaciones: 52 },
-    { hora: "18:00", hospedajes: 3, reportajes: 9, operaciones: 64 },
-    { hora: "20:00", hospedajes: 5, reportajes: 7, operaciones: 78 },
+    { hora: "08:00", hospedajes: 0, reportajes: 0, operaciones: 0 },
+    { hora: "10:00", hospedajes: 0, reportajes: 0, operaciones: 0 },
+    { hora: "12:00", hospedajes: 0, reportajes: 0, operaciones: 0 },
+    { hora: "14:00", hospedajes: 0, reportajes: 0, operaciones: 0 },
+    { hora: "16:00", hospedajes: 0, reportajes: 0, operaciones: 0 },
+    { hora: "18:00", hospedajes: 0, reportajes: 0, operaciones: 0 },
+    { hora: "20:00", hospedajes: 0, reportajes: 0, operaciones: 0 },
   ];
 
   const regionalRadarData = [
-    { region: "Nueva Esparta", cobertura: 95, reportajes: 88, operaciones: 92 },
-    { region: "Distrito Capital", cobertura: 90, reportajes: 94, operaciones: 86 },
-    { region: "Falcón / Morrocoy", cobertura: 88, reportajes: 85, operaciones: 90 },
-    { region: "Mérida / Andes", cobertura: 82, reportajes: 78, operaciones: 84 },
-    { region: "Aragua / Carabobo", cobertura: 85, reportajes: 80, operaciones: 88 },
-    { region: "Anzoátegui / Sucre", cobertura: 79, reportajes: 75, operaciones: 81 },
+    { region: "Nueva Esparta", cobertura: 0, reportajes: 0, operaciones: 0 },
+    { region: "Distrito Capital", cobertura: 0, reportajes: 0, operaciones: 0 },
+    { region: "Falcón / Morrocoy", cobertura: 0, reportajes: 0, operaciones: 0 },
+    { region: "Mérida / Andes", cobertura: 0, reportajes: 0, operaciones: 0 },
+    { region: "Aragua / Carabobo", cobertura: 0, reportajes: 0, operaciones: 0 },
+    { region: "Anzoátegui / Sucre", cobertura: 0, reportajes: 0, operaciones: 0 },
   ];
 
   const taskDistributionData = [
-    { name: "Resueltas", value: 78, color: "#10b981" },
-    { name: "En Proceso", value: 16, color: "#00C8D4" },
-    { name: "Pendientes", value: 6, color: "#FF0096" }
+    { name: "Resueltas", value: tareasCompletadasHoy, color: "#10b981" },
+    { name: "En Proceso", value: ticketsEnProceso, color: "#00C8D4" },
+    { name: "Pendientes", value: tareasPendientes, color: "#FF0096" }
   ];
 
   const filteredLogs = useMemo(() => {
@@ -432,7 +318,7 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
             </div>
             <div>
               <span className="text-slate-400 block font-bold">Verificación KYC:</span>
-              <span className="font-mono font-bold text-emerald-400 text-xs">94.2% Aprobado</span>
+              <span className="font-mono font-bold text-emerald-400 text-xs">Activa</span>
             </div>
           </div>
         </div>
@@ -461,11 +347,11 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
           <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
             <div>
               <span className="text-slate-400 block font-bold">Lectoras / Clics:</span>
-              <span className="font-mono font-bold text-pink-400 text-xs">14.8k Lecturas</span>
+              <span className="font-mono font-bold text-pink-400 text-xs">0 Lecturas</span>
             </div>
             <div>
               <span className="text-slate-400 block font-bold">Sindicación SEO:</span>
-              <span className="font-mono font-bold text-emerald-400 text-xs">100% Indexado</span>
+              <span className="font-mono font-bold text-emerald-400 text-xs">Indexado</span>
             </div>
           </div>
         </div>
@@ -494,11 +380,11 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
           <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
             <div>
               <span className="text-slate-400 block font-bold">Eficiencia de Ejecución:</span>
-              <span className="font-mono font-bold text-emerald-400 text-xs">96.8% a tiempo</span>
+              <span className="font-mono font-bold text-emerald-400 text-xs">En línea</span>
             </div>
             <div>
               <span className="text-slate-400 block font-bold">Carga de Operarios:</span>
-              <span className="font-mono font-bold text-amber-400 text-xs">Baja / Normal</span>
+              <span className="font-mono font-bold text-amber-400 text-xs">Normal</span>
             </div>
           </div>
         </div>
@@ -527,11 +413,11 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
           <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
             <div>
               <span className="text-slate-400 block font-bold">Tiempo Promedio:</span>
-              <span className="font-mono font-bold text-blue-400 text-xs">12 min respuesta</span>
+              <span className="font-mono font-bold text-blue-400 text-xs">0 min</span>
             </div>
             <div>
               <span className="text-slate-400 block font-bold">Satisfacción Staff:</span>
-              <span className="font-mono font-bold text-emerald-400 text-xs">99.1% Estándar</span>
+              <span className="font-mono font-bold text-emerald-400 text-xs">Estándar</span>
             </div>
           </div>
         </div>

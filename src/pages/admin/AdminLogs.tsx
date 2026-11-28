@@ -43,44 +43,12 @@ export function AdminLogs() {
 
       if (error || !data || data.length === 0) {
         if (localData) {
-          finalLogs = JSON.parse(localData);
+          const parsed = JSON.parse(localData);
+          finalLogs = Array.isArray(parsed)
+            ? parsed.filter((l: any) => !["l1", "l2", "l3", "l4"].includes(String(l?.id)))
+            : [];
         } else {
-          // Inicializar con logs ficticios iniciales de ejemplo
-          finalLogs = [
-            {
-              id: "l1",
-              user_id: user?.id || "admin-mock-id",
-              email: "hotelesdevenezuela77@gmail.com",
-              action: "LOGIN_GOOGLE",
-              details: "Inicio de sesión administrativo oficial mediante Google OAuth.",
-              created_at: new Date(Date.now() - 300000).toISOString()
-            },
-            {
-              id: "l2",
-              user_id: "user-mock-id-1",
-              email: "partner@hotelesdevenezuela.com",
-              action: "UPDATE_ROLE",
-              details: "Cambio de rol del usuario partner@hotelesdevenezuela.com a Propietario.",
-              created_at: new Date(Date.now() - 3600000).toISOString()
-            },
-            {
-              id: "l3",
-              user_id: user?.id || "admin-mock-id",
-              email: "hotelesdevenezuela77@gmail.com",
-              action: "EDIT_TENANT",
-              details: "Modificación de colores de marca y activación de Club POS en Oleaje Beach Club.",
-              created_at: new Date(Date.now() - 7200000).toISOString()
-            },
-            {
-              id: "l4",
-              user_id: "user-mock-id-2",
-              email: "roni.moscovitz@gmail.com",
-              action: "REGISTER",
-              details: "Nuevo registro e inicio de sesión de usuario en el portal central.",
-              created_at: new Date(Date.now() - 86400000).toISOString()
-            }
-          ];
-          localStorage.setItem(localKey, JSON.stringify(finalLogs));
+          finalLogs = [];
         }
       } else {
         finalLogs = data;

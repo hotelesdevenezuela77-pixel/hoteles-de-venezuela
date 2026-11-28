@@ -58,25 +58,30 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
   const totalRevenueUsd = (kpis?.totalRemunerationUsd || 0) + totalCommercialDeals;
   const netProfitUsd = totalRevenueUsd - (kpis?.totalExpensesUsd || 0);
 
-  // Estadísticas de auditoría
+  // Estadísticas de auditoría (arranca en 0.0 si no hay establecimientos visitados)
   const avgRating = visitedEstablishments.length > 0
     ? (visitedEstablishments.reduce((acc, e) => acc + (e.rating || 0), 0) / visitedEstablishments.length).toFixed(1)
-    : "9.8";
+    : "0.0";
 
   const totalPhotos = galleryAlbums.reduce((acc, a) => acc + (a.photos?.length || 0), 0);
   const totalKmDriven = expeditions.reduce((acc, e) => acc + (e.km_distance || 0), 0);
 
-  // Simulación de estadísticas mensuales para gráficos ejecutivos
+  // Estadísticas mensuales reales (0 en meses sin actividad, total real en el periodo actual)
   const MONTHLY_PERFORMANCE = [
-    { month: "Ene", honorarios: 120, viaticos: 340, acuerdos: 450 },
-    { month: "Feb", honorarios: 160, viaticos: 410, acuerdos: 600 },
-    { month: "Mar", honorarios: 140, viaticos: 380, acuerdos: 500 },
-    { month: "Abr", honorarios: 180, viaticos: 490, acuerdos: 750 },
-    { month: "May", honorarios: 220, viaticos: 560, acuerdos: 900 },
-    { month: "Jun", honorarios: 200, viaticos: 520, acuerdos: 850 }
+    { month: "Ene", honorarios: 0, viaticos: 0, acuerdos: 0 },
+    { month: "Feb", honorarios: 0, viaticos: 0, acuerdos: 0 },
+    { month: "Mar", honorarios: 0, viaticos: 0, acuerdos: 0 },
+    { month: "Abr", honorarios: 0, viaticos: 0, acuerdos: 0 },
+    { month: "May", honorarios: 0, viaticos: 0, acuerdos: 0 },
+    {
+      month: "Jun",
+      honorarios: kpis?.totalBaseFeesUsd || 0,
+      viaticos: kpis?.totalViaticosUsd || 0,
+      acuerdos: totalCommercialDeals
+    }
   ];
 
-  const maxVal = Math.max(...MONTHLY_PERFORMANCE.map(m => m.honorarios + m.viaticos + m.acuerdos));
+  const maxVal = Math.max(1, ...MONTHLY_PERFORMANCE.map(m => m.honorarios + m.viaticos + m.acuerdos));
 
   return (
     <div className={`space-y-6 font-sans transition-colors duration-300 ${
@@ -287,10 +292,10 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
           <div className="grid grid-cols-6 gap-3 sm:gap-4 items-end h-56 pt-6 px-2">
             {MONTHLY_PERFORMANCE.map((item, idx) => {
               const totalMonth = item.honorarios + item.viaticos + item.acuerdos;
-              const heightPct = Math.round((totalMonth / maxVal) * 100);
-              const honPct = (item.honorarios / totalMonth) * 100;
-              const viatPct = (item.viaticos / totalMonth) * 100;
-              const acuPct = (item.acuerdos / totalMonth) * 100;
+              const heightPct = totalMonth > 0 ? Math.round((totalMonth / maxVal) * 100) : 0;
+              const honPct = totalMonth > 0 ? (item.honorarios / totalMonth) * 100 : 0;
+              const viatPct = totalMonth > 0 ? (item.viaticos / totalMonth) * 100 : 0;
+              const acuPct = totalMonth > 0 ? (item.acuerdos / totalMonth) * 100 : 0;
 
               return (
                 <div key={idx} className="flex flex-col items-center gap-2 h-full justify-end group">

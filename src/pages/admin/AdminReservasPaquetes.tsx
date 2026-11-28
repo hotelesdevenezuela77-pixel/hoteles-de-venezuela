@@ -71,15 +71,7 @@ export function AdminReservasPaquetes() {
       } catch (err) {
         const localBookKey = "hdv_mock_package_bookings";
         const localBookings = JSON.parse(localStorage.getItem(localBookKey) || "[]");
-        if (localBookings.length === 0) {
-          const defaults = [
-            { id: 1, guestName: "Carlos Rivas", guestEmail: "carlos@gmail.com", guestPhone: "+584242223344", status: "pending", paymentStatus: "pending", packageId: 10, travelDate: "2026-08-10", personsCount: 4, totalPrice: 800, specialRequests: "Requerimos guía bilingüe.", createdAt: new Date().toISOString() },
-            { id: 2, guestName: "Ana Silva", guestEmail: "ana@yahoo.com", guestPhone: "+584128889900", status: "confirmed", paymentStatus: "paid", packageId: 12, travelDate: "2026-07-15", personsCount: 2, totalPrice: 600, specialRequests: "", createdAt: new Date().toISOString() },
-          ];
-          localStorage.setItem(localBookKey, JSON.stringify(defaults));
-          return defaults;
-        }
-        return localBookings;
+        return Array.isArray(localBookings) ? localBookings : [];
       }
     },
     staleTime: 15000,

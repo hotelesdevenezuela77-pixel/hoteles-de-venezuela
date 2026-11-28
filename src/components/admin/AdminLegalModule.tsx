@@ -72,54 +72,21 @@ export function AdminLegalModule() {
       console.warn("DB Legal fetch error, using local fallback", e);
     }
 
-    // 2. Fallback to localStorage
+    // 2. Fallback to localStorage (sin semillas demo)
     const saved = localStorage.getItem(localKey);
     if (saved) {
       try {
-        setSubmissions(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        const realOnly = Array.isArray(parsed)
+          ? parsed.filter((s: any) => !String(s?.id || "").startsWith("sub-demo-"))
+          : [];
+        setSubmissions(realOnly);
         setLoading(false);
         return;
       } catch (e) {}
     }
 
-    // 3. Demo Initial Resolution Demos
-    const initialDemos: LegalResolutionSubmission[] = [
-      {
-        id: "sub-demo-1",
-        ticket_code: "TKT-BG-3108501",
-        representative_name: "Dr. Alejandro Rivas",
-        representative_id: "V-15892019",
-        client_name: "Posada Boutique El Encanto C.A.",
-        email: "legal@posadaencanto.com",
-        phone: "+58 414 8889911",
-        document_type: "resolucion_formal",
-        file_name: "Resolucion_Oficial_TKT-BG-3108501.pdf",
-        file_size: "3.42 MB",
-        sha256_hash: "SHA256:8f9a72b1e4c820a1739f82d1c94b7e829a10c48e2910fa8302194821a09823f4",
-        timestamp_utc: "2026-08-08 14:22:10 UTC",
-        status: "validado",
-        notes: "Resolución formal revisada por auditoría jurídica. Recaudos completos y validados bajo providencia vigente."
-      },
-      {
-        id: "sub-demo-2",
-        ticket_code: "TKT-BG-3108502",
-        representative_name: "Dra. María Fernanda López",
-        representative_id: "J-40192831-0",
-        client_name: "Hotel Lidotel Valencia",
-        email: "abogados@lidotel.com.ve",
-        phone: "+58 241 9991122",
-        document_type: "comprobante_abono",
-        file_name: "Comprobante_Abono_Judicial_August.pdf",
-        file_size: "1.85 MB",
-        sha256_hash: "SHA256:3a1b4c9e8f7a6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0987654321fedcba9876",
-        timestamp_utc: "2026-08-08 15:05:42 UTC",
-        status: "recibido",
-        notes: "Comprobante de abono recibido en custodia legal. En proceso de verificación bancaria."
-      }
-    ];
-
-    setSubmissions(initialDemos);
-    localStorage.setItem(localKey, JSON.stringify(initialDemos));
+    setSubmissions([]);
     setLoading(false);
   };
 
