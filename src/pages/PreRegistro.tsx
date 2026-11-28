@@ -495,6 +495,9 @@ export function PreRegistro() {
           "";
         setOrigin("propietario");
         setOwnerOrManagerName(cleanContact);
+        if (resolvedReceipt.planId || officialTemplate?.planId) {
+          setSelectedPlanId(resolvedReceipt.planId || officialTemplate?.planId || "premium");
+        }
         setModality(
           urlNivel === "estandar_connect"
             ? "comercial_estandar"
@@ -528,6 +531,9 @@ export function PreRegistro() {
         setRealRoomsInventory([]);
         setOrigin("propietario");
         setOwnerOrManagerName(urlContact || officialTemplate.contactPersonName);
+        if (officialTemplate.planId) {
+          setSelectedPlanId(officialTemplate.planId);
+        }
         setModality(officialTemplate.modality);
         setTermsAccepted(false);
         return;
@@ -1401,10 +1407,10 @@ export function PreRegistro() {
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
                     {modality !== "comercial_estandar"
-                      ? `Beneficio Especial Activo: Exoneración 100% ($0.00 USD) • Primeros 50 Aliados`
+                      ? `Beneficio Especial Activo: ${currentPlanObj.name} ($${currentPlanObj.defaultMonthlyUsd.toFixed(2)} USD/mes → Exonerada a $0.00 USD)`
                       : `Beneficio Activo: Plan Estándar / HDV Connect (0% Comisiones)`}
                   </h2>
-                  <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
+                  <p className="text-xs text-slate-600 mt-1 max-w-3xl leading-relaxed">
                     {modality !== "comercial_estandar" ? (
                       <>
                         Su establecimiento <strong>{title}</strong> cuenta con estatus de{" "}
@@ -1413,8 +1419,15 @@ export function PreRegistro() {
                         {protectedSlotNumber
                           ? `Cupo Reservado #${protectedSlotNumber} / ${MAX_FOUNDERS_QUOTA}`
                           : `Cupo Oficial Top ${MAX_FOUNDERS_QUOTA}`}
-                        ), con <strong>exoneración total aplicada ($0.00)</strong> y{" "}
-                        <strong>0% de comisiones por reserva</strong>.
+                        ). Incluye dos beneficios diferenciados:{" "}
+                        <strong>
+                          1) Exoneración del 100% del espacio publicitario y membresía ({currentPlanObj.name}, valor comercial de referencia ${currentPlanObj.defaultMonthlyUsd.toFixed(2)} USD/mes [rango {currentPlanObj.rangeLabel}] → Costo Final $0.00 USD)
+                        </strong>{" "}
+                        y{" "}
+                        <strong>
+                          2) 0% de comisiones por intermediación (trato y cobro 100% directo entre el huésped y el establecimiento)
+                        </strong>
+                        .
                       </>
                     ) : (
                       <>
@@ -1436,21 +1449,35 @@ export function PreRegistro() {
                       ? `#${protectedSlotNumber || ((protectedFolio === "HDV-PR-2026-0005" || preloadedSlug === "waku-lodge-canaima") ? 4 : Math.min(MAX_FOUNDERS_QUOTA, foundersOccupied + 1))} / ${MAX_FOUNDERS_QUOTA}`
                       : "HDV Connect"}
                   </span>
+                  <span className="block text-[9px] font-bold text-[#FF0096] mt-0.5">
+                    Top {MAX_FOUNDERS_QUOTA} Aliados
+                  </span>
                 </div>
                 <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
                   <span className="block text-[9px] font-black uppercase text-emerald-700">
-                    Exoneración
+                    Membresía / Espacio
                   </span>
-                  <span className="text-xs font-mono font-black text-emerald-800">
-                    $0.00 USD
+                  <div className="flex items-center justify-center gap-1.5">
+                    <span className="text-[11px] font-mono font-bold text-slate-400 line-through">
+                      ${currentPlanObj.defaultMonthlyUsd.toFixed(0)}/mes
+                    </span>
+                    <span className="text-xs font-mono font-black text-emerald-800">
+                      $0.00 USD
+                    </span>
+                  </div>
+                  <span className="block text-[9px] font-bold text-emerald-700 mt-0.5">
+                    100% Exonerada ({currentPlanObj.rangeLabel})
                   </span>
                 </div>
                 <div className="col-span-2 sm:col-span-1 px-3.5 py-2.5 rounded-2xl bg-cyan-50 border border-[#00C8D4]/40 text-center">
                   <span className="block text-[9px] font-black uppercase text-[#008f99]">
-                    Comisiones OTA
+                    Comisiones por Reserva
                   </span>
                   <span className="text-xs font-mono font-black text-slate-900">
-                    0% (Directo)
+                    0% Comisiones OTA
+                  </span>
+                  <span className="block text-[9px] font-bold text-[#008f99] mt-0.5">
+                    100% Trato Directo WhatsApp
                   </span>
                 </div>
               </div>
@@ -2934,7 +2961,7 @@ export function PreRegistro() {
                   </span>
                   <p className="text-xs font-extrabold text-slate-900">
                     {modality !== "comercial_estandar" && foundersOccupied < MAX_FOUNDERS_QUOTA
-                      ? "Asiento en Finanzas: $0.00 USD (Exonerado - Lanzamiento)"
+                      ? `Espacio / Membresía (${currentPlanObj.name}): Valor ref. $${currentPlanObj.defaultMonthlyUsd.toFixed(2)} USD/mes (${currentPlanObj.rangeLabel}) → Exonerado a $0.00 USD • 0% Comisiones por Reserva`
                       : origin === "agente_ventas"
                       ? `Factura Correlativa HDV-FAC-2026-${String(
                           salesCounters.invoiceCounter + 1
@@ -2956,11 +2983,12 @@ export function PreRegistro() {
 
           </div>
         ) : (
-          /* Pestaña 2: Configurador Flexible de Dormitorios V13 */
+          /* Pestaña 2: Configurador Flexible de Dormitorios V13 (Sin grupos prelistados si no hay habitaciones reales) */
           <div className="space-y-6">
             <FlexibleBedroomConfigurator
               unitName={title}
-              initialBedroomsCount={5}
+              initialBedroomsCount={realRoomsInventory.length}
+              initialGroups={[]}
               onSave={(savedGroups) => {
                 alert(`¡Distribución de ${savedGroups.length} grupos de dormitorios guardada correctamente en JSONB!`);
               }}

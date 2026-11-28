@@ -19,7 +19,10 @@ import {
   CheckCircle2,
   Lock
 } from "lucide-react";
-import type { SalesPreRegistrationReceipt } from "../../lib/salesDepartmentStore";
+import {
+  SAAS_COMMERCIAL_PLANS,
+  type SalesPreRegistrationReceipt
+} from "../../lib/salesDepartmentStore";
 
 interface PreRegistrationReceiptModalProps {
   receipt: SalesPreRegistrationReceipt | null;
@@ -97,9 +100,16 @@ export function printOfficialPreRegistrationReceipt(receipt: SalesPreRegistratio
     ? "✓ Ficha Oficial Consolidada (Sin Duplicados)"
     : "✓ Ficha Oficial Verificada HDV";
 
+  const referencePlan =
+    SAAS_COMMERCIAL_PLANS.find((p) => p.id === receipt.planId) ||
+    SAAS_COMMERCIAL_PLANS.find((p) => p.name.toLowerCase() === (receipt.planName || "").toLowerCase()) ||
+    SAAS_COMMERCIAL_PLANS[6];
+
   const amountHtml =
     receipt.financialStatus === "exonerado"
-      ? `<div class="amount-pill exonerated">MONTO: $0.00 USD — MEMBRESÍA 100% EXONERADA (LANZAMIENTO)</div>`
+      ? `<div class="amount-pill exonerated">ESPACIO / MEMBRESÍA (${referencePlan.name.toUpperCase()} — VALOR REF. $${referencePlan.defaultMonthlyUsd.toFixed(
+          2
+        )} USD/MES [${referencePlan.rangeLabel}]): EXONERADO A $0.00 USD • 0% COMISIONES POR RESERVA</div>`
       : receipt.showAmountOnReceipt
         ? `<div class="amount-pill commercial">PLAN: ${receipt.planName.toUpperCase()} • $${receipt.monthlyAmountUsd.toFixed(
           2
@@ -727,9 +737,23 @@ export function PreRegistrationReceiptModal({
             {/* Regla de visibilidad de monto según modalidad y origen */}
             <div className="pt-1">
               {receipt.financialStatus === "exonerado" ? (
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00C8D4] text-slate-950 text-xs font-black">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>MONTO: $0.00 USD (MEMBRESÍA EXONERADA)</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00C8D4] text-slate-950 text-xs font-black">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>
+                      {(() => {
+                        const refPlan =
+                          SAAS_COMMERCIAL_PLANS.find((p) => p.id === receipt.planId) ||
+                          SAAS_COMMERCIAL_PLANS[6];
+                        return `MEMBRESÍA (${refPlan.name.toUpperCase()} • VALOR REF. $${refPlan.defaultMonthlyUsd.toFixed(
+                          2
+                        )} USD/MES): EXONERADA A $0.00 USD`;
+                      })()}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-[#00C8D4] text-[11px] font-black">
+                    0% COMISIONES POR RESERVA DIRECTA
+                  </span>
                 </div>
               ) : receipt.showAmountOnReceipt ? (
                 <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#FF0096] text-white text-xs font-black">
