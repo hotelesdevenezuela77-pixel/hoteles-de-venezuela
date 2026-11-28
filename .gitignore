@@ -37,3 +37,7 @@ ReplitExport-*/
 scratch/
 test_*.js
 
+# Local raw design assets
+001 APM/
+
+
