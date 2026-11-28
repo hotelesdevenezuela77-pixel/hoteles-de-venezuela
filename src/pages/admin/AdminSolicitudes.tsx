@@ -67,12 +67,17 @@ export function AdminSolicitudes() {
         }));
 
         const localReqKey = "hdv_mock_booking_requests";
-        const localReq = JSON.parse(localStorage.getItem(localReqKey) || "[]");
+        const rawLocal = JSON.parse(localStorage.getItem(localReqKey) || "[]");
+        const localReq = (Array.isArray(rawLocal) ? rawLocal : []).filter(
+          (r: any) => r.id !== 101 && r.id !== 102 && r.userEmail !== "juan@correo.com" && r.userEmail !== "maria@correo.com"
+        );
         return [...mapped, ...localReq];
       } catch (err) {
         const localReqKey = "hdv_mock_booking_requests";
-        const localReq = JSON.parse(localStorage.getItem(localReqKey) || "[]");
-        return Array.isArray(localReq) ? localReq : [];
+        const rawLocal = JSON.parse(localStorage.getItem(localReqKey) || "[]");
+        return (Array.isArray(rawLocal) ? rawLocal : []).filter(
+          (r: any) => r.id !== 101 && r.id !== 102 && r.userEmail !== "juan@correo.com" && r.userEmail !== "maria@correo.com"
+        );
       }
     },
     staleTime: 15000,

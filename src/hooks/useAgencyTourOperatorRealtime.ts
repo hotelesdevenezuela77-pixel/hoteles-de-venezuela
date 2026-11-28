@@ -98,7 +98,11 @@ export function useAgencyTourOperatorRealtime(establishmentId: number = 1) {
     const monthlyGrossSalesUsd = validQuotes.reduce((acc, q) => acc + (q.total_sale_usd || 0), 0);
     const monthlyGrossSalesBs = monthlyGrossSalesUsd * DEFAULT_EXCHANGE_RATE;
 
-    const avgMarkup = 25.0; // 25% margen promedio
+    const avgMarkup = validQuotes.length > 0
+      ? (packages.length > 0
+          ? Number((packages.reduce((acc, p) => acc + (p.markup_percentage || 0), 0) / packages.length).toFixed(1))
+          : 25.0)
+      : 0;
     const monthlyNetMarginUsd = Math.round(monthlyGrossSalesUsd * (avgMarkup / 100));
     const monthlyNetMarginBs = monthlyNetMarginUsd * DEFAULT_EXCHANGE_RATE;
 

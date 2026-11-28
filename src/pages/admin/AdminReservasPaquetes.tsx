@@ -66,12 +66,17 @@ export function AdminReservasPaquetes() {
         }));
 
         const localBookKey = "hdv_mock_package_bookings";
-        const localBookings = JSON.parse(localStorage.getItem(localBookKey) || "[]");
+        const rawLocal = JSON.parse(localStorage.getItem(localBookKey) || "[]");
+        const localBookings = (Array.isArray(rawLocal) ? rawLocal : []).filter(
+          (b: any) => b.id !== 301 && b.id !== 302 && b.guestEmail !== "carlos@correo.com" && b.guestEmail !== "ana@correo.com"
+        );
         return [...mapped, ...localBookings];
       } catch (err) {
         const localBookKey = "hdv_mock_package_bookings";
-        const localBookings = JSON.parse(localStorage.getItem(localBookKey) || "[]");
-        return Array.isArray(localBookings) ? localBookings : [];
+        const rawLocal = JSON.parse(localStorage.getItem(localBookKey) || "[]");
+        return (Array.isArray(rawLocal) ? rawLocal : []).filter(
+          (b: any) => b.id !== 301 && b.id !== 302 && b.guestEmail !== "carlos@correo.com" && b.guestEmail !== "ana@correo.com"
+        );
       }
     },
     staleTime: 15000,
