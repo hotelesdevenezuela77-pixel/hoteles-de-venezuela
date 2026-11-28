@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import type { Establishment } from "../../types";
 import type {
   CharterVessel,
   CharterBooking,
@@ -43,7 +42,12 @@ import {
 } from "lucide-react";
 
 interface YachtCharterDashboardProps {
-  establishment?: Establishment | null;
+  establishment?: {
+    id?: number;
+    name?: string;
+    slug?: string;
+    category_name?: string;
+  } | null;
   onSwitchToTraditionalDashboard: () => void;
 }
 
@@ -152,11 +156,10 @@ export function YachtCharterDashboard({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer border ${
-                  active
-                    ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg font-black scale-[1.02]"
-                    : "bg-white/5 hover:bg-white/10 text-white/90 border-white/10"
-                }`}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer border ${active
+                  ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg font-black scale-[1.02]"
+                  : "bg-white/5 hover:bg-white/10 text-white/90 border-white/10"
+                  }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 <span className="truncate">{tab.label}</span>
@@ -258,13 +261,12 @@ export function YachtCharterDashboard({
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider ${
-                        bk.zarpeStatus === "in_route"
-                          ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                          : bk.zarpeStatus === "approved"
+                      <span className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider ${bk.zarpeStatus === "in_route"
+                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                        : bk.zarpeStatus === "approved"
                           ? "bg-blue-100 text-blue-800 border border-blue-300"
                           : "bg-amber-100 text-amber-800 border border-amber-300"
-                      }`}>
+                        }`}>
                         {bk.zarpeStatus === "in_route" ? "🌊 En Navegación" : bk.zarpeStatus === "approved" ? "✅ Zarpe Aprobado" : "⏳ Pendiente"}
                       </span>
                       <button
@@ -370,13 +372,12 @@ export function YachtCharterDashboard({
                     <div className="absolute top-3 right-3">
                       <button
                         onClick={() => toggleVesselStatus(ves.id)}
-                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider cursor-pointer border shadow-sm ${
-                          ves.status === "available"
-                            ? "bg-emerald-500 text-white border-emerald-400"
-                            : ves.status === "sailing"
+                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider cursor-pointer border shadow-sm ${ves.status === "available"
+                          ? "bg-emerald-500 text-white border-emerald-400"
+                          : ves.status === "sailing"
                             ? "bg-[#00C8D4] text-slate-950 border-white font-black"
                             : "bg-amber-500 text-white border-amber-400"
-                        }`}
+                          }`}
                         title="Click para alternar estado"
                       >
                         {ves.status === "available" ? "● Disponible" : ves.status === "sailing" ? "🌊 En Navegación" : "🔧 Mantenimiento"}
@@ -669,13 +670,12 @@ export function YachtCharterDashboard({
                   <div className="w-10 h-10 rounded-2xl bg-[#0e011f] flex items-center justify-center text-[#00C8D4] font-black text-sm">
                     <Anchor className="w-5 h-5 stroke-[2.5]" />
                   </div>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                    member.status === "on_route"
-                      ? "bg-blue-100 text-blue-800"
-                      : member.status === "active"
+                  <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${member.status === "on_route"
+                    ? "bg-blue-100 text-blue-800"
+                    : member.status === "active"
                       ? "bg-emerald-100 text-emerald-800"
                       : "bg-slate-100 text-slate-600"
-                  }`}>
+                    }`}>
                     {member.status === "on_route" ? "🌊 En Mar" : member.status === "active" ? "🟢 En Guardia" : "Libre"}
                   </span>
                 </div>

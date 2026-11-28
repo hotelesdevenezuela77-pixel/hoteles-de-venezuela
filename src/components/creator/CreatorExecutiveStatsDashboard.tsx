@@ -12,21 +12,21 @@ import type {
   CreatorQuote,
   CreatorDeal,
   CreatorRouteExpense,
-  CreatorTravelAlbum,
+  CreatorGalleryAlbum,
   CreatorProfileInfo,
-  CreatorMembershipInfo
+  CreatorMembershipProfile
 } from "../../types/creatorInfluencer";
 
 interface CreatorExecutiveStatsDashboardProps {
   creatorName: string;
   profileInfo?: CreatorProfileInfo;
-  membership: CreatorMembershipInfo;
+  membership: CreatorMembershipProfile;
   expeditions: CreatorExpedition[];
   visitedEstablishments: CreatorVisitedEstablishment[];
   quotes: CreatorQuote[];
   deals: CreatorDeal[];
   expenses: CreatorRouteExpense[];
-  galleryAlbums: CreatorTravelAlbum[];
+  galleryAlbums: CreatorGalleryAlbum[];
   kpis: any;
   leadsCount: number;
   theme?: "dark" | "light";
@@ -84,16 +84,14 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
   const maxVal = Math.max(1, ...MONTHLY_PERFORMANCE.map(m => m.honorarios + m.viaticos + m.acuerdos));
 
   return (
-    <div className={`space-y-6 font-sans transition-colors duration-300 ${
-      isLight ? "text-slate-800" : "text-slate-100"
-    }`}>
-      
-      {/* ── 1. BANNER HERO EJECUTIVO CON RESUMEN CONSOLIDADO ── */}
-      <div className={`rounded-3xl p-6 sm:p-8 relative overflow-hidden transition-all ${
-        isLight
-          ? "bg-white border border-slate-200 shadow-md text-slate-800"
-          : "bg-gradient-to-r from-[#1a0533] via-[#0e011f] to-[#1a0533] border border-[#00C8D4]/30 shadow-2xl text-white"
+    <div className={`space-y-6 font-sans transition-colors duration-300 ${isLight ? "text-slate-800" : "text-slate-100"
       }`}>
+
+      {/* ── 1. BANNER HERO EJECUTIVO CON RESUMEN CONSOLIDADO ── */}
+      <div className={`rounded-3xl p-6 sm:p-8 relative overflow-hidden transition-all ${isLight
+        ? "bg-white border border-slate-200 shadow-md text-slate-800"
+        : "bg-gradient-to-r from-[#1a0533] via-[#0e011f] to-[#1a0533] border border-[#00C8D4]/30 shadow-2xl text-white"
+        }`}>
         {!isLight && (
           <>
             <div className="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl opacity-15 bg-[#00C8D4]" />
@@ -108,32 +106,28 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
               <span>DASHBOARD EJECUTIVO & TELEMETRÍA DE CREADOR OFICIAL HDV</span>
             </div>
 
-            <h2 className={`text-2xl sm:text-3xl font-black font-serif tracking-wide ${
-              isLight ? "text-slate-900" : "text-white"
-            }`}>
+            <h2 className={`text-2xl sm:text-3xl font-black font-serif tracking-wide ${isLight ? "text-slate-900" : "text-white"
+              }`}>
               Panel de Rendimiento, Finanzas & Métricas de Impacto
             </h2>
 
-            <p className={`text-xs max-w-2xl leading-relaxed ${
-              isLight ? "text-slate-600" : "text-slate-300"
-            }`}>
+            <p className={`text-xs max-w-2xl leading-relaxed ${isLight ? "text-slate-600" : "text-slate-300"
+              }`}>
               Consolidación en tiempo real de honorarios garantizados ($20 USD/viaje), liquidaciones de viáticos, acuerdos comerciales con marcas patrocinadoras, inventario turístico auditado y tasa oficial BCV.
             </p>
           </div>
 
           {/* Tarjeta de Tasa BCV Oficial */}
-          <div className={`w-full lg:w-auto p-4 rounded-2xl border backdrop-blur-md flex items-center justify-between lg:justify-start gap-4 shrink-0 shadow-lg ${
-            isLight
-              ? "bg-slate-50 border-slate-200 text-slate-800"
-              : "bg-black/50 border-white/15 text-white"
-          }`}>
+          <div className={`w-full lg:w-auto p-4 rounded-2xl border backdrop-blur-md flex items-center justify-between lg:justify-start gap-4 shrink-0 shadow-lg ${isLight
+            ? "bg-slate-50 border-slate-200 text-slate-800"
+            : "bg-black/50 border-white/15 text-white"
+            }`}>
             <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center text-white font-bold shadow-md">
               <DollarSign className="w-6 h-6" />
             </div>
             <div>
-              <div className={`text-[10px] font-bold uppercase tracking-wider ${
-                isLight ? "text-slate-500" : "text-slate-400"
-              }`}>
+              <div className={`text-[10px] font-bold uppercase tracking-wider ${isLight ? "text-slate-500" : "text-slate-400"
+                }`}>
                 Tasa Oficial del Día (BCV)
               </div>
               <div className="text-lg font-black text-emerald-500 font-mono">
@@ -147,13 +141,12 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
 
       {/* ── 2. MACRO-MÉTRICAS EJECUTIVAS (GRID 4 TARJETAS) ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
+
         {/* KPI 1: Ingresos Totales Consolidados */}
-        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${
-          isLight
-            ? "bg-white border border-pink-200 shadow-md hover:border-[#FF0096] hover:shadow-lg text-slate-800"
-            : "bg-gradient-to-br from-[#1a0533] to-[#0e011f] border border-[#FF0096]/40 shadow-xl backdrop-blur-md hover:border-[#FF0096] text-white"
-        }`}>
+        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${isLight
+          ? "bg-white border border-pink-200 shadow-md hover:border-[#FF0096] hover:shadow-lg text-slate-800"
+          : "bg-gradient-to-br from-[#1a0533] to-[#0e011f] border border-[#FF0096]/40 shadow-xl backdrop-blur-md hover:border-[#FF0096] text-white"
+          }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? "text-pink-600" : "text-pink-300"}`}>
               Ingresos Globales Creador
@@ -165,20 +158,18 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
           <div className={`text-2xl font-black font-mono ${isLight ? "text-slate-900" : "text-white"}`}>
             ${totalRevenueUsd.toFixed(2)} <span className="text-xs text-pink-500">USD</span>
           </div>
-          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${
-            isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
-          }`}>
+          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
+            }`}>
             <span>Ref. BCV del día:</span>
             <span className="font-bold text-emerald-600">Bs. {formatBs(totalRevenueUsd)}</span>
           </div>
         </div>
 
         {/* KPI 2: Margen Neto Real */}
-        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${
-          isLight
-            ? "bg-white border border-emerald-200 shadow-md hover:border-emerald-500 hover:shadow-lg text-slate-800"
-            : "bg-gradient-to-br from-[#0e011f] to-[#120224] border border-emerald-500/40 shadow-xl backdrop-blur-md hover:border-emerald-400 text-white"
-        }`}>
+        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${isLight
+          ? "bg-white border border-emerald-200 shadow-md hover:border-emerald-500 hover:shadow-lg text-slate-800"
+          : "bg-gradient-to-br from-[#0e011f] to-[#120224] border border-emerald-500/40 shadow-xl backdrop-blur-md hover:border-emerald-400 text-white"
+          }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
               Utilidad Neta Real
@@ -190,20 +181,18 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
           <div className="text-2xl font-black text-emerald-500 font-mono">
             ${netProfitUsd.toFixed(2)} <span className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>USD</span>
           </div>
-          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${
-            isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
-          }`}>
+          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
+            }`}>
             <span>Deducción Egresos:</span>
             <span className="text-red-500 font-mono">-${(kpis?.totalExpensesUsd || 0).toFixed(2)} USD</span>
           </div>
         </div>
 
         {/* KPI 3: Expediciones & Kilómetros en Ruta */}
-        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${
-          isLight
-            ? "bg-white border border-cyan-200 shadow-md hover:border-[#00C8D4] hover:shadow-lg text-slate-800"
-            : "bg-gradient-to-br from-[#1a0533] to-[#0e011f] border border-[#00C8D4]/40 shadow-xl backdrop-blur-md hover:border-[#00C8D4] text-white"
-        }`}>
+        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${isLight
+          ? "bg-white border border-cyan-200 shadow-md hover:border-[#00C8D4] hover:shadow-lg text-slate-800"
+          : "bg-gradient-to-br from-[#1a0533] to-[#0e011f] border border-[#00C8D4]/40 shadow-xl backdrop-blur-md hover:border-[#00C8D4] text-white"
+          }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? "text-cyan-700" : "text-cyan-300"}`}>
               Expediciones 4x4
@@ -215,20 +204,18 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
           <div className={`text-2xl font-black font-mono ${isLight ? "text-slate-900" : "text-white"}`}>
             {expeditions.length} <span className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>Viajes</span>
           </div>
-          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${
-            isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
-          }`}>
+          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
+            }`}>
             <span>Distancia Recorrida:</span>
             <span className="font-bold text-[#00C8D4] font-mono">{totalKmDriven} KM</span>
           </div>
         </div>
 
         {/* KPI 4: Auditorías & Rating Promedio */}
-        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${
-          isLight
-            ? "bg-white border border-amber-200 shadow-md hover:border-amber-400 hover:shadow-lg text-slate-800"
-            : "bg-gradient-to-br from-[#0e011f] to-[#1a0533] border border-amber-500/40 shadow-xl backdrop-blur-md hover:border-amber-400 text-white"
-        }`}>
+        <div className={`p-5 rounded-3xl relative overflow-hidden group transition-all ${isLight
+          ? "bg-white border border-amber-200 shadow-md hover:border-amber-400 hover:shadow-lg text-slate-800"
+          : "bg-gradient-to-br from-[#0e011f] to-[#1a0533] border border-amber-500/40 shadow-xl backdrop-blur-md hover:border-amber-400 text-white"
+          }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? "text-amber-700" : "text-amber-300"}`}>
               Establecimientos Auditados
@@ -243,9 +230,8 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
               ⭐ {avgRating}/10
             </span>
           </div>
-          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${
-            isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
-          }`}>
+          <div className={`text-[10px] mt-1 flex items-center justify-between border-t pt-2 ${isLight ? "text-slate-500 border-slate-150" : "text-slate-300 border-white/10"
+            }`}>
             <span>Calidad & Verificación:</span>
             <span className="text-emerald-500 font-bold">100% Verificado</span>
           </div>
@@ -255,18 +241,15 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
 
       {/* ── 3. GRÁFICOS EJECUTIVOS & RENDIMIENTO MULTIMODAL ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
+
         {/* COLUMNA 1: RENDIMIENTO FINANCIERO MENSUAL (Col 8) */}
-        <div className={`lg:col-span-8 p-6 rounded-3xl border shadow-xl backdrop-blur-md space-y-6 ${
-          isLight ? "bg-white border-slate-200 text-slate-800 shadow-md" : "bg-white/5 border-white/10 text-white"
-        }`}>
-          <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-4 ${
-            isLight ? "border-slate-200" : "border-white/10"
+        <div className={`lg:col-span-8 p-6 rounded-3xl border shadow-xl backdrop-blur-md space-y-6 ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-md" : "bg-white/5 border-white/10 text-white"
           }`}>
+          <div className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-4 ${isLight ? "border-slate-200" : "border-white/10"
+            }`}>
             <div>
-              <h3 className={`text-base font-bold font-serif flex items-center gap-2 ${
-                isLight ? "text-slate-900" : "text-white"
-              }`}>
+              <h3 className={`text-base font-bold font-serif flex items-center gap-2 ${isLight ? "text-slate-900" : "text-white"
+                }`}>
                 <BarChart3 className="w-4 h-4 text-[#00C8D4]" />
                 <span>Evolución Mensual de Honorarios, Viáticos & Acuerdos</span>
               </h3>
@@ -299,9 +282,8 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
 
               return (
                 <div key={idx} className="flex flex-col items-center gap-2 h-full justify-end group">
-                  <span className={`text-[10px] font-mono opacity-0 group-hover:opacity-100 transition-opacity ${
-                    isLight ? "text-slate-600" : "text-slate-400"
-                  }`}>
+                  <span className={`text-[10px] font-mono opacity-0 group-hover:opacity-100 transition-opacity ${isLight ? "text-slate-600" : "text-slate-400"
+                    }`}>
                     ${totalMonth}
                   </span>
 
@@ -321,9 +303,8 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
           </div>
 
           {/* Resumen al pie del gráfico */}
-          <div className={`grid grid-cols-3 gap-3 pt-4 border-t text-center text-xs ${
-            isLight ? "border-slate-200" : "border-white/10"
-          }`}>
+          <div className={`grid grid-cols-3 gap-3 pt-4 border-t text-center text-xs ${isLight ? "border-slate-200" : "border-white/10"
+            }`}>
             <div className={`p-2 rounded-xl ${isLight ? "bg-slate-50 border border-slate-150" : "bg-black/40"}`}>
               <span className={`block text-[10px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>Total Honorarios ($20/V):</span>
               <span className="text-sm font-black text-[#FF0096]">${(kpis?.totalBaseFeesUsd || 0).toFixed(2)} USD</span>
@@ -340,15 +321,13 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
         </div>
 
         {/* COLUMNA 2: ESTADO OPERATIVO & ACCESOS RÁPIDOS (Col 4) */}
-        <div className={`lg:col-span-4 p-6 rounded-3xl border shadow-xl backdrop-blur-md space-y-5 flex flex-col justify-between ${
-          isLight
-            ? "bg-white border-slate-200 shadow-md text-slate-800"
-            : "bg-gradient-to-br from-[#1a0533] via-[#0e011f] to-[#1a0533] border-white/10 text-white"
-        }`}>
+        <div className={`lg:col-span-4 p-6 rounded-3xl border shadow-xl backdrop-blur-md space-y-5 flex flex-col justify-between ${isLight
+          ? "bg-white border-slate-200 shadow-md text-slate-800"
+          : "bg-gradient-to-br from-[#1a0533] via-[#0e011f] to-[#1a0533] border-white/10 text-white"
+          }`}>
           <div>
-            <div className={`flex items-center justify-between pb-3 border-b mb-4 ${
-              isLight ? "border-slate-200" : "border-white/10"
-            }`}>
+            <div className={`flex items-center justify-between pb-3 border-b mb-4 ${isLight ? "border-slate-200" : "border-white/10"
+              }`}>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-[#00C8D4]" />
                 <h3 className={`text-sm font-bold uppercase tracking-wider ${isLight ? "text-slate-900" : "text-white"}`}>
@@ -361,9 +340,8 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
             </div>
 
             {/* Credencial Sintética */}
-            <div className={`p-4 rounded-2xl border space-y-2 ${
-              isLight ? "bg-slate-50 border-slate-200" : "bg-black/50 border-white/15"
-            }`}>
+            <div className={`p-4 rounded-2xl border space-y-2 ${isLight ? "bg-slate-50 border-slate-200" : "bg-black/50 border-white/15"
+              }`}>
               <div className="flex items-center justify-between text-xs">
                 <span className={`font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>Credencial de Prensa:</span>
                 <span className="font-mono font-bold text-[#00C8D4]">{membership.press_card_number}</span>
@@ -385,17 +363,15 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
 
           {/* Accesos Directos a Módulos Ejecutivos */}
           <div className={`space-y-2 pt-3 border-t ${isLight ? "border-slate-200" : "border-white/10"}`}>
-            <span className={`text-[10px] font-black uppercase tracking-wider block mb-1 ${
-              isLight ? "text-slate-500" : "text-slate-400"
-            }`}>
+            <span className={`text-[10px] font-black uppercase tracking-wider block mb-1 ${isLight ? "text-slate-500" : "text-slate-400"
+              }`}>
               Navegación Ejecutiva Rápida:
             </span>
 
             <button
               onClick={() => onNavigateTab("remuneraciones")}
-              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${
-                isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
-              }`}
+              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
+                }`}
             >
               <div className="flex items-center gap-2">
                 <DollarSign className="w-3.5 h-3.5 text-[#FF0096]" />
@@ -406,9 +382,8 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
 
             <button
               onClick={() => onNavigateTab("agenda_dnd")}
-              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${
-                isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
-              }`}
+              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
+                }`}
             >
               <div className="flex items-center gap-2">
                 <Calendar className="w-3.5 h-3.5 text-[#00C8D4]" />
@@ -419,9 +394,8 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
 
             <button
               onClick={() => onNavigateTab("crm_whatsapp")}
-              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${
-                isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
-              }`}
+              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
+                }`}
             >
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-3.5 h-3.5 text-emerald-500" />
@@ -432,9 +406,8 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
 
             <button
               onClick={() => onNavigateTab("webapp_cms")}
-              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${
-                isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
-              }`}
+              className={`w-full p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition cursor-pointer ${isLight ? "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200" : "bg-white/5 hover:bg-white/10 border-white/10 text-white"
+                }`}
             >
               <div className="flex items-center gap-2">
                 <Globe className="w-3.5 h-3.5 text-cyan-600" />
@@ -448,12 +421,10 @@ export const CreatorExecutiveStatsDashboard: React.FC<CreatorExecutiveStatsDashb
       </div>
 
       {/* ── 4. DESGLOSE DE AUDITORÍAS Y CONTROL DE SUMINISTROS ── */}
-      <div className={`p-6 rounded-3xl border shadow-xl backdrop-blur-md space-y-4 ${
-        isLight ? "bg-white border-slate-200 text-slate-800 shadow-md" : "bg-white/5 border-white/10 text-white"
-      }`}>
-        <div className={`flex items-center justify-between border-b pb-4 ${
-          isLight ? "border-slate-200" : "border-white/10"
+      <div className={`p-6 rounded-3xl border shadow-xl backdrop-blur-md space-y-4 ${isLight ? "bg-white border-slate-200 text-slate-800 shadow-md" : "bg-white/5 border-white/10 text-white"
         }`}>
+        <div className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-slate-200" : "border-white/10"
+          }`}>
           <div className="flex items-center gap-2">
             <Building2 className="w-4 h-4 text-[#00C8D4]" />
             <h3 className={`text-sm font-bold uppercase tracking-wider ${isLight ? "text-slate-900" : "text-white"}`}>
