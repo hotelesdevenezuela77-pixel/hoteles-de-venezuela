@@ -15,7 +15,7 @@ import { DirectBookingAuthorityBanner } from "../components/homeV2/DirectBooking
 import { B2BOwnerBannerV2 } from "../components/homeV2/B2BOwnerBannerV2";
 import { SeoHead } from "../components/seo/SeoHead";
 
-import { 
+import {
   Sparkles, ArrowRight, Compass, ShieldCheck, Waves, Mountain, Trees, Building2, Flame,
   ChevronRight, BookOpen, Award
 } from "lucide-react";
@@ -172,8 +172,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
 
         if (estRes.data && estRes.data.length > 0) {
           const mapped: Establishment[] = estRes.data.map((item: any) => {
-            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url 
-              || item.establishment_images?.[0]?.image_url 
+            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
+              || item.establishment_images?.[0]?.image_url
               || "";
 
             return {
@@ -249,19 +249,19 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
   const filteredEstablishments = React.useMemo(() => {
     if (activeTab === "all") return establishments;
     if (activeTab === "playa") {
-      return establishments.filter(est => 
+      return establishments.filter(est =>
         ["los-roques", "morrocoy", "mochima", "margarita", "coche"].includes(est.destination_slug || "") ||
         est.name.toLowerCase().includes("posada") || est.name.toLowerCase().includes("cayo")
       );
     }
     if (activeTab === "montana") {
-      return establishments.filter(est => 
+      return establishments.filter(est =>
         ["merida", "colonia-tovar", "sanare", "galipan"].includes(est.destination_slug || "") ||
         est.name.toLowerCase().includes("andina") || est.name.toLowerCase().includes("montaña")
       );
     }
     if (activeTab === "selva") {
-      return establishments.filter(est => 
+      return establishments.filter(est =>
         ["canaima", "amazonas"].includes(est.destination_slug || "") ||
         est.name.toLowerCase().includes("campamento") || est.name.toLowerCase().includes("tepuy")
       );
@@ -289,8 +289,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       return curatedList;
     }
 
-    const fallbackList = establishments.filter(e => 
-      e.category_slug === "complejos" || 
+    const fallbackList = establishments.filter(e =>
+      e.category_slug === "complejos" ||
       e.category_name?.toLowerCase().includes("complejo") ||
       e.category_name?.toLowerCase().includes("resort") ||
       e.name.toLowerCase().includes("resort")
@@ -370,11 +370,12 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
     const orgSchema = {
       "@context": "https://schema.org",
       "@type": "Organization",
+      "@id": "https://hotelesdevenezuela.com/#organization",
       "name": "Hoteles de Venezuela LLC",
-      "altName": "Hoteles de Venezuela",
-      "url": "https://hotelesdevenezuela.com",
-      "logo": "https://hotelesdevenezuela.com/logo.png",
-      "description": "Directorio oficial y guía turística de hospedajes verificados en Venezuela. Reservas directas sin intermediarios ni comisiones.",
+      "alternateName": ["Hoteles de Venezuela", "Hoteles en Venezuela"],
+      "url": "https://hotelesdevenezuela.com/",
+      "logo": "https://hotelesdevenezuela.com/images/logo-hdv-transparent.png",
+      "description": "Directorio oficial y guía turística de hoteles en Venezuela, posadas boutique, resorts y campamentos verificados. Reservas directas sin intermediarios ni comisiones (0% comisión).",
       "foundingLocation": {
         "@type": "Place",
         "name": "Caracas, Venezuela"
@@ -388,8 +389,18 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
     const websiteSchema = {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      "name": "Hoteles de Venezuela",
+      "@id": "https://hotelesdevenezuela.com/#website",
+      "name": "Hoteles de Venezuela | Hoteles en Venezuela",
+      "alternateName": [
+        "Hoteles en Venezuela",
+        "Hoteles de Venezuela Oficial",
+        "Directorio de Hoteles en Venezuela"
+      ],
       "url": "https://hotelesdevenezuela.com/",
+      "inLanguage": "es-VE",
+      "publisher": {
+        "@id": "https://hotelesdevenezuela.com/#organization"
+      },
       "potentialAction": {
         "@type": "SearchAction",
         "target": {
@@ -400,28 +411,51 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       }
     };
 
+    const travelAgencySchema = {
+      "@context": "https://schema.org",
+      "@type": "TravelAgency",
+      "@id": "https://hotelesdevenezuela.com/#travelagency",
+      "name": "Hoteles de Venezuela",
+      "alternateName": "Hoteles en Venezuela — Reservas Directas sin Intermediarios",
+      "url": "https://hotelesdevenezuela.com/",
+      "image": "https://hotelesdevenezuela.com/images/logo-hdv-transparent.png",
+      "description": "Plataforma oficial de hoteles en Venezuela y posadas verificadas con reserva directa por WhatsApp (0% de comisiones).",
+      "priceRange": "$$",
+      "areaServed": {
+        "@type": "Country",
+        "name": "Venezuela"
+      }
+    };
+
+    const itemListSource = establishments.length > 0 ? establishments.slice(0, 9) : ESTABLISHMENTS_MOCK.slice(0, 9);
     const itemListSchema = {
       "@context": "https://schema.org",
       "@type": "ItemList",
-      "name": "Posadas y Hoteles Destacados en Venezuela",
-      "description": "Catálogo auditado de posadas boutique, resorts y hospedajes de selección en Venezuela con contacto directo por WhatsApp.",
-      "itemListElement": (establishments.length > 0 ? establishments.slice(0, 6) : ESTABLISHMENTS_MOCK.slice(0, 6)).map((item, idx) => ({
+      "@id": "https://hotelesdevenezuela.com/#itemlist",
+      "name": "Hoteles en Venezuela y Posadas con Trato Directo",
+      "description": "Catálogo verificado de hoteles en Venezuela, posadas boutique, resorts de playa y campamentos con reserva directa por WhatsApp y 0% comisiones.",
+      "numberOfItems": itemListSource.length,
+      "itemListElement": itemListSource.map((item, idx) => ({
         "@type": "ListItem",
         "position": idx + 1,
         "item": {
-          "@type": "Hotel",
+          "@type": "LodgingBusiness",
           "name": item.name,
           "description": item.description,
           "url": `https://hotelesdevenezuela.com/establecimiento/${item.slug}`,
-          "image": item.primary_image || "https://images.unsplash.com/photo-1540555700478-4be289fbecef",
+          "image": item.primary_image && !item.primary_image.startsWith("data:")
+            ? item.primary_image
+            : "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/destinos/salto-angel-hero-v2.jpg",
           "address": {
             "@type": "PostalAddress",
             "addressLocality": item.destination_name || "Venezuela",
             "addressCountry": "VE"
           },
-          "starRating": {
-            "@type": "Rating",
-            "ratingValue": item.rating_avg || 4.8
+          "aggregateRating": {
+            "@type": "AggregateRating",
+            "ratingValue": item.rating_avg || 4.8,
+            "reviewCount": item.review_count || 12,
+            "bestRating": 5
           }
         }
       }))
@@ -436,7 +470,7 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           "name": "¿Cómo funciona la reserva sin intermediarios en Hoteles de Venezuela?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Hoteles de Venezuela te conecta directamente con el dueño o gerente del hospedaje a través de WhatsApp oficial. No cobramos comisiones de servicio ni recargos por reserva, garantizando la mejor tarifa directa."
+            "text": "Hoteles de Venezuela te conecta directamente con el dueño o gerente de los hoteles en Venezuela y posadas afiliadas a través de WhatsApp oficial. No cobramos comisiones de servicio (0% comisiones) ni recargos por reserva, garantizando la tarifa oficial de recepción."
           }
         },
         {
@@ -444,15 +478,15 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           "name": "¿Qué es el Sello de Verificación e Inspección HDV?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Es una acreditación que certifica que nuestro staff ha visitado presencialmente el hotel o posada, verificando su operatividad, limpieza, planta eléctrica de respaldo y conectividad Starlink."
+            "text": "Es una acreditación que certifica que nuestro staff ha validado el hotel o posada en Venezuela, verificando su operatividad legal, planta eléctrica de respaldo, suministro continuo de agua y conectividad Starlink."
           }
         },
         {
           "@type": "Question",
-          "name": "¿Cuáles son las mejores opciones de alojamiento en Los Roques y Canaima?",
+          "name": "¿Cuáles son los principales destinos con hoteles en Venezuela dentro del directorio?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "En Los Roques destacan posadas boutique con servicio todo incluido como Posada Galápagos o Macanao Lodge. En Canaima, campamentos de lujo como Wakü Lodge y Ara Merú frente a la laguna de Canaima."
+            "text": "Nuestro catálogo cubre hoteles en Venezuela y posadas boutique en Los Roques, Parque Nacional Morrocoy (Tucacas y Chichiriviche), Isla de Margarita, Canaima (Salto Ángel), Mérida, La Colonia Tovar, Mochima y Caracas."
           }
         }
       ]
@@ -465,24 +499,18 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
         {
           "@type": "ListItem",
           "position": 1,
-          "name": "Inicio",
+          "name": "Hoteles en Venezuela",
           "item": "https://hotelesdevenezuela.com/"
-        },
-        {
-          "@type": "ListItem",
-          "position": 2,
-          "name": "Directorio de Hospedajes V2",
-          "item": "https://hotelesdevenezuela.com/home-v2"
         }
       ]
     };
 
-    return [orgSchema, websiteSchema, itemListSchema, faqSchema, breadcrumbSchema];
+    return [orgSchema, websiteSchema, travelAgencySchema, itemListSchema, faqSchema, breadcrumbSchema];
   }, [establishments]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-[#00C8D4] selection:text-slate-950">
-      
+
       {/* Dynamic SEO Head with Open Graph & JSON-LD Structured Data */}
       <SeoHead
         title={seoConfig.title}
@@ -498,19 +526,19 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
 
       {/* 2. Sección de Tarjetas Rediseñadas / Listing Cards (Sección B) */}
       <section className="relative z-10 py-20 max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-        
+
         {/* Encabezado y Categorías de Filtro */}
         <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
           <div className="space-y-2 text-left">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#00C8D4]/10 text-[#00C8D4] border border-[#00C8D4]/20 text-xs font-black uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>SELECCIÓN EXCLUSIVA DE HOSPEDAJES</span>
+              <span>DIRECTORIO OFICIAL · 0% COMISIONES</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-display font-black text-slate-900 tracking-tight">
-              Posadas y Hoteles <span className="text-gradient-brand">Destacados</span>
+              Hoteles en Venezuela y Posadas <span className="text-gradient-brand">con Trato Directo</span>
             </h2>
-            <p className="text-slate-600 text-xs sm:text-sm max-w-xl font-medium">
-              Fotografía real, servicios operativos verificados y contacto directo por WhatsApp con los anfitriones.
+            <p className="text-slate-600 text-xs sm:text-sm max-w-2xl font-medium leading-relaxed">
+              Explora nuestro catálogo verificado de <strong>hoteles en Venezuela</strong>, posadas boutique, resorts de playa y campamentos en Los Roques, Morrocoy, Mérida, Margarita y Canaima. Realiza tus reservas directas por WhatsApp con los anfitriones sin intermediarios (0% comisiones).
             </p>
           </div>
 
@@ -530,13 +558,12 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                    isActive
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${isActive
                       ? "bg-white text-slate-900 shadow-md scale-[1.02]"
                       : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
-                  }`}
+                    }`}
                 >
-                  <div 
+                  <div
                     className="w-4 h-4 rounded-md flex items-center justify-center text-white shrink-0"
                     style={{ backgroundColor: tab.solidBg }}
                   >
@@ -698,7 +725,7 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
                 loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/40 to-slate-950/20 z-10" />
-              
+
               <div className="relative z-20 text-left">
                 <span className="px-3 py-1 rounded-xl bg-white/20 backdrop-blur-md border border-white/25 text-white text-[10px] font-black uppercase tracking-wider">
                   {dest.tag}
@@ -744,10 +771,10 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
                 <div>
                   <Link href={`/sitio/${site.slug}`}>
                     <div className="h-48 overflow-hidden relative cursor-pointer">
-                      <img 
-                        src={optimizeImageUrl(getCleanedImageUrl(site.image_url, site.name), 600)} 
-                        alt={site.name} 
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                      <img
+                        src={optimizeImageUrl(getCleanedImageUrl(site.image_url, site.name), 600)}
+                        alt={site.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600";
@@ -820,10 +847,10 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
             <article key={blog.id} className="group flex flex-col justify-between bg-white border border-slate-200/80 rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300 h-full text-left">
               <div>
                 <div className="h-48 overflow-hidden relative">
-                  <img 
-                    src={optimizeImageUrl(getCleanedImageUrl(blog.featured_image, blog.title), 600)} 
-                    alt={blog.title} 
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                  <img
+                    src={optimizeImageUrl(getCleanedImageUrl(blog.featured_image, blog.title), 600)}
+                    alt={blog.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     loading="lazy"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600";

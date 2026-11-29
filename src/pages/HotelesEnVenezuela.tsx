@@ -939,9 +939,9 @@ export function HotelesEnVenezuela() {
           6. OPTIMIZACIÓN TÉCNICA SEO HEAD & JSON-LD SCHEMAS
       ===================================================================== */}
       <SeoHead
-        title="Hoteles en Venezuela: Guía Definitiva de Alojamiento y Reservas Directas"
-        description="Guía oficial para reservar hoteles en Venezuela sin intermediarios. Posadas, resorts y campamentos en Los Roques, Morrocoy, Margarita, Mérida y Canaima."
-        keywords="hoteles en venezuela, reservar hoteles en venezuela, posadas en venezuela, resorts en venezuela, hoteles en margarita, posadas en los roques, hoteles en morrocoy, hoteles en merida, hoteles en caracas, hoteles con planta electrica venezuela"
+        title="Guía de Alojamiento por Regiones Turísticas y Reservas Directas | Hoteles de Venezuela"
+        description="Guía regional de alojamiento turístico, posadas boutique, resorts de playa y campamentos con planta eléctrica 24/7 en Los Roques, Morrocoy, Margarita, Mérida y Canaima."
+        keywords="guia de alojamiento venezuela, posadas en venezuela, resorts en venezuela, hoteles en margarita, posadas en los roques, hoteles en morrocoy, hoteles en merida, hoteles en caracas, hoteles con planta electrica venezuela"
         canonicalUrl="https://hotelesdevenezuela.com/hoteles-en-venezuela"
         ogImage={HERO_FALLBACK_IMAGE}
         ogType="website"
@@ -1006,13 +1006,17 @@ export function HotelesEnVenezuela() {
             className="text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight max-w-5xl drop-shadow-[0_4px_24px_rgba(14,1,31,0.9)]"
             style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
           >
-            Hoteles en Venezuela: Guía Definitiva de Alojamiento y Reservas Directas
+            Guía de Alojamiento por Regiones y Reservas Directas en Venezuela
           </h1>
 
-          {/* Subtítulo Persuasivo (14 Años + 0% Comisiones + Sello Legal HDV) */}
+          {/* Subtítulo Persuasivo (14 Años + 0% Comisiones + Sello Legal HDV + Enlace Contextual a la Portada Principal) */}
           <p className="mt-5 text-base sm:text-lg md:text-xl text-white/95 max-w-3xl font-medium leading-relaxed drop-shadow-[0_2px_12px_rgba(14,1,31,0.85)]">
             <strong className="text-[#00C8D4] font-bold">14 años de trayectoria oficial</strong>{" "}
-            conectando viajeros con hoteles, posadas de autor, resorts y campamentos turísticos{" "}
+            conectando viajeros con nuestro directorio principal de{" "}
+            <Link href="/" className="text-[#00C8D4] hover:underline font-bold">
+              hoteles en Venezuela
+            </Link>
+            , posadas de autor, resorts y campamentos turísticos{" "}
             <span className="underline decoration-[#FF0096] decoration-2 underline-offset-4 font-bold">
               sin comisiones intermediarias
             </span>
@@ -1150,7 +1154,7 @@ export function HotelesEnVenezuela() {
           <ol className="flex items-center gap-2 font-medium">
             <li>
               <Link href="/" className="hover:text-[#00C8D4] transition-colors font-semibold">
-                Inicio
+                Hoteles en Venezuela (Inicio)
               </Link>
             </li>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
@@ -1163,7 +1167,7 @@ export function HotelesEnVenezuela() {
               </Link>
             </li>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <li className="text-[#0f172a] font-bold">Hoteles en Venezuela (Guía Oficial 2026)</li>
+            <li className="text-[#0f172a] font-bold">Guía Regional de Alojamiento 2026</li>
           </ol>
 
           <div className="flex items-center gap-3">

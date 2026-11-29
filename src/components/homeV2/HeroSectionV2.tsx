@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { 
+import {
   Search, MapPin, Building2, Compass, ShieldCheck, Zap, Wifi, Dog, Sparkles, Layers,
   Palmtree, Waves, Mountain, Trees, ChevronDown, Check, Home, Tent, Users
 } from "lucide-react";
@@ -110,7 +110,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
         const retryPlay = () => {
           if (videoRef.current) {
             videoRef.current.muted = true;
-            videoRef.current.play().catch(() => {});
+            videoRef.current.play().catch(() => { });
           }
         };
         document.addEventListener("visibilitychange", retryPlay, { once: true });
@@ -161,7 +161,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
 
   return (
     <section className="relative z-30 w-full bg-slate-950 text-white min-h-[560px] lg:min-h-[620px] flex items-center justify-center pt-20 pb-12 overflow-visible">
-      
+
       {/* Background Video full-bleed con reproducción forzada y bruma animada */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <video
@@ -175,11 +175,11 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
           poster={heroConfig.bgImage || "/salto-angel-hero.jpg"}
           onLoadedMetadata={(e) => {
             e.currentTarget.muted = true;
-            e.currentTarget.play().catch(() => {});
+            e.currentTarget.play().catch(() => { });
           }}
           onCanPlay={(e) => {
             e.currentTarget.muted = true;
-            e.currentTarget.play().catch(() => {});
+            e.currentTarget.play().catch(() => { });
           }}
           className="w-full h-full object-cover scale-[1.08] filter brightness-105 contrast-[1.02]"
         >
@@ -202,7 +202,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
       <div className="absolute left-1 sm:left-3 md:left-5 top-0 bottom-0 z-20 pointer-events-none select-none flex items-center justify-center overflow-hidden hidden min-[480px]:flex border-r border-[#00C8D4]/20 pr-1 sm:pr-2">
         <div className="animate-marquee-vertical-up flex flex-col items-center">
           {[1, 2, 3, 4, 5, 6].map(i => (
-            <div 
+            <div
               key={`v-left-${i}`}
               className="py-5 font-mono font-black text-[9px] sm:text-[11px] tracking-[0.25em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#00C8D4] via-white to-[#FF0096] writing-mode-vertical rotate-180 flex items-center gap-3 drop-shadow-[0_0_8px_rgba(0,200,212,0.35)] opacity-85"
             >
@@ -217,7 +217,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
       <div className="absolute right-1 sm:right-3 md:right-5 top-0 bottom-0 z-20 pointer-events-none select-none flex items-center justify-center overflow-hidden hidden min-[480px]:flex border-l border-[#FF0096]/20 pl-1 sm:pl-2">
         <div className="animate-marquee-vertical-down flex flex-col items-center">
           {[1, 2, 3, 4, 5, 6].map(i => (
-            <div 
+            <div
               key={`v-right-${i}`}
               className="py-5 font-mono font-black text-[9px] sm:text-[11px] tracking-[0.25em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#FF0096] via-white to-[#00C8D4] writing-mode-vertical flex items-center gap-3 drop-shadow-[0_0_8px_rgba(255,0,150,0.35)] opacity-85"
             >
@@ -229,27 +229,24 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 relative z-20 w-full text-center space-y-4 sm:space-y-6">
-        
-        {/* Pre-header badge & Titular Optimizado (Máximo 2 líneas, sin saturación) */}
+
+        {/* Pre-header badge & Titular Principal con Único H1 Visible Integrado (Sin display:none) */}
         <div className="max-w-3xl mx-auto space-y-2.5 mb-2 sm:mb-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/50 backdrop-blur-md border border-white/25 text-[#00C8D4] text-[11px] font-black tracking-widest uppercase shadow-lg">
-            <div className="w-4 h-4 rounded-md bg-[#00C8D4] flex items-center justify-center text-slate-950 shrink-0">
-              <Compass className="w-2.5 h-2.5 text-slate-950 stroke-[2.5]" />
-            </div>
-            <span>{heroConfig.badge}</span>
-          </div>
-
-          {/* H1 Semántico Oficial para Googlebot y Motores de Búsqueda (sin alterar el diseño visual) */}
-          <h1 style={{ display: "none" }}>
-            Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela
-          </h1>
-
-          <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-5xl font-display font-extrabold tracking-tight leading-tight md:leading-[1.15] drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
-            <span className="text-white block">{heroConfig.titleLine1}</span>
-            <span className="bg-gradient-to-r from-[#00C8D4] via-cyan-300 to-[#FF0096] bg-clip-text text-transparent block mt-1 drop-shadow-lg">
-              {heroConfig.titleLine2}
+          <h1 className="space-y-2.5 block">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-950/50 backdrop-blur-md border border-white/25 text-[#00C8D4] text-[11px] font-black tracking-widest uppercase shadow-lg">
+              <span className="w-4 h-4 rounded-md bg-[#00C8D4] flex items-center justify-center text-slate-950 shrink-0">
+                <Compass className="w-2.5 h-2.5 text-slate-950 stroke-[2.5]" />
+              </span>
+              <span>Hoteles en Venezuela · {heroConfig.badge}</span>
             </span>
-          </h2>
+
+            <span className="block text-3xl sm:text-4xl md:text-5xl lg:text-5xl font-display font-extrabold tracking-tight leading-tight md:leading-[1.15] drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
+              <span className="text-white block">{heroConfig.titleLine1}</span>
+              <span className="bg-gradient-to-r from-[#00C8D4] via-cyan-300 to-[#FF0096] bg-clip-text text-transparent block mt-1 drop-shadow-lg">
+                {heroConfig.titleLine2}
+              </span>
+            </span>
+          </h1>
 
           {/* Botón Titilante estilo Oleaje Tucacas: Próximo Lanzamiento */}
           <div className="pt-2 pb-1 flex justify-center">
@@ -277,7 +274,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
         {/* BARRA DE BÚSQUEDA FLOTANTE UNIFICADA CON DESPLEGABLES INTERACTIVOS DE ICONOS UNICOLOR */}
         <div className="max-w-5xl mx-auto bg-white/95 backdrop-blur-xl p-2.5 sm:p-3.5 rounded-2xl md:rounded-full border border-white/50 shadow-2xl shadow-cyan-950/30 text-slate-800 relative z-50">
           <form onSubmit={handleSearchSubmit} className="flex flex-col md:flex-row items-center gap-2 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-slate-200">
-            
+
             {/* SEGMENTO 1: ¿A DÓNDE QUIERES IR? (Ubicación) */}
             <div ref={destRef} className="w-full md:w-[38%] px-3.5 py-2 text-left relative">
               <button
@@ -312,9 +309,8 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
                         key={item.val}
                         type="button"
                         onClick={() => { setDestination(item.val); setDestOpen(false); }}
-                        className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${
-                          isSelected ? "bg-[#00C8D4]/10 text-[#00C8D4] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
-                        }`}
+                        className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${isSelected ? "bg-[#00C8D4]/10 text-[#00C8D4] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
+                          }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-xs" style={{ backgroundColor: item.solidBg }}>
@@ -364,9 +360,8 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
                         key={item.val}
                         type="button"
                         onClick={() => { setCategory(item.val); setCatOpen(false); }}
-                        className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${
-                          isSelected ? "bg-[#FF0096]/10 text-[#FF0096] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
-                        }`}
+                        className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${isSelected ? "bg-[#FF0096]/10 text-[#FF0096] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
+                          }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-xs" style={{ backgroundColor: item.solidBg }}>
@@ -416,9 +411,8 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
                         key={item.val}
                         type="button"
                         onClick={() => { setExperience(item.val); setExpOpen(false); }}
-                        className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${
-                          isSelected ? "bg-[#9B00CC]/10 text-[#9B00CC] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
-                        }`}
+                        className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${isSelected ? "bg-[#9B00CC]/10 text-[#9B00CC] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
+                          }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-xs" style={{ backgroundColor: item.solidBg }}>

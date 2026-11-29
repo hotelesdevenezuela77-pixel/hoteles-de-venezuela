@@ -17,29 +17,29 @@ import {
 } from "@/components/seo/ClusterAuthorityCtaBlock";
 
 const DESTINATIONS = [
-  { name: "Morrocoy",        slug: "morrocoy" },
-  { name: "Los Roques",      slug: "los-roques" },
-  { name: "Canaima",         slug: "canaima" },
-  { name: "Mérida",          slug: "merida" },
-  { name: "Puerto La Cruz",  slug: "puerto-la-cruz" },
-  { name: "Lechería",        slug: "lecheria" },
-  { name: "Margarita",       slug: "isla-de-margarita" },
+  { name: "Morrocoy", slug: "morrocoy" },
+  { name: "Los Roques", slug: "los-roques" },
+  { name: "Canaima", slug: "canaima" },
+  { name: "Mérida", slug: "merida" },
+  { name: "Puerto La Cruz", slug: "puerto-la-cruz" },
+  { name: "Lechería", slug: "lecheria" },
+  { name: "Margarita", slug: "isla-de-margarita" },
   { name: "Médanos de Coro", slug: "medanos-de-coro" },
-  { name: "Gran Caracas",    slug: "caracas" },
-  { name: "La Guaira",       slug: "la-guaira" },
-  { name: "Maracaibo",       slug: "maracaibo" },
-  { name: "Maracay",         slug: "maracay" },
-  { name: "Valencia",        slug: "valencia" },
-  { name: "Barquisimeto",    slug: "barquisimeto" },
-  { name: "Punto Fijo",      slug: "punto-fijo" },
-  { name: "Apure",           slug: "apure" },
-  { name: "Caripe",          slug: "caripe" },
-  { name: "Cubiro",          slug: "cubiro" },
-  { name: "Sanare",          slug: "sanare" },
-  { name: "Bahía de Cata",   slug: "bahia-de-cata" },
-  { name: "Choroní",         slug: "choroni" },
-  { name: "Colonia Tovar",   slug: "colonia-tovar" },
-  { name: "Mochima",         slug: "mochima" },
+  { name: "Gran Caracas", slug: "caracas" },
+  { name: "La Guaira", slug: "la-guaira" },
+  { name: "Maracaibo", slug: "maracaibo" },
+  { name: "Maracay", slug: "maracay" },
+  { name: "Valencia", slug: "valencia" },
+  { name: "Barquisimeto", slug: "barquisimeto" },
+  { name: "Punto Fijo", slug: "punto-fijo" },
+  { name: "Apure", slug: "apure" },
+  { name: "Caripe", slug: "caripe" },
+  { name: "Cubiro", slug: "cubiro" },
+  { name: "Sanare", slug: "sanare" },
+  { name: "Bahía de Cata", slug: "bahia-de-cata" },
+  { name: "Choroní", slug: "choroni" },
+  { name: "Colonia Tovar", slug: "colonia-tovar" },
+  { name: "Mochima", slug: "mochima" },
 ];
 
 /**
@@ -56,16 +56,16 @@ const STATIC_ROUTE_SEO_META: Record<
   }
 > = {
   "/establecimientos": {
-    title: "Directorio Oficial de Hoteles y Posadas en Venezuela",
+    title: "Catálogo General y Buscador Avanzado de Alojamientos",
     description:
-      "Explora el catálogo completo de hoteles en Venezuela, posadas boutique, resorts y campamentos con reserva directa por WhatsApp y 0% comisiones.",
+      "Filtra y compara posadas boutique, resorts de playa, campamentos y alojamientos por destino, planta eléctrica 24/7 y conectividad Starlink.",
     contentType: "directorio",
     categoryLabel: "Directorio Nacional",
   },
   "/explorar": {
-    title: "Explorar Hoteles, Posadas y Alojamientos en Venezuela",
+    title: "Buscador Interactivo de Posadas, Resorts y Alojamientos",
     description:
-      "Buscador avanzado de hoteles en Venezuela filtrados por destino, categoría, planta eléctrica y conectividad Starlink.",
+      "Buscador avanzado de alojamientos turísticos filtrados por destino, categoría, planta eléctrica y conectividad Starlink.",
     contentType: "directorio",
     categoryLabel: "Buscador Oficial",
   },
@@ -236,8 +236,8 @@ function Footer() {
   return (
     <footer className="font-sans text-white">
       {/* Footer principal (Morado Profundo) */}
-      <div 
-        style={{ background: "linear-gradient(135deg, #1a0533 0%, #2d0d5c 100%)" }} 
+      <div
+        style={{ background: "linear-gradient(135deg, #1a0533 0%, #2d0d5c 100%)" }}
         className="px-6 py-14"
       >
         <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 lg:gap-6">
@@ -268,21 +268,21 @@ function Footer() {
               <a href="https://www.facebook.com/hotelesdevenezuela" target="_blank" rel="noopener noreferrer"
                 className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-all">
                 <svg className="w-4 h-4 fill-current text-white" viewBox="0 0 24 24">
-                  <path d="M9 8h-3v4h3v12h5v-12h3.642l.358-4h-4v-1.667c0-.955.192-1.333 1.115-1.333h2.885v-5h-3.808c-3.596 0-5.192 1.583-5.192 4.615v3.385z"/>
+                  <path d="M9 8h-3v4h3v12h5v-12h3.642l.358-4h-4v-1.667c0-.955.192-1.333 1.115-1.333h2.885v-5h-3.808c-3.596 0-5.192 1.583-5.192 4.615v3.385z" />
                 </svg>
               </a>
               <a href="https://www.instagram.com/hotelesdevenezuela" target="_blank" rel="noopener noreferrer"
                 className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-all">
                 <svg className="w-4 h-4 fill-none stroke-current stroke-2 text-white" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
-                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
-                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
                 </svg>
               </a>
               <a href="https://www.youtube.com/@hotelesdevenezuela" target="_blank" rel="noopener noreferrer"
                 className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition-all">
                 <svg className="w-4 h-4 fill-current text-white" viewBox="0 0 24 24">
-                  <path d="M23.498 6.163c-.272-.98-1.09-1.755-2.115-2.013C19.51 3.75 12 3.75 12 3.75s-7.51 0-9.383.5c-1.025.258-1.843 1.033-2.115 2.013C0 7.962 0 12 0 12s0 4.038.5 5.837c.272.98.109 1.755 2.115 2.013c1.873.5 9.383.5 9.383.5s7.51 0 9.383-.5c1.025-.258 1.843-1.033 2.115-2.013.5-1.8.5-5.837.5-5.837s0-4.038-.5-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                  <path d="M23.498 6.163c-.272-.98-1.09-1.755-2.115-2.013C19.51 3.75 12 3.75 12 3.75s-7.51 0-9.383.5c-1.025.258-1.843 1.033-2.115 2.013C0 7.962 0 12 0 12s0 4.038.5 5.837c.272.98.109 1.755 2.115 2.013c1.873.5 9.383.5 9.383.5s7.51 0 9.383-.5c1.025-.258 1.843-1.033 2.115-2.013.5-1.8.5-5.837.5-5.837s0-4.038-.5-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
                 </svg>
               </a>
             </div>
@@ -312,9 +312,9 @@ function Footer() {
             </div>
             <ul className="space-y-2.5">
               {[
-                { href: "/", label: "Inicio — Hoteles de Venezuela" },
-                { href: "/hoteles-en-venezuela", label: "Guía de Hoteles en Venezuela" },
-                { href: "/establecimientos?category=hoteles", label: "Directorio de Hoteles" },
+                { href: "/", label: "Hoteles en Venezuela — Inicio Oficial" },
+                { href: "/hoteles-en-venezuela", label: "Guía Regional de Alojamientos" },
+                { href: "/establecimientos?category=hoteles", label: "Catálogo de Alojamientos" },
                 { href: "/establecimientos?category=posadas", label: "Posadas Boutique" },
                 { href: "/establecimientos?category=restaurantes", label: "Restaurantes & Sabor" },
                 { href: "/sitios-turisticos", label: "Sitios Turísticos Iconos" },
@@ -402,7 +402,7 @@ function Footer() {
               <span className="text-[10px] uppercase font-black text-[#00C8D4] tracking-wider block">
                 Atención Inmediata:
               </span>
-              
+
               {FOOTER_PHONE_BUTTONS.map((phone, idx) => {
                 const isWhatsapp = phone.type === "whatsapp";
 
@@ -412,31 +412,28 @@ function Footer() {
                     href={phone.href}
                     target={phone.isExternal ? "_blank" : undefined}
                     rel={phone.isExternal ? "noopener noreferrer" : undefined}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all group shadow-sm hover:scale-[1.02] active:scale-98 cursor-pointer ${
-                      isWhatsapp
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all group shadow-sm hover:scale-[1.02] active:scale-98 cursor-pointer ${isWhatsapp
                         ? "bg-white/[0.08] hover:bg-[#25D366]/20 border-white/10 hover:border-[#25D366]/60 text-white"
                         : "bg-white/[0.08] hover:bg-[#00C8D4]/20 border-white/10 hover:border-[#00C8D4]/60 text-white"
-                    }`}
+                      }`}
                     title={isWhatsapp ? `Escribir por WhatsApp a ${phone.display}` : `Llamar a ${phone.display}`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors shadow-xs ${
-                        isWhatsapp
+                      <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors shadow-xs ${isWhatsapp
                           ? "bg-[#25D366]/20 group-hover:bg-[#25D366] text-[#25D366] group-hover:text-white"
                           : "bg-[#00C8D4]/20 group-hover:bg-[#00C8D4] text-[#00C8D4] group-hover:text-slate-950"
-                      }`}>
+                        }`}>
                         {isWhatsapp ? (
                           <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
                           </svg>
                         ) : (
                           <PhoneCall className="w-3.5 h-3.5" />
                         )}
                       </div>
                       <div className="flex flex-col text-left min-w-0">
-                        <span className={`text-xs font-bold tracking-tight truncate ${
-                          isWhatsapp ? "text-white group-hover:text-emerald-200" : "text-white group-hover:text-cyan-200"
-                        }`}>
+                        <span className={`text-xs font-bold tracking-tight truncate ${isWhatsapp ? "text-white group-hover:text-emerald-200" : "text-white group-hover:text-cyan-200"
+                          }`}>
                           {phone.display}
                         </span>
                         <span className="text-[9px] text-slate-400 group-hover:text-slate-300 font-medium truncate">
@@ -444,12 +441,11 @@ function Footer() {
                         </span>
                       </div>
                     </div>
-                    
-                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 transition-colors ${
-                      isWhatsapp
+
+                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 transition-colors ${isWhatsapp
                         ? "text-[#25D366] group-hover:text-white bg-[#25D366]/15 group-hover:bg-[#25D366]/40"
                         : "text-[#00C8D4] group-hover:text-slate-950 bg-[#00C8D4]/15 group-hover:bg-[#00C8D4]"
-                    }`}>
+                      }`}>
                       {phone.badge}
                     </span>
                   </a>
@@ -522,10 +518,10 @@ function Footer() {
             </span>
             <span className="text-gray-500 text-[10px] mt-0.5">
               Desarrollado por{" "}
-              <a 
-                href="https://webmasterpro.us" 
-                target="_blank" 
-                rel="noopener noreferrer" 
+              <a
+                href="https://webmasterpro.us"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="text-[#00C8D4] hover:text-white font-bold transition-colors"
               >
                 Webmasterpro Entertainment
@@ -587,7 +583,7 @@ export function MainLayout({ children }: MainLayoutProps) {
         {staticRouteMeta && (
           <>
             <SeoHead
-              title={`${staticRouteMeta.title} | Hoteles en Venezuela`}
+              title={`${staticRouteMeta.title} | Hoteles de Venezuela`}
               description={staticRouteMeta.description}
               canonicalUrl={`https://hotelesdevenezuela.com${cleanPath}`}
               schemas={buildClusterSchemas({

@@ -195,7 +195,7 @@ function getCleanedImageUrl(imageUrl: string | null | undefined, title: string):
   return defaultImage;
 }
 
-export function Home() {
+export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
   const [, setLocation] = useLocation();
   const [searchCategory, setSearchCategory] = useState("");
   const [searchDestination, setSearchDestination] = useState("");
@@ -556,9 +556,9 @@ export function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-white">
       <SeoHead
-        title="Hoteles de Venezuela | Hoteles, Posadas y Guía Turística"
-        description="Directorio oficial de hoteles, posadas boutique y campamentos en Venezuela. Reserva directo con el propietario vía WhatsApp con 0% comisiones."
-        canonicalUrl="https://hotelesdevenezuela.com/"
+        title="Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela"
+        description="Guía turística y directorio oficial de hoteles, posadas boutique, resorts y campamentos en Venezuela. Reserva directo con los anfitriones por WhatsApp sin intermediarios."
+        canonicalUrl={isMainHome ? "https://hotelesdevenezuela.com/" : "https://hotelesdevenezuela.com/home-v1"}
       />
       
       {/* 1. HERO BANNER PRINCIPAL */}
