@@ -19,6 +19,11 @@ import {
   DEFAULT_VENEZUELA_LEGAL_NOTICES,
   type PropertyWizardV15State
 } from "@/lib/v15MasterCatalog";
+import {
+  getOrCreateUniqueReservationOrder,
+  buildDirectWhatsAppReservationMessage,
+  type DirectWhatsAppReservationOrder
+} from "@/lib/directWhatsAppReservation";
 
 interface EstablishmentV15DetailSectionsProps {
   establishment: {
@@ -61,8 +66,10 @@ export function EstablishmentV15DetailSections({
   const [bcvRate, setBcvRate] = useState<number>(66.50);
   const [nightsCount, setNightsCount] = useState<number>(2);
   const [adultsCount, setAdultsCount] = useState<number>(2);
+  const [childrenCount, setChildrenCount] = useState<number>(0);
   const [unitFilter, setUnitFilter] = useState<"all" | "habitaciones" | "suites">("all");
   const [selectedQuantities, setSelectedQuantities] = useState<Record<number, number>>({});
+  const [v15ActiveOrder, setV15ActiveOrder] = useState<DirectWhatsAppReservationOrder | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   // Load saved V15 Wizard configuration ONLY for this specific property ID (never fallback to a global default)
@@ -505,18 +512,44 @@ export function EstablishmentV15DetailSections({
 
               <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200">
                 <Users className="w-4 h-4 text-[#FF0096]" />
-                <span className="text-xs font-bold text-slate-600">Huéspedes:</span>
+                <span className="text-xs font-bold text-slate-600">Adultos:</span>
                 <select
                   value={adultsCount}
-                  onChange={(e) => setAdultsCount(Number(e.target.value))}
+                  onChange={(e) => {
+                    setAdultsCount(Number(e.target.value));
+                    setV15ActiveOrder(null);
+                  }}
                   className="text-xs font-black text-slate-900 bg-transparent focus:outline-none cursor-pointer"
                 >
-                  {[1, 2, 3, 4, 5, 6].map((a) => (
+                  {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((a) => (
                     <option key={a} value={a}>
                       {a} {a === 1 ? "adulto" : "adultos"}
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200">
+                <Users className="w-4 h-4 text-[#9B00CC]" />
+                <span className="text-xs font-bold text-slate-600">Niños:</span>
+                <select
+                  value={childrenCount}
+                  onChange={(e) => {
+                    setChildrenCount(Number(e.target.value));
+                    setV15ActiveOrder(null);
+                  }}
+                  className="text-xs font-black text-slate-900 bg-transparent focus:outline-none cursor-pointer"
+                >
+                  {[0, 1, 2, 3, 4, 5, 6].map((c) => (
+                    <option key={c} value={c}>
+                      {c} {c === 1 ? "niño" : "niños"}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-[#0e011f] text-white px-3.5 py-2 rounded-xl text-xs font-black">
+                <span>Total personas: {adultsCount + childrenCount}</span>
               </div>
             </div>
 
@@ -719,36 +752,82 @@ export function EstablishmentV15DetailSections({
 
           {/* Barra resumen si el usuario seleccionó cantidades en la tabla */}
           {totalSelectedRooms > 0 && (
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0e011f] to-[#1a0533] text-white flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl border border-[#00C8D4]/40">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
-                  RESUMEN DE TU SELECCIÓN DIRECTA
-                </span>
-                <h4 className="text-base font-bold text-white">
-                  {totalSelectedRooms} {totalSelectedRooms === 1 ? "habitación seleccionada" : "habitaciones seleccionadas"} por {nightsCount} {nightsCount === 1 ? "noche" : "noches"}
-                </h4>
-                <p className="text-xs text-white/80 mt-0.5">
-                  {officialPricesActive && totalSelectedUsd > 0 ? (
-                    <>
-                      Total estimado: <strong>{formatDualCurrencyVenezuela(totalSelectedUsd, bcvRate).combinedLabel}</strong> (Tasa BCV: {bcvRate} Bs./$)
-                    </>
-                  ) : (
-                    <>Modalidad activa: <strong>Tarifa directa a consultar</strong> directamente con el propietario</>
+            <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0e011f] to-[#1a0533] text-white space-y-4 shadow-xl border border-[#00C8D4]/40">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
+                    RESUMEN DE TU SELECCIÓN DIRECTA
+                  </span>
+                  <h4 className="text-base font-bold text-white">
+                    {totalSelectedRooms} {totalSelectedRooms === 1 ? "habitación seleccionada" : "habitaciones seleccionadas"} · {adultsCount + childrenCount} personas ({adultsCount} {adultsCount === 1 ? "adulto" : "adultos"}, {childrenCount} {childrenCount === 1 ? "niño" : "niños"}) · {nightsCount} {nightsCount === 1 ? "noche" : "noches"}
+                  </h4>
+                  <p className="text-xs text-white/80 mt-0.5">
+                    {officialPricesActive && totalSelectedUsd > 0 ? (
+                      <>
+                        Total estimado: <strong>{formatDualCurrencyVenezuela(totalSelectedUsd, bcvRate).combinedLabel}</strong> (Tasa BCV: {bcvRate} Bs./$)
+                      </>
+                    ) : (
+                      <>Modalidad activa: <strong>Tarifa directa a consultar</strong> directamente con el propietario</>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const selectedItems = displayRooms
+                        .filter((r) => (selectedQuantities[r.id] || 0) > 0)
+                        .map((r) => ({
+                          room: {
+                            id: r.id,
+                            name: String(r.name),
+                            roomNumber: r.room_number ? String(r.room_number) : undefined,
+                            capacity: Number(r.capacity) > 0 ? Number(r.capacity) : undefined,
+                            bedsSummary: r.beds_summary ? String(r.beds_summary) : undefined,
+                            pricePerNight:
+                              officialPricesActive && Number(r.price_per_night) > 0
+                                ? Number(r.price_per_night)
+                                : undefined,
+                            currency:
+                              officialPricesActive && Number(r.price_per_night) > 0 ? "USD" : undefined
+                          },
+                          quantity: selectedQuantities[r.id] || 0
+                        }));
+                      const order = getOrCreateUniqueReservationOrder({
+                        establishmentId: establishment.id,
+                        establishmentSlug: establishment.slug,
+                        establishmentName: establishment.name,
+                        destinationName: establishment.destination_name || establishment.city || establishment.state,
+                        whatsappNumber: establishment.whatsapp || establishment.phone || "",
+                        selectedRooms: selectedItems,
+                        guests: {
+                          adults: adultsCount,
+                          children: childrenCount,
+                          totalGuests: adultsCount + childrenCount
+                        },
+                        nightsCount
+                      });
+                      setV15ActiveOrder(order);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md"
+                  >
+                    {v15ActiveOrder ? `Orden Cargada: ${v15ActiveOrder.reservationCode}` : "1. Reservar (Cargar Código Único)"}
+                  </button>
+
+                  {v15ActiveOrder && (
+                    <TrackedWhatsAppButton
+                      whatsappNumber={establishment.whatsapp || establishment.phone}
+                      establishmentId={establishment.id}
+                      establishmentName={establishment.name}
+                      directOpen={true}
+                      customMessage={buildDirectWhatsAppReservationMessage(v15ActiveOrder)}
+                    >
+                      2. Enviar Reserva por WhatsApp
+                    </TrackedWhatsAppButton>
                   )}
-                </p>
+                </div>
               </div>
-              <TrackedWhatsAppButton
-                whatsappNumber={establishment.whatsapp || establishment.phone}
-                establishmentId={establishment.id}
-                establishmentName={establishment.name}
-                customMessage={
-                  officialPricesActive && totalSelectedUsd > 0
-                    ? `Hola! Deseo confirmar la reserva de ${totalSelectedRooms} habitación(es) por ${nightsCount} noche(s) en ${establishment.name}. Total estimado: ${formatDualCurrencyVenezuela(totalSelectedUsd, bcvRate).combinedLabel}.`
-                    : `Hola! Deseo consultar precio por WhatsApp para ${totalSelectedRooms} habitación(es) por ${nightsCount} noche(s) en ${establishment.name}.`
-                }
-              >
-                Consultar precio por WhatsApp
-              </TrackedWhatsAppButton>
             </div>
           )}
         </section>

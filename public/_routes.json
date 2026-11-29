@@ -10,6 +10,8 @@
     "/videos/*",
     "/assets/*",
     "/favicon.svg",
+    "/favicon.png",
+    "/favicon-hdv.png",
     "/icons.svg",
     "/placeholder-hotel.jpg",
     "/salto-angel-hero.jpg",

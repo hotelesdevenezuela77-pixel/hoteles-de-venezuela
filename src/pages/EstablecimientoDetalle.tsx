@@ -27,6 +27,7 @@ import {
 import { SeoHead } from "@/components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 import { EstablishmentV15DetailSections } from "@/components/establishment/EstablishmentV15DetailSections";
+import { DirectWhatsAppReservationSection } from "@/components/establishment/DirectWhatsAppReservationSection";
 
 const ROOM_AMENITIES_MAP: Record<string, string> = {
   toallas: "Toallas",
@@ -134,6 +135,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
   const [showAllAreaPhotos, setShowAllAreaPhotos] = useState<boolean>(false);
   const [activeLightbox, setActiveLightbox] = useState<{ url: string; title: string; category?: string; index?: number } | null>(null);
   const [preselectedCreatorService, setPreselectedCreatorService] = useState<string>("cobertura-4k-reels");
+  const [preselectedRoomIdForOrder, setPreselectedRoomIdForOrder] = useState<string | number | null>(null);
 
   // Estado para la Ficha Técnica Detallada Inmersiva (Habitación o Área Gastronómica)
   const [activeDetailModal, setActiveDetailModal] = useState<{
@@ -1962,35 +1964,50 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                               )}
                             </div>
 
-                            <div className="pt-4 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-3">
-                              <button
-                                type="button"
-                                onClick={() => setActiveDetailModal({
-                                  type: "room",
-                                  title: room.name,
-                                  description: room.description,
-                                  image: mainPhoto,
-                                  gallery: photos,
-                                  price: isOfficialPriceEnabled(establishment) && Number(room.price_per_night) > 0 && Number(room.price_per_night) !== 100 ? room.price_per_night : undefined,
-                                  specs: [
-                                    ...(room.capacity ? [{ label: "Capacidad", value: `${room.capacity} Personas` }] : []),
-                                    ...(Number(room.size_m2) > 0 ? [{ label: "Superficie", value: `${room.size_m2} m²` }] : []),
-                                    ...(room.beds_summary ? [{ label: "Distribución de Camas", value: String(room.beds_summary) }] : []),
-                                    ...(room.room_number ? [{ label: "Código / Unidad", value: String(room.room_number) }] : [])
-                                  ],
-                                  amenities: room.amenities
-                                    ? String(room.amenities)
-                                        .split(",")
-                                        .map((a: string) => a.trim())
-                                        .filter(Boolean)
-                                        .map((a: string) => getRoomAmenityText(a))
-                                    : [],
-                                  whatsappCustomMsg: `Hola! Estoy consultando la disponibilidad para la unidad: "${room.name}" en ${establishment.name}.`
-                                })}
-                                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer w-full sm:w-auto"
-                              >
-                                Ver Ficha Técnica Completa
-                              </button>
+                            <div className="pt-4 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-2.5 flex-wrap">
+                              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveDetailModal({
+                                    type: "room",
+                                    title: room.name,
+                                    description: room.description,
+                                    image: mainPhoto,
+                                    gallery: photos,
+                                    price: isOfficialPriceEnabled(establishment) && Number(room.price_per_night) > 0 && Number(room.price_per_night) !== 100 ? room.price_per_night : undefined,
+                                    specs: [
+                                      ...(room.capacity ? [{ label: "Capacidad", value: `${room.capacity} Personas` }] : []),
+                                      ...(Number(room.size_m2) > 0 ? [{ label: "Superficie", value: `${room.size_m2} m²` }] : []),
+                                      ...(room.beds_summary ? [{ label: "Distribución de Camas", value: String(room.beds_summary) }] : []),
+                                      ...(room.room_number ? [{ label: "Código / Unidad", value: String(room.room_number) }] : [])
+                                    ],
+                                    amenities: room.amenities
+                                      ? String(room.amenities)
+                                          .split(",")
+                                          .map((a: string) => a.trim())
+                                          .filter(Boolean)
+                                          .map((a: string) => getRoomAmenityText(a))
+                                      : [],
+                                    whatsappCustomMsg: `Hola! Estoy consultando la disponibilidad para la unidad: "${room.name}" en ${establishment.name}.`
+                                  })}
+                                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer w-full sm:w-auto"
+                                >
+                                  Ver Ficha Técnica Completa
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPreselectedRoomIdForOrder(room.id);
+                                    const targetEl = document.getElementById("reserva-directa-whatsapp");
+                                    targetEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                  }}
+                                  className="px-4 py-2.5 bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-extrabold rounded-xl transition-all cursor-pointer w-full sm:w-auto shadow-xs flex items-center justify-center gap-1.5"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                                  <span>Seleccionar para Reserva Directa</span>
+                                </button>
+                              </div>
 
                               <TrackedWhatsAppButton
                                 whatsappNumber={establishment.whatsapp || establishment.phone}
@@ -2340,6 +2357,27 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           </div>
 
         </div>
+
+        {/* ── 7.4. SISTEMA DE RESERVA DIRECTA PRECARGADA POR WHATSAPP (EXCLUSIVAMENTE HABITACIONES REALES CONFIGURADAS) ── */}
+        {!isCreatorCategory && !isGastronomyCategory && (
+          <div className="mt-10">
+            <DirectWhatsAppReservationSection
+              establishment={{
+                id: establishment.id,
+                slug: establishment.slug,
+                name: establishment.name,
+                destination_name: establishment.destination_name,
+                city: establishment.city,
+                state: establishment.state,
+                whatsapp: establishment.whatsapp,
+                phone: establishment.phone
+              }}
+              rawRooms={rooms}
+              allowOfficialPrice={isOfficialPriceEnabled(establishment)}
+              initialPreselectedRoomId={preselectedRoomIdForOrder}
+            />
+          </div>
+        )}
 
         {/* ── 7.5. FICHA DE DETALLE DE LA PROPIEDAD V15 (VISTA GENERAL, INFO Y PRECIOS USD/VES, SERVICIOS, NORMAS DE LA CASA, INFORMACIÓN LEGAL DEPURADA SIN CADIVI/COVID, COMENTARIOS Y GUÍA DE LA ZONA) ── */}
         {!isCreatorCategory && !isGastronomyCategory && (
