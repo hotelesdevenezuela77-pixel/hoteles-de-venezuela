@@ -83,8 +83,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_1.jpg',
+    photos: ['/images/perla-negra/room_1.jpg', '/images/perla-negra/room_2.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Habitación acogedora en Planta Baja equipada con dos camas dobles confortables, ideal para 4 huéspedes.'
   },
   {
@@ -99,8 +99,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_2.jpg',
+    photos: ['/images/perla-negra/room_2.jpg', '/images/perla-negra/room_3.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Habitación familiar en Planta Baja cercana a las áreas de descanso y jardín tropical.'
   },
   {
@@ -115,8 +115,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_3.jpg',
+    photos: ['/images/perla-negra/room_3.jpg', '/images/perla-negra/room_1.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Habitación cómoda de fácil acceso en Planta Baja con baño impecable y climatización constante.'
   },
   {
@@ -131,8 +131,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540910420_imehp.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540910420_imehp.jpg',
+      '/images/perla-negra/room_1.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Unidad familiar acogedora con espacio para 4 personas y excelente ventilación.'
   },
   {
@@ -147,8 +151,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911011_4av1o.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911011_4av1o.jpg',
+      '/images/perla-negra/room_2.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Habitación de gran confort en Planta Baja, ideal para estadías de descanso en Morrocoy.'
   },
   {
@@ -163,8 +171,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911499_l704y.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911499_l704y.jpg',
+      '/images/perla-negra/room_3.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Habitación en Planta Alta con brisa fresca marina y vista hacia el patio interno.'
   },
   {
@@ -179,8 +191,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912168_t3q92.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912168_t3q92.jpg',
+      '/images/perla-negra/room_1.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Habitación iluminada en Planta Alta con excelentes comodidades para la familia.'
   },
   {
@@ -195,8 +211,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912554_hfaos.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912554_hfaos.jpg',
+      '/images/perla-negra/room_2.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Tranquila habitación en Planta Alta para disfrutar del descanso tras un día de playa.'
   },
   {
@@ -211,8 +231,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912972_v4a5j.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912972_v4a5j.jpg',
+      '/images/perla-negra/room_3.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Espacio confortable en Planta Alta con decoración cálida y aire acondicionado Split.'
   },
   {
@@ -227,8 +251,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 60,
     price_usd: 60,
     amenities: ['Camas Dobles', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_1.jpg',
+    photos: ['/images/perla-negra/room_1.jpg', '/images/perla-negra/room_2.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Décima habitación familiar de nuestro inventario, garantizando comodidad absoluta.'
   },
 
@@ -245,8 +269,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_2.jpg',
+    photos: ['/images/perla-negra/room_2.jpg', '/images/perla-negra/room_3.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Amplia habitación con capacidad para 6 personas, ideal para grupos familiares en Edificio B.'
   },
   {
@@ -261,8 +285,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_3.jpg',
+    photos: ['/images/perla-negra/room_3.jpg', '/images/perla-negra/room_1.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Unidad de gran tamaño cerca de la piscina iluminada con excelente distribución.'
   },
   {
@@ -277,8 +301,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540910420_imehp.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540910420_imehp.jpg',
+      '/images/perla-negra/room_2.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Habitación familiar espaciosa con acabados confortables y baño privado completo.'
   },
   {
@@ -293,8 +321,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911011_4av1o.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911011_4av1o.jpg',
+      '/images/perla-negra/room_3.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Habitación de 6 puestos para familias que buscan descansar juntas en un mismo ambiente.'
   },
   {
@@ -309,8 +341,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911499_l704y.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911499_l704y.jpg',
+      '/images/perla-negra/room_1.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Habitación confortable con camas amplias, aire split y vista exterior.'
   },
   {
@@ -325,8 +361,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1591088398332-8a7791972843?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912168_t3q92.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912168_t3q92.jpg',
+      '/images/perla-negra/room_2.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Espacio familiar de 6 personas en Edificio B con alta velocidad de conexión Starlink.'
   },
   {
@@ -341,8 +381,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912554_hfaos.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912554_hfaos.jpg',
+      '/images/perla-negra/room_3.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Habitación espaciosa con iluminación natural y ambiente relajante.'
   },
   {
@@ -357,8 +401,12 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 80,
     price_usd: 80,
     amenities: ['Camas Múltiples', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baño Privado', 'Espacio Extra'],
-    primary_image: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?w=1200&auto=format&fit=crop'],
+    primary_image: 'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912972_v4a5j.jpg',
+    photos: [
+      'https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912972_v4a5j.jpg',
+      '/images/perla-negra/room_1.jpg',
+      '/images/perla-negra/facade.jpg'
+    ],
     description: 'Octava habitación familiar grande en Posada Perla Negra, ideal para 6 adultos/niños.'
   },
 
@@ -375,8 +423,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 100,
     price_usd: 100,
     amenities: ['Múltiples Camas', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baños Múltiples', 'Sala Común'],
-    primary_image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_3.jpg',
+    photos: ['/images/perla-negra/room_3.jpg', '/images/perla-negra/room_2.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Magnífica habitación extrafamiliar para 8 huéspedes con áreas integradas y máximo confort.'
   },
   {
@@ -391,8 +439,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 100,
     price_usd: 100,
     amenities: ['Múltiples Camas', 'Aire Acondicionado', 'WiFi Starlink', 'TV HD', 'Baños Múltiples', 'Sala Común'],
-    primary_image: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_2.jpg',
+    photos: ['/images/perla-negra/room_2.jpg', '/images/perla-negra/room_3.jpg', '/images/perla-negra/facade.jpg'],
     description: 'Unidad de gran formato para grupos o familias numerosas con todas las facilidades de la posada.'
   },
 
@@ -409,8 +457,8 @@ export const PERLA_NEGRA_ROOMS: PerlaNegraRoom[] = [
     price_per_night: 120,
     price_usd: 120,
     amenities: ['Cama King Size', 'Aire Acondicionado VIP', 'WiFi Ultra Rápido', 'Smart TV 55"', 'Baño de Lujo', 'Minibar', 'Balcón Privado'],
-    primary_image: 'https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1200&auto=format&fit=crop',
-    photos: ['https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1200&auto=format&fit=crop'],
+    primary_image: '/images/perla-negra/room_1.jpg',
+    photos: ['/images/perla-negra/room_1.jpg', '/images/perla-negra/facade.jpg', '/images/perla-negra/room_3.jpg'],
     description: 'Nuestra Suite Ejecutiva estrella con lencería fina, cama King, minibar y balcón privado hacia los jardines.'
   }
 ];

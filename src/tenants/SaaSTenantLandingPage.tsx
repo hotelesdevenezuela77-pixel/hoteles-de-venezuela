@@ -304,10 +304,29 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
       if (isPerlaNegra) {
         setAreaPhotos({
-          piscina: ["/images/perla-negra/facade.jpg", "/images/perla-negra/room_1.jpg", "/images/perla-negra/room_2.jpg", "/images/perla-negra/room_3.jpg"],
-          restaurante: ["/images/perla-negra/room_1.jpg", "/images/perla-negra/room_2.jpg"],
-          lobby: ["/images/perla-negra/facade.jpg"],
-          fachada: ["/images/perla-negra/facade.jpg"],
+          piscina: [
+            "/images/perla-negra/facade.jpg",
+            "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_cover_1795540896506_ez3g7.jpg",
+            "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540910420_imehp.jpg",
+            "/images/perla-negra/room_1.jpg",
+            "/images/perla-negra/room_2.jpg",
+            "/images/perla-negra/room_3.jpg"
+          ],
+          restaurante: [
+            "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911011_4av1o.jpg",
+            "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540911499_l704y.jpg",
+            "/images/perla-negra/room_1.jpg",
+            "/images/perla-negra/room_2.jpg"
+          ],
+          lobby: [
+            "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912168_t3q92.jpg",
+            "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912554_hfaos.jpg",
+            "/images/perla-negra/facade.jpg"
+          ],
+          fachada: [
+            "/images/perla-negra/facade.jpg",
+            "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/prereg_1795540912972_v4a5j.jpg"
+          ],
         });
         return;
       }
@@ -605,7 +624,16 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             (Array.isArray((room as any).galeria) && (room as any).galeria.length > 0 ? (room as any).galeria : null) ||
             [(room as any).foto_principal || (room as any).imagen_portada || room.cover_image || room.primary_image || room.image_url || (room as any).imagen || (room as any).foto].filter(p => p && !p.includes("unsplash"));
 
-          const finalPhotos = realPhotos && realPhotos.length > 0 ? realPhotos : ["/placeholder-hotel.jpg"];
+          const fallbackTenantPhotos = isPerlaNegra
+            ? ["/images/perla-negra/room_1.jpg", "/images/perla-negra/room_2.jpg", "/images/perla-negra/room_3.jpg"]
+            : isMyCampers
+              ? ["/images/my-campers/camper_1.jpg", "/images/my-campers/camper_5.jpg", "/images/my-campers/camper_9.jpg"]
+              : ["/placeholder-hotel.jpg"];
+
+          const finalPhotos =
+            realPhotos && realPhotos.length > 0
+              ? realPhotos
+              : [fallbackTenantPhotos[index % fallbackTenantPhotos.length]];
 
           return {
             ...room,
@@ -835,14 +863,25 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             <span>{isApartoPosada ? tAparto.topbar.lodgingTag : "Hospedaje de Selección"}</span>
           </div>
 
-          {/* Centro: Contáctanos al +58 (414) 4815321 con Icono Blanco Moderno */}
-          {/* Aviso de pausa preventiva de WhatsApp */}
+          {/* Centro: Contacto directo del establecimiento o aviso de pausa preventiva si el canal está suspendido */}
           <div className="flex-1 flex items-center justify-center px-4 text-center">
-            <span className="text-[11px] sm:text-xs font-semibold tracking-wide">
-              {isApartoPosada && apartoLang === "en"
-                ? "Direct WhatsApp contact is temporarily paused for security. It will be active again once line recovery and verification are completed."
-                : "Contacto directo por WhatsApp temporalmente en pausa por prevención de seguridad. Estará activo nuevamente tras la recuperación y verificación de la línea."}
-            </span>
+            {isWaChannelPaused ? (
+              <span className="text-[11px] sm:text-xs font-semibold tracking-wide">
+                {isApartoPosada && apartoLang === "en"
+                  ? "Direct WhatsApp contact is temporarily paused for security. It will be active again once line recovery and verification are completed."
+                  : "Contacto directo por WhatsApp temporalmente en pausa por prevención de seguridad. Estará activo nuevamente tras la recuperación y verificación de la línea."}
+              </span>
+            ) : (
+              <a
+                href={generalWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] sm:text-xs font-bold tracking-wide hover:underline flex items-center gap-1.5"
+              >
+                <Phone className="w-3.5 h-3.5 text-white shrink-0" />
+                <span>Reservas Directas Sin Intermediarios • Atención Oficial {phone ? `al ${phone}` : "vía WhatsApp"}</span>
+              </a>
+            )}
           </div>
 
           {/* Tag Derecho Estilo HDV */}
