@@ -71,7 +71,7 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
   const [autoRefreshRate, setAutoRefreshRate] = useState<number>(3); // seconds
   const [isStreaming, setIsStreaming] = useState<boolean>(true);
   const [logCategoryFilter, setLogCategoryFilter] = useState<string>("all");
-  
+
   // Contadores reales (arrancan en 0 sin telemetría simulada)
   const [totalHoteles, setTotalHoteles] = useState<number>(0);
   const [hotelesCreadosHoy, setHotelesCreadosHoy] = useState<number>(0);
@@ -171,7 +171,7 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
 
   return (
     <div className="space-y-6 text-left font-sans selection:bg-[#FF0096] selection:text-white">
-      
+
       {/* 🚀 CABECERA ESTILO NASA CONTROL CENTER */}
       <div className="bg-[#05010d] border border-[#00C8D4]/40 rounded-3xl p-6 md:p-8 text-white shadow-2xl relative overflow-hidden">
         {/* Glow Effects Sci-Fi */}
@@ -211,11 +211,10 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
             <button
               type="button"
               onClick={() => setIsStreaming(!isStreaming)}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-md ${
-                isStreaming
-                  ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/30"
-                  : "bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/30"
-              }`}
+              className={`px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-md ${isStreaming
+                ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/30"
+                : "bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/30"
+                }`}
             >
               {isStreaming ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               <span>{isStreaming ? "Telemetría Viva (Activo)" : "En Pausa"}</span>
@@ -289,7 +288,7 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
 
       {/* 🚀 BLOQUE PRINCIPAL DE MÉTRICAS OPERATIVAS (HOTELES, REPORTAJES, TAREAS, SOPORTE) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        
+
         {/* CARD 1: HOTELES & HOSPEDAJES CREADOS */}
         <div className="bg-[#0e011f] border border-[#00C8D4]/30 rounded-3xl p-6 text-white shadow-xl space-y-4 hover:border-[#00C8D4] transition-all group">
           <div className="flex items-center justify-between">
@@ -426,7 +425,7 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
 
       {/* 🚀 SECCIÓN GRÁFICAS DE TELEMETRÍA Y CONTROL DE OPERACIONES */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
         {/* GRÁFICA 1: ACTIVIDAD OPERATIVA POR HORA (AREA CHART RECHARTS) */}
         <div className="lg:col-span-2 bg-[#0e011f] border border-white/10 rounded-3xl p-6 text-white shadow-xl space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
@@ -447,12 +446,12 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
               <AreaChart data={hourlyActivityData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorOperaciones" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#00C8D4" stopOpacity={0.5}/>
-                    <stop offset="95%" stopColor="#00C8D4" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#00C8D4" stopOpacity={0.5} />
+                    <stop offset="95%" stopColor="#00C8D4" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="colorReportajes" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#FF0096" stopOpacity={0.5}/>
-                    <stop offset="95%" stopColor="#FF0096" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#FF0096" stopOpacity={0.5} />
+                    <stop offset="95%" stopColor="#FF0096" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="hora" stroke="#64748B" fontSize={11} tickLine={false} />
@@ -495,7 +494,7 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
 
       {/* 🚀 TERMINAL DE LOGS DE TELEMETRÍA EN VIVO (ESTILO CONSOLA NASA COMMAND) */}
       <div className="bg-[#05010d] border border-[#00C8D4]/30 rounded-3xl p-6 text-white shadow-2xl space-y-4">
-        
+
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-emerald-400">
@@ -516,11 +515,10 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
                 key={cat}
                 type="button"
                 onClick={() => setLogCategoryFilter(cat)}
-                className={`px-3 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer border ${
-                  logCategoryFilter === cat
-                    ? "bg-[#00C8D4] text-slate-950 border-[#00C8D4] font-black shadow-md shadow-cyan-500/20"
-                    : "bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200"
-                }`}
+                className={`px-3 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer border ${logCategoryFilter === cat
+                  ? "bg-[#00C8D4] text-slate-950 border-[#00C8D4] font-black shadow-md shadow-cyan-500/20"
+                  : "bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-slate-200"
+                  }`}
               >
                 {cat === "all" ? "TODOS" : cat}
               </button>
