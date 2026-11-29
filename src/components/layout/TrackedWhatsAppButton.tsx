@@ -1,6 +1,10 @@
-import { useState, useCallback } from "react";
-import { MessageCircle, Loader2, X, User, Phone } from "lucide-react";
+import { useState, useCallback, useEffect } from "react";
+import { MessageCircle, Loader2, X, User, Phone, ShieldAlert } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import {
+  isEstablishmentWhatsAppSuspended,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
+} from "../../lib/securityAuditClient";
 
 interface TrackedWhatsAppButtonProps {
   whatsappNumber: string;
@@ -126,6 +130,65 @@ export function TrackedWhatsAppButton({
   const [visitorPhone, setVisitorPhone] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const [isChannelSuspended, setIsChannelSuspended] = useState(() =>
+    isEstablishmentWhatsAppSuspended({
+      id: establishmentId,
+      name: establishmentName,
+      whatsapp: whatsappNumber,
+      phone: whatsappNumber
+    })
+  );
+
+  useEffect(() => {
+    const syncSuspension = () => {
+      setIsChannelSuspended(
+        isEstablishmentWhatsAppSuspended({
+          id: establishmentId,
+          name: establishmentName,
+          whatsapp: whatsappNumber,
+          phone: whatsappNumber
+        })
+      );
+    };
+    syncSuspension();
+    window.addEventListener("hdv_security_control_updated", syncSuspension);
+    window.addEventListener("storage", syncSuspension);
+    return () => {
+      window.removeEventListener("hdv_security_control_updated", syncSuspension);
+      window.removeEventListener("storage", syncSuspension);
+    };
+  }, [establishmentId, establishmentName, whatsappNumber]);
+
+  if (isChannelSuspended) {
+    if (iconOnly) {
+      return (
+        <span
+          className="inline-flex items-center justify-center text-amber-600 cursor-not-allowed"
+          title={OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES}
+        >
+          <ShieldAlert className="w-5 h-5" />
+        </span>
+      );
+    }
+
+    return (
+      <div className="w-full rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-left shadow-xs">
+        <div className="flex items-start gap-2.5">
+          <div className="w-7 h-7 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <ShieldAlert className="w-4 h-4" />
+          </div>
+          <div className="space-y-0.5">
+            <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 block">
+              Protección Activa HDV • Canal en Verificación
+            </span>
+            <p className="text-[11px] font-semibold text-amber-950 leading-snug">
+              {OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const validateForm = () => {
     const newErrors: { name?: string; phone?: string } = {};

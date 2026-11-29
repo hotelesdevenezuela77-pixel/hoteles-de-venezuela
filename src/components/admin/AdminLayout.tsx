@@ -180,6 +180,12 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   // Lista de Categorías y Submódulos (Estructura de Información Reorganizada)
   const menuCategories: CategoryGroup[] = [
     {
+      name: "Seguridad y Forense",
+      items: [
+        { label: "Seguridad Forense Multi-Dominio", href: "/admin/seguridad-forense", icon: ShieldAlert },
+      ]
+    },
+    {
       name: "Operaciones",
       items: [
         { label: "Resumen", href: "/admin", icon: LayoutDashboard },

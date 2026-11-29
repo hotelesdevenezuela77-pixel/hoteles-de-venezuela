@@ -2233,9 +2233,15 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     </div>
                     <div>
                       <span className="block text-[9px] uppercase font-bold text-slate-400 tracking-wide">Teléfono Directo</span>
-                      <a href={`tel:${establishment.phone}`} className="text-xs text-slate-700 hover:text-[#FF0096] transition-colors font-bold">
-                        {establishment.phone}
-                      </a>
+                      {establishment.id === 2 || establishment.slug === "aparto-posada-del-mar" || String(establishment.phone).replace(/\D/g, "").includes("4815321") ? (
+                        <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 font-semibold leading-snug mt-0.5">
+                          Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea.
+                        </p>
+                      ) : (
+                        <a href={`tel:${establishment.phone}`} className="text-xs text-slate-700 hover:text-[#FF0096] transition-colors font-bold">
+                          {establishment.phone}
+                        </a>
+                      )}
                     </div>
                   </div>
                 )}

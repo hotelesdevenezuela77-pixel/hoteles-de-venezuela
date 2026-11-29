@@ -182,21 +182,22 @@ export function ApartoFooter({
                   </span>
                 </div>
 
-                {/* Teléfono Clickable */}
-                <a 
-                  href={`tel:${phone.replace(/\D/g, "")}`}
-                  className="flex items-center gap-3 hover:text-[#009da7] transition-colors group"
-                >
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-700 group-hover:bg-[#00C8D4] group-hover:text-white transition-all shrink-0 border border-emerald-500/30 backdrop-blur-xs">
-                    <Phone className="w-4 h-4 stroke-[2]" />
+                {/* Estado de Línea Telefónica / WhatsApp en Pausa Preventiva */}
+                <div className="flex items-start gap-3 p-2.5 rounded-2xl bg-amber-50/90 border border-amber-300/80">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-700 shrink-0 border border-amber-500/30">
+                    <ShieldCheck className="w-4 h-4 stroke-[2]" />
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider block font-bold font-caviar">
-                      {language === "es" ? "Llamada Directa" : "Direct Phone"}
+                    <span className="text-[10px] text-amber-800 uppercase tracking-wider block font-bold font-caviar">
+                      {language === "es" ? "Seguridad de Línea" : "Line Security Notice"}
                     </span>
-                    <span className="font-bold text-slate-900 text-xs font-roboto">{t.phone}</span>
+                    <span className="font-semibold text-amber-950 text-[11px] leading-snug block font-roboto">
+                      {language === "es"
+                        ? "Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea."
+                        : "Direct WhatsApp contact is temporarily paused. It will be active again once line recovery and verification are completed."}
+                    </span>
                   </div>
-                </a>
+                </div>
 
                 {/* Correo Electrónico */}
                 <a 
@@ -327,17 +328,19 @@ export function ApartoFooter({
                     <TikTokIcon className="w-4.5 h-4.5" />
                   </a>
 
-                  {/* WhatsApp */}
-                  <a
-                    href={generalWaUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 rounded-full bg-white/60 hover:bg-[#25D366] text-emerald-700 hover:text-white flex items-center justify-center transition-all shadow-xs hover:scale-110 active:scale-95 border border-white/80 backdrop-blur-xs"
-                    title="WhatsApp Recepción 24/7"
-                    aria-label="WhatsApp"
-                  >
-                    <MessageCircle className="w-4.5 h-4.5 fill-current" />
-                  </a>
+                  {/* WhatsApp (Oculto si está en pausa preventiva) */}
+                  {cleanWa && !cleanWa.includes("4815321") && (
+                    <a
+                      href={generalWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-10 h-10 rounded-full bg-white/60 hover:bg-[#25D366] text-emerald-700 hover:text-white flex items-center justify-center transition-all shadow-xs hover:scale-110 active:scale-95 border border-white/80 backdrop-blur-xs"
+                      title="WhatsApp Recepción 24/7"
+                      aria-label="WhatsApp"
+                    >
+                      <MessageCircle className="w-4.5 h-4.5 fill-current" />
+                    </a>
+                  )}
                 </div>
               </div>
 

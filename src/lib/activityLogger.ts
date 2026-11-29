@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { recordSecurityAuditEvent, type SecurityEventCategory, type SecuritySeverity } from "./securityAuditClient";
 
 export interface ActivityLog {
   id: string;
@@ -18,6 +19,36 @@ export async function logActivity(userId: string | null, email: string, action: 
     details,
     created_at: new Date().toISOString()
   };
+
+  // 0. Despachar en paralelo al sistema de Auditoría Inmutable Multi-Dominio (Edge Cloudflare + security_audit_logs)
+  try {
+    const upper = String(action || "").toUpperCase();
+    let category: SecurityEventCategory = "SYSTEM";
+    let severity: SecuritySeverity = "INFO";
+
+    if (upper.includes("LOGIN") || upper.includes("LOGOUT") || upper.includes("REGISTER") || upper.includes("ROLE")) {
+      category = "AUTH";
+      if (upper.includes("FAIL") || upper.includes("ROLE")) severity = "WARNING";
+    } else if (upper.includes("WHATSAPP") || upper.includes("PHONE") || upper.includes("CONTACT")) {
+      category = "CONTACT_CHANGE";
+      severity = "CRITICAL";
+    } else if (upper.includes("BANK") || upper.includes("PAYMENT") || upper.includes("FINANCE")) {
+      category = "FINANCE_CHANGE";
+      severity = "CRITICAL";
+    } else if (upper.includes("RATE") || upper.includes("PRICE")) {
+      category = "RATE_UPDATE";
+      severity = "WARNING";
+    }
+
+    recordSecurityAuditEvent({
+      actorId: userId,
+      actorEmail: newLog.email,
+      eventCategory: category,
+      severity,
+      action: upper || "ACTIVITY_LOG",
+      changes: { details }
+    }).catch(() => {});
+  } catch {}
 
   try {
     // 1. Guardar en Supabase (tabla activity_logs si existe)

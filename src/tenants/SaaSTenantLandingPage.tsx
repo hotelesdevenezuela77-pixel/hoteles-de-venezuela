@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { 
   MapPin, Phone, Mail, Clock, Star, ShieldCheck, Wifi, Coffee, Compass, 
   Utensils, Car, Sparkles, CheckCircle2, MessageCircle, ExternalLink, Calendar,
@@ -676,7 +676,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
   const generalWaMsg = encodeURIComponent(
     `Hola ${config.name}, estoy visitando su sitio web oficial (${config.domain}) y deseo solicitar información de reservas. ¿Podrían atenderme?`
   );
-  const generalWaUrl = `https://wa.me/${cleanWhatsapp || "584141234567"}?text=${generalWaMsg}`;
+  const isWaChannelPaused = isApartoPosada || !cleanWhatsapp || cleanWhatsapp.includes("4815321");
+  const generalWaUrl = isWaChannelPaused ? "#contacto" : `https://wa.me/${cleanWhatsapp}?text=${generalWaMsg}`;
 
   return (
     <div className="min-h-screen bg-white text-slate-900 selection:bg-[#FF0096] selection:text-white font-sans">
@@ -783,19 +784,35 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
               </div>
             )}
 
-            <a
-              href={generalWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-md hover:shadow-lg active:scale-95 shrink-0 cursor-pointer ${
-                isApartoPosada ? "font-roboto font-semibold" : "font-black"
-              }`}
-            >
-              <MessageCircle className="w-4 h-4 fill-current" />
-              <span className="hidden sm:inline">
-                {isApartoPosada ? tAparto.nav.directWa : "WhatsApp Directo"}
+            {isWaChannelPaused ? (
+              <span
+                className="flex items-center gap-2 px-3.5 py-2 rounded-full text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-300 shadow-xs shrink-0"
+                title={
+                  apartoLang === "en"
+                    ? "WhatsApp temporarily paused for line recovery and security verification"
+                    : "WhatsApp temporalmente en pausa preventiva. Activo tras recuperación y verificación de línea."
+                }
+              >
+                <MessageCircle className="w-3.5 h-3.5 text-amber-600" />
+                <span className="hidden sm:inline">
+                  {apartoLang === "en" ? "WhatsApp in Security Verification" : "WhatsApp en Verificación"}
+                </span>
               </span>
-            </a>
+            ) : (
+              <a
+                href={generalWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-md hover:shadow-lg active:scale-95 shrink-0 cursor-pointer ${
+                  isApartoPosada ? "font-roboto font-semibold" : "font-black"
+                }`}
+              >
+                <MessageCircle className="w-4 h-4 fill-current" />
+                <span className="hidden sm:inline">
+                  {isApartoPosada ? tAparto.nav.directWa : "WhatsApp Directo"}
+                </span>
+              </a>
+            )}
           </div>
 
         </div>
@@ -2231,8 +2248,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
       {isApartoPosada ? (
         <ApartoFooter
-          phone="+58 (414) 4815321"
-          whatsappPhone={whatsapp}
+          phone=""
+          whatsappPhone=""
           hotelName={config.name}
           domain={config.domain}
           language={apartoLang}
@@ -2265,6 +2282,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
         </footer>
       )}
 
+      {!isWaChannelPaused && (
       <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 group">
         
         <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-2xl border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
@@ -2290,6 +2308,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
         </a>
 
       </div>
+      )}
 
       {/* ── BARRA FLOTANTE DE PEDIDO GASTRONÓMICO (RESTAURANTE) ── */}
       {orderCart.length > 0 && (

@@ -255,6 +255,7 @@ const AdminReseñas = lazyNamed(() => import("./pages/admin/AdminReseñas"), "Ad
 const AdminClientes = lazyNamed(() => import("./pages/admin/AdminClientes"), "AdminClientes");
 const AdminSaaS = lazyNamed(() => import("./pages/admin/AdminSaaS"), "AdminSaaS");
 const AdminLogs = lazyNamed(() => import("./pages/admin/AdminLogs"), "AdminLogs");
+const AdminSecurityForensics = lazyNamed(() => import("./pages/admin/AdminSecurityForensics"), "AdminSecurityForensics");
 const AdminGuiones = lazyNamed(() => import("./pages/admin/AdminGuiones"), "AdminGuiones");
 const AdminChannelManager = lazyNamed(() => import("./pages/admin/AdminChannelManager"), "AdminChannelManager");
 const AdminDashboardsAlfa = lazyNamed(() => import("./pages/admin/AdminDashboardsAlfa"), "AdminDashboardsAlfa");
@@ -338,6 +339,7 @@ function AdminShell() {
         <Route path="/admin/clientes" component={AdminClientes} />
         <Route path="/admin/saas" component={AdminSaaS} />
         <Route path="/admin/logs" component={AdminLogs} />
+        <Route path="/admin/seguridad-forense" component={AdminSecurityForensics} />
         <Route path="/admin/channel-manager" component={AdminChannelManager} />
         <Route path="/admin/kyc" component={AdminKYC} />
         <Route path="/admin/transfers" component={AdminTransfers} />

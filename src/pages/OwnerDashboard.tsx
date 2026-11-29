@@ -50,6 +50,7 @@ import { CarRentalDashboard } from "@/components/car_rental/CarRentalDashboard";
 import { isCarRentalOrFleet } from "@/types/carRentalFleet";
 import { YachtCharterDashboard } from "@/components/yacht_charter/YachtCharterDashboard";
 import { isYachtCharterOrBoatRental } from "@/types/yachtCharter";
+import { SecurityAuditDashboard } from "@/components/security/SecurityAuditDashboard";
 import { Waves, Compass, Camera, Utensils, Anchor, Car, Ship } from "lucide-react";
 
 
@@ -3500,6 +3501,7 @@ export function OwnerDashboard() {
                   { id: "pos", label: "Club POS", icon: Coffee, enabled: isPosEnabled, badge: "SaaS" },
                   { id: "finanzas", label: "Finanzas & Membresías", icon: DollarSign, enabled: !!effectiveModules?.finanzas },
                   { id: "analiticas_saas", label: "Analíticas SaaS", icon: TrendingUp, enabled: !!effectiveModules?.analiticas, badge: "SaaS" },
+                  { id: "seguridad_forense", label: "Seguridad & Canales", icon: ShieldCheck, enabled: true, badge: "Protección HDV" },
                   { id: "portafolio", label: `Mi Portafolio (${establishments.length})`, icon: Building2, enabled: true },
                   { id: "operaciones", label: "Operaciones Diarias", icon: CalendarRange, enabled: effectiveModules?.reservas !== false },
                   { id: "inventario", label: "Inventario Habitaciones", icon: ListFilter, enabled: true },
@@ -3968,6 +3970,20 @@ export function OwnerDashboard() {
             primaryColor="#FF0096"
             secondaryColor="#9B00CC"
             accentColor="#00C8D4"
+          />
+        )}
+
+        {/* SEGURIDAD FORENSE & CONTENCIÓN DE CANALES SAAS TAB (MODO CLARO EJECUTIVO) */}
+        {activeTab === "seguridad_forense" && (
+          <SecurityAuditDashboard
+            establishment={{
+              id: activeEstablishment?.id || currentTenantConfig?.establishment_id || 2,
+              slug: activeEstablishment?.slug || currentTenantConfig?.slug || "aparto-posada-del-mar",
+              name: activeEstablishment?.name || currentTenantConfig?.name || "Aparto Posada del Mar",
+              website: activeEstablishment?.website,
+              domain: currentTenantConfig?.domain
+            }}
+            actorEmail={user?.email || profile?.email}
           />
         )}
 
