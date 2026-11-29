@@ -1021,19 +1021,19 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             </h1>
 
             <div className="flex flex-col items-center justify-center gap-3">
-              <div className="inline-flex items-center gap-2.5 p-[2px] rounded-full bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] shadow-2xl animate-pulse hover:scale-105 transition-all cursor-pointer">
-                <div className="px-5 py-2 rounded-full bg-slate-950/90 backdrop-blur-md flex items-center gap-2.5">
+              <div className={`inline-flex items-center gap-2.5 p-[2px] ${isPerlaNegra ? "rounded-2xl" : "rounded-full"} bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] shadow-2xl animate-pulse hover:scale-105 transition-all cursor-pointer`}>
+                <div className={`px-5 py-2 ${isPerlaNegra ? "rounded-[14px] bg-slate-900/90" : "rounded-full bg-slate-950/90"} backdrop-blur-md flex items-center gap-2.5`}>
                   <span className="relative flex h-3 w-3 shrink-0">
-                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${isApartoPosada ? "bg-[#00C8D4]" : isMyCampers || isPerlaNegra ? "bg-emerald-400" : "bg-[#00C8D4]"} opacity-75`}></span>
-                    <span className={`relative inline-flex rounded-full h-3 w-3 ${isApartoPosada ? "bg-[#00C8D4]" : isMyCampers || isPerlaNegra ? "bg-emerald-400" : "bg-[#00C8D4]"}`}></span>
+                    <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${isApartoPosada ? "bg-[#00C8D4]" : isPerlaNegra ? "bg-amber-400" : isMyCampers ? "bg-emerald-400" : "bg-[#00C8D4]"} opacity-75`}></span>
+                    <span className={`relative inline-flex rounded-full h-3 w-3 ${isApartoPosada ? "bg-[#00C8D4]" : isPerlaNegra ? "bg-amber-400" : isMyCampers ? "bg-emerald-400" : "bg-[#00C8D4]"}`}></span>
                   </span>
-                  <span className={`text-xs sm:text-sm uppercase tracking-[0.2em] ${isApartoPosada ? "text-[#00C8D4] font-caviar font-bold" : isMyCampers || isPerlaNegra ? "text-emerald-300 font-black" : "text-[#00C8D4] font-black"} drop-shadow`}>
+                  <span className={`text-xs sm:text-sm uppercase tracking-[0.2em] ${isApartoPosada ? "text-[#00C8D4] font-caviar font-bold" : isPerlaNegra ? "text-amber-300 font-black" : isMyCampers ? "text-emerald-300 font-black" : "text-[#00C8D4] font-black"} drop-shadow`}>
                     {isApartoPosada
                       ? tAparto.hero.upcomingLaunch
                       : isMyCampers
                         ? "✨ SELLO OFICIAL DE EXCELENCIA • CUBIRO, LARA"
                         : isPerlaNegra
-                          ? "✨ SELLO OFICIAL DE EXCELENCIA • CHICHIRIVICHE"
+                          ? "🛠️ EN MANTENIMIENTO PROGRAMADO • PLATAFORMA WEB EN CONSTRUCCIÓN"
                           : "🚀 PRÓXIMO LANZAMIENTO! • APLICACIÓN MULTI PLATAFORMA WEB EN ACTUALIZACIÓN"}
                   </span>
                 </div>
