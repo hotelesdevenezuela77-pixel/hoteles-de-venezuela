@@ -1,8 +1,14 @@
 ﻿import React, { useState } from "react";
-import { X, Users, Bed, MessageCircle, Eye, Search, Layers, Check } from "lucide-react";
+import { X, Users, Bed, MessageCircle, Eye, Search, Layers, Check, ShieldAlert } from "lucide-react";
 import { APARTO_ALL_ROOMS, type ApartoRoomItem } from "../../lib/apartoPosadaData";
 import { type Room } from "../RoomCard";
 import { type Language } from "../../lib/apartoTranslations";
+import {
+  isEstablishmentWhatsAppSuspended,
+  handleProtectedChannelAttempt,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_EN
+} from "../../../lib/securityAuditClient";
 
 interface AllRoomsModalProps {
   isOpen: boolean;
@@ -110,11 +116,21 @@ export function AllRoomsModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filtered.map(room => {
               const targetPhone = cleanWa;
-              const waUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(
-                language === "es"
-                  ? `Hola ${hotelName}, deseo cotizar ahora mismo la unidad "${room.nombre || room.name}". ¿Tienen disponibilidad y tarifas para mis fechas?`
-                  : `Hello ${hotelName}, I would like to get a quote right now for "${room.nombre || room.name}". Do you have availability for my dates?`
-              )}`;
+              const isSuspended =
+                !targetPhone ||
+                isEstablishmentWhatsAppSuspended({
+                  id: 2,
+                  slug: "aparto-posada-del-mar",
+                  name: hotelName,
+                  whatsapp: whatsappPhone
+                });
+              const waUrl = isSuspended
+                ? "#ubicacion"
+                : `https://wa.me/${targetPhone}?text=${encodeURIComponent(
+                    language === "es"
+                      ? `Hola ${hotelName}, deseo cotizar ahora mismo la unidad "${room.nombre || room.name}". ¿Tienen disponibilidad y tarifas para mis fechas?`
+                      : `Hello ${hotelName}, I would like to get a quote right now for "${room.nombre || room.name}". Do you have availability for my dates?`
+                  )}`;
 
               return (
                 <div
@@ -148,19 +164,49 @@ export function AllRoomsModal({
                   </div>
 
                   <div className="p-4 pt-0 flex gap-2">
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="relative flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:from-[#20ba59] hover:to-[#0f7a6e] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer shadow-md hover:shadow-lg transition-all font-roboto animate-pulse"
-                    >
-                      <span className="relative flex h-2 w-2 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
-                      </span>
-                      <MessageCircle className="w-3.5 h-3.5 fill-white shrink-0" />
-                      <span>{language === "es" ? "Cotiza ahora mismo" : "Get a Quote Now"}</span>
-                    </a>
+                    {isSuspended ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          handleProtectedChannelAttempt({
+                            event: e,
+                            establishment: {
+                              id: 2,
+                              slug: "aparto-posada-del-mar",
+                              name: hotelName,
+                              domain: "apartoposadadelmar.net"
+                            },
+                            unitName: room.nombre || room.name,
+                            channelType: "whatsapp",
+                            targetUrl: "wa.me (AllRoomsModal bloqueado por pausa preventiva)",
+                            language
+                          });
+                        }}
+                        className="relative flex-1 py-2.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all font-roboto"
+                        title={
+                          language === "es"
+                            ? OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
+                            : OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_EN
+                        }
+                      >
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>{language === "es" ? "WhatsApp en pausa preventiva" : "WhatsApp paused"}</span>
+                      </button>
+                    ) : (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="relative flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:from-[#20ba59] hover:to-[#0f7a6e] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer shadow-md hover:shadow-lg transition-all font-roboto animate-pulse"
+                      >
+                        <span className="relative flex h-2 w-2 shrink-0">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                        </span>
+                        <MessageCircle className="w-3.5 h-3.5 fill-white shrink-0" />
+                        <span>{language === "es" ? "Cotiza ahora mismo" : "Get a Quote Now"}</span>
+                      </a>
+                    )}
                     <button
                       type="button"
                       onClick={() => { onClose(); onOpenDetail(room); }}

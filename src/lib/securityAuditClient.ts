@@ -360,29 +360,169 @@ export function isEstablishmentWhatsAppSuspended(est?: {
   name?: string | null;
   phone?: string | null;
   whatsapp?: string | null;
+  domain?: string | null;
+  website?: string | null;
 } | null): boolean {
-  if (!est) return false;
-  const digitsPhone = String(est.phone || "").replace(/\D/g, "");
-  const digitsWa = String(est.whatsapp || "").replace(/\D/g, "");
+  const digitsPhone = String(est?.phone || "").replace(/\D/g, "");
+  const digitsWa = String(est?.whatsapp || "").replace(/\D/g, "");
   // Siempre bloquear exposición del número 04144815321
   if (digitsPhone.includes("4815321") || digitsWa.includes("4815321")) {
     return true;
   }
 
-  const slug = String(est.slug || "").toLowerCase().trim();
-  const name = String(est.name || "").toLowerCase().trim();
-  const isAparto = est.id === 2 || slug === "aparto-posada-del-mar" || name.includes("aparto posada");
+  const ctx = resolveSecurityTenantContext(est);
+  const slug = String(est?.slug || ctx.tenantSlug || "").toLowerCase().trim();
+  const name = String(est?.name || ctx.tenantName || "").toLowerCase().trim();
+  const domain = String(est?.domain || est?.website || ctx.sourceDomain || "").toLowerCase().trim();
+
+  const isAparto =
+    est?.id === 2 ||
+    ctx.tenantId === 2 ||
+    slug === "aparto-posada-del-mar" ||
+    name.includes("aparto posada") ||
+    domain.includes("apartoposadadelmar");
+
   if (isAparto) {
     const ctrl = getTenantSecurityControlSync(2);
     return ctrl.whatsapp_suspended || ctrl.phone_suspended;
   }
 
-  if (est.id) {
-    const ctrl = getTenantSecurityControlSync(est.id);
-    return ctrl.whatsapp_suspended;
+  const effectiveId = est?.id || ctx.tenantId;
+  if (effectiveId) {
+    const ctrl = getTenantSecurityControlSync(effectiveId);
+    return ctrl.whatsapp_suspended || ctrl.phone_suspended;
   }
 
   return false;
+}
+
+/**
+ * Intercepta y bloquea cualquier intento de abrir api.whatsapp.com / wa.me / tel:
+ * cuando el canal del tenant está en pausa preventiva (whatsapp_suspended === true),
+ * registrando el intento bloqueado en public.security_audit_logs vía /api/audit-log.
+ */
+export function handleProtectedChannelAttempt(params: {
+  event?: { preventDefault?: () => void; stopPropagation?: () => void } | null;
+  establishment?: {
+    id?: number | null;
+    slug?: string | null;
+    name?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+    domain?: string | null;
+  } | null;
+  unitName?: string | null;
+  channelType?: "whatsapp" | "phone";
+  targetUrl?: string | null;
+  language?: "es" | "en";
+}): boolean {
+  const suspended = isEstablishmentWhatsAppSuspended(params.establishment);
+  if (!suspended) {
+    return true; // Canal permitido
+  }
+
+  if (params.event?.preventDefault) params.event.preventDefault();
+  if (params.event?.stopPropagation) params.event.stopPropagation();
+
+  const ctx = resolveSecurityTenantContext(params.establishment);
+  const ctrl = getTenantSecurityControlSync(ctx.tenantId || 2);
+
+  // Registrar el intento bloqueado en public.security_audit_logs vía /api/audit-log
+  recordSecurityAuditEvent({
+    tenantId: ctx.tenantId || 2,
+    tenantSlug: ctx.tenantSlug || "aparto-posada-del-mar",
+    sourceDomain: ctx.sourceDomain || "apartoposadadelmar.net",
+    eventCategory: "SECURITY_ALERT",
+    severity: "WARNING",
+    action: "SUSPENDED_CHANNEL_ACCESS_BLOCKED",
+    tableName: "tenant_security_controls",
+    recordId: String(ctx.tenantId || 2),
+    changes: {
+      before: {
+        attempted_channel: params.channelType || "whatsapp",
+        unit_or_section: params.unitName || "Contacto General",
+        blocked_url: params.targetUrl || "wa.me / api.whatsapp.com"
+      },
+      after: {
+        action_taken: "BLOCKED_BY_TENANT_SECURITY_CONTROL",
+        whatsapp_suspended: true,
+        notice_displayed: true
+      },
+      reason: ctrl.suspended_reason || OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
+    }
+  }).catch(() => {});
+
+  if (typeof window !== "undefined") {
+    const contactEl = document.getElementById("ubicacion") || document.getElementById("contacto");
+    if (contactEl) {
+      contactEl.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  return false;
+}
+
+// Sincronización automática inicial e interceptor global DOM en el navegador
+let globalChannelGuardInitialized = false;
+export function initGlobalTenantChannelSecurityGuard() {
+  if (typeof window === "undefined" || globalChannelGuardInitialized) return;
+  globalChannelGuardInitialized = true;
+
+  // 1. Sincronizar controles reales desde public.tenant_security_controls en Supabase al cargar
+  fetchAllTenantSecurityControls().catch(() => {});
+
+  // 2. Listener global en fase de captura para bloquear cualquier enlace <a href="https://wa.me/...">
+  //    o <a href="https://api.whatsapp.com/..."> o <a href="tel:..."> en dominios con canal suspendido
+  document.addEventListener(
+    "click",
+    (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const rawHref = (anchor.getAttribute("href") || "").trim();
+      if (!rawHref) return;
+
+      const isWaLink =
+        rawHref.includes("wa.me") ||
+        rawHref.includes("api.whatsapp.com") ||
+        rawHref.includes("whatsapp.com/send");
+      const isTelLink = rawHref.toLowerCase().startsWith("tel:");
+
+      if (!isWaLink && !isTelLink) return;
+
+      const has4815321 = rawHref.replace(/\D/g, "").includes("4815321");
+      const ctx = resolveSecurityTenantContext();
+      const isCtxSuspended = isEstablishmentWhatsAppSuspended({
+        id: ctx.tenantId,
+        slug: ctx.tenantSlug,
+        name: ctx.tenantName,
+        domain: ctx.sourceDomain,
+        whatsapp: has4815321 ? "04144815321" : undefined
+      });
+
+      if (has4815321 || isCtxSuspended) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleProtectedChannelAttempt({
+          event: e,
+          establishment: {
+            id: ctx.tenantId || 2,
+            slug: ctx.tenantSlug || "aparto-posada-del-mar",
+            name: ctx.tenantName || "Aparto Posada del Mar",
+            domain: ctx.sourceDomain
+          },
+          unitName: anchor.textContent?.trim() || "Enlace WhatsApp / Teléfono",
+          channelType: isTelLink ? "phone" : "whatsapp",
+          targetUrl: rawHref
+        });
+      }
+    },
+    true
+  );
+}
+
+if (typeof window !== "undefined") {
+  initGlobalTenantChannelSecurityGuard();
 }
 
 /**
@@ -843,6 +983,14 @@ export function formatSecurityEventHumanReadable(log: SecurityAuditLogRecord): {
         subtitle: `El número público fue ocultado temporalmente por protocolo de seguridad • ${locationLabel}`,
         badgeLabel: "Contención de Canal"
       };
+    case "SUSPENDED_CHANNEL_ACCESS_BLOCKED": {
+      const unitLabel = log.changes?.before?.unit_or_section || "Cotización";
+      return {
+        title: `Intento de apertura de WhatsApp bloqueado (${unitLabel}) en ${domain}`,
+        subtitle: `El sistema impidió abrir api.whatsapp.com/wa.me mientras la línea está en pausa preventiva • ${locationLabel}`,
+        badgeLabel: "Intento Contenido"
+      };
+    }
     case "CHANNEL_RESTORED_VERIFIED":
       return {
         title: `Canal de WhatsApp verificado y reactivado en ${domain}`,

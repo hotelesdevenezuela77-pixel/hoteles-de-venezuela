@@ -833,7 +833,10 @@ export function BookingWidget({
             Descargar Comprobante PDF
           </button>
           
-          {whatsapp && (
+          {whatsapp &&
+          establishmentId !== 2 &&
+          !String(establishmentName || "").toLowerCase().includes("aparto posada") &&
+          !whatsapp.replace(/\D/g, "").includes("4815321") && (
             <button
               onClick={() => {
                 const cleanPhone = whatsapp.replace(/\D/g, "");

@@ -327,7 +327,10 @@ export function Comparar() {
                       <td className="p-5 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Contacto Directo</td>
                       {comparedHotels.map(hotel => (
                         <td key={hotel.id} className="p-5 border-l border-gray-100 space-y-2">
-                          {hotel.whatsapp && (
+                          {hotel.whatsapp &&
+                          hotel.id !== 2 &&
+                          hotel.slug !== "aparto-posada-del-mar" &&
+                          !hotel.whatsapp.replace(/\D/g, "").includes("4815321") ? (
                             <a
                               href={`https://wa.me/${hotel.whatsapp.replace(/\D/g, "")}`}
                               target="_blank"
@@ -337,7 +340,11 @@ export function Comparar() {
                               <Phone className="w-3.5 h-3.5 fill-current" />
                               <span>WhatsApp</span>
                             </a>
-                          )}
+                          ) : hotel.id === 2 || hotel.slug === "aparto-posada-del-mar" ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-[10px] font-bold">
+                              WhatsApp en verificación
+                            </span>
+                          ) : null}
                           {hotel.website && (
                             <a
                               href={hotel.website.startsWith("http") ? hotel.website : `https://${hotel.website}`}

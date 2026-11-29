@@ -268,10 +268,17 @@ export function ApartoFooter({
                   </a>
                 </li>
                 <li>
-                  <a href={generalWaUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50/50 px-2 py-1 -mx-2 rounded-lg transition-all flex items-center gap-1.5 group font-bold">
-                    <span className="text-emerald-600 font-bold group-hover:translate-x-1 transition-transform">▸</span>
-                    <span>{t.links.reservas}</span>
-                  </a>
+                  {cleanWa && !cleanWa.includes("4815321") ? (
+                    <a href={generalWaUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50/50 px-2 py-1 -mx-2 rounded-lg transition-all flex items-center gap-1.5 group font-bold">
+                      <span className="text-emerald-600 font-bold group-hover:translate-x-1 transition-transform">▸</span>
+                      <span>{t.links.reservas}</span>
+                    </a>
+                  ) : (
+                    <a href="#habitaciones" className="text-amber-800 hover:text-amber-950 hover:bg-amber-50/60 px-2 py-1 -mx-2 rounded-lg transition-all flex items-center gap-1.5 group font-bold">
+                      <span className="text-amber-600 font-bold group-hover:translate-x-1 transition-transform">▸</span>
+                      <span>{t.links.reservas} (En verificación)</span>
+                    </a>
+                  )}
                 </li>
                 <li>
                   <a href="#faq" className="text-slate-500 hover:text-slate-800 hover:bg-white/40 px-2 py-1 -mx-2 rounded-lg transition-all flex items-center gap-1.5 group text-[11px]">

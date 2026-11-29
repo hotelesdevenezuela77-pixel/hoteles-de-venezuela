@@ -445,9 +445,15 @@ function RealHotelLandingCard({
   const currentSrc = hotel.images[imgIdx] || hotel.primary_image;
 
   const cleanWa = hotel.whatsapp.replace(/[^\d]/g, "") || "584122248192";
-  const waUrl = `https://wa.me/${cleanWa}?text=${encodeURIComponent(
-    `Hola, vi a *${hotel.name}* en la guía oficial de Hoteles de Venezuela (hotelesdevenezuela.com/hoteles-en-venezuela) y deseo consultar disponibilidad y tarifa directa sin intermediarios.`
-  )}`;
+  const isHotelWaSuspended =
+    hotel.id === 2 ||
+    hotel.slug === "aparto-posada-del-mar" ||
+    cleanWa.includes("4815321");
+  const waUrl = isHotelWaSuspended
+    ? `/establecimiento/${hotel.slug}`
+    : `https://wa.me/${cleanWa}?text=${encodeURIComponent(
+        `Hola, vi a *${hotel.name}* en la guía oficial de Hoteles de Venezuela (hotelesdevenezuela.com/hoteles-en-venezuela) y deseo consultar disponibilidad y tarifa directa sin intermediarios.`
+      )}`;
 
   const formattedPrice =
     hotel.realPriceUsd !== null
@@ -619,18 +625,27 @@ function RealHotelLandingCard({
           <span>Ver Hotel</span>
         </Link>
 
-        <a
-          href={waUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="py-2.5 px-3 rounded-xl text-white text-[11px] font-extrabold text-center transition-opacity hover:opacity-95 flex items-center justify-center gap-1.5 shadow-sm"
-          style={{
-            background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)"
-          }}
-        >
-          <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-          <span>Consultar precio por WhatsApp</span>
-        </a>
+        {isHotelWaSuspended ? (
+          <span
+            className="py-2.5 px-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-extrabold text-center flex items-center justify-center gap-1"
+            title="Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea."
+          >
+            <span>WhatsApp en verificación</span>
+          </span>
+        ) : (
+          <a
+            href={waUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="py-2.5 px-3 rounded-xl text-white text-[11px] font-extrabold text-center transition-opacity hover:opacity-95 flex items-center justify-center gap-1.5 shadow-sm"
+            style={{
+              background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)"
+            }}
+          >
+            <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+            <span>Consultar precio por WhatsApp</span>
+          </a>
+        )}
       </div>
     </article>
   );

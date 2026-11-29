@@ -878,7 +878,10 @@ export function AvailabilityCalendar({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  {whatsapp && (
+                  {whatsapp &&
+                  establishmentId !== 2 &&
+                  !String(establishmentName || "").toLowerCase().includes("aparto posada") &&
+                  !whatsapp.replace(/\D/g, "").includes("4815321") && (
                     <button
                       type="button"
                       onClick={() => {

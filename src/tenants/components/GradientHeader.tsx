@@ -1,6 +1,7 @@
 import React from "react";
 import { useTenant } from "../tenantContext";
 import { Menu, X, Hotel, Phone, Compass, MapPin } from "lucide-react";
+import { isEstablishmentWhatsAppSuspended } from "../../lib/securityAuditClient";
 
 interface GradientHeaderProps {
   preTitle?: string;
@@ -62,14 +63,29 @@ export function GradientHeader({
 
               {/* Acciones */}
               <div className="hidden md:flex items-center gap-4">
-                <a 
-                  href={`https://wa.me/${config.contact.whatsapp.replace(/[^0-9]/g, "")}`}
-                  target="_blank" 
-                  rel="noreferrer"
-                  className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white text-xs font-bold uppercase tracking-widest hover:shadow-lg hover:shadow-[#FF0096]/20 hover:scale-105 transition-all duration-200"
-                >
-                  Reservar Ahora
-                </a>
+                {isEstablishmentWhatsAppSuspended({
+                  id: config.establishment_id,
+                  slug: config.slug,
+                  name: config.name,
+                  domain: config.domain,
+                  whatsapp: config.contact.whatsapp
+                }) ? (
+                  <a
+                    href="#contacto"
+                    className="px-4 py-2 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 text-[11px] font-bold"
+                  >
+                    WhatsApp en verificación
+                  </a>
+                ) : (
+                  <a 
+                    href={`https://wa.me/${config.contact.whatsapp.replace(/[^0-9]/g, "")}`}
+                    target="_blank" 
+                    rel="noreferrer"
+                    className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white text-xs font-bold uppercase tracking-widest hover:shadow-lg hover:shadow-[#FF0096]/20 hover:scale-105 transition-all duration-200"
+                  >
+                    Reservar Ahora
+                  </a>
+                )}
               </div>
 
               {/* Botón menú móvil */}

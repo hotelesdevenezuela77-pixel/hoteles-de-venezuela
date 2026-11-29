@@ -1,10 +1,16 @@
 import React, { useState } from "react";
 import { 
   MapPin, Navigation, Copy, Check, ExternalLink, MessageCircle, 
-  Sparkles, ShieldCheck, Compass, Award 
+  Sparkles, ShieldCheck, Compass, Award, ShieldAlert 
 } from "lucide-react";
 import { APARTO_LOCATION } from "../../lib/apartoPosadaData";
 import { type Language, APARTO_TRANSLATIONS } from "../../lib/apartoTranslations";
+import {
+  isEstablishmentWhatsAppSuspended,
+  handleProtectedChannelAttempt,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_EN
+} from "../../../lib/securityAuditClient";
 
 interface LocationSectionProps {
   whatsappPhone: string;
@@ -18,6 +24,14 @@ export function LocationSection({ whatsappPhone, hotelName, language = "es" }: L
   const t = APARTO_TRANSLATIONS[language].location;
 
   const cleanWa = whatsappPhone.replace(/\D/g, "");
+  const isSuspended =
+    !cleanWa ||
+    isEstablishmentWhatsAppSuspended({
+      id: 2,
+      slug: "aparto-posada-del-mar",
+      name: hotelName,
+      whatsapp: whatsappPhone
+    });
   const coords = APARTO_LOCATION.coords;
 
   const handleCopyCoords = () => {
@@ -26,11 +40,13 @@ export function LocationSection({ whatsappPhone, hotelName, language = "es" }: L
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const ctaWaUrl = `https://wa.me/${cleanWa}?text=${encodeURIComponent(
-    language === "es"
-      ? `Hola ${hotelName}, deseo cotizar una estancia directa y consultar disponibilidad. ¿Podrían orientarme con las mejores opciones y fechas?`
-      : `Hello ${hotelName}, I would like to inquire about availability and rates for an upcoming stay. Could you assist me with the best options?`
-  )}`;
+  const ctaWaUrl = isSuspended
+    ? "#ubicacion"
+    : `https://wa.me/${cleanWa}?text=${encodeURIComponent(
+        language === "es"
+          ? `Hola ${hotelName}, deseo cotizar una estancia directa y consultar disponibilidad. ¿Podrían orientarme con las mejores opciones y fechas?`
+          : `Hello ${hotelName}, I would like to inquire about availability and rates for an upcoming stay. Could you assist me with the best options?`
+      )}`;
 
   const instructions = language === "es" ? APARTO_LOCATION.drivingInstructions : [
     {
@@ -236,15 +252,52 @@ export function LocationSection({ whatsappPhone, hotelName, language = "es" }: L
             </p>
 
             <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
-              <a
-                href={ctaWaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-9 py-4 rounded-full font-semibold text-sm sm:text-base text-[#FF0096] bg-white hover:bg-slate-100 transition-all shadow-2xl hover:scale-105 active:scale-95 flex items-center gap-3 cursor-pointer font-roboto"
-              >
-                <MessageCircle className="w-5 h-5 fill-[#25D366] text-[#25D366]" />
-                <span>{t.ctaBtn}</span>
-              </a>
+              {isSuspended ? (
+                <div
+                  onClick={(e) => {
+                    handleProtectedChannelAttempt({
+                      event: e,
+                      establishment: {
+                        id: 2,
+                        slug: "aparto-posada-del-mar",
+                        name: hotelName,
+                        domain: "apartoposadadelmar.net"
+                      },
+                      unitName: "Banner Final Ubicación & Contacto",
+                      channelType: "whatsapp",
+                      targetUrl: "wa.me (CTA Ubicación bloqueado por pausa preventiva)",
+                      language
+                    });
+                  }}
+                  className="max-w-xl px-6 py-4 rounded-2xl bg-white text-slate-900 shadow-2xl border-2 border-amber-300 flex items-center gap-3.5 text-left cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                    <ShieldAlert className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-[#FF0096] block">
+                      {language === "es"
+                        ? "PROTECCIÓN ACTIVA HDV • LÍNEA EN VERIFICACIÓN"
+                        : "HDV ACTIVE PROTECTION • LINE IN VERIFICATION"}
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
+                      {language === "es"
+                        ? OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
+                        : OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_EN}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <a
+                  href={ctaWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-9 py-4 rounded-full font-semibold text-sm sm:text-base text-[#FF0096] bg-white hover:bg-slate-100 transition-all shadow-2xl hover:scale-105 active:scale-95 flex items-center gap-3 cursor-pointer font-roboto"
+                >
+                  <MessageCircle className="w-5 h-5 fill-[#25D366] text-[#25D366]" />
+                  <span>{t.ctaBtn}</span>
+                </a>
+              )}
             </div>
 
             <div className="pt-2 flex items-center justify-center gap-6 text-xs text-white/90 font-normal font-roboto">

@@ -1657,21 +1657,23 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 >
                   Restablecer
                 </button>
-                <a
-                  href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
-                    `¡Hola! Estoy visitando la web de ${config.name} y deseo consultar disponibilidad para:\n` +
-                    `🏨 Habitación: ${(APM_ROOM_TYPES.find(r => r.val === filterRoomType) || APM_ROOM_TYPES[0]).label}\n` +
-                    `👥 Capacidad: ${(APM_CAPACITIES.find(c => c.val === filterCapacity) || APM_CAPACITIES[0]).label}\n` +
-                    `✨ Servicio: ${(APM_FACILITIES.find(f => f.val === filterFacility) || APM_FACILITIES[0]).label}\n\n` +
-                    `¿Tienen disponibilidad en estas fechas?`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-full text-xs font-extrabold text-white bg-[#25D366] hover:bg-[#20bd5a] flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
-                >
-                  <MessageCircle className="w-3.5 h-3.5 fill-current" />
-                  <span>Consultar esta búsqueda</span>
-                </a>
+                {!isWaChannelPaused && (
+                  <a
+                    href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
+                      `¡Hola! Estoy visitando la web de ${config.name} y deseo consultar disponibilidad para:\n` +
+                      `🏨 Habitación: ${(APM_ROOM_TYPES.find(r => r.val === filterRoomType) || APM_ROOM_TYPES[0]).label}\n` +
+                      `👥 Capacidad: ${(APM_CAPACITIES.find(c => c.val === filterCapacity) || APM_CAPACITIES[0]).label}\n` +
+                      `✨ Servicio: ${(APM_FACILITIES.find(f => f.val === filterFacility) || APM_FACILITIES[0]).label}\n\n` +
+                      `¿Tienen disponibilidad en estas fechas?`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-full text-xs font-extrabold text-white bg-[#25D366] hover:bg-[#20bd5a] flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                    <span>Consultar esta búsqueda</span>
+                  </a>
+                )}
               </div>
             </div>
           )}
@@ -2230,15 +2232,23 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
           </p>
 
           <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
-            <a
-              href={generalWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-8 py-4 rounded-full font-extrabold text-sm text-[#FF0096] bg-white hover:bg-slate-100 transition-all shadow-2xl hover:scale-105 active:scale-95 flex items-center gap-3 cursor-pointer"
-            >
-              <MessageCircle className="w-5 h-5 fill-[#25D366] text-[#25D366]" />
-              <span>Contactar recepción por WhatsApp</span>
-            </a>
+            {isWaChannelPaused ? (
+              <div className="max-w-xl px-6 py-4 rounded-2xl bg-white text-slate-900 shadow-2xl border-2 border-amber-300 text-xs sm:text-sm font-bold leading-snug">
+                {apartoLang === "en"
+                  ? "Direct WhatsApp contact is temporarily paused for security. It will be active again once line recovery and verification are completed."
+                  : "Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea."}
+              </div>
+            ) : (
+              <a
+                href={generalWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-8 py-4 rounded-full font-extrabold text-sm text-[#FF0096] bg-white hover:bg-slate-100 transition-all shadow-2xl hover:scale-105 active:scale-95 flex items-center gap-3 cursor-pointer"
+              >
+                <MessageCircle className="w-5 h-5 fill-[#25D366] text-[#25D366]" />
+                <span>Contactar recepción por WhatsApp</span>
+              </a>
+            )}
           </div>
 
         </div>
@@ -2383,24 +2393,32 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
               ))}
             </div>
 
-            {/* Botón Acción Checkout WhatsApp */}
-            <a
-              href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
-                isApartoPosada
-                  ? `Hola ${config.name}, deseo cotizar ahora mismo la siguiente combinación de ${cartRooms.length} habitaciones:\n\n` +
-                    cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers)`).join('\n') +
-                    `\n\nPor favor asesórenme sobre las fechas disponibles y cotización directa.`
-                  : `Hola ${config.name}, deseo consultar disponibilidad para la siguiente combinación de ${cartRooms.length} habitaciones:\n\n` +
-                    cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers) - $${r.price_per_night || r.price || 70}/noche`).join('\n') +
-                    `\n\nTotal estimado: $${cartRooms.reduce((sum, r) => sum + (r.price_per_night || r.tarifa_base || r.price || 70), 0)}/noche.\n\nPor favor asesórenme sobre las fechas disponibles.`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`px-6 py-3.5 rounded-2xl font-black text-xs text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-xl flex items-center gap-2 shrink-0 cursor-pointer uppercase tracking-wider hover:scale-105 active:scale-95 text-center ${isApartoPosada ? "animate-pulse" : ""}`}
-            >
-              <MessageCircle className="w-5 h-5 fill-current" />
-              <span>{isApartoPosada ? `Cotiza ${cartRooms.length} Habitaciones por WhatsApp` : `Reservar ${cartRooms.length} Habitaciones por WhatsApp`}</span>
-            </a>
+            {/* Botón Acción Checkout WhatsApp / Pausa Preventiva */}
+            {isWaChannelPaused ? (
+              <div className="px-5 py-3 rounded-2xl bg-amber-50 text-amber-950 border border-amber-300 text-xs font-bold max-w-md text-left">
+                {apartoLang === "en"
+                  ? "Direct WhatsApp contact is temporarily paused. It will be active again once line recovery and verification are completed."
+                  : "Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea."}
+              </div>
+            ) : (
+              <a
+                href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
+                  isApartoPosada
+                    ? `Hola ${config.name}, deseo cotizar ahora mismo la siguiente combinación de ${cartRooms.length} habitaciones:\n\n` +
+                      cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers)`).join('\n') +
+                      `\n\nPor favor asesórenme sobre las fechas disponibles y cotización directa.`
+                    : `Hola ${config.name}, deseo consultar disponibilidad para la siguiente combinación de ${cartRooms.length} habitaciones:\n\n` +
+                      cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers) - $${r.price_per_night || r.price || 70}/noche`).join('\n') +
+                      `\n\nTotal estimado: $${cartRooms.reduce((sum, r) => sum + (r.price_per_night || r.tarifa_base || r.price || 70), 0)}/noche.\n\nPor favor asesórenme sobre las fechas disponibles.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`px-6 py-3.5 rounded-2xl font-black text-xs text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-xl flex items-center gap-2 shrink-0 cursor-pointer uppercase tracking-wider hover:scale-105 active:scale-95 text-center ${isApartoPosada ? "animate-pulse" : ""}`}
+              >
+                <MessageCircle className="w-5 h-5 fill-current" />
+                <span>{isApartoPosada ? `Cotiza ${cartRooms.length} Habitaciones por WhatsApp` : `Reservar ${cartRooms.length} Habitaciones por WhatsApp`}</span>
+              </a>
+            )}
 
           </div>
         </div>

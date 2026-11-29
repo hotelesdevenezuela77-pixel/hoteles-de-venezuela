@@ -1,8 +1,13 @@
 ﻿import React, { useState } from "react";
 import { 
-  X, Users, Bed, Calendar, CheckCircle2, MessageCircle, Star, Sparkles, DollarSign, Clock, ShieldCheck
+  X, Users, Bed, Calendar, CheckCircle2, MessageCircle, Star, Sparkles, DollarSign, Clock, ShieldCheck, ShieldAlert
 } from "lucide-react";
 import { type Room, getPublicImageUrl } from "./RoomCard";
+import {
+  isEstablishmentWhatsAppSuspended,
+  handleProtectedChannelAttempt,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
+} from "../../lib/securityAuditClient";
 
 interface RoomDetailModalProps {
   room: Room | null;
@@ -43,6 +48,12 @@ export function RoomDetailModal({ room, hotelName, whatsappPhone, onClose, hideP
 
   const cleanPhone = whatsappPhone ? whatsappPhone.replace(/[^0-9]/g, "") : "";
   const targetPhone = cleanPhone;
+  const isSuspended =
+    !targetPhone ||
+    isEstablishmentWhatsAppSuspended({
+      name: hotelName,
+      whatsapp: whatsappPhone
+    });
   const waMsg = encodeURIComponent(
     hidePrices
       ? `Hola ${hotelName}, deseo cotizar ahora mismo la unidad: ${room.name}.\n` +
@@ -57,7 +68,7 @@ export function RoomDetailModal({ room, hotelName, whatsappPhone, onClose, hideP
         `💵 Estimado: $${totalPrice} USD (${nights} noche${nights > 1 ? "s" : ""})\n\n` +
         `¿Tienen disponibilidad disponible para estas fechas?`
   );
-  const waUrl = `https://wa.me/${targetPhone}?text=${waMsg}`;
+  const waUrl = isSuspended ? "#ubicacion" : `https://wa.me/${targetPhone}?text=${waMsg}`;
 
   const AMENITY_MAP: Record<string, string> = {
     "wifi": "Internet",
@@ -265,26 +276,60 @@ export function RoomDetailModal({ room, hotelName, whatsappPhone, onClose, hideP
               )}
             </div>
 
-            {/* BOTÓN WHATSAPP PRE-FILLED */}
+            {/* BOTÓN WHATSAPP PRE-FILLED / PAUSA PREVENTIVA */}
             <div>
-              <a
-                href={waUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`w-full flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-white bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:from-[#20ba59] hover:to-[#0f7a6e] transition-all shadow-xl active:scale-95 text-center text-xs sm:text-sm cursor-pointer ${hidePrices ? "animate-pulse shadow-emerald-500/30" : ""}`}
-              >
-                {hidePrices && (
-                  <span className="relative flex h-2.5 w-2.5 shrink-0">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+              {isSuspended ? (
+                <div
+                  onClick={(e) => {
+                    handleProtectedChannelAttempt({
+                      event: e,
+                      establishment: {
+                        name: hotelName,
+                        whatsapp: whatsappPhone
+                      },
+                      unitName: room.name || (room as any).nombre || "Detalle de Habitación",
+                      channelType: "whatsapp",
+                      targetUrl: "wa.me (RoomDetailModal bloqueado por pausa preventiva)"
+                    });
+                  }}
+                  className="w-full rounded-2xl bg-amber-50 border border-amber-300 p-4 text-left shadow-xs cursor-pointer"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+                      <ShieldAlert className="w-4 h-4" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 block">
+                        Protección Activa HDV • Línea en Verificación
+                      </span>
+                      <p className="text-xs font-semibold text-amber-950 leading-snug">
+                        {OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`w-full flex items-center justify-center gap-2.5 px-6 py-4 rounded-2xl font-extrabold text-white bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:from-[#20ba59] hover:to-[#0f7a6e] transition-all shadow-xl active:scale-95 text-center text-xs sm:text-sm cursor-pointer ${hidePrices ? "animate-pulse shadow-emerald-500/30" : ""}`}
+                  >
+                    {hidePrices && (
+                      <span className="relative flex h-2.5 w-2.5 shrink-0">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+                      </span>
+                    )}
+                    <MessageCircle className="w-5 h-5 fill-current shrink-0" />
+                    <span>{hidePrices ? "Cotiza ahora mismo por WhatsApp" : "Reservar esta Habitación por WhatsApp"}</span>
+                  </a>
+                  <span className="text-[10px] text-slate-500 text-center block mt-2 font-medium">
+                    Respuesta inmediata por el equipo de recepción en menos de 5 min.
                   </span>
-                )}
-                <MessageCircle className="w-5 h-5 fill-current shrink-0" />
-                <span>{hidePrices ? "Cotiza ahora mismo por WhatsApp" : "Reservar esta Habitación por WhatsApp"}</span>
-              </a>
-              <span className="text-[10px] text-slate-500 text-center block mt-2 font-medium">
-                Respuesta inmediata por el equipo de recepción en menos de 5 min.
-              </span>
+                </>
+              )}
             </div>
 
           </div>

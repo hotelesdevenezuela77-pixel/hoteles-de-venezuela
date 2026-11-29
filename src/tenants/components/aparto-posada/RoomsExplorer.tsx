@@ -1,11 +1,17 @@
-﻿import React, { useState } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { 
   Users, Bed, Wifi, Wind, Waves, Utensils, MessageCircle, 
-  Eye, ArrowRight, Sparkles, Check, ChevronRight, Layers, Maximize2, ShieldCheck
+  Eye, ArrowRight, Sparkles, Check, ChevronRight, Layers, Maximize2, ShieldCheck, ShieldAlert
 } from "lucide-react";
 import { APARTO_FEATURED_ROOMS, type ApartoRoomItem } from "../../lib/apartoPosadaData";
 import { type Room } from "../RoomCard";
 import { type Language, APARTO_TRANSLATIONS } from "../../lib/apartoTranslations";
+import {
+  isEstablishmentWhatsAppSuspended,
+  handleProtectedChannelAttempt,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES,
+  OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_EN
+} from "../../../lib/securityAuditClient";
 
 interface RoomsExplorerProps {
   whatsappPhone: string;
@@ -29,7 +35,36 @@ export function RoomsExplorer({
   language = "es"
 }: RoomsExplorerProps) {
   const [activeTab, setActiveTab] = useState<TabType>("todas");
+  const [blockedUnitNotice, setBlockedUnitNotice] = useState<string | null>(null);
+  const [isWaSuspended, setIsWaSuspended] = useState(() =>
+    isEstablishmentWhatsAppSuspended({
+      id: 2,
+      slug: "aparto-posada-del-mar",
+      name: hotelName,
+      whatsapp: whatsappPhone
+    })
+  );
   const t = APARTO_TRANSLATIONS[language].rooms;
+
+  useEffect(() => {
+    const syncState = () => {
+      setIsWaSuspended(
+        isEstablishmentWhatsAppSuspended({
+          id: 2,
+          slug: "aparto-posada-del-mar",
+          name: hotelName,
+          whatsapp: whatsappPhone
+        })
+      );
+    };
+    syncState();
+    window.addEventListener("hdv_security_control_updated", syncState);
+    window.addEventListener("storage", syncState);
+    return () => {
+      window.removeEventListener("hdv_security_control_updated", syncState);
+      window.removeEventListener("storage", syncState);
+    };
+  }, [hotelName, whatsappPhone]);
 
   const filteredRooms = APARTO_FEATURED_ROOMS.filter(room => {
     if (activeTab === "todas") return true;
@@ -40,6 +75,7 @@ export function RoomsExplorer({
   const targetPhone = cleanWa;
 
   const getWaUrl = (room: ApartoRoomItem) => {
+    if (isWaSuspended || !targetPhone) return "#ubicacion";
     const text = language === "es"
       ? `Hola ${hotelName}, deseo cotizar ahora mismo la unidad "${room.nombre || room.name}" (${room.capacityText}). ¿Tienen disponibilidad y tarifas para mis fechas?`
       : `Hello ${hotelName}, I would like to get a quote right now for "${room.nombre || room.name}" (${room.capacityText}). Do you have availability for my dates?`;
@@ -191,20 +227,56 @@ export function RoomsExplorer({
                 {/* Acciones de Tarjeta: WhatsApp Directo + Botón Detalles */}
                 <div className="p-7 pt-0 space-y-3">
                   <div className="flex items-center gap-2">
-                    {/* Botón WhatsApp Oficial Parpadeante */}
-                    <a
-                      href={getWaUrl(room)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="relative flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:from-[#20ba59] hover:to-[#0f7a6e] text-white font-bold text-xs uppercase tracking-wider transition-all duration-300 shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 flex items-center justify-center gap-2 cursor-pointer font-roboto active:scale-95 group/wa animate-pulse"
-                    >
-                      <span className="relative flex h-2.5 w-2.5 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
-                      </span>
-                      <MessageCircle className="w-4 h-4 fill-white shrink-0 group-hover/wa:scale-110 transition-transform" />
-                      <span className="tracking-wide">{t.quoteWa}</span>
-                    </a>
+                    {/* Botón WhatsApp / Pausa Preventiva Conectado a tenant_security_controls */}
+                    {isWaSuspended || !targetPhone ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          const unitLabel = room.nombre || room.name;
+                          setBlockedUnitNotice(unitLabel);
+                          handleProtectedChannelAttempt({
+                            event: e,
+                            establishment: {
+                              id: 2,
+                              slug: "aparto-posada-del-mar",
+                              name: hotelName,
+                              domain: "apartoposadadelmar.net"
+                            },
+                            unitName: unitLabel,
+                            channelType: "whatsapp",
+                            targetUrl: "wa.me (cotización de unidad bloqueada por pausa preventiva)",
+                            language
+                          });
+                        }}
+                        className="relative flex-1 py-3 px-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-bold text-[11px] transition-all duration-300 shadow-xs flex items-center justify-center gap-2 cursor-pointer font-roboto text-left"
+                        title={
+                          language === "es"
+                            ? OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
+                            : OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_EN
+                        }
+                      >
+                        <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span className="leading-tight">
+                          {language === "es"
+                            ? "WhatsApp en pausa preventiva (Ver aviso)"
+                            : "WhatsApp temporarily paused"}
+                        </span>
+                      </button>
+                    ) : (
+                      <a
+                        href={getWaUrl(room)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="relative flex-1 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:from-[#20ba59] hover:to-[#0f7a6e] text-white font-bold text-xs uppercase tracking-wider transition-all duration-300 shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 flex items-center justify-center gap-2 cursor-pointer font-roboto active:scale-95 group/wa animate-pulse"
+                      >
+                        <span className="relative flex h-2.5 w-2.5 shrink-0">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white"></span>
+                        </span>
+                        <MessageCircle className="w-4 h-4 fill-white shrink-0 group-hover/wa:scale-110 transition-transform" />
+                        <span className="tracking-wide">{t.quoteWa}</span>
+                      </a>
+                    )}
 
                     {/* Botón Detalles Prémium */}
                     <button
@@ -217,6 +289,14 @@ export function RoomsExplorer({
                       <span className="hidden sm:inline">{t.details}</span>
                     </button>
                   </div>
+
+                  {blockedUnitNotice === (room.nombre || room.name) && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-950 font-semibold leading-snug">
+                      {language === "es"
+                        ? OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
+                        : OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_EN}
+                    </div>
+                  )}
 
                   {/* Garantía directa al pie de la tarjeta */}
                   <div className="flex items-center justify-between text-[11px] font-normal text-slate-500 pt-2 border-t border-slate-100 font-roboto">

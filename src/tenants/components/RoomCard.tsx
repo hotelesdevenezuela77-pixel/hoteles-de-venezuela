@@ -156,10 +156,14 @@ export function RoomCard({ room, hotelName, whatsappPhone, onOpenDetail, onToggl
 
   // Formatear mensaje directo dinámico para WhatsApp
   const cleanPhone = whatsappPhone.replace(/[^0-9]/g, "");
+  const isSuspended =
+    !cleanPhone ||
+    cleanPhone.includes("4815321") ||
+    hotelName.toLowerCase().includes("aparto posada");
   const waText = encodeURIComponent(
     `Hola ${hotelName}, deseo consultar disponibilidad y tarifas para la habitación "${roomTitle}". ¿Podrían asesorarme?`
   );
-  const waUrl = `https://wa.me/${cleanPhone || "584141234567"}?text=${waText}`;
+  const waUrl = isSuspended ? "#contacto" : `https://wa.me/${cleanPhone}?text=${waText}`;
 
   return (
     <div className="group relative bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex flex-col h-full">
@@ -245,17 +249,28 @@ export function RoomCard({ room, hotelName, whatsappPhone, onOpenDetail, onToggl
         <div className="pt-4 border-t border-slate-100 flex flex-col gap-2">
           
           <div className="grid grid-cols-2 gap-2">
-            {/* Botón 1: WhatsApp Directo (Verde Sólido WhatsApp #25D366) */}
-            <a
-              href={waUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-md active:scale-95 text-center cursor-pointer"
-              title="Consultar por WhatsApp"
-            >
-              <MessageCircle className="w-4 h-4 fill-current shrink-0" />
-              <span className="truncate">WhatsApp</span>
-            </a>
+            {/* Botón 1: WhatsApp Directo / Pausa Preventiva */}
+            {isSuspended ? (
+              <button
+                type="button"
+                onClick={() => onOpenDetail(room)}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl text-[11px] font-bold text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-300 transition-all shadow-xs text-center cursor-pointer"
+                title="Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea."
+              >
+                <span className="truncate">WhatsApp en pausa</span>
+              </button>
+            ) : (
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-md active:scale-95 text-center cursor-pointer"
+                title="Consultar por WhatsApp"
+              >
+                <MessageCircle className="w-4 h-4 fill-current shrink-0" />
+                <span className="truncate">WhatsApp</span>
+              </a>
+            )}
 
             {/* Botón 2: Ver Ficha / Reservar (Azul Turquesa Sólido #00C8D4) */}
             <button
