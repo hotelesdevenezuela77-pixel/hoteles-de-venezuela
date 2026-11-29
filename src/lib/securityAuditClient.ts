@@ -1052,6 +1052,12 @@ export function formatSecurityEventHumanReadable(log: SecurityAuditLogRecord): {
         subtitle: `Credenciales rechazadas para ${log.actor_email} • ${locationLabel}`,
         badgeLabel: "Intento Bloqueado"
       };
+    case "FORENSIC_TELEMETRY_PULSE_VERIFIED":
+      return {
+        title: `Pulso de verificación forense confirmado en ${domain}`,
+        subtitle: `Escritura inmutable y estado de triggers verificados por ${log.actor_email} • ${locationLabel}`,
+        badgeLabel: "Pulso Telemetría OK"
+      };
     default:
       return {
         title: `Evento de seguridad (${log.action}) en ${domain}`,
