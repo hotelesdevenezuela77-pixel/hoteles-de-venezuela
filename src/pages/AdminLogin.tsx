@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
@@ -11,6 +11,10 @@ export function AdminLogin() {
   const [loadingForm, setLoadingForm] = useState(false);
   const { login, loginWithGoogle } = useAuth();
   const [, setLocation] = useLocation();
+
+  React.useEffect(() => {
+    document.title = "Acceso Administrativo Oficial | Hoteles de Venezuela";
+  }, []);
 
   const handleGoogleLogin = async () => {
     try {

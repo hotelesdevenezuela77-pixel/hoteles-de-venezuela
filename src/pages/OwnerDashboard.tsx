@@ -340,6 +340,28 @@ export function OwnerDashboard() {
   });
 
   useEffect(() => {
+    const tabLabels: Record<string, string> = {
+      portafolio: "Mi Portafolio",
+      habitaciones: "Habitaciones & Unidades",
+      reservas: "Operaciones & Reservas",
+      tarifas: "Tarifas & Temporadas",
+      seguridad_auditoria: "Seguridad & Canales",
+      marketing: "Marketing & Leads",
+      finanzas: "Finanzas & Pagos",
+      analitica: "Analítica",
+      cms: "Sitio Web SaaS (CMS)",
+      pos: "Punto de Venta (POS)",
+      tareas: "Operaciones & Tareas",
+      agenda: "Agenda & Calendario",
+      crm_whatsapp: "WhatsApp CRM",
+      soporte: "Soporte Técnico",
+      guiones: "Guiones Comerciales"
+    };
+    const label = tabLabels[activeTab] || "Panel de Propietario";
+    document.title = `${label} — Panel Propietario | Hoteles de Venezuela`;
+  }, [activeTab]);
+
+  useEffect(() => {
     const handleUrlChange = () => {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");

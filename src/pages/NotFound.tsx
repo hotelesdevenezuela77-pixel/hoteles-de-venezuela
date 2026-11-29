@@ -1,7 +1,19 @@
+import { useEffect } from "react";
 import { Link } from "wouter";
 import { Compass, Home, MapPin } from "lucide-react";
 
 export function NotFound() {
+  useEffect(() => {
+    const prev = document.title;
+    document.title = "404 — Página no encontrada | Hoteles de Venezuela";
+    return () => {
+      document.title =
+        prev && !prev.startsWith("404")
+          ? prev
+          : "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
+    };
+  }, []);
+
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 relative">
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-brand-coral/5 rounded-full blur-[100px] pointer-events-none"></div>

@@ -76,7 +76,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       if (profile?.role === "owner" || profile?.role === "business_owner") {
         setLocation("/mis-negocios");
       } else {
-        setLocation("/admin/login");
+        setLocation("/hdv-acceso-llc2027");
       }
     }
   }, [isMasterAdmin, profile, setLocation, user, isOwnerAccessibleAdminRoute]);
@@ -277,6 +277,24 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     cat.items.map(item => ({ ...item, category: cat.name }))
   );
 
+  // Mantener document.title sincronizado con el módulo administrativo activo (nunca heredar un 404 previo)
+  useEffect(() => {
+    const activeItem =
+      flatMenuItems.find(i => i.href === fullPath) ||
+      flatMenuItems.find(i => i.href === currentPath) ||
+      flatMenuItems.find(i => i.href !== "/admin" && currentPath.startsWith(i.href.split("?")[0]));
+    const moduleLabel =
+      activeItem?.label ||
+      (currentPath === "/andromeda"
+        ? "Andromeda Analytics"
+        : currentPath === "/crm"
+        ? "WhatsApp CRM"
+        : currentPath === "/centaurus"
+        ? "Centaurus IA"
+        : "Consola General");
+    document.title = `${moduleLabel} — Panel Administrativo | Hoteles de Venezuela`;
+  }, [currentPath, fullPath]);
+
   // Filtrado reactivo en el buscador
   const filteredMenuItems = flatMenuItems.filter(item =>
     item.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -336,7 +354,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         <header className="h-16 bg-[#1a0533]/90 backdrop-blur-md border-b border-[#00C8D4]/30 px-4 sm:px-6 flex items-center justify-between shrink-0 z-40 shadow-md">
           <div className="flex items-center gap-3">
             <Link
-              href="/owner-dashboard"
+              href="/mis-negocios"
               className="flex items-center gap-2 text-xs font-bold text-white hover:text-[#00C8D4] transition-colors cursor-pointer"
             >
               <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-[#00C8D4] border border-[#00C8D4]/30">

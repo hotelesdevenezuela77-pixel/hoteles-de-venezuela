@@ -795,7 +795,7 @@ export function AdminEstablecimientoNuevo() {
         if (isAdmin) {
           setLocation("/admin/establecimientos");
         } else {
-          setLocation("/owner-dashboard");
+          setLocation("/mis-negocios");
         }
       }, 1000);
     },
@@ -1132,7 +1132,7 @@ export function AdminEstablecimientoNuevo() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border border-[#00C8D4]/30 p-6 rounded-3xl shadow-2xl">
           <div className="flex items-center gap-3.5">
             <Link
-              href={(profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com") ? "/admin/establecimientos" : "/owner-dashboard"}
+              href={(profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com") ? "/admin/establecimientos" : "/mis-negocios"}
               className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-all cursor-pointer shrink-0"
               title="Volver al panel"
             >

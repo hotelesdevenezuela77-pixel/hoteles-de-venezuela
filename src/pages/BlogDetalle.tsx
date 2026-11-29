@@ -176,7 +176,10 @@ export function BlogDetalle() {
     document.title = `${post.title} | Blog Hoteles de Venezuela`;
 
     return () => {
-      document.title = originalTitle;
+      document.title =
+        originalTitle && !originalTitle.startsWith("404")
+          ? originalTitle
+          : "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
     };
   }, [post]);
 

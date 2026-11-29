@@ -11,6 +11,7 @@ const STATIC_PUBLIC_ROUTES = new Set([
   "/home-v1",
   "/pre-registro",
   "/registro-rapido",
+  "/registro-negocio",
   "/hoteles-en-venezuela",
   "/establecimientos",
   "/explorar",
@@ -34,15 +35,55 @@ const STATIC_PUBLIC_ROUTES = new Set([
   "/los-10-mejores-hoteles",
   "/mejores-hoteles-venezuela",
   "/50-fundadores",
+  "/fundadores",
   "/alianzas-para-agencias",
+  "/agencias",
   "/sobre-nosotros",
+  "/quienes-somos",
+  "/nosotros",
+  "/contactos",
+  "/contrato",
   "/viaje-ia",
+  "/asistente-ia",
   "/soporte",
   "/soporte-tecnico",
   "/contacto",
   "/legal/upload-resolution",
-  "/upload-resolution"
+  "/upload-resolution",
+  "/sitemap"
 ]);
+
+const PRIVATE_SPA_ROUTES = new Set([
+  "/login",
+  "/registro",
+  "/perfil",
+  "/perfil/kyc",
+  "/panel-turista",
+  "/mis-negocios",
+  "/panel-propietario",
+  "/owner-dashboard",
+  "/andromeda",
+  "/crm",
+  "/centaurus",
+  "/hdv-acceso-llc2027"
+]);
+
+function isPrivateAppOrAdminRoute(cleanPath) {
+  if (PRIVATE_SPA_ROUTES.has(cleanPath)) return true;
+  if (
+    cleanPath === "/admin" ||
+    cleanPath.startsWith("/admin/") ||
+    cleanPath.startsWith("/verificar-registro/") ||
+    cleanPath.startsWith("/pre-registro") ||
+    cleanPath.startsWith("/perfil/") ||
+    cleanPath.startsWith("/mis-negocios/") ||
+    cleanPath.startsWith("/panel-propietario/") ||
+    cleanPath.startsWith("/owner-dashboard/")
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function clampDescription(text) {
   const clean = String(text || DEFAULT_DESC).replace(/\s+/g, " ").trim();
@@ -155,7 +196,7 @@ async function resolveRouteSeo(pathname, env) {
     };
   }
 
-  const destMatch = cleanPath.match(/^\/destinos\/([^/]+)$/);
+  const destMatch = cleanPath.match(/^\/destinos?\/([^/]+)$/);
   if (destMatch) {
     const slug = decodeURIComponent(destMatch[1]);
     const rows = await querySupabase(
@@ -308,14 +349,24 @@ export async function onRequest(context) {
     }
 
     const pathname = url.pathname;
+    const cleanPathname = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
+    const cleanHost = url.hostname.toLowerCase().replace(/^www\./, "").trim();
+    const isMainPlatformHost =
+      cleanHost === "hotelesdevenezuela.com" ||
+      cleanHost === "hoteles-de-venezuela.pages.dev" ||
+      cleanHost === "localhost" ||
+      cleanHost === "127.0.0.1";
+
+    // Si es un dominio propio de un cliente SaaS (ej. apartoposadadelmar.net),
+    // servir la SPA directamente con 200 OK sin aplicar las reglas SEO de hotelesdevenezuela.com
+    if (!isMainPlatformHost) {
+      return next();
+    }
 
     if (
       pathname.startsWith("/api/") ||
       pathname.includes("webhook") ||
-      pathname.startsWith("/verificar-registro/") ||
-      pathname.startsWith("/pre-registro") ||
-      pathname.startsWith("/admin") ||
-      pathname === "/hdv-acceso-llc2027" ||
+      isPrivateAppOrAdminRoute(cleanPathname) ||
       pathname === "/sitemap.xml" ||
       /\.[a-zA-Z0-9]{2,6}$/.test(pathname)
     ) {
@@ -324,6 +375,12 @@ export async function onRequest(context) {
 
     if (pathname === "/establecimiento/apartoposada-del-mar") {
       url.pathname = "/establecimiento/aparto-posada-del-mar";
+      return Response.redirect(url.toString(), 301);
+    }
+
+    const legacyDestMatch = cleanPathname.match(/^\/destino\/([^/]+)$/);
+    if (legacyDestMatch) {
+      url.pathname = `/destinos/${legacyDestMatch[1]}`;
       return Response.redirect(url.toString(), 301);
     }
 

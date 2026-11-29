@@ -106,7 +106,11 @@ export function SeoHead({
       if (scriptEl && scriptEl.parentNode) {
         scriptEl.parentNode.removeChild(scriptEl);
       }
-      document.title = originalTitle;
+      if (originalTitle && !originalTitle.startsWith("404")) {
+        document.title = originalTitle;
+      } else {
+        document.title = "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
+      }
     };
   }, [title, description, keywords, cleanCanonical, ogImage, ogType, JSON.stringify(schemas)]);
 

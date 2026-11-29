@@ -3,17 +3,18 @@ import { Link, useRoute } from "wouter";
 import { supabase } from "../lib/supabase";
 import { DESTINOS_MOCK } from "../lib/destinosMock";
 import type { Destination } from "../lib/destinosMock";
-import { 
-  ArrowLeft, MapPin, Sun, Plane, Calendar, Utensils, 
-  Compass, Loader2, Sparkles, Image as ImageIcon, ExternalLink 
+import {
+  ArrowLeft, MapPin, Sun, Plane, Calendar, Utensils,
+  Compass, Loader2, Sparkles, Image as ImageIcon, ExternalLink
 } from "lucide-react";
 import { SeoHead } from "@/components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 
 export function DestinoDetalle() {
-  const [, params] = useRoute("/destinos/:slug");
-  const slug = (params as any)?.slug;
-  
+  const [, paramsPlural] = useRoute("/destinos/:slug");
+  const [, paramsSingular] = useRoute("/destino/:slug");
+  const slug = ((paramsPlural || paramsSingular) as any)?.slug;
+
   const [destino, setDestino] = useState<Destination | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -75,7 +76,7 @@ export function DestinoDetalle() {
   }
 
   // Parsear atracciones y galería (son strings separados por comas)
-  const atraccionesArray = destino.attractions 
+  const atraccionesArray = destino.attractions
     ? destino.attractions.split(",").map(attr => attr.trim()).filter(Boolean)
     : [];
 
@@ -85,12 +86,12 @@ export function DestinoDetalle() {
 
   const resolvedHeroImage =
     !destino.image_url ||
-    destino.image_url.startsWith("/") ||
-    destino.image_url.includes("localhost") ||
-    destino.image_url.includes("127.0.0.1") ||
-    destino.image_url.includes("/api/files/")
+      destino.image_url.startsWith("/") ||
+      destino.image_url.includes("localhost") ||
+      destino.image_url.includes("127.0.0.1") ||
+      destino.image_url.includes("/api/files/")
       ? DESTINOS_MOCK.find((m) => m.slug === destino.slug)?.image_url ||
-        "https://images.unsplash.com/photo-1548574505-5e239809ee19?auto=format&fit=crop&w=1200&q=80"
+      "https://images.unsplash.com/photo-1548574505-5e239809ee19?auto=format&fit=crop&w=1200&q=80"
       : destino.image_url;
 
   const seoSchemas = buildClusterSchemas({
@@ -134,13 +135,13 @@ export function DestinoDetalle() {
       <div className="max-w-7xl mx-auto px-6 mt-6">
         <div className="relative rounded-3xl overflow-hidden shadow-2xl h-[400px] md:h-[500px]">
           {/* Imagen Hero */}
-          <img 
+          <img
             src={
               (!destino.image_url || destino.image_url.startsWith("/") || destino.image_url.includes("localhost") || destino.image_url.includes("127.0.0.1") || destino.image_url.includes("/api/files/"))
                 ? (DESTINOS_MOCK.find(m => m.slug === destino.slug)?.image_url || "https://images.unsplash.com/photo-1548574505-5e239809ee19?auto=format&fit=crop&w=1200&q=80")
                 : destino.image_url
-            } 
-            alt={destino.name} 
+            }
+            alt={destino.name}
             className="w-full h-full object-cover"
             onError={(e) => {
               (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1548574505-5e239809ee19?auto=format&fit=crop&w=1200&q=80";
@@ -163,7 +164,7 @@ export function DestinoDetalle() {
                 {destino.description}
               </p>
             </div>
-            
+
             {/* Botón flotante para ver hoteles */}
             <Link href={`/establecimientos?destino=${destino.slug}`} className="shrink-0 btn-cyan-gradient px-6 py-3.5 rounded-2xl font-black text-xs shadow-lg shadow-brand-turquesa/10 flex items-center gap-2 cursor-pointer active:scale-98">
               <span>Buscar Hoteles</span>
@@ -188,7 +189,7 @@ export function DestinoDetalle() {
 
       {/* Grid de Información Práctica */}
       <div className="max-w-7xl mx-auto px-6 mt-12 grid grid-cols-1 md:grid-cols-2 gap-8">
-        
+
         {/* Clima */}
         {destino.climate && (
           <div className="bg-white border border-gray-100 rounded-3xl p-6 shadow-md hover:shadow-lg transition-shadow">
@@ -260,8 +261,8 @@ export function DestinoDetalle() {
           </h2>
           <div className="flex flex-wrap gap-3">
             {atraccionesArray.map((atraccion, idx) => (
-              <div 
-                key={idx} 
+              <div
+                key={idx}
                 className="bg-white border border-gray-100/80 px-4 py-3 rounded-2xl shadow-sm text-xs font-bold text-gray-700 flex items-center gap-2 hover:border-brand-purple/20 transition-colors"
               >
                 <span className="w-5 h-5 rounded-full bg-brand-purple/10 text-brand-purple flex items-center justify-center text-[10px] font-black">
@@ -288,9 +289,9 @@ export function DestinoDetalle() {
                 : imgUrl;
               return (
                 <div key={idx} className="group relative rounded-3xl overflow-hidden shadow-md h-64 bg-gray-100 border border-gray-100">
-                  <img 
-                    src={cleanedImgUrl} 
-                    alt={`${destino.name} Galería ${idx + 1}`} 
+                  <img
+                    src={cleanedImgUrl}
+                    alt={`${destino.name} Galería ${idx + 1}`}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     onError={(e) => {
                       // Fallback

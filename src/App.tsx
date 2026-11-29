@@ -397,9 +397,12 @@ function App() {
   }
 
 
-  // Scroll to top on route change
+  // Scroll to top on route change and sanitize any residual 404 document.title on valid routes
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (typeof document !== "undefined" && document.title.startsWith("404")) {
+      document.title = "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
+    }
   }, [location]);
 
   // Track location changes
@@ -487,13 +490,16 @@ function App() {
             <Route path="/registro" component={Registro} />
             <Route path="/pre-registro" component={PreRegistro} />
             <Route path="/registro-rapido" component={PreRegistro} />
+            <Route path="/registro-negocio" component={PreRegistro} />
             <Route path="/verificar-registro/:folio" component={VerificarRegistro} />
             <Route path="/perfil" component={Perfil} />
             <Route path="/panel-turista" component={Perfil} />
             <Route path="/perfil/kyc" component={PerfilKYC} />
             <Route path="/hdv-acceso-llc2027" component={AdminLogin} />
+            <Route path="/admin/login" component={AdminLogin} />
             <Route path="/hoteles-en-venezuela" component={HotelesEnVenezuela} />
             <Route path="/establecimientos" component={Establecimientos} />
+            <Route path="/explorar" component={Establecimientos} />
             <Route path="/establecimiento/:slug" component={EstablecimientoDetalle} />
             <Route path="/app/:slug" component={EstablecimientoDetalle} />
             <Route path="/hotel/:slug" component={EstablecimientoDetalle} />
@@ -501,6 +507,7 @@ function App() {
             <Route path="/restaurante/:slug" component={EstablecimientoDetalle} />
             <Route path="/destinos" component={Destinos} />
             <Route path="/destinos/:slug" component={DestinoDetalle} />
+            <Route path="/destino/:slug" component={DestinoDetalle} />
             <Route path="/mapa" component={InteractiveMap} />
             <Route path="/parques" component={NationalParks} />
             <Route path="/parque/:slug" component={NationalParkDetail} />
@@ -530,6 +537,7 @@ function App() {
               }}
             </Route>
             <Route path="/viaje-ia" component={AsistenteViajesIA} />
+            <Route path="/asistente-ia" component={AsistenteViajesIA} />
             <Route path="/soporte" component={PublicSupportPage} />
             <Route path="/soporte-tecnico" component={PublicSupportPage} />
             <Route path="/contacto" component={PublicSupportPage} />
@@ -539,6 +547,7 @@ function App() {
             {/* Dashboards Propietarios */}
             <Route path="/mis-negocios" component={OwnerDashboard} />
             <Route path="/panel-propietario" component={OwnerDashboard} />
+            <Route path="/owner-dashboard" component={OwnerDashboard} />
             <Route path="/andromeda">
               {() => <AdminLayout><AndromedaPanel /></AdminLayout>}
             </Route>

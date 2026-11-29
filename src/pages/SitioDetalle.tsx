@@ -236,7 +236,10 @@ export function SitioDetalle() {
     document.title = `${site.name} | Sitios Turísticos de Venezuela`;
 
     return () => {
-      document.title = originalTitle;
+      document.title =
+        originalTitle && !originalTitle.startsWith("404")
+          ? originalTitle
+          : "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
     };
   }, [site]);
 

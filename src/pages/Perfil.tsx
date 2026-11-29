@@ -38,6 +38,10 @@ export function Perfil() {
   const [activeTab, setActiveTab] = useState<"resumen" | "calendario" | "favoritos" | "paquetes" | "cupones" | "presupuesto" | "perfil">("resumen");
 
   useEffect(() => {
+    document.title = "Mi Perfil de Viajero | Hoteles de Venezuela";
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get("tab");
     if (tabParam && ["resumen", "calendario", "favoritos", "paquetes", "cupones", "presupuesto", "perfil"].includes(tabParam)) {
