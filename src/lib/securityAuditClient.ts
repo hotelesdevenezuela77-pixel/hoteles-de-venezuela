@@ -93,6 +93,70 @@ const DEFAULT_TENANT_CONTROLS: Record<number, TenantSecurityControl> = {
     last_verified_location: "Tucacas, Falcón (VE)",
     updated_by_email: "gerencia@hotelesdevenezuela.com",
     updated_at: new Date().toISOString()
+  },
+  66: {
+    tenant_id: 66,
+    tenant_slug: "posada-perla-negra",
+    tenant_name: "Posada Perla Negra - Morrocoy",
+    source_domain: "posadaperlanegra.com",
+    security_lock: false,
+    whatsapp_suspended: false,
+    phone_suspended: false,
+    bank_edit_locked: false,
+    suspended_reason: "",
+    trusted_country_code: "VE",
+    last_verified_ip: null,
+    last_verified_location: "Chichiriviche, Falcón (VE)",
+    updated_by_email: "gerencia@hotelesdevenezuela.com",
+    updated_at: new Date().toISOString()
+  },
+  65: {
+    tenant_id: 65,
+    tenant_slug: "oleaje-tucacas",
+    tenant_name: "Oleaje Tucacas.",
+    source_domain: "oleajerestaurantbeach.club",
+    security_lock: false,
+    whatsapp_suspended: false,
+    phone_suspended: false,
+    bank_edit_locked: false,
+    suspended_reason: "",
+    trusted_country_code: "VE",
+    last_verified_ip: null,
+    last_verified_location: "Tucacas, Falcón (VE)",
+    updated_by_email: "gerencia@hotelesdevenezuela.com",
+    updated_at: new Date().toISOString()
+  },
+  28: {
+    tenant_id: 28,
+    tenant_slug: "my-campers",
+    tenant_name: "My Campers Venezuela",
+    source_domain: "bocetoswebmasterpro.store",
+    security_lock: false,
+    whatsapp_suspended: false,
+    phone_suspended: false,
+    bank_edit_locked: false,
+    suspended_reason: "",
+    trusted_country_code: "VE",
+    last_verified_ip: null,
+    last_verified_location: "Cubiro, Lara (VE)",
+    updated_by_email: "gerencia@hotelesdevenezuela.com",
+    updated_at: new Date().toISOString()
+  },
+  81: {
+    tenant_id: 81,
+    tenant_slug: "hostal-entre-2-aguas",
+    tenant_name: "Hostal Entre 2 Aguas",
+    source_domain: "hostalentre2aguas.com",
+    security_lock: false,
+    whatsapp_suspended: false,
+    phone_suspended: false,
+    bank_edit_locked: false,
+    suspended_reason: "",
+    trusted_country_code: "VE",
+    last_verified_ip: null,
+    last_verified_location: "Venezuela (VE)",
+    updated_by_email: "gerencia@hotelesdevenezuela.com",
+    updated_at: new Date().toISOString()
   }
 };
 
@@ -412,6 +476,7 @@ export function handleProtectedChannelAttempt(params: {
     domain?: string | null;
   } | null;
   unitName?: string | null;
+  buttonLocation?: string | null;
   channelType?: "whatsapp" | "phone";
   targetUrl?: string | null;
   language?: "es" | "en";
@@ -426,6 +491,13 @@ export function handleProtectedChannelAttempt(params: {
 
   const ctx = resolveSecurityTenantContext(params.establishment);
   const ctrl = getTenantSecurityControlSync(ctx.tenantId || 2);
+  const resolvedUnit = params.unitName || "Contacto General";
+  const resolvedButtonLoc =
+    params.buttonLocation ||
+    (params.unitName && params.unitName !== "Contacto General"
+      ? "Tarjeta / Modal de Cotización de Unidad"
+      : "CTA Contacto General");
+  const resolvedTargetUrl = params.targetUrl || "wa.me / api.whatsapp.com";
 
   // Registrar el intento bloqueado en public.security_audit_logs vía /api/audit-log
   recordSecurityAuditEvent({
@@ -440,11 +512,15 @@ export function handleProtectedChannelAttempt(params: {
     changes: {
       before: {
         attempted_channel: params.channelType || "whatsapp",
-        unit_or_section: params.unitName || "Contacto General",
-        blocked_url: params.targetUrl || "wa.me / api.whatsapp.com"
+        unit_or_section: resolvedUnit,
+        button_location: resolvedButtonLoc,
+        blocked_url: resolvedTargetUrl
       },
       after: {
         action_taken: "BLOCKED_BY_TENANT_SECURITY_CONTROL",
+        unit_name: resolvedUnit,
+        button_location: resolvedButtonLoc,
+        blocked_href: resolvedTargetUrl,
         whatsapp_suspended: true,
         notice_displayed: true
       },
@@ -592,44 +668,52 @@ export async function recordSecurityAuditEvent(params: {
   };
 
   try {
+    let persistedViaEdge = false;
     // 1. Llamar al endpoint forense de Cloudflare Pages (/api/audit-log)
-    const { data: sessionData } = await supabase.auth.getSession();
-    const token = sessionData?.session?.access_token;
-
-    const edgeRes = await fetch("/api/audit-log", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        "X-HDV-Source-Domain": resolvedDomain
-      },
-      body: JSON.stringify({
-        tenant_id: resolvedTenantId,
-        tenant_slug: resolvedTenantSlug,
-        source_domain: resolvedDomain,
-        actor_id: params.actorId || sessionData?.session?.user?.id || null,
-        actor_email: params.actorEmail || sessionData?.session?.user?.email || "anonimo@hotelesdevenezuela.com",
-        event_category: params.eventCategory,
-        severity: fallbackRecord.severity,
-        action: params.action,
-        table_name: params.tableName || null,
-        record_id: fallbackRecord.record_id,
-        changes: params.changes || {},
-        failed_attempts_count: failedCount
-      })
-    });
-
-    if (edgeRes.ok) {
-      const json = await edgeRes.json();
-      if (json?.event) {
-        appendImmutableLocalLog(json.event);
-        return json.event as SecurityAuditLogRecord;
-      }
-    }
-  } catch {
-    // Si estamos en dev local (Vite sin wrangler), intentar vía RPC SECURITY DEFINER en Supabase
     try {
-      await supabase.rpc("log_security_event_rpc", {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+
+      const edgeRes = await fetch("/api/audit-log", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          "X-HDV-Source-Domain": resolvedDomain
+        },
+        body: JSON.stringify({
+          tenant_id: resolvedTenantId,
+          tenant_slug: resolvedTenantSlug,
+          source_domain: resolvedDomain,
+          actor_id: params.actorId || sessionData?.session?.user?.id || null,
+          actor_email: params.actorEmail || sessionData?.session?.user?.email || "anonimo@hotelesdevenezuela.com",
+          event_category: params.eventCategory,
+          severity: fallbackRecord.severity,
+          action: params.action,
+          table_name: params.tableName || null,
+          record_id: fallbackRecord.record_id,
+          changes: params.changes || {},
+          failed_attempts_count: failedCount
+        })
+      });
+
+      if (edgeRes.ok) {
+        const contentType = edgeRes.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          const json = await edgeRes.json();
+          if (json?.persisted && json?.event) {
+            persistedViaEdge = true;
+            appendImmutableLocalLog(json.event);
+            return json.event as SecurityAuditLogRecord;
+          }
+        }
+      }
+    } catch {}
+
+    // 2. Si el Edge endpoint no persistió (ej. entorno Vite dev o sin SUPABASE_SERVICE_ROLE_KEY),
+    //    invocar directamente el RPC SECURITY DEFINER log_security_event_rpc en Supabase
+    if (!persistedViaEdge) {
+      const { data: rpcId, error: rpcErr } = await supabase.rpc("log_security_event_rpc", {
         p_tenant_id: fallbackRecord.tenant_id,
         p_tenant_slug: fallbackRecord.tenant_slug,
         p_source_domain: fallbackRecord.source_domain,
@@ -644,8 +728,11 @@ export async function recordSecurityAuditEvent(params: {
         p_geo_data: fallbackRecord.geo_data,
         p_changes: fallbackRecord.changes
       });
-    } catch {}
-  }
+      if (!rpcErr && rpcId) {
+        fallbackRecord.id = String(rpcId);
+      }
+    }
+  } catch {}
 
   appendImmutableLocalLog(fallbackRecord);
   return fallbackRecord;
@@ -748,9 +835,51 @@ export async function fetchSecurityAuditLogs(filters?: {
     localLogs.unshift(initialContainmentEvent);
   }
 
+  let localActivityLogs: SecurityAuditLogRecord[] = [];
+  try {
+    if (typeof window !== "undefined") {
+      const rawAct = localStorage.getItem("hdv_activity_logs");
+      if (rawAct) {
+        const parsedAct: any[] = JSON.parse(rawAct);
+        if (Array.isArray(parsedAct)) {
+          localActivityLogs = parsedAct
+            .filter(item => item && item.id && !["l1", "l2", "l3", "l4"].includes(String(item.id)))
+            .map(item => {
+              const upper = String(item.action || "ACTIVITY_LOG").toUpperCase();
+              const isAuth = upper.includes("LOGIN") || upper.includes("LOGOUT") || upper.includes("REGISTER");
+              return {
+                id: String(item.id),
+                tenant_id: null,
+                tenant_slug: "hoteles-de-venezuela",
+                source_domain: "hotelesdevenezuela.com",
+                actor_id: item.user_id || null,
+                actor_email: item.email || "anonimo@hotelesdevenezuela.com",
+                event_category: (isAuth ? "AUTH" : "SYSTEM") as SecurityEventCategory,
+                severity: (upper.includes("FAIL") ? "WARNING" : "INFO") as SecuritySeverity,
+                action: upper === "LOGIN" ? "LOGIN_SUCCESS" : upper,
+                table_name: "auth.sessions",
+                record_id: item.user_id || null,
+                ip_address: "Edge-CF",
+                geo_data: {
+                  country: "VE",
+                  city: "Caracas",
+                  region: "Distrito Capital",
+                  user_agent: typeof navigator !== "undefined" ? navigator.userAgent : "Browser"
+                },
+                changes: {
+                  after: { details: item.details || "" }
+                },
+                created_at: item.created_at || new Date().toISOString()
+              };
+            });
+        }
+      }
+    }
+  } catch {}
+
   // Unificar y deduplicar por ID
   const mergedMap = new Map<string, SecurityAuditLogRecord>();
-  [...dbLogs, ...localLogs].forEach(item => {
+  [...dbLogs, ...localLogs, ...localActivityLogs].forEach(item => {
     if (item && item.id) {
       mergedMap.set(item.id, item);
     }
@@ -804,23 +933,34 @@ export async function toggleSurgicalSecurityLock(params: {
 
   saveLocalTenantSecurityControl(updated);
 
+  let dbPersisted = false;
   try {
-    await supabase.from("tenant_security_controls").upsert(
-      {
-        tenant_id: updated.tenant_id,
-        tenant_slug: updated.tenant_slug,
-        source_domain: updated.source_domain,
-        security_lock: updated.security_lock,
-        whatsapp_suspended: updated.whatsapp_suspended,
-        phone_suspended: updated.phone_suspended,
-        bank_edit_locked: updated.bank_edit_locked,
-        suspended_reason: updated.suspended_reason,
-        trusted_country_code: updated.trusted_country_code,
-        updated_by_email: updated.updated_by_email,
-        updated_at: updated.updated_at
-      },
-      { onConflict: "tenant_id" }
-    );
+    const { data: upsertedRow, error: upsertErr } = await supabase
+      .from("tenant_security_controls")
+      .upsert(
+        {
+          tenant_id: updated.tenant_id,
+          tenant_slug: updated.tenant_slug,
+          source_domain: updated.source_domain,
+          security_lock: updated.security_lock,
+          whatsapp_suspended: updated.whatsapp_suspended,
+          phone_suspended: updated.phone_suspended,
+          bank_edit_locked: updated.bank_edit_locked,
+          suspended_reason: updated.suspended_reason,
+          trusted_country_code: updated.trusted_country_code,
+          updated_by_email: updated.updated_by_email,
+          updated_at: updated.updated_at
+        },
+        { onConflict: "tenant_id" }
+      )
+      .select()
+      .maybeSingle();
+
+    if (!upsertErr && upsertedRow) {
+      dbPersisted = true;
+      updated.updated_at = upsertedRow.updated_at || updated.updated_at;
+      saveLocalTenantSecurityControl(updated);
+    }
   } catch {}
 
   await recordSecurityAuditEvent({
@@ -835,7 +975,11 @@ export async function toggleSurgicalSecurityLock(params: {
     recordId: updated.tenant_id,
     changes: {
       before: { security_lock: current.security_lock, bank_edit_locked: current.bank_edit_locked },
-      after: { security_lock: updated.security_lock, bank_edit_locked: updated.bank_edit_locked },
+      after: {
+        security_lock: updated.security_lock,
+        bank_edit_locked: updated.bank_edit_locked,
+        supabase_persisted: dbPersisted
+      },
       reason: params.reason || (params.locked ? "Bloqueo quirúrgico activado sobre canales y cuentas bancarias" : "Bloqueo quirúrgico desbloqueado tras verificación")
     }
   });
@@ -873,23 +1017,34 @@ export async function toggleChannelSuspension(params: {
 
   saveLocalTenantSecurityControl(updated);
 
+  let dbPersisted = false;
   try {
-    await supabase.from("tenant_security_controls").upsert(
-      {
-        tenant_id: updated.tenant_id,
-        tenant_slug: updated.tenant_slug,
-        source_domain: updated.source_domain,
-        security_lock: updated.security_lock,
-        whatsapp_suspended: updated.whatsapp_suspended,
-        phone_suspended: updated.phone_suspended,
-        bank_edit_locked: updated.bank_edit_locked,
-        suspended_reason: updated.suspended_reason,
-        trusted_country_code: updated.trusted_country_code,
-        updated_by_email: updated.updated_by_email,
-        updated_at: updated.updated_at
-      },
-      { onConflict: "tenant_id" }
-    );
+    const { data: upsertedRow, error: upsertErr } = await supabase
+      .from("tenant_security_controls")
+      .upsert(
+        {
+          tenant_id: updated.tenant_id,
+          tenant_slug: updated.tenant_slug,
+          source_domain: updated.source_domain,
+          security_lock: updated.security_lock,
+          whatsapp_suspended: updated.whatsapp_suspended,
+          phone_suspended: updated.phone_suspended,
+          bank_edit_locked: updated.bank_edit_locked,
+          suspended_reason: updated.suspended_reason,
+          trusted_country_code: updated.trusted_country_code,
+          updated_by_email: updated.updated_by_email,
+          updated_at: updated.updated_at
+        },
+        { onConflict: "tenant_id" }
+      )
+      .select()
+      .maybeSingle();
+
+    if (!upsertErr && upsertedRow) {
+      dbPersisted = true;
+      updated.updated_at = upsertedRow.updated_at || updated.updated_at;
+      saveLocalTenantSecurityControl(updated);
+    }
   } catch {}
 
   await recordSecurityAuditEvent({
@@ -904,7 +1059,11 @@ export async function toggleChannelSuspension(params: {
     recordId: updated.tenant_id,
     changes: {
       before: { whatsapp_suspended: current.whatsapp_suspended, phone_suspended: current.phone_suspended },
-      after: { whatsapp_suspended: updated.whatsapp_suspended, phone_suspended: updated.phone_suspended },
+      after: {
+        whatsapp_suspended: updated.whatsapp_suspended,
+        phone_suspended: updated.phone_suspended,
+        supabase_persisted: dbPersisted
+      },
       reason: updated.suspended_reason || "Canal de WhatsApp verificado y reactivado"
     }
   });

@@ -18,6 +18,56 @@ const DOMAIN_TO_TENANT_MAP: Record<string, { tenantId: number; tenantSlug: strin
     tenantId: 2,
     tenantSlug: "aparto-posada-del-mar",
     trustedCountry: "VE"
+  },
+  "posadaperlanegra.com": {
+    tenantId: 66,
+    tenantSlug: "posada-perla-negra",
+    trustedCountry: "VE"
+  },
+  "www.posadaperlanegra.com": {
+    tenantId: 66,
+    tenantSlug: "posada-perla-negra",
+    trustedCountry: "VE"
+  },
+  "oleajerestaurantbeach.club": {
+    tenantId: 65,
+    tenantSlug: "oleaje-tucacas",
+    trustedCountry: "VE"
+  },
+  "www.oleajerestaurantbeach.club": {
+    tenantId: 65,
+    tenantSlug: "oleaje-tucacas",
+    trustedCountry: "VE"
+  },
+  "oleajebeachclub.com": {
+    tenantId: 65,
+    tenantSlug: "oleaje-tucacas",
+    trustedCountry: "VE"
+  },
+  "bocetoswebmasterpro.store": {
+    tenantId: 28,
+    tenantSlug: "my-campers",
+    trustedCountry: "VE"
+  },
+  "www.bocetoswebmasterpro.store": {
+    tenantId: 28,
+    tenantSlug: "my-campers",
+    trustedCountry: "VE"
+  },
+  "mycampers.com.ve": {
+    tenantId: 28,
+    tenantSlug: "my-campers",
+    trustedCountry: "VE"
+  },
+  "hostalentre2aguas.com": {
+    tenantId: 81,
+    tenantSlug: "hostal-entre-2-aguas",
+    trustedCountry: "VE"
+  },
+  "www.hostalentre2aguas.com": {
+    tenantId: 81,
+    tenantSlug: "hostal-entre-2-aguas",
+    trustedCountry: "VE"
   }
 };
 

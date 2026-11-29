@@ -32,7 +32,10 @@ import {
   CheckCircle2,
   EyeOff,
   Eye,
-  ChevronRight
+  ChevronRight,
+  Users,
+  Monitor,
+  Layers
 } from "lucide-react";
 import {
   AreaChart,
@@ -45,10 +48,7 @@ import {
   Radar,
   PolarGrid,
   PolarAngleAxis,
-  PolarRadiusAxis,
-  BarChart,
-  Bar,
-  Cell
+  PolarRadiusAxis
 } from "recharts";
 import {
   fetchSecurityAuditLogs,
@@ -81,9 +81,12 @@ export function AdminSecurityForensics() {
   // Telemetría en vivo estilo Nodo Andrómeda-X
   const [currentTimeUtc, setCurrentTimeUtc] = useState<string>("");
   const [isStreaming, setIsStreaming] = useState<boolean>(true);
-  const [autoRefreshRate, setAutoRefreshRate] = useState<number>(10); // segundos
+  const [autoRefreshRate, setAutoRefreshRate] = useState<number>(10);
   const [apiLatencyMs, setApiLatencyMs] = useState<number>(0);
   const [lastSyncTime, setLastSyncTime] = useState<string>("");
+
+  // Pestaña activa en el centro de inteligencia (Desglose de Bloqueos vs. Resumen Analítico de Sesiones LOGIN)
+  const [intelTab, setIntelTab] = useState<"channel_blocks" | "login_sessions">("channel_blocks");
 
   // Filtros en tiempo real
   const [quickMode, setQuickMode] = useState<QuickModeFilter>("EXCLUDE_ROUTINE_LOGINS");
@@ -168,6 +171,9 @@ export function AdminSecurityForensics() {
 
   const handleToggleTenantLock = async (ctrl: TenantSecurityControl) => {
     setActionLoadingId(`lock-${ctrl.tenant_id}`);
+    setPulseStatus(
+      `${!ctrl.security_lock ? "Activando" : "Liberando"} candado quirúrgico en ${ctrl.source_domain} (Supabase + Bitácora Inmutable)...`
+    );
     try {
       await toggleSurgicalSecurityLock({
         tenantId: ctrl.tenant_id,
@@ -178,6 +184,10 @@ export function AdminSecurityForensics() {
         actorEmail: user?.email || "gerencia@hotelesdevenezuela.com"
       });
       await loadForensicsData(true);
+      setPulseStatus(
+        `Candado quirúrgico ${!ctrl.security_lock ? "ACTIVADO" : "LIBERADO"} y auditado en public.tenant_security_controls y public.security_audit_logs`
+      );
+      setTimeout(() => setPulseStatus(null), 4500);
     } finally {
       setActionLoadingId(null);
     }
@@ -185,6 +195,9 @@ export function AdminSecurityForensics() {
 
   const handleToggleTenantWhatsApp = async (ctrl: TenantSecurityControl) => {
     setActionLoadingId(`wa-${ctrl.tenant_id}`);
+    setPulseStatus(
+      `${!ctrl.whatsapp_suspended ? "Activando pausa preventiva" : "Reactivando canal WhatsApp"} en ${ctrl.source_domain}...`
+    );
     try {
       await toggleChannelSuspension({
         tenantId: ctrl.tenant_id,
@@ -198,6 +211,10 @@ export function AdminSecurityForensics() {
           : "Canal verificado y reactivado por Gerencia General HDV"
       });
       await loadForensicsData(true);
+      setPulseStatus(
+        `Estado de canal WhatsApp actualizado en public.tenant_security_controls (${ctrl.source_domain}) y registrado en public.security_audit_logs`
+      );
+      setTimeout(() => setPulseStatus(null), 4500);
     } finally {
       setActionLoadingId(null);
     }
@@ -234,13 +251,15 @@ export function AdminSecurityForensics() {
     }
   };
 
+  // Dominios SaaS unificados con los registros oficiales de TENANTS_REGISTRY y Supabase
   const uniqueDomains = useMemo(() => {
     const set = new Set<string>([
       "apartoposadadelmar.net",
       "hotelesdevenezuela.com",
       "posadaperlanegra.com",
       "oleajerestaurantbeach.club",
-      "bocetosmarketing.com"
+      "bocetoswebmasterpro.store",
+      "hostalentre2aguas.com"
     ]);
     logs.forEach(l => {
       if (l.source_domain) set.add(l.source_domain);
@@ -254,7 +273,11 @@ export function AdminSecurityForensics() {
   const isRoutineLoginEvent = useCallback((log: SecurityAuditLogRecord) => {
     const act = (log.action || "").toUpperCase();
     return (
-      (act === "LOGIN_SUCCESS" || act === "SESSION_REFRESH" || act === "AUTH_STATE_SIGNED_IN") &&
+      (act === "LOGIN_SUCCESS" ||
+        act === "LOGIN" ||
+        act === "LOGIN_BYPASS" ||
+        act === "SESSION_REFRESH" ||
+        act === "AUTH_STATE_SIGNED_IN") &&
       log.severity === "INFO"
     );
   }, []);
@@ -273,6 +296,52 @@ export function AdminSecurityForensics() {
       act.includes("REVOKED") ||
       act.includes("FAILED")
     );
+  }, []);
+
+  // Helper para extraer con precisión los metadatos de cada evento forense (tanto de before como de after)
+  const extractEventForensicDetails = useCallback((log: SecurityAuditLogRecord) => {
+    const beforeObj = (log.changes?.before || {}) as Record<string, any>;
+    const afterObj = (log.changes?.after || {}) as Record<string, any>;
+    const unitName =
+      afterObj.unit_name ||
+      beforeObj.unit_or_section ||
+      afterObj.room_name ||
+      beforeObj.room_name ||
+      null;
+    const buttonLocation =
+      afterObj.button_location ||
+      beforeObj.button_location ||
+      (unitName ? "Tarjeta / Modal de Cotización" : null);
+    const blockedHref =
+      afterObj.blocked_href ||
+      beforeObj.blocked_url ||
+      null;
+    const attemptedChannel =
+      beforeObj.attempted_channel ||
+      (log.action?.includes("WHATSAPP") || log.action?.includes("CHANNEL") ? "whatsapp" : null);
+    const ipAddress = log.ip_address || "Edge-CF";
+    const country = log.geo_data?.country || "VE";
+    const city = log.geo_data?.city || "Venezuela";
+    const region = log.geo_data?.region || "";
+    const userAgent = log.geo_data?.user_agent || "No registrado";
+    const asn = log.geo_data?.asn || log.geo_data?.isp || null;
+    const geoAnomaly = Boolean(log.geo_data?.geo_anomaly_detected);
+    const bruteForce = Boolean(log.geo_data?.brute_force_detected);
+
+    return {
+      unitName,
+      buttonLocation,
+      blockedHref,
+      attemptedChannel,
+      ipAddress,
+      country,
+      city,
+      region,
+      userAgent,
+      asn,
+      geoAnomaly,
+      bruteForce
+    };
   }, []);
 
   const filteredLogs = useMemo(() => {
@@ -307,7 +376,8 @@ export function AdminSecurityForensics() {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const human = formatSecurityEventHumanReadable(log);
-        const afterJson = JSON.stringify(log.changes?.after || {}).toLowerCase();
+        const changesJson = JSON.stringify(log.changes || {}).toLowerCase();
+        const geoJson = JSON.stringify(log.geo_data || {}).toLowerCase();
         const match =
           human.title.toLowerCase().includes(q) ||
           human.subtitle.toLowerCase().includes(q) ||
@@ -315,7 +385,8 @@ export function AdminSecurityForensics() {
           (log.source_domain || "").toLowerCase().includes(q) ||
           (log.action || "").toLowerCase().includes(q) ||
           (log.ip_address || "").toLowerCase().includes(q) ||
-          afterJson.includes(q);
+          changesJson.includes(q) ||
+          geoJson.includes(q);
         if (!match) return false;
       }
 
@@ -338,9 +409,10 @@ export function AdminSecurityForensics() {
   const stats = useMemo(() => {
     const now = Date.now();
     const last24hLogs = logs.filter(l => now - new Date(l.created_at).getTime() <= 24 * 3600000);
-    const blockedAttempts = logs.filter(l =>
-      (l.action || "").toUpperCase().includes("BLOCKED") ||
-      (l.action || "").toUpperCase().includes("SUSPENDED")
+    const blockedAttempts = logs.filter(
+      l =>
+        (l.action || "").toUpperCase().includes("BLOCKED") ||
+        (l.action || "").toUpperCase().includes("SUSPENDED")
     );
     const criticalAndWarnings = logs.filter(
       l => l.severity === "CRITICAL" || l.severity === "WARNING"
@@ -361,7 +433,181 @@ export function AdminSecurityForensics() {
     };
   }, [logs, controls, uniqueDomains, isRoutineLoginEvent]);
 
-  // Gráfica 1: Actividad Forense y Contención por Franja Horaria (basada en datos reales de logs)
+  // 1. RESUMEN ANALÍTICO DE SESIONES / LOGIN (Agrupado sin contaminar la terminal principal)
+  const loginSessionsAnalytics = useMemo(() => {
+    const authLogs = logs.filter(
+      l =>
+        l.event_category === "AUTH" ||
+        (l.action || "").toUpperCase().includes("LOGIN") ||
+        (l.action || "").toUpperCase().includes("SESSION")
+    );
+
+    const accountMap = new Map<
+      string,
+      {
+        email: string;
+        totalLogins: number;
+        failedLogins: number;
+        ips: Set<string>;
+        locations: Set<string>;
+        userAgents: Set<string>;
+        domains: Set<string>;
+        lastSeen: string;
+        ipChanged: boolean;
+        uaChanged: boolean;
+      }
+    >();
+
+    const allUniqueIps = new Set<string>();
+    const hourlyBuckets = new Map<string, number>();
+
+    authLogs.forEach(log => {
+      const email = (log.actor_email || "anonimo@hotelesdevenezuela.com").toLowerCase().trim();
+      const ip = log.ip_address || "Edge-CF";
+      const loc = `${log.geo_data?.city || "Venezuela"}, ${log.geo_data?.country || "VE"}`;
+      const ua = log.geo_data?.user_agent || "Browser";
+      const dom = log.source_domain || "hotelesdevenezuela.com";
+      const isFail = (log.action || "").toUpperCase().includes("FAIL");
+
+      allUniqueIps.add(ip);
+
+      const d = new Date(log.created_at);
+      if (!isNaN(d.getTime())) {
+        const hourKey = `${String(d.getHours()).padStart(2, "0")}:00`;
+        hourlyBuckets.set(hourKey, (hourlyBuckets.get(hourKey) || 0) + 1);
+      }
+
+      const existing = accountMap.get(email) || {
+        email,
+        totalLogins: 0,
+        failedLogins: 0,
+        ips: new Set<string>(),
+        locations: new Set<string>(),
+        userAgents: new Set<string>(),
+        domains: new Set<string>(),
+        lastSeen: log.created_at,
+        ipChanged: false,
+        uaChanged: false
+      };
+
+      existing.totalLogins += 1;
+      if (isFail) existing.failedLogins += 1;
+      existing.ips.add(ip);
+      existing.locations.add(loc);
+      existing.userAgents.add(ua);
+      existing.domains.add(dom);
+      if (new Date(log.created_at).getTime() > new Date(existing.lastSeen).getTime()) {
+        existing.lastSeen = log.created_at;
+      }
+      existing.ipChanged = existing.ips.size > 1 || existing.locations.size > 1;
+      existing.uaChanged = existing.userAgents.size > 1;
+
+      accountMap.set(email, existing);
+    });
+
+    let peakHour = "Sin picos";
+    let peakCount = 0;
+    hourlyBuckets.forEach((cnt, hr) => {
+      if (cnt > peakCount) {
+        peakCount = cnt;
+        peakHour = `${hr} (${cnt} accesos)`;
+      }
+    });
+
+    const accounts = Array.from(accountMap.values())
+      .map(a => ({
+        email: a.email,
+        totalLogins: a.totalLogins,
+        failedLogins: a.failedLogins,
+        uniqueIpsCount: a.ips.size,
+        ipsList: Array.from(a.ips),
+        locationsList: Array.from(a.locations),
+        userAgentsCount: a.userAgents.size,
+        latestUserAgent: Array.from(a.userAgents)[0] || "N/A",
+        domainsList: Array.from(a.domains),
+        lastSeen: a.lastSeen,
+        ipChanged: a.ipChanged,
+        uaChanged: a.uaChanged
+      }))
+      .sort((a, b) => b.totalLogins - a.totalLogins);
+
+    const accountsWithIpOrUaChange = accounts.filter(a => a.ipChanged || a.uaChanged).length;
+
+    return {
+      totalAuthEvents: authLogs.length,
+      uniqueAccountsCount: accounts.length,
+      uniqueIpsCount: allUniqueIps.size,
+      accountsWithIpOrUaChange,
+      peakHour,
+      accounts
+    };
+  }, [logs]);
+
+  // 2. DESGLOSE ACCIONABLE DE BLOQUEOS DE CANALES SUSPENDIDOS (Top Unidades, Botones, Dominios e IPs)
+  const channelBlocksBreakdown = useMemo(() => {
+    const blockedLogs = logs.filter(
+      l =>
+        l.action === "SUSPENDED_CHANNEL_ACCESS_BLOCKED" ||
+        l.action === "CHANNEL_SUSPENDED_SECURITY" ||
+        (l.action || "").toUpperCase().includes("BLOCKED")
+    );
+
+    const unitCounts = new Map<string, { unit: string; count: number; domain: string; lastAttempt: string }>();
+    const buttonCounts = new Map<string, { location: string; count: number }>();
+    const domainCounts = new Map<string, { domain: string; count: number }>();
+    const ipSessionCounts = new Map<string, { ip: string; location: string; userAgent: string; count: number }>();
+
+    blockedLogs.forEach(log => {
+      const details = extractEventForensicDetails(log);
+      const unitKey = details.unitName || "Contacto General / Recepción";
+      const btnKey = details.buttonLocation || (log.action === "CHANNEL_SUSPENDED_SECURITY" ? "Control Gerencial / Suspensión" : "CTA WhatsApp Directo");
+      const domKey = log.source_domain || "apartoposadadelmar.net";
+      const ipKey = details.ipAddress;
+
+      // Top Unidades
+      const prevUnit = unitCounts.get(unitKey) || {
+        unit: unitKey,
+        count: 0,
+        domain: domKey,
+        lastAttempt: log.created_at
+      };
+      prevUnit.count += 1;
+      if (new Date(log.created_at).getTime() > new Date(prevUnit.lastAttempt).getTime()) {
+        prevUnit.lastAttempt = log.created_at;
+      }
+      unitCounts.set(unitKey, prevUnit);
+
+      // Top Ubicaciones de Botón
+      const prevBtn = buttonCounts.get(btnKey) || { location: btnKey, count: 0 };
+      prevBtn.count += 1;
+      buttonCounts.set(btnKey, prevBtn);
+
+      // Top Dominios
+      const prevDom = domainCounts.get(domKey) || { domain: domKey, count: 0 };
+      prevDom.count += 1;
+      domainCounts.set(domKey, prevDom);
+
+      // Top IPs / Sesiones Recurrentes
+      const prevIp = ipSessionCounts.get(ipKey) || {
+        ip: ipKey,
+        location: `${details.city}, ${details.country}`,
+        userAgent: details.userAgent,
+        count: 0
+      };
+      prevIp.count += 1;
+      ipSessionCounts.set(ipKey, prevIp);
+    });
+
+    return {
+      totalBlockedEvents: blockedLogs.length,
+      topUnits: Array.from(unitCounts.values()).sort((a, b) => b.count - a.count).slice(0, 6),
+      topButtons: Array.from(buttonCounts.values()).sort((a, b) => b.count - a.count).slice(0, 6),
+      topDomains: Array.from(domainCounts.values()).sort((a, b) => b.count - a.count),
+      topIps: Array.from(ipSessionCounts.values()).sort((a, b) => b.count - a.count).slice(0, 6)
+    };
+  }, [logs, extractEventForensicDetails]);
+
+  // Gráfica 1: Actividad Forense y Contención por Franja Horaria
   const timelineChartData = useMemo(() => {
     const slots = ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00"];
     const buckets = slots.map(slot => ({
@@ -436,7 +682,7 @@ export function AdminSecurityForensics() {
         domain: dom,
         total: domLogs.length,
         alerts,
-        whatsappSuspended: ctrl?.whatsapp_suspended ?? (dom === "apartoposadadelmar.net"),
+        whatsappSuspended: ctrl?.whatsapp_suspended ?? dom === "apartoposadadelmar.net",
         securityLock: ctrl?.security_lock ?? false
       };
     });
@@ -474,7 +720,7 @@ export function AdminSecurityForensics() {
               </h1>
 
               <p className="text-slate-300 text-xs md:text-sm mt-2 max-w-3xl leading-relaxed font-medium">
-                Centro de Comando de Seguridad de <strong className="text-[#00C8D4]">hotelesdevenezuela.com</strong> y nodos SaaS con dominio propio (<strong className="text-[#FF0096]">apartoposadadelmar.net</strong>, <strong className="text-white">posadaperlanegra.com</strong>, <strong className="text-white">oleajerestaurantbeach.club</strong>). Monitoreo de intentos bloqueados en líneas en pausa preventiva, candados quirúrgicos y auditoría criptográfica en tiempo real.
+                Centro de Comando de Seguridad de <strong className="text-[#00C8D4]">hotelesdevenezuela.com</strong> y nodos SaaS con dominio propio (<strong className="text-[#FF0096]">apartoposadadelmar.net</strong>, <strong className="text-white">posadaperlanegra.com</strong>, <strong className="text-white">oleajerestaurantbeach.club</strong>, <strong className="text-white">bocetoswebmasterpro.store</strong>). Monitoreo de intentos bloqueados en líneas en pausa preventiva, candados quirúrgicos y auditoría criptográfica en tiempo real.
               </p>
             </div>
 
@@ -744,7 +990,7 @@ export function AdminSecurityForensics() {
           </div>
         </div>
 
-        {/* 3. VISUALIZACIONES ANALÍTICAS DE SEGURIDAD (AREA CHART + RADAR + DISTRIBUCIÓN POR DOMINIO) */}
+        {/* 3. VISUALIZACIONES ANALÍTICAS DE SEGURIDAD (AREA CHART + RADAR) */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* GRÁFICA 1: FLUJO HORARIO DE CONTENCIÓN Y EVENTOS FORENSES */}
           <div className="lg:col-span-2 bg-[#0e011f] border border-white/10 rounded-3xl p-6 text-white shadow-xl space-y-4">
@@ -872,7 +1118,313 @@ export function AdminSecurityForensics() {
           </div>
         </div>
 
-        {/* 4. MATRIZ DE VIGILANCIA POR DOMINIO SAAS & CONTENCIÓN QUIRÚRGICA */}
+        {/* 4. CENTRO DE INTELIGENCIA ACCIONABLE: DESGLOSE DE BLOQUEOS DE CANALES & RESUMEN DE SESIONES LOGIN */}
+        <div className="bg-[#0e011f] border border-[#9B00CC]/40 rounded-3xl p-6 text-white shadow-xl space-y-5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-white/10">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#9B00CC] text-white flex items-center justify-center shrink-0 shadow-md">
+                <Layers className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base md:text-lg font-serif font-black text-white">
+                  Inteligencia Forense Accionable: Bloqueos de Canales & Auditoría de Sesiones LOGIN
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Agrupación inteligente desde Supabase para inspeccionar intentos bloqueados por unidad/botón y auditar sesiones sin saturar la terminal.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#1a0533] p-1.5 rounded-2xl border border-white/10 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIntelTab("channel_blocks")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                  intelTab === "channel_blocks"
+                    ? "bg-[#FF0096] text-white shadow-md"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <PhoneOff className="w-3.5 h-3.5" />
+                <span>Desglose de Bloqueos ({channelBlocksBreakdown.totalBlockedEvents})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIntelTab("login_sessions")}
+                className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                  intelTab === "login_sessions"
+                    ? "bg-[#00C8D4] text-[#0e011f] shadow-md"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Resumen Sesiones / LOGIN ({loginSessionsAnalytics.totalAuthEvents})</span>
+              </button>
+            </div>
+          </div>
+
+          {intelTab === "channel_blocks" ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* COLUMNA 1: TOP UNIDADES / HABITACIONES CON INTENTOS BLOQUEADOS */}
+                <div className="bg-[#1a0533]/70 border border-white/10 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#FF0096]">
+                      Top Unidades / Habitaciones Contenidas
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#FF0096]/20 text-pink-200">
+                      SUSPENDED_CHANNEL
+                    </span>
+                  </div>
+
+                  {channelBlocksBreakdown.topUnits.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-4">
+                      Sin intentos bloqueados por unidad registrados todavía.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {channelBlocksBreakdown.topUnits.map((u, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => {
+                            setSearchQuery(u.unit);
+                            setQuickMode("ALERTS_AND_BLOCKS");
+                            terminalSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+                          }}
+                          className="p-2.5 rounded-xl bg-[#0e011f] border border-white/10 hover:border-[#FF0096]/50 flex items-center justify-between gap-2 cursor-pointer transition-all"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-xs font-bold text-white block truncate">
+                              {u.unit}
+                            </span>
+                            <span className="text-[10px] font-mono text-[#00C8D4] block">
+                              {u.domain}
+                            </span>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-lg bg-[#FF0096] text-white font-mono font-black text-xs shrink-0">
+                            {u.count} {u.count === 1 ? "bloqueo" : "bloqueos"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* COLUMNA 2: TOP UBICACIONES DE BOTÓN & DOMINIOS */}
+                <div className="bg-[#1a0533]/70 border border-white/10 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-[#00C8D4]">
+                      Puntos de Contacto / Botones & Dominios
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#00C8D4]/20 text-cyan-200">
+                      ORIGEN CLIC
+                    </span>
+                  </div>
+
+                  {channelBlocksBreakdown.topButtons.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-4">
+                      Sin eventos de botones bloqueados registrados.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {channelBlocksBreakdown.topButtons.map((b, idx) => (
+                        <div
+                          key={idx}
+                          className="p-2.5 rounded-xl bg-[#0e011f] border border-white/10 flex items-center justify-between gap-2"
+                        >
+                          <span className="text-xs font-semibold text-slate-200 truncate">
+                            {b.location}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-lg bg-[#00C8D4]/20 border border-[#00C8D4]/40 text-[#00C8D4] font-mono font-black text-xs shrink-0">
+                            {b.count}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
+                    <span className="text-[10px] font-mono font-bold uppercase text-slate-400 block">
+                      Concentración por Dominio:
+                    </span>
+                    {channelBlocksBreakdown.topDomains.map((d, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs">
+                        <span className="font-mono text-purple-200">{d.domain}</span>
+                        <span className="font-mono font-bold text-amber-300">
+                          {d.count} eventos
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* COLUMNA 3: IPs / SESIONES RECURRENTES EN BLOQUEOS */}
+                <div className="bg-[#1a0533]/70 border border-white/10 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono font-black uppercase tracking-wider text-amber-300">
+                      IPs & Sesiones en Canales Contenidos
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300">
+                      EDGE IP
+                    </span>
+                  </div>
+
+                  {channelBlocksBreakdown.topIps.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-4">
+                      Sin IPs recurrentes registradas en bloqueos.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {channelBlocksBreakdown.topIps.map((ipItem, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => {
+                            setSearchQuery(ipItem.ip);
+                            setQuickMode("ALERTS_AND_BLOCKS");
+                            terminalSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+                          }}
+                          className="p-2.5 rounded-xl bg-[#0e011f] border border-white/10 hover:border-amber-400/50 cursor-pointer transition-all space-y-1"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-mono font-black text-white">
+                              {ipItem.ip}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono font-bold text-[10px]">
+                              {ipItem.count} intentos
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 flex items-center justify-between">
+                            <span>{ipItem.location}</span>
+                            <span className="truncate max-w-[140px] font-mono">
+                              {ipItem.userAgent}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* PESTAÑA 2: RESUMEN ANALÍTICO DE SESIONES / LOGIN (SIN CONTAMINAR LA TERMINAL) */
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-2xl bg-[#1a0533]/80 border border-white/10">
+                  <span className="text-[10px] font-mono uppercase text-slate-400 block">
+                    Total Eventos LOGIN / Auth
+                  </span>
+                  <span className="text-xl font-black text-white">
+                    {loginSessionsAnalytics.totalAuthEvents}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#1a0533]/80 border border-white/10">
+                  <span className="text-[10px] font-mono uppercase text-slate-400 block">
+                    Cuentas Únicas Detectadas
+                  </span>
+                  <span className="text-xl font-black text-[#00C8D4]">
+                    {loginSessionsAnalytics.uniqueAccountsCount}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#1a0533]/80 border border-white/10">
+                  <span className="text-[10px] font-mono uppercase text-slate-400 block">
+                    IPs Únicas / Cambios IP-UA
+                  </span>
+                  <span className="text-xl font-black text-[#FF0096]">
+                    {loginSessionsAnalytics.uniqueIpsCount} IPs ({loginSessionsAnalytics.accountsWithIpOrUaChange} cambios)
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[#1a0533]/80 border border-white/10">
+                  <span className="text-[10px] font-mono uppercase text-slate-400 block">
+                    Franja Pico de Accesos
+                  </span>
+                  <span className="text-sm font-mono font-black text-emerald-400 block mt-1">
+                    {loginSessionsAnalytics.peakHour}
+                  </span>
+                </div>
+              </div>
+
+              {loginSessionsAnalytics.accounts.length === 0 ? (
+                <div className="p-6 text-center bg-[#1a0533]/40 rounded-2xl border border-white/10 text-xs text-slate-400">
+                  No hay eventos LOGIN registrados en este momento.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {loginSessionsAnalytics.accounts.map((acc, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-2xl bg-[#1a0533]/70 border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs sm:text-sm font-black text-white">
+                            {acc.email}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30">
+                            {acc.totalLogins} accesos
+                          </span>
+                          {acc.failedLogins > 0 && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#FF0096] text-white">
+                              {acc.failedLogins} fallidos
+                            </span>
+                          )}
+                          {acc.ipChanged && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+                              Cambio de IP / Ubicación ({acc.uniqueIpsCount} IPs)
+                            </span>
+                          )}
+                          {acc.uaChanged && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-500/20 text-purple-200 border border-purple-400/40">
+                              Cambio de User-Agent ({acc.userAgentsCount} disp.)
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300 font-mono">
+                          <span>IPs: {acc.ipsList.join(", ")}</span>
+                          <span>•</span>
+                          <span>Ubicaciones: {acc.locationsList.join(" | ")}</span>
+                          <span>•</span>
+                          <span>Dominios: {acc.domainsList.join(", ")}</span>
+                        </div>
+
+                        <div className="text-[10px] text-slate-400 font-mono flex items-center gap-1.5 truncate max-w-3xl">
+                          <Monitor className="w-3 h-3 text-[#00C8D4] shrink-0" />
+                          <span className="truncate">User-Agent: {acc.latestUserAgent}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right text-[11px] font-mono text-slate-300">
+                          <span className="text-slate-400 block text-[10px]">Último acceso:</span>
+                          {new Date(acc.lastSeen).toLocaleString("es-VE", {
+                            dateStyle: "short",
+                            timeStyle: "medium"
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickMode("ALL");
+                            setCategoryFilter("AUTH");
+                            setSearchQuery(acc.email);
+                            terminalSectionRef.current?.scrollIntoView({ behavior: "smooth" });
+                          }}
+                          className="px-3 py-2 rounded-xl bg-[#0e011f] hover:bg-white/10 border border-[#00C8D4]/40 text-[#00C8D4] text-xs font-bold cursor-pointer"
+                        >
+                          Ver en Terminal
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 5. MATRIZ DE VIGILANCIA POR DOMINIO SAAS & CONTENCIÓN QUIRÚRGICA */}
         <div
           ref={controlsSectionRef}
           className="bg-[#0e011f] border border-[#00C8D4]/30 rounded-3xl p-6 shadow-xl space-y-5"
@@ -887,7 +1439,7 @@ export function AdminSecurityForensics() {
                   Control Quirúrgico de Canales & Candados por Establecimiento / Dominio SaaS
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Activa o libera `whatsapp_suspended` y `security_lock` en caliente. Todo intento de clic sobre un canal en pausa queda bloqueado y registrado en la bitácora.
+                  Persistencia verificada en `public.tenant_security_controls` y trazabilidad en `public.security_audit_logs`.
                 </p>
               </div>
             </div>
@@ -1035,7 +1587,7 @@ export function AdminSecurityForensics() {
           </div>
         </div>
 
-        {/* 5. TERMINAL / CONSOLA FORENSE MEJORADA (ANTI-RUIDO DE LOGINS + INSPECCIÓN PROFUNDA) */}
+        {/* 6. TERMINAL / CONSOLA FORENSE MEJORADA (ANTI-RUIDO DE LOGINS + VISOR TÉCNICO COMPLETO) */}
         <div
           ref={terminalSectionRef}
           className="bg-[#0e011f] border border-[#00C8D4]/30 rounded-3xl p-6 text-white shadow-2xl space-y-5"
@@ -1270,10 +1822,7 @@ export function AdminSecurityForensics() {
                 const isExpanded = expandedLogId === log.id;
                 const isCritical = log.severity === "CRITICAL";
                 const isWarning = log.severity === "WARNING";
-                const afterObj = (log.changes?.after || {}) as Record<string, any>;
-                const unitName = afterObj.unit_name || afterObj.room_name || null;
-                const buttonLocation = afterObj.button_location || null;
-                const blockedHref = afterObj.blocked_href || null;
+                const details = extractEventForensicDetails(log);
 
                 return (
                   <div
@@ -1323,17 +1872,17 @@ export function AdminSecurityForensics() {
                             </span>
                             {log.tenant_id && (
                               <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white/10 text-slate-200">
-                                Tenant #{log.tenant_id}
+                                Tenant #{log.tenant_id} ({log.tenant_slug || "saas"})
                               </span>
                             )}
-                            {unitName && (
+                            {details.unitName && (
                               <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-[#FF0096]/20 border border-[#FF0096]/40 text-pink-200">
-                                Unidad: {unitName}
+                                Unidad: {details.unitName}
                               </span>
                             )}
-                            {buttonLocation && (
+                            {details.buttonLocation && (
                               <span className="px-2 py-0.5 rounded-md text-[10px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/30">
-                                Origen: {buttonLocation}
+                                Botón: {details.buttonLocation}
                               </span>
                             )}
                           </div>
@@ -1342,9 +1891,9 @@ export function AdminSecurityForensics() {
                             {human.subtitle}
                           </p>
 
-                          {blockedHref && (
+                          {details.blockedHref && (
                             <p className="text-[11px] font-mono text-amber-300/90 truncate max-w-2xl">
-                              ↳ Destino interceptado: {blockedHref}
+                              ↳ URL interceptada: {details.blockedHref}
                             </p>
                           )}
                         </div>
@@ -1360,7 +1909,7 @@ export function AdminSecurityForensics() {
                             })}
                           </span>
                           <span className="text-[10px] font-mono text-slate-400 block">
-                            {log.action} • {log.ip_address || "Edge IP"}
+                            {log.action} • {details.ipAddress}
                           </span>
                         </div>
 
@@ -1380,7 +1929,41 @@ export function AdminSecurityForensics() {
                     </div>
 
                     {isExpanded && (
-                      <div className="px-4 pb-4 pt-3 border-t border-white/10 bg-[#080112]/90 space-y-3 text-xs">
+                      <div className="px-4 pb-4 pt-3 border-t border-white/10 bg-[#080112]/95 space-y-3 text-xs">
+                        {/* FICHA TÉCNICA FORENSE ESTRUCTURADA */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-[#1a0533]/60 border border-white/10 font-mono text-[11px]">
+                          <div>
+                            <span className="text-[9px] uppercase text-slate-400 block">IP & Geolocalización</span>
+                            <span className="font-bold text-[#00C8D4]">
+                              {details.ipAddress} ({details.city}, {details.country})
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[9px] uppercase text-slate-400 block">Dominio & Tenant</span>
+                            <span className="font-bold text-white">
+                              {log.source_domain} {log.tenant_id ? `• ID #${log.tenant_id}` : "• Matriz HDV"}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[9px] uppercase text-slate-400 block">Unidad & Botón</span>
+                            <span className="font-bold text-pink-300">
+                              {details.unitName || "N/A"} • {details.buttonLocation || log.table_name || "Sistema"}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[9px] uppercase text-slate-400 block">Timestamp Exacto (ISO)</span>
+                            <span className="font-bold text-slate-200">{log.created_at}</span>
+                          </div>
+                          <div className="col-span-2 sm:col-span-4 pt-1.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] text-slate-300 truncate">
+                              <strong className="text-purple-300">User-Agent:</strong> {details.userAgent}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              Actor: <strong className="text-white">{log.actor_email}</strong> • ID Log: {log.id}
+                            </span>
+                          </div>
+                        </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                           <div className="p-3 rounded-xl bg-[#0e011f] border border-white/10">
                             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1">
@@ -1400,17 +1983,21 @@ export function AdminSecurityForensics() {
                           </div>
                           <div className="p-3 rounded-xl bg-[#0e011f] border border-[#9B00CC]/40">
                             <span className="text-[10px] font-black uppercase tracking-wider text-purple-300 block mb-1">
-                              Metadatos Cloudflare Edge & Actor
+                              Geo-Data Cloudflare Edge & Contexto
                             </span>
                             <pre className="text-[11px] font-mono text-slate-300 whitespace-pre-wrap overflow-x-auto">
                               {JSON.stringify(
                                 {
-                                  id: log.id,
-                                  actor_email: log.actor_email,
-                                  ip_address: log.ip_address,
+                                  ip_address: details.ipAddress,
+                                  country: details.country,
+                                  city: details.city,
+                                  region: details.region,
+                                  asn_isp: details.asn,
+                                  geo_anomaly: details.geoAnomaly,
+                                  brute_force: details.bruteForce,
                                   table_name: log.table_name,
                                   record_id: log.record_id,
-                                  geo_data: log.geo_data || {}
+                                  reason: log.changes?.reason || null
                                 },
                                 null,
                                 2
@@ -1427,7 +2014,7 @@ export function AdminSecurityForensics() {
           )}
         </div>
 
-        {/* 6. BOTONES DE ACCIÓN RÁPIDA DE COMANDO FORENSE */}
+        {/* 7. BOTONES DE ACCIÓN RÁPIDA DE COMANDO FORENSE */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <button
             type="button"
