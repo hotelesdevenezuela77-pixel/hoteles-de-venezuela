@@ -41,7 +41,7 @@ import {
   Radio
 } from "lucide-react";
 
-interface YachtCharterDashboardProps {
+export interface YachtCharterDashboardProps {
   establishment?: {
     id?: number;
     name?: string;
