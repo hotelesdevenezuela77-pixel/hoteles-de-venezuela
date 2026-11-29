@@ -21,6 +21,7 @@ import {
 } from "@/lib/v15MasterCatalog";
 import {
   getOrCreateUniqueReservationOrder,
+  syncDirectOrderToOwnerModuleAsRequest,
   buildDirectWhatsAppReservationMessage,
   type DirectWhatsAppReservationOrder
 } from "@/lib/directWhatsAppReservation";
@@ -782,7 +783,7 @@ export function EstablishmentV15DetailSections({
                           room: {
                             id: r.id,
                             name: String(r.name),
-                            roomNumber: r.room_number ? String(r.room_number) : undefined,
+                            codeOrNumber: r.room_number ? String(r.room_number) : undefined,
                             capacity: Number(r.capacity) > 0 ? Number(r.capacity) : undefined,
                             bedsSummary: r.beds_summary ? String(r.beds_summary) : undefined,
                             pricePerNight:
@@ -798,21 +799,19 @@ export function EstablishmentV15DetailSections({
                         establishmentId: establishment.id,
                         establishmentSlug: establishment.slug,
                         establishmentName: establishment.name,
-                        destinationName: establishment.destination_name || establishment.city || establishment.state,
-                        whatsappNumber: establishment.whatsapp || establishment.phone || "",
+                        destinationLabel: establishment.destination_name || establishment.city || establishment.state,
+                        whatsappRaw: establishment.whatsapp || establishment.phone || "",
                         selectedRooms: selectedItems,
-                        guests: {
-                          adults: adultsCount,
-                          children: childrenCount,
-                          totalGuests: adultsCount + childrenCount
-                        },
+                        adults: adultsCount,
+                        children: childrenCount,
                         nightsCount
                       });
                       setV15ActiveOrder(order);
+                      void syncDirectOrderToOwnerModuleAsRequest(order);
                     }}
                     className="px-4 py-2.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-black uppercase tracking-wider transition-all cursor-pointer shadow-md"
                   >
-                    {v15ActiveOrder ? `Orden Cargada: ${v15ActiveOrder.reservationCode}` : "1. Reservar (Cargar Código Único)"}
+                    {v15ActiveOrder ? `Solicitud: ${v15ActiveOrder.reservationCode}` : "1. Reservar (Cargar Solicitud)"}
                   </button>
 
                   {v15ActiveOrder && (
@@ -823,7 +822,7 @@ export function EstablishmentV15DetailSections({
                       directOpen={true}
                       customMessage={buildDirectWhatsAppReservationMessage(v15ActiveOrder)}
                     >
-                      2. Enviar Reserva por WhatsApp
+                      2. Enviar Solicitud por WhatsApp
                     </TrackedWhatsAppButton>
                   )}
                 </div>

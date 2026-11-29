@@ -23,11 +23,13 @@ import {
   normalizeRealEstablishmentRooms,
   normalizeWhatsAppPhoneForWaMe,
   getOrCreateUniqueReservationOrder,
+  syncDirectOrderToOwnerModuleAsRequest,
   buildDirectWhatsAppReservationMessage,
   buildDirectWhatsAppReservationUrl,
   type RealEstablishmentRoom,
   type DirectWhatsAppReservationOrder
 } from "@/lib/directWhatsAppReservation";
+import { hasValidatedPreRegistration } from "@/lib/salesDepartmentStore";
 import {
   isEstablishmentWhatsAppSuspended,
   handleProtectedChannelAttempt,
@@ -58,13 +60,17 @@ export function DirectWhatsAppReservationSection({
   allowOfficialPrice = false,
   initialPreselectedRoomId = null
 }: DirectWhatsAppReservationSectionProps) {
+  const isPreRegVerified = useMemo(() => hasValidatedPreRegistration(establishment), [establishment]);
+
   const realRooms: RealEstablishmentRoom[] = useMemo(
     () =>
-      normalizeRealEstablishmentRooms(rawRooms, {
-        allowOfficialPrice,
-        fallbackImage: establishment.primary_image
-      }),
-    [rawRooms, allowOfficialPrice, establishment.primary_image]
+      isPreRegVerified
+        ? normalizeRealEstablishmentRooms(rawRooms, {
+            allowOfficialPrice,
+            fallbackImage: establishment.primary_image
+          })
+        : [],
+    [isPreRegVerified, rawRooms, allowOfficialPrice, establishment.primary_image]
   );
 
   // Cantidades seleccionadas por habitación real (room.id -> cantidad)
@@ -222,9 +228,11 @@ export function DirectWhatsAppReservationSection({
     });
 
     setActiveOrder(order);
+    void syncDirectOrderToOwnerModuleAsRequest(order);
 
     trackEvent("direct_reservation_order_created", establishment.id, {
       reservation_code: order.reservationCode,
+      order_status: "solicitud_recibida",
       establishment_name: establishment.name,
       total_rooms: order.totalRoomsCount,
       adults: order.guests.adults,
@@ -263,8 +271,11 @@ export function DirectWhatsAppReservationSection({
       return;
     }
 
+    void syncDirectOrderToOwnerModuleAsRequest(activeOrder);
+
     trackEvent("whatsapp_lead", establishment.id, {
       reservation_code: activeOrder.reservationCode,
+      order_status: "solicitud_recibida",
       establishment_name: establishment.name,
       whatsapp_number: activeOrder.whatsappNormalized,
       total_rooms: activeOrder.totalRoomsCount,
@@ -281,6 +292,14 @@ export function DirectWhatsAppReservationSection({
   }, [activeOrder]);
 
   const todayIso = new Date().toISOString().split("T")[0];
+
+  // REGLA ESTRICTA DE ÁMBITO:
+  // El pre-registro verificado es la única puerta de entrada oficial a Hoteles de Venezuela.
+  // Si el establecimiento NO proviene del pre-registro o no tiene habitaciones reales configuradas desde allí,
+  // NO renderizar el selector de habitaciones (manteniendo intacto su contacto directo estándar).
+  if (!isPreRegVerified || realRooms.length === 0) {
+    return null;
+  }
 
   return (
     <section
@@ -307,7 +326,7 @@ export function DirectWhatsAppReservationSection({
             Configura tu Solicitud de Reserva Directa por WhatsApp
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 max-w-3xl">
-            Selecciona entre las habitaciones reales registradas por el establecimiento, indica la cantidad de adultos y niños, genera tu <strong>código único de orden</strong> y envíala precargada al WhatsApp oficial de recepción.
+            Selecciona entre las habitaciones reales registradas por el establecimiento, indica la cantidad de adultos y niños, genera tu <strong>código único de solicitud</strong> y envíala precargada al WhatsApp oficial de recepción. <em>Toda solicitud está sujeta a disponibilidad y confirmación directa del establecimiento.</em>
           </p>
         </div>
 
@@ -317,8 +336,8 @@ export function DirectWhatsAppReservationSection({
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-[9px] font-black uppercase tracking-widest text-[#00C8D4] block">
-                Código Único Activo
+              <span className="text-[9px] font-black uppercase tracking-widest text-amber-300 block">
+                Solicitud Pendiente de Confirmación
               </span>
               <span className="text-sm font-mono font-black text-white">
                 {activeOrder.reservationCode}
@@ -708,17 +727,17 @@ export function DirectWhatsAppReservationSection({
               <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
-                    PASO FINAL · ENVÍO DIRECTO
+                    PASO FINAL · SUJETA A CONFIRMACIÓN DEL ANFITRIÓN
                   </span>
                   <h3
                     className="text-lg font-bold !text-white mt-0.5"
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
-                    Orden de Reserva Directa
+                    Solicitud de Reserva Directa
                   </h3>
                 </div>
-                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  0% Comisión
+                <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                  Estado: Solicitud
                 </span>
               </div>
 
@@ -728,21 +747,29 @@ export function DirectWhatsAppReservationSection({
                     <Bed className="w-6 h-6" />
                   </div>
                   <p className="text-xs font-bold text-white">
-                    Aún no has cargado tu orden de reserva
+                    Aún no has cargado tu solicitud de reserva
                   </p>
                   <p className="text-[11px] text-white/70 leading-relaxed">
                     1. Elige la cantidad en las habitaciones reales del listado izquierdo.<br />
                     2. Ajusta el número de adultos y niños.<br />
-                    3. Pulsa <strong>“Reservar”</strong> para generar tu código único y habilitar el envío precargado por WhatsApp.
+                    3. Pulsa <strong>“Reservar”</strong> para generar tu código único de solicitud y habilitar el envío precargado por WhatsApp.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {/* Aviso explícito de Solicitud sujeta a disponibilidad y confirmación */}
+                  <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-400/30 text-[11px] text-amber-200 leading-snug flex items-start gap-2">
+                    <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Solicitud sujeta a disponibilidad:</strong> Esta orden se registra en el módulo del propietario como <strong>Solicitud Pendiente</strong> y solo pasa a Reserva Oficial cuando el establecimiento confirme disponibilidad.
+                    </span>
+                  </div>
+
                   {/* Código único de orden con opción de copiar */}
                   <div className="p-4 rounded-2xl bg-white/10 border border-[#00C8D4]/40 flex items-center justify-between gap-3">
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
-                        Código Único de Reserva
+                        Código Único de Solicitud
                       </span>
                       <span className="text-lg font-mono font-black text-white">
                         {activeOrder.reservationCode}
@@ -861,7 +888,7 @@ export function DirectWhatsAppReservationSection({
                       className="w-full py-4 px-6 rounded-2xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2.5 hover:scale-[1.01]"
                     >
                       <MessageCircle className="w-5 h-5 fill-current text-white" />
-                      <span>Enviar Reserva Precargada por WhatsApp</span>
+                      <span>Enviar Solicitud Precargada por WhatsApp</span>
                     </button>
                   )}
 

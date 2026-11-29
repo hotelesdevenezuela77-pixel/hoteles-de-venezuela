@@ -345,10 +345,10 @@ export function OwnerWhatsAppCRMModule({
           {/* Filtro Estado */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
             {[
-              { id: "todos", label: "Todos" },
-              { id: "nuevo", label: "Nuevos" },
+              { id: "todos", label: "Todas" },
+              { id: "nuevo", label: "Solicitudes (Nuevas)" },
               { id: "en_gestion", label: "En Gestión" },
-              { id: "reservado", label: "Reservados" }
+              { id: "reservado", label: "Reservas Oficiales" }
             ].map(tab => (
               <button
                 key={tab.id}
@@ -400,9 +400,9 @@ export function OwnerWhatsAppCRMModule({
                   lead.status === "descartado" ? "bg-slate-100 text-slate-600" : "bg-pink-100 text-pink-700";
 
                 const statusLabel = 
-                  lead.status === "reservado" ? "Reservado" :
-                  lead.status === "en_gestion" ? "En Gestión" :
-                  lead.status === "descartado" ? "Descartado" : "Nuevo";
+                  lead.status === "reservado" ? "Reserva Oficial (Confirmada)" :
+                  lead.status === "en_gestion" ? "Solicitud en Gestión" :
+                  lead.status === "descartado" ? "Descartada" : "Solicitud Recibida";
 
                 return (
                   <div
@@ -471,14 +471,14 @@ export function OwnerWhatsAppCRMModule({
               {/* CAMBIAR ESTADO RÁPIDO */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-2">
                 <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider block">
-                  Estado de la Solicitud / Embudo de Ventas:
+                  Estado de la Solicitud (Solo pasa a Reserva Oficial cuando confirmas al huésped):
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {[
-                    { id: "nuevo", label: "Nuevo Lead", color: "hover:border-pink-500 text-pink-700 bg-pink-50" },
-                    { id: "en_gestion", label: "En Gestión", color: "hover:border-amber-500 text-amber-700 bg-amber-50" },
-                    { id: "reservado", label: "Reserva Confirmada", color: "hover:border-emerald-500 text-emerald-700 bg-emerald-50" },
-                    { id: "descartado", label: "Descartado", color: "hover:border-slate-400 text-slate-700 bg-slate-100" }
+                    { id: "nuevo", label: "Solicitud Recibida", color: "hover:border-pink-500 text-pink-700 bg-pink-50" },
+                    { id: "en_gestion", label: "Solicitud en Gestión", color: "hover:border-amber-500 text-amber-700 bg-amber-50" },
+                    { id: "reservado", label: "Confirmar Reserva Oficial", color: "hover:border-emerald-500 text-emerald-700 bg-emerald-50" },
+                    { id: "descartado", label: "Solicitud Descartada", color: "hover:border-slate-400 text-slate-700 bg-slate-100" }
                   ].map(st => (
                     <button
                       key={st.id}

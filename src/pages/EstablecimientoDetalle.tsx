@@ -2358,8 +2358,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
 
         </div>
 
-        {/* ── 7.4. SISTEMA DE RESERVA DIRECTA PRECARGADA POR WHATSAPP (EXCLUSIVAMENTE HABITACIONES REALES CONFIGURADAS) ── */}
-        {!isCreatorCategory && !isGastronomyCategory && (
+        {/* ── 7.4. SISTEMA DE RESERVA DIRECTA PRECARGADA POR WHATSAPP (EXCLUSIVAMENTE ESTABLECIMIENTOS DEL PRE-REGISTRO CON HABITACIONES REALES CONFIGURADAS) ── */}
+        {!isCreatorCategory && !isGastronomyCategory && isPreRegVerified && rooms.length > 0 && (
           <div className="mt-10">
             <DirectWhatsAppReservationSection
               establishment={{

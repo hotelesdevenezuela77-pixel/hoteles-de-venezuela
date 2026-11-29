@@ -98,6 +98,7 @@ interface Reservation {
   total_price: number;
   room_id?: number | null;
   room_type?: string | null;
+  confirmation_code?: string | null;
 }
 
 interface WhatsAppLead {
@@ -1600,6 +1601,9 @@ export function OwnerDashboard() {
           guests_count: r.guests_count || 1,
           status: r.status || "pending",
           total_price: r.total_price || 0,
+          room_id: r.room_id || null,
+          room_type: r.room_type || null,
+          confirmation_code: r.confirmation_code || null,
           created_at: r.created_at
         };
       });
@@ -1622,6 +1626,9 @@ export function OwnerDashboard() {
           guests_count: r.guests_count || 1,
           status: r.status || "pending",
           total_price: r.total_price || 0,
+          room_id: r.room_id || null,
+          room_type: r.room_type || null,
+          confirmation_code: r.confirmation_code || r.reservation_code || null,
           created_at: r.created_at
         };
       });
@@ -4159,7 +4166,7 @@ export function OwnerDashboard() {
                     : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                   }`}
               >
-                Reservaciones Recibidas
+                Solicitudes & Reservas
               </button>
               <button
                 onClick={() => setOperacionesSubTab("disponibilidad")}
@@ -4184,7 +4191,14 @@ export function OwnerDashboard() {
             {/* RESERVAS SUB-TAB */}
             {operacionesSubTab === "reservas" && (
               <div className="space-y-6">
-                <h3 className="text-md font-black text-gray-800 tracking-tight font-serif text-left">Bandeja de Reservaciones</h3>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left">
+                  <div>
+                    <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Bandeja de Solicitudes Recibidas & Reservas Confirmadas</h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Toda orden enviada desde la ficha pública o por WhatsApp ingresa estrictamente como <strong>Solicitud Pendiente</strong> y solo pasa a <strong>Reserva Oficial</strong> cuando la confirmas explícitamente.
+                    </p>
+                  </div>
+                </div>
 
                 {reservations.length === 0 ? (
                   <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
@@ -4197,48 +4211,58 @@ export function OwnerDashboard() {
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="bg-gray-50 border-b border-gray-200 text-[10px] uppercase font-bold text-gray-400 tracking-wider">
-                            <th className="p-4 pl-6">Huésped</th>
-                            <th className="p-4">Establecimiento</th>
+                            <th className="p-4 pl-6">Código / Huésped</th>
+                            <th className="p-4">Establecimiento / Habitaciones</th>
                             <th className="p-4">Entrada / Salida</th>
                             <th className="p-4">Pax</th>
                             <th className="p-4">Total</th>
-                            <th className="p-4 pr-6">Acciones</th>
+                            <th className="p-4 pr-6">Estado & Confirmación del Propietario</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                           {reservations.map(res => (
                             <tr key={res.id} className="hover:bg-gray-50/50">
                               <td className="p-4 pl-6">
+                                {res.confirmation_code && (
+                                  <span className="inline-block px-2 py-0.5 mb-1 rounded bg-[#0e011f] text-[#00C8D4] font-mono text-[10px] font-black">
+                                    {res.confirmation_code}
+                                  </span>
+                                )}
                                 <span className="font-bold text-gray-700 block">{res.guest_name}</span>
                                 <span className="text-[10px] text-gray-400 font-mono block">{res.guest_phone || res.guest_email}</span>
                               </td>
-                              <td className="p-4 font-semibold text-gray-600">{res.establishment_name}</td>
+                              <td className="p-4">
+                                <span className="font-semibold text-gray-700 block">{res.establishment_name}</span>
+                                {res.room_type && (
+                                  <span className="text-[11px] text-[#00C8D4] font-bold block mt-0.5">{res.room_type}</span>
+                                )}
+                              </td>
                               <td className="p-4 font-semibold text-gray-500">
                                 {new Date(res.check_in_date).toLocaleDateString("es-VE")} al {new Date(res.check_out_date).toLocaleDateString("es-VE")}
                               </td>
                               <td className="p-4 font-extrabold text-gray-600">{res.guests_count}</td>
-                              <td className="p-4 font-black text-brand-magenta">${res.total_price}</td>
+                              <td className="p-4 font-black text-brand-magenta">{res.total_price > 0 ? `$${res.total_price}` : "A consultar"}</td>
                               <td className="p-4 pr-6">
                                 <div className="flex flex-col gap-2">
                                   <span className={`inline-block w-fit px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${res.status === "confirmed" ? "bg-green-50 text-green-700 border border-green-150" :
                                       res.status === "cancelled" ? "bg-red-50 text-red-700 border border-red-150" :
-                                        "bg-yellow-50 text-yellow-700 border border-yellow-150"
+                                        "bg-amber-50 text-amber-800 border border-amber-200"
                                     }`}>
-                                    {res.status === "confirmed" ? "Confirmado" : res.status === "cancelled" ? "Cancelado" : "Pendiente"}
+                                    {res.status === "confirmed" ? "Reserva Oficial (Confirmada)" : res.status === "cancelled" ? "Solicitud Descartada" : "Solicitud (Pendiente Confirmación)"}
                                   </span>
                                   {res.status === "pending" && (
                                     <div className="flex gap-1.5 mt-1">
                                       <button
                                         onClick={() => handleUpdateReservationStatus(res.id, 'confirmed')}
-                                        className="px-2 py-1 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition-colors"
+                                        className="px-2.5 py-1 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition-colors"
                                       >
-                                        Confirmar
+                                        Confirmar Reserva Oficial
                                       </button>
                                       <button
                                         onClick={() => handleUpdateReservationStatus(res.id, 'cancelled')}
                                         className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition-colors"
                                       >
-                                        Cancelar
+                                        Descartar
                                       </button>
                                     </div>
                                   )}

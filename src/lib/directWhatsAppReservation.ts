@@ -6,7 +6,15 @@
  * - Utiliza única y exclusivamente las habitaciones/unidades reales asociadas al establecimiento.
  * - Prohibido inventar, hardcodear o rellenar habitaciones ficticias, tarifas simuladas o monedas inexistentes.
  * - Nunca emite valores undefined, null o NaN en la interfaz ni en el mensaje precargado de WhatsApp.
+ * - REGLA OPERATIVA DE SOLICITUD VS RESERVA OFICIAL:
+ *   Toda orden generada desde la ficha pública o enviada por WhatsApp nace y se persiste
+ *   estrictamente como una "Solicitud" ("solicitud_recibida" / "pending"), sujeta a disponibilidad.
+ *   SOLO pasa a "Reserva Oficial / Confirmada" cuando el propietario la confirma explícitamente en su panel.
  */
+
+import { supabase } from "./supabase";
+
+export type DirectOrderStatus = "solicitud_recibida" | "en_gestion" | "confirmada_oficial" | "cancelada";
 
 export interface RealEstablishmentRoom {
   id: string | number;
@@ -35,8 +43,9 @@ export interface GuestComposition {
 }
 
 export interface DirectWhatsAppReservationOrder {
-  reservationCode: string; // Ej: HDV-RES-20261129-A8F3 (idempotente para la misma selección)
+  reservationCode: string; // Ej: HDV-20261129-A8F321 (idempotente para la misma selección)
   signatureKey: string;    // Hash determinista de la selección para reutilizar el mismo código si se reabre/reenvía
+  status: DirectOrderStatus; // Estrictamente inicia como "solicitud_recibida" hasta confirmación del propietario
   createdAtIso: string;
   establishmentId: number | string;
   establishmentSlug: string;
@@ -56,7 +65,7 @@ export interface DirectWhatsAppReservationOrder {
   notes?: string;
 }
 
-const ORDERS_STORAGE_KEY = "hdv_direct_whatsapp_reservation_orders_v1";
+export const ORDERS_STORAGE_KEY = "hdv_direct_whatsapp_reservation_orders_v1";
 
 /**
  * Normaliza un número telefónico venezolano o internacional para enlaces https://wa.me/<telefono>
@@ -308,6 +317,7 @@ export function getOrCreateUniqueReservationOrder(params: {
   if (existingOrder) {
     return {
       ...existingOrder,
+      status: existingOrder.status || "solicitud_recibida",
       whatsappRaw: params.whatsappRaw || existingOrder.whatsappRaw,
       whatsappNormalized: normalizeWhatsAppPhoneForWaMe(params.whatsappRaw || existingOrder.whatsappRaw)
     };
@@ -325,6 +335,7 @@ export function getOrCreateUniqueReservationOrder(params: {
   const newOrder: DirectWhatsAppReservationOrder = {
     reservationCode,
     signatureKey,
+    status: "solicitud_recibida",
     createdAtIso: now.toISOString(),
     establishmentId: params.establishmentId,
     establishmentSlug: params.establishmentSlug,
@@ -358,14 +369,187 @@ export function getOrCreateUniqueReservationOrder(params: {
 }
 
 /**
+ * Registra y persiste la orden en el Módulo del Propietario (Bandeja de Solicitudes y CRM de WhatsApp)
+ * ESTRICTAMENTE como "Solicitud" (status: "pending" / "solicitud_recibida"), NUNCA como Reserva Oficial confirmada.
+ * Es idempotente por `reservationCode` para evitar duplicados si el turista reabre o reenvía la misma orden.
+ */
+export async function syncDirectOrderToOwnerModuleAsRequest(
+  order: DirectWhatsAppReservationOrder
+): Promise<void> {
+  const estIdNum = Number(order.establishmentId);
+  const roomsSummary = order.selectedRooms
+    .map(item => `${item.quantity}x ${item.room.name}`)
+    .join(", ");
+
+  const todayStr = new Date().toISOString().split("T")[0];
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + (order.nightsCount || 1));
+  const checkInStr = order.checkInDate || todayStr;
+  const checkOutStr = order.checkOutDate || tomorrowDate.toISOString().split("T")[0];
+  const effectiveNights = Math.max(1, order.nightsCount || 1);
+
+  const estimatedTotal = order.selectedRooms.reduce((sum, item) => {
+    const unitPrice =
+      typeof item.room.pricePerNight === "number" && Number.isFinite(item.room.pricePerNight)
+        ? item.room.pricePerNight
+        : 0;
+    return sum + unitPrice * item.quantity * effectiveNights;
+  }, 0);
+
+  const guestDisplayName =
+    order.touristName?.trim() ||
+    `Solicitud Directa (${order.guests.adults} ad.${
+      order.guests.children > 0 ? `, ${order.guests.children} niñ.` : ""
+    })`;
+  const guestDisplayPhone = order.touristPhone?.trim() || "Trato Directo WhatsApp";
+  const preloadedMsg = buildDirectWhatsAppReservationMessage(order);
+
+  // 1. Sincronizar en almacenamiento local de Solicitudes/Reservaciones del Propietario (hdv_mock_reservations)
+  if (typeof window !== "undefined") {
+    try {
+      const localResKey = "hdv_mock_reservations";
+      const existingRes: any[] = JSON.parse(localStorage.getItem(localResKey) || "[]");
+      const existingIdx = existingRes.findIndex(
+        r =>
+          r &&
+          (r.confirmation_code === order.reservationCode ||
+            r.reservation_code === order.reservationCode)
+      );
+
+      if (existingIdx >= 0) {
+        // Si ya existe, preservar el estado si el propietario ya la confirmó; de lo contrario mantener como "pending" (Solicitud)
+        const prev = existingRes[existingIdx];
+        existingRes[existingIdx] = {
+          ...prev,
+          guest_name: order.touristName?.trim() || prev.guest_name || guestDisplayName,
+          guest_phone: order.touristPhone?.trim() || prev.guest_phone || guestDisplayPhone,
+          guest_email: order.touristEmail?.trim() || prev.guest_email || "",
+          check_in_date: checkInStr,
+          check_out_date: checkOutStr,
+          guests_count: order.guests.totalGuests,
+          adults_count: order.guests.adults,
+          children_count: order.guests.children,
+          room_type: roomsSummary,
+          total_price: estimatedTotal,
+          notes: order.notes || prev.notes || null,
+          status: prev.status === "confirmed" ? "confirmed" : "pending"
+        };
+        localStorage.setItem(localResKey, JSON.stringify(existingRes));
+      } else {
+        const newPendingRequest = {
+          id: Math.floor(100000 + Math.random() * 900000),
+          establishment_id: Number.isFinite(estIdNum) ? estIdNum : order.establishmentId,
+          establishment_name: order.establishmentName,
+          room_id: order.selectedRooms[0]?.room.id ? Number(order.selectedRooms[0].room.id) || null : null,
+          guest_name: guestDisplayName,
+          guest_email: order.touristEmail || "",
+          guest_phone: guestDisplayPhone,
+          check_in_date: checkInStr,
+          check_out_date: checkOutStr,
+          guests_count: order.guests.totalGuests,
+          adults_count: order.guests.adults,
+          children_count: order.guests.children,
+          room_type: roomsSummary,
+          total_price: estimatedTotal,
+          notes: order.notes || null,
+          status: "pending", // ESTRICTAMENTE Solicitud Pendiente de Confirmación (Nunca "confirmed")
+          source: "whatsapp_direct_request",
+          confirmation_code: order.reservationCode,
+          created_at: order.createdAtIso
+        };
+        localStorage.setItem(localResKey, JSON.stringify([newPendingRequest, ...existingRes]));
+      }
+    } catch {}
+
+    // 2. Sincronizar en la bandeja local del CRM WhatsApp del Propietario (hdv_owner_wa_leads_<id>)
+    if (Number.isFinite(estIdNum) && estIdNum > 0) {
+      try {
+        const localLeadKey = `hdv_owner_wa_leads_${estIdNum}`;
+        const existingLeads: any[] = JSON.parse(localStorage.getItem(localLeadKey) || "[]");
+        const alreadyLogged = existingLeads.some(
+          l =>
+            l &&
+            (l.id === order.reservationCode ||
+              String(l.message || "").includes(order.reservationCode))
+        );
+        if (!alreadyLogged) {
+          const newLeadItem = {
+            id: order.reservationCode,
+            establishment_id: estIdNum,
+            establishment_name: order.establishmentName,
+            visitor_name: `${guestDisplayName} [${order.reservationCode}]`,
+            visitor_phone: guestDisplayPhone,
+            message: preloadedMsg,
+            source_page: `Solicitud Precargada WhatsApp (${order.reservationCode})`,
+            status: "nuevo", // Entra como Solicitud Nueva sin confirmar
+            created_at: order.createdAtIso
+          };
+          localStorage.setItem(localLeadKey, JSON.stringify([newLeadItem, ...existingLeads]));
+        }
+      } catch {}
+    }
+  }
+
+  // 3. Intentar persistir en Supabase (reservations con status="pending" y establishment_whatsapp_leads)
+  if (Number.isFinite(estIdNum) && estIdNum > 0) {
+    try {
+      const { data: existingDbRes } = await supabase
+        .from("reservations")
+        .select("id, status")
+        .eq("establishment_id", estIdNum)
+        .eq("confirmation_code", order.reservationCode)
+        .maybeSingle();
+
+      if (!existingDbRes) {
+        await supabase.from("reservations").insert([
+          {
+            establishment_id: estIdNum,
+            room_id:
+              typeof order.selectedRooms[0]?.room.id === "number"
+                ? order.selectedRooms[0].room.id
+                : null,
+            guest_name: guestDisplayName,
+            guest_email: order.touristEmail || null,
+            guest_phone: guestDisplayPhone,
+            check_in_date: checkInStr,
+            check_out_date: checkOutStr,
+            guests_count: order.guests.totalGuests,
+            room_type: roomsSummary,
+            total_price: estimatedTotal,
+            notes: order.notes || null,
+            status: "pending", // ESTRICTAMENTE Solicitud pendiente de confirmación por el propietario
+            source: "whatsapp_direct_request",
+            confirmation_code: order.reservationCode
+          }
+        ]);
+      }
+    } catch {}
+
+    try {
+      await supabase.from("establishment_whatsapp_leads").insert([
+        {
+          establishment_id: estIdNum,
+          establishment_name: order.establishmentName,
+          visitor_name: `${guestDisplayName} [${order.reservationCode}]`,
+          visitor_phone: guestDisplayPhone,
+          message: preloadedMsg,
+          source_page: typeof window !== "undefined" ? window.location.href : "Ficha Hotel"
+        }
+      ]);
+    } catch {}
+  }
+}
+
+/**
  * Construye el mensaje de texto limpio y legible para WhatsApp con base exclusivamente en los datos reales
  * seleccionados en la orden (sin inventar valores ni incluir undefined, null o NaN).
  */
 export function buildDirectWhatsAppReservationMessage(order: DirectWhatsAppReservationOrder): string {
   const lines: string[] = [];
 
-  lines.push("🏨 *SOLICITUD DE RESERVA DIRECTA — HOTELES DE VENEZUELA*");
-  lines.push(`🔖 *Código de Reserva:* ${order.reservationCode}`);
+  lines.push("🏨 *SOLICITUD DE RESERVA DIRECTA (SUJETA A CONFIRMACIÓN) — HOTELES DE VENEZUELA*");
+  lines.push(`🔖 *Código de Solicitud:* ${order.reservationCode}`);
+  lines.push("⏳ *Estado Actual:* Solicitud pendiente de verificación y confirmación por el establecimiento");
   lines.push(`📍 *Establecimiento:* ${order.establishmentName}`);
   if (order.destinationLabel) {
     lines.push(`🌎 *Ubicación:* ${order.destinationLabel}`);
@@ -441,7 +625,10 @@ export function buildDirectWhatsAppReservationMessage(order: DirectWhatsAppReser
 
   lines.push("");
   lines.push(
-    "✨ *Solicitud enviada desde Hoteles de Venezuela (hotelesdevenezuela.com) — 0% comisiones · Trato directo con el anfitrión.* Quedo atento(a) para confirmar disponibilidad y culminar mi reserva de forma personalizada."
+    "⚠️ *Nota Importante:* Esta orden es una *solicitud de reserva sujeta a disponibilidad y confirmación directa del establecimiento* (no constituye una reserva confirmada hasta ser aprobada por recepción)."
+  );
+  lines.push(
+    "✨ *Enviada desde Hoteles de Venezuela (hotelesdevenezuela.com) — 0% comisiones · Trato directo con el anfitrión.*"
   );
 
   return lines.join("\n");
