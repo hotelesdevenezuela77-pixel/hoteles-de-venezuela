@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { 
   Users, Bed, Wifi, Wind, Waves, Utensils, MessageCircle, 
   Eye, ArrowRight, Sparkles, Check, ChevronRight, Layers, Maximize2, ShieldCheck
@@ -36,8 +36,8 @@ export function RoomsExplorer({
     return room.badgeCategory === activeTab;
   }).slice(0, 6);
 
-  const cleanWa = whatsappPhone ? whatsappPhone.replace(/\D/g, "") : "584144815321";
-  const targetPhone = cleanWa || "584144815321";
+  const cleanWa = whatsappPhone ? whatsappPhone.replace(/\D/g, "") : "";
+  const targetPhone = cleanWa;
 
   const getWaUrl = (room: ApartoRoomItem) => {
     const text = language === "es"

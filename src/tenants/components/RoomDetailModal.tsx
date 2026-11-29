@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { 
   X, Users, Bed, Calendar, CheckCircle2, MessageCircle, Star, Sparkles, DollarSign, Clock, ShieldCheck
 } from "lucide-react";
@@ -41,8 +41,8 @@ export function RoomDetailModal({ room, hotelName, whatsappPhone, onClose, hideP
 
   const totalPrice = displayPrice * nights;
 
-  const cleanPhone = whatsappPhone ? whatsappPhone.replace(/[^0-9]/g, "") : "584144815321";
-  const targetPhone = cleanPhone || "584144815321";
+  const cleanPhone = whatsappPhone ? whatsappPhone.replace(/[^0-9]/g, "") : "";
+  const targetPhone = cleanPhone;
   const waMsg = encodeURIComponent(
     hidePrices
       ? `Hola ${hotelName}, deseo cotizar ahora mismo la unidad: ${room.name}.\n` +

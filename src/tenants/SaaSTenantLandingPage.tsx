@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { 
   MapPin, Phone, Mail, Clock, Star, ShieldCheck, Wifi, Coffee, Compass, 
   Utensils, Car, Sparkles, CheckCircle2, MessageCircle, ExternalLink, Calendar,
@@ -636,9 +636,9 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
   const bannerImage = config.branding?.banner_url || "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&auto=format&fit=crop";
   const videoUrl = isApartoPosada ? (config.branding?.video_url || "/videos/aparto-posada-pool-hero.mp4") : config.branding?.video_url;
-  const phone = isApartoPosada ? "+58 (414) 4815321" : (establishmentDetail?.phone || config.contact?.phone || "+584144815321");
-  const whatsapp = isApartoPosada ? "+58 (414) 4815321" : (establishmentDetail?.whatsapp || establishmentDetail?.phone || config.contact?.whatsapp || "584144815321");
-  const cleanWhatsapp = isApartoPosada ? "584144815321" : (whatsapp.replace(/[^0-9]/g, "") || "584144815321");
+  const phone = isApartoPosada ? "" : (establishmentDetail?.phone || config.contact?.phone || "");
+  const whatsapp = isApartoPosada ? "" : (establishmentDetail?.whatsapp || establishmentDetail?.phone || config.contact?.whatsapp || "");
+  const cleanWhatsapp = whatsapp.replace(/[^0-9]/g, "");
 
   const address = establishmentDetail?.address || (isMyCampers ? "Lomas de Cubiro, Municipio Jiménez, Estado Lara" : isPerlaNegra ? "Calle Principal Sector Playa Sur, Chichiriviche, Estado Falcón" : "Carretera Principal, Sector Tucacas / Morrocoy");
   const description = establishmentDetail?.description || (isMyCampers ? "En My Campers Venezuela ofrecemos hospedajes únicos en campers acondicionados, cabañas alpinas y suites VIP rodeadas del clima fresco y paisajes panorámicos de Cubiro, Estado Lara." : `En ${config.name} nos esmeramos por ofrecer una atención cálida, personalizada y de primer nivel. Nuestras instalaciones combinan la tranquilidad natural con el confort moderno para que su única preocupación sea descansar.`);
@@ -819,28 +819,13 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
           </div>
 
           {/* Centro: Contáctanos al +58 (414) 4815321 con Icono Blanco Moderno */}
-          <div className="flex-1 flex items-center justify-center px-4">
-            <a
-              href={`https://wa.me/${cleanWhatsapp || "584144815321"}?text=${encodeURIComponent(
-                isApartoPosada && apartoLang === "en"
-                  ? `Hello ${config.name}, I would like to check rates and availability to make a reservation.`
-                  : `Hola ${config.name}, deseo consultar tarifas y disponibilidad para reservar.`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 group cursor-pointer hover:text-yellow-200 transition-colors py-0.5"
-              title="Contáctanos vía WhatsApp o Llamada"
-            >
-              <div className="w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shrink-0 shadow-sm group-hover:scale-110 group-hover:bg-white transition-all">
-                <PhoneCall className="w-3 h-3 text-white group-hover:text-[#FF0096] transition-colors" />
-              </div>
-              <span className="text-[11px] sm:text-xs font-bold tracking-wide">
-                {isApartoPosada ? tAparto.topbar.contactUs : "Contáctanos al"}{" "}
-                <span className="font-black underline underline-offset-2 decoration-white/70 group-hover:decoration-yellow-200">
-                  +58 (414) 4815321
-                </span>
-              </span>
-            </a>
+          {/* Aviso de pausa preventiva de WhatsApp */}
+          <div className="flex-1 flex items-center justify-center px-4 text-center">
+            <span className="text-[11px] sm:text-xs font-semibold tracking-wide">
+              {isApartoPosada && apartoLang === "en"
+                ? "Direct WhatsApp contact is temporarily paused for security. It will be active again once line recovery and verification are completed."
+                : "Contacto directo por WhatsApp temporalmente en pausa por prevención de seguridad. Estará activo nuevamente tras la recuperación y verificación de la línea."}
+            </span>
           </div>
 
           {/* Tag Derecho Estilo HDV */}

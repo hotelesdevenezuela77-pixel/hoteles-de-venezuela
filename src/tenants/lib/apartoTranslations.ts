@@ -1,4 +1,4 @@
-export type Language = "es" | "en";
+﻿export type Language = "es" | "en";
 
 export interface TranslationDictionary {
   topbar: {
@@ -325,7 +325,7 @@ export const APARTO_TRANSLATIONS: Record<Language, TranslationDictionary> = {
       companyName: "Inversiones Febo C.A.",
       rif: "RIF: J-30443898-2",
       address: "Av. Silva, Tucacas, Estado Falcón, Venezuela",
-      phone: "(+58) 414 481 5321",
+      phone: "WhatsApp en pausa por seguridad (en recuperación)",
       email: "info@apartoposadadelmar.com",
       quickLinksHeader: "Acceso Rápido",
       links: {
@@ -519,7 +519,7 @@ export const APARTO_TRANSLATIONS: Record<Language, TranslationDictionary> = {
       companyName: "Inversiones Febo C.A.",
       rif: "Tax ID: J-30443898-2",
       address: "Av. Silva, Tucacas, Falcón State, Venezuela",
-      phone: "(+58) 414 481 5321",
+      phone: "WhatsApp paused for security (recovery in progress)",
       email: "info@apartoposadadelmar.com",
       quickLinksHeader: "Quick Access",
       links: {

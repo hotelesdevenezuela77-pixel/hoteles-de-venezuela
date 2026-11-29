@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { X, Users, Bed, MessageCircle, Eye, Search, Layers, Check } from "lucide-react";
 import { APARTO_ALL_ROOMS, type ApartoRoomItem } from "../../lib/apartoPosadaData";
 import { type Room } from "../RoomCard";
@@ -109,7 +109,7 @@ export function AllRoomsModal({
         <div className="p-4 sm:p-6 overflow-y-auto space-y-4 font-roboto">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filtered.map(room => {
-              const targetPhone = cleanWa || "584144815321";
+              const targetPhone = cleanWa;
               const waUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(
                 language === "es"
                   ? `Hola ${hotelName}, deseo cotizar ahora mismo la unidad "${room.nombre || room.name}". ¿Tienen disponibilidad y tarifas para mis fechas?`
