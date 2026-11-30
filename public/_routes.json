@@ -1,4 +1,4 @@
-{
+﻿{
   "version": 1,
   "include": [
     "/*"
@@ -6,6 +6,17 @@
   "exclude": [
     "/sitemap.xml",
     "/api/sitemap",
+    "/hoteles",
+    "/directorio",
+    "/posadas",
+    "/resorts",
+    "/campamentos",
+    "/establecimiento/apartoposada-del-mar",
+    "/destino/*",
+    "/hoteles-en-venezuela/",
+    "/establecimientos/",
+    "/destinos/",
+    "/blog/",
     "/images/*",
     "/videos/*",
     "/assets/*",
