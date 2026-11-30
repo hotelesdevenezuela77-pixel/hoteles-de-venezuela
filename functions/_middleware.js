@@ -1,8 +1,8 @@
-const SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
+﻿const SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const BASE_URL = "https://hotelesdevenezuela.com";
 const HOME_TITLE = "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
-const DEFAULT_DESC = "Guía turística y directorio oficial de hoteles, posadas boutique, resorts y campamentos en Venezuela. Reserva directo sin intermediarios.";
+const DEFAULT_DESC = "GuÃ­a turÃ­stica y directorio oficial de hoteles, posadas boutique, resorts y campamentos en Venezuela. Reserva directo sin intermediarios.";
 const DEFAULT_OG_IMAGE = "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/destinos/salto-angel-hero-v2.jpg";
 
 const STATIC_PUBLIC_ROUTES = new Set([
@@ -244,7 +244,7 @@ async function resolveRouteSeo(pathname, env) {
     const postImg = post.cover_image || post.image_url || DEFAULT_OG_IMAGE;
     const title = `${post.title} | Blog Hoteles de Venezuela`;
     const desc = clampDescription(
-      post.meta_description || post.excerpt || `${post.title} — Guía y turismo en Venezuela con Hoteles de Venezuela.`
+      post.meta_description || post.excerpt || `${post.title} â€” GuÃ­a y turismo en Venezuela con Hoteles de Venezuela.`
     );
     return {
       exists: true,
@@ -269,7 +269,7 @@ async function resolveRouteSeo(pathname, env) {
     const siteImg = site.image_url || site.main_image || DEFAULT_OG_IMAGE;
     return {
       exists: true,
-      title: `${site.name} | Sitios Turísticos de Venezuela`,
+      title: `${site.name} | Sitios TurÃ­sticos de Venezuela`,
       description: clampDescription(site.description || `Conoce ${site.name} y alojamientos cercanos sin comisiones en Hoteles de Venezuela.`),
       canonical: `${BASE_URL}${cleanPath}`,
       ogImage: siteImg,
@@ -291,7 +291,7 @@ async function resolveRouteSeo(pathname, env) {
     return {
       exists: true,
       title: `${park.name} | Parques Nacionales de Venezuela`,
-      description: clampDescription(park.description || `Guía del Parque Nacional ${park.name} y hospedajes cercanos en Hoteles de Venezuela.`),
+      description: clampDescription(park.description || `GuÃ­a del Parque Nacional ${park.name} y hospedajes cercanos en Hoteles de Venezuela.`),
       canonical: `${BASE_URL}${cleanPath}`,
       ogImage: parkImg,
       ogType: "website",
@@ -389,6 +389,18 @@ export async function onRequest(context) {
       return Response.redirect(url.toString(), 301);
     }
 
+    const LEGACY_REDIRECTS = {
+      "/hoteles": "/hoteles-en-venezuela",
+      "/directorio": "/hoteles-en-venezuela",
+      "/posadas": "/hoteles-en-venezuela",
+      "/resorts": "/hoteles-en-venezuela",
+      "/campamentos": "/hoteles-en-venezuela"
+    };
+    if (LEGACY_REDIRECTS[cleanPathname]) {
+      url.pathname = LEGACY_REDIRECTS[cleanPathname];
+      return Response.redirect(url.toString(), 301);
+    }
+
     const seoData = await resolveRouteSeo(pathname, env);
     const assetRequest = new Request(new URL("/index.html", url.origin).toString(), {
       method: "GET",
@@ -401,10 +413,10 @@ export async function onRequest(context) {
 
     const statusCode = seoData.exists ? 200 : 404;
     const canonicalHref = `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
-    const titleText = seoData.exists ? seoData.title : "404 — Página no encontrada | Hoteles de Venezuela";
+    const titleText = seoData.exists ? seoData.title : "404 â€” PÃ¡gina no encontrada | Hoteles de Venezuela";
     const descText = seoData.exists
       ? seoData.description
-      : clampDescription("La página solicitada no existe. Explora hoteles en Venezuela sin intermediarios.");
+      : clampDescription("La pÃ¡gina solicitada no existe. Explora hoteles en Venezuela sin intermediarios.");
 
     const rewriter = new HTMLRewriter()
       .on("title", {
@@ -451,3 +463,4 @@ export async function onRequest(context) {
     return context.next();
   }
 }
+
