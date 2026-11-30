@@ -1,4 +1,4 @@
-﻿const SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
+const SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const BASE_URL = "https://hotelesdevenezuela.com";
 const HOME_TITLE = "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
