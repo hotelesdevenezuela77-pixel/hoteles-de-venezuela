@@ -352,6 +352,74 @@ function slugifyGeoText(value?: string | null): string {
   return norm.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+const GENERIC_ESTABLISHMENT_SLUG_TOKENS = new Set([
+  "hotel", "hoteles", "posada", "posadas", "resort", "resorts", "lodge", "campamento",
+  "campamentos", "beach", "club", "suites", "suite", "boutique", "spa", "inn", "casa",
+  "villa", "villas", "aparto", "apartamento", "del", "las", "los", "por", "para", "con",
+  "the", "and", "by", "venezuela", "caracas", "margarita", "isla", "morrocoy", "tucacas",
+  "chichiriviche", "canaima", "merida", "roques", "valencia", "maracaibo", "barquisimeto",
+  "lecheria", "puerto", "cruz", "cumana", "mochima", "choroni", "higuerote", "colonia",
+  "tovar", "chacao", "altamira", "castellana", "mercedes", "pampatar", "porlamar", "mar"
+]);
+
+/**
+ * Valida que el slug guardado realmente pertenezca al nombre comercial del establecimiento.
+ * Si el slug está vacío o corresponde a otro hotel (ej. "jw-marriott-hotel-caracas" para
+ * "Renaissance Caracas La Castellana" o "hotel-la-pedregosa" para "Sabbia By LD Hoteles"),
+ * recalcula el slug limpio directamente a partir del nombre comercial.
+ */
+export function resolveConsistentEstablishmentSlug(
+  storedSlug?: string | null,
+  establishmentTitle?: string | null,
+  fallback?: string | null
+): string {
+  const rawSlug = slugifyGeoText(storedSlug);
+  const titleSlug = slugifyGeoText(establishmentTitle);
+
+  if (!titleSlug) {
+    return rawSlug || slugifyGeoText(fallback);
+  }
+  if (!rawSlug) {
+    return titleSlug;
+  }
+  if (rawSlug === titleSlug || rawSlug.startsWith(`${titleSlug}-`)) {
+    return rawSlug;
+  }
+
+  const allTitleTokens = titleSlug.split("-").filter((t) => t.length >= 2);
+  const rawSlugTokens = rawSlug.split("-").filter((t) => t.length >= 2);
+
+  const titleBrandTokens = allTitleTokens.filter(
+    (t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t)
+  );
+  const slugBrandTokens = rawSlugTokens.filter(
+    (t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t)
+  );
+
+  // Si el slug guardado contiene palabras de marca ajenas al nombre comercial (ej. "marriott" o "pedregosa"),
+  // pertenece a otro establecimiento y debe recalcularse desde el nombre comercial real.
+  const hasForeignBrandToken = slugBrandTokens.some(
+    (tok) => !allTitleTokens.includes(tok)
+  );
+  if (hasForeignBrandToken) {
+    return titleSlug;
+  }
+
+  if (titleBrandTokens.length > 0) {
+    const allBrandTokensPresent = titleBrandTokens.every((tok) =>
+      rawSlugTokens.includes(tok)
+    );
+    return allBrandTokensPresent ? rawSlug : titleSlug;
+  }
+
+  // Fallback cuando el nombre comercial usa solo palabras genéricas (ej. "Aparto Posada del Mar")
+  const significantTitleTokens = allTitleTokens.filter((t) => t.length >= 3);
+  const allSignificantPresent =
+    significantTitleTokens.length > 0 &&
+    significantTitleTokens.every((tok) => rawSlugTokens.includes(tok));
+  return allSignificantPresent ? rawSlug : titleSlug;
+}
+
 const DESTINATION_ALIAS_MAP: Record<string, string[]> = {
   caracas: ["caracas", "chacao", "altamira", "las mercedes", "el rosal", "baruta", "el hatillo", "distrito capital", "gran caracas"],
   "isla-de-margarita": ["margarita", "isla de margarita", "pampatar", "porlamar", "playa el agua", "playa parguito", "nueva esparta", "juan griego"],
@@ -585,9 +653,15 @@ export function mapPublishedReceiptToPublicEstablishment(
       ? r.establishmentId
       : 900000 + (r.correlativeSequence || 1);
 
+  const safePublicSlug = resolveConsistentEstablishmentSlug(
+    r.establishmentSlug,
+    r.establishmentTitle,
+    r.folio
+  );
+
   return {
     id: numericId,
-    slug: r.establishmentSlug,
+    slug: safePublicSlug,
     name: r.establishmentTitle,
     description: r.shortDescription || "",
     address: [r.city, r.state].filter(Boolean).join(", ") || r.destinationName || "Venezuela",
@@ -2497,6 +2571,17 @@ export async function updateSalesPreRegistrationReceipt(
       ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
       : target.ratingAvg;
 
+  const nextEstablishmentTitle =
+    input.establishmentTitle.trim() || target.establishmentTitle;
+  const resolvedConsistentSlug = resolveConsistentEstablishmentSlug(
+    target.establishmentSlug,
+    nextEstablishmentTitle,
+    target.folio
+  );
+  const slugWasCorrected =
+    Boolean(target.establishmentSlug) &&
+    resolvedConsistentSlug.toLowerCase() !== target.establishmentSlug.toLowerCase();
+
   const updatedReceipt: SalesPreRegistrationReceipt = {
     ...target,
     // Campos de auditoría estrictamente inmutables:
@@ -2527,7 +2612,9 @@ export async function updateSalesPreRegistrationReceipt(
     verificationPath: target.verificationPath,
 
     // Campos operativos editables:
-    establishmentTitle: input.establishmentTitle.trim() || target.establishmentTitle,
+    establishmentId: slugWasCorrected ? null : target.establishmentId,
+    establishmentTitle: nextEstablishmentTitle,
+    establishmentSlug: resolvedConsistentSlug,
     categoryName: input.categoryName.trim() || target.categoryName,
     destinationName: input.destinationName.trim() || target.destinationName,
     city: input.city.trim() || target.city,

@@ -47,6 +47,7 @@ import {
   MAX_FOUNDERS_QUOTA,
   resetAllSalesAndFinanceCountersToZero,
   resolveClientWorkflowStatus,
+  resolveConsistentEstablishmentSlug,
   resolveReceiptAuditStatus,
   revertPreRegistrationToAgentPending,
   syncSalesStateFromSupabase,
@@ -223,24 +224,11 @@ export function AdminDepartamentoVentas() {
     receipt: SalesPreRegistrationReceipt,
     baseOrigin?: string
   ): string => {
-    const slugify = (val?: string | null) =>
-      String(val || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-
-    const rawSlug = slugify(receipt.establishmentSlug);
-    const titleSlug = slugify(receipt.establishmentTitle);
-    const titleTokens = titleSlug.split("-").filter((t) => t.length >= 3);
-    const rawSlugMatchesTitle =
-      Boolean(rawSlug) &&
-      (titleTokens.length === 0 || titleTokens.some((tok) => rawSlug.includes(tok)));
-    const resolvedSlug = rawSlugMatchesTitle
-      ? rawSlug
-      : titleSlug || rawSlug || slugify(receipt.folio);
+    const resolvedSlug = resolveConsistentEstablishmentSlug(
+      receipt.establishmentSlug,
+      receipt.establishmentTitle,
+      receipt.folio
+    );
 
     const isAgentLabel = (val?: string | null) => {
       const s = String(val || "").trim();
@@ -1742,7 +1730,11 @@ export function AdminDepartamentoVentas() {
 
                           {/* 6. Abrir Ficha Pública del Establecimiento (Púrpura Profundo #9B00CC) */}
                           <a
-                            href={`/establecimiento/${r.establishmentSlug}`}
+                            href={`/establecimiento/${resolveConsistentEstablishmentSlug(
+                              r.establishmentSlug,
+                              r.establishmentTitle,
+                              r.folio
+                            )}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-2.5 py-1.5 rounded-xl bg-[#9B00CC] hover:bg-[#8200ab] text-white text-[10px] font-black inline-flex items-center gap-1 shadow-sm hover:shadow transition-all"
