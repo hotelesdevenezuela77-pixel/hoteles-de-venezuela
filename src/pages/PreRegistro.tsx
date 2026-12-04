@@ -3100,10 +3100,22 @@ export function PreRegistro() {
               <div className="group rounded-3xl overflow-hidden transition-all duration-300 flex flex-col bg-gradient-to-br from-[#0e011f] via-[#15062c] to-[#1a0533] text-white border border-[#9B00CC]/50 shadow-2xl shadow-purple-950/40">
 
                 {/* Carrusel / Foto Superior */}
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900">
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#0e011f]">
                   <img
-                    src={(primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || ""))}
-                    alt={title}
+                    key={primaryImage.trim() || galleryImages[0] || "default-preview-cover"}
+                    src={
+                      (primaryImage && primaryImage.trim().length > 0
+                        ? primaryImage.trim()
+                        : galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0]) ||
+                      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&auto=format&fit=crop"
+                    }
+                    alt={title || "Vista previa del establecimiento"}
+                    onError={(e) => {
+                      const img = e.currentTarget;
+                      if (img.dataset.fallbackApplied === "true") return;
+                      img.dataset.fallbackApplied = "true";
+                      img.src = "/images/beach_parallax.png";
+                    }}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
 
