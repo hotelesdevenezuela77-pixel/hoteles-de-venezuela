@@ -42,6 +42,7 @@ import {
   resetAllSalesAndFinanceCountersToZero,
   resolveClientWorkflowStatus,
   resolveReceiptAuditStatus,
+  revertPreRegistrationToAgentPending,
   syncSalesStateFromSupabase,
   togglePreRegistrationHdvSeal,
   updateReceiptFinancialStatus,
@@ -392,6 +393,28 @@ export function AdminDepartamentoVentas() {
     }
   };
 
+  const handleRevertToAgentPending = async (receipt: SalesPreRegistrationReceipt) => {
+    const confirmed = window.confirm(
+      `¿Revertir el folio ${receipt.folio} (${receipt.establishmentTitle}) a estado CARGADO POR AGENTE? Esto apagará su Sello HDV en el establecimiento y liberará su cupo en el contador de 50 cupos.`
+    );
+    if (!confirmed) return;
+    setBusyActionFolio(receipt.folio);
+    try {
+      const reverted = await revertPreRegistrationToAgentPending({
+        folio: receipt.folio,
+        adminEmail: user?.email || "auditoria@hotelesdevenezuela.com",
+        adminUserId: user?.id || null
+      });
+      setReceipts(getSalesReceipts());
+      setCounters(getSalesCounters());
+      if (reverted && selectedReceipt?.folio === reverted.folio) {
+        setSelectedReceipt(reverted);
+      }
+    } finally {
+      setBusyActionFolio(null);
+    }
+  };
+
   const handleToggleHdvSealFromPreReg = async (receipt: SalesPreRegistrationReceipt) => {
     const currentSeal = Boolean(receipt.hasHdvSeal ?? receipt.badges?.has_hdv_seal ?? true);
     setBusyActionFolio(receipt.folio);
@@ -452,7 +475,7 @@ export function AdminDepartamentoVentas() {
   );
 
   const confirmedReceiptsOnly = receipts.filter(
-    (r) => r.invitationStatus !== "precargado_pendiente" && r.termsAccepted !== false
+    (r) => resolveClientWorkflowStatus(r) === "VERIFICADO"
   );
   const foundersCount = confirmedReceiptsOnly.filter(
     (r) => r.modality === "fundadores_50" && (r.founderSlotNumber !== null || r.financialStatus === "exonerado")
@@ -462,7 +485,7 @@ export function AdminDepartamentoVentas() {
   ).length;
   const foundersOccupied = Math.min(
     MAX_FOUNDERS_QUOTA,
-    confirmedReceiptsOnly.length > 0 ? foundersCount + prestigioCount : counters.foundersCounter
+    receipts.length > 0 ? foundersCount + prestigioCount : Math.max(0, counters.foundersCounter)
   );
   const foundersRemaining = Math.max(0, MAX_FOUNDERS_QUOTA - foundersOccupied);
   const foundersPct = Math.min(100, Math.round((foundersOccupied / MAX_FOUNDERS_QUOTA) * 100));
@@ -1344,8 +1367,8 @@ export function AdminDepartamentoVentas() {
                                   </span>
                                   <span className="block text-[10px] text-slate-500 font-bold">
                                     {auditStatus === "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
-                                      ? "Vitrina pública • Pendiente de cliente"
-                                      : "Pre-Registro borrador • Pendiente de cliente"}
+                                      ? "Vitrina pública · Pendiente de aceptación legal por el titular"
+                                      : "Pre-Registro borrador · Pendiente de aceptación legal por el titular"}
                                   </span>
                                 </div>
                               )}
@@ -1483,8 +1506,8 @@ export function AdminDepartamentoVentas() {
 
                       <td className="py-3.5 px-3 text-right">
                         <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                          {/* Confirmación Final por Gerencia/Auditoría -> Pasa a VERIFICADO y enciende Sello HDV */}
-                          {resolveClientWorkflowStatus(r) !== "VERIFICADO" && (
+                          {/* 1. Acción de Gerencia: Verificar (si está pendiente) o Pasar a Pendiente / Agente (si está VERIFICADO) */}
+                          {resolveClientWorkflowStatus(r) !== "VERIFICADO" ? (
                             <button
                               type="button"
                               disabled={busyActionFolio === r.folio}
@@ -1497,9 +1520,24 @@ export function AdminDepartamentoVentas() {
                                 {busyActionFolio === r.folio ? "Verificando..." : "Verificar"}
                               </span>
                             </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busyActionFolio === r.folio}
+                              onClick={() => handleRevertToAgentPending(r)}
+                              className="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[10px] font-black inline-flex items-center gap-1 shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+                              title="Revertir a CARGADO POR AGENTE, apagar Sello HDV y liberar cupo en contador de 50"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>
+                                {busyActionFolio === r.folio
+                                  ? "Revirtiendo..."
+                                  : "Pasar a Pendiente / Agente"}
+                              </span>
+                            </button>
                           )}
 
-                          {/* 0. Copiar Enlace Único de Revisión del Cliente (?folio=HDV-PR-2026-...) */}
+                          {/* 2. Copiar Enlace Único de Revisión del Cliente (?folio=HDV-PR-2026-...) */}
                           <button
                             type="button"
                             onClick={() => handleCopyClientReviewUrl(r)}
@@ -1512,7 +1550,7 @@ export function AdminDepartamentoVentas() {
                             </span>
                           </button>
 
-                          {/* 1. Ver QR (Turquesa Cian #00C8D4) */}
+                          {/* 3. Ver QR (Turquesa Cian #00C8D4 — incluye acceso al Certificado QR Público) */}
                           <button
                             type="button"
                             onClick={() => setSelectedReceipt(r)}
@@ -1523,7 +1561,7 @@ export function AdminDepartamentoVentas() {
                             <span>Ver QR</span>
                           </button>
 
-                          {/* 2. Editar Registro Operativo (Magenta / Púrpura #FF0096) */}
+                          {/* 4. Editar Registro Operativo (Magenta / Púrpura #FF0096) */}
                           <button
                             type="button"
                             onClick={() => openEditModal(r)}
@@ -1534,7 +1572,7 @@ export function AdminDepartamentoVentas() {
                             <span>Editar</span>
                           </button>
 
-                          {/* 3. Imprimir / PDF en 1 Hoja (Oscuro Corporativo #0e011f con texto Blanco y acento Cian) */}
+                          {/* 5. Imprimir / PDF en 1 Hoja (Oscuro Corporativo #0e011f con texto Blanco y acento Cian) */}
                           <button
                             type="button"
                             onClick={() => printOfficialPreRegistrationReceipt(r)}
@@ -1545,28 +1583,16 @@ export function AdminDepartamentoVentas() {
                             <span>PDF</span>
                           </button>
 
-                          {/* 4. Abrir Ficha Pública del Establecimiento (Esmeralda Sólido) */}
+                          {/* 6. Abrir Ficha Pública del Establecimiento (Púrpura Profundo #9B00CC) */}
                           <a
                             href={`/establecimiento/${r.establishmentSlug}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-sm hover:shadow transition-all"
+                            className="px-2.5 py-1.5 rounded-xl bg-[#9B00CC] hover:bg-[#8200ab] text-white text-[10px] font-black inline-flex items-center gap-1 shadow-sm hover:shadow transition-all"
                             title="Abrir Ficha Pública del Establecimiento"
                           >
                             <Building2 className="w-3.5 h-3.5" />
                             <span>Ficha</span>
-                          </a>
-
-                          {/* 5. Abrir Certificado Público de Verificación QR (Púrpura Profundo #9B00CC) */}
-                          <a
-                            href={r.verificationPath}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 rounded-xl bg-[#9B00CC] hover:bg-[#8200ab] text-white text-[10px] font-black inline-flex items-center gap-1 shadow-sm hover:shadow transition-all"
-                            title="Abrir Certificado Público de Verificación QR"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                            <span>Verificar</span>
                           </a>
                         </div>
                       </td>

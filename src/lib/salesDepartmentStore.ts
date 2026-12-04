@@ -526,37 +526,127 @@ function buildDigitalSignature(folio: string, financialCorrelative: string, time
   return `HDV-SIG-${hex}-${folio.slice(-4)}`;
 }
 
+const LEGACY_ADMIN_LOADED_FOLIOS = new Set([
+  "HDV-PR-2026-0001",
+  "HDV-PR-2026-0002",
+  "HDV-PR-2026-0003",
+  "HDV-PR-2026-0004",
+  "HDV-PR-2026-0005"
+]);
+const LEGACY_LEGAL_NORMALIZATION_EPOCH_MS = Date.parse("2026-12-04T17:15:00.000Z");
+
 /**
- * Garantiza de forma no destructiva que cualquier registro histórico exonerado
- * de "Alianza 50 Fundadores" o "Cliente Exclusivo / Prestigio 2026" conserve su
- * número de cupo (#1/50, #2/50, #3/50...) o reciba su posición correlativa si fue
- * creado como Prestigio antes de unificar el contador, sin alterar ningún cupo ya asignado.
+ * Normaliza registros históricos (HDV-PR-2026-0001..0005) cargados administrativamente por el equipo HDV
+ * antes de activar la firma directa del titular, salvo que ya cuenten con una firma del titular o
+ * aprobación gerencial explícita posterior a la normalización.
  */
-export function ensureUnifiedQuotaSlotsOnReceipts(
-  receipts: SalesPreRegistrationReceipt[]
-): { receipts: SalesPreRegistrationReceipt[]; changed: boolean } {
+export function normalizeLegacyUnverifiedReceipt(
+  r: SalesPreRegistrationReceipt
+): { receipt: SalesPreRegistrationReceipt; changed: boolean } {
+  const folioUpper = (r.folio || "").trim().toUpperCase();
+  if (!LEGACY_ADMIN_LOADED_FOLIOS.has(folioUpper)) {
+    return { receipt: r, changed: false };
+  }
+
+  const confirmedMs = r.confirmedAtIso ? Date.parse(r.confirmedAtIso) : 0;
+  const adminVerifiedMs = r.adminVerifiedAtIso ? Date.parse(r.adminVerifiedAtIso) : 0;
+  const hasPostNormalizationVerification =
+    (Number.isFinite(confirmedMs) && confirmedMs >= LEGACY_LEGAL_NORMALIZATION_EPOCH_MS) ||
+    (Number.isFinite(adminVerifiedMs) && adminVerifiedMs >= LEGACY_LEGAL_NORMALIZATION_EPOCH_MS);
+
+  if (hasPostNormalizationVerification) {
+    return { receipt: r, changed: false };
+  }
+
+  const targetWf: ClientWorkflowStatus =
+    r.clientWorkflowStatus === "CLIENTE ENVIADO" ? "CLIENTE ENVIADO" : "CARGADO POR AGENTE";
+  const targetAudit: PreRegistrationAuditStatus =
+    targetWf === "CLIENTE ENVIADO"
+      ? "CLIENTE ENVIADO"
+      : "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR";
+  const alreadyNormalized =
+    r.termsAccepted === false &&
+    r.terminos_aceptados === false &&
+    r.invitationStatus === "precargado_pendiente" &&
+    r.clientWorkflowStatus === targetWf &&
+    r.founderSlotNumber === null &&
+    r.hasHdvSeal === false &&
+    r.badges?.has_hdv_seal === false;
+
+  if (alreadyNormalized) {
+    return { receipt: r, changed: false };
+  }
+
+  const nextFinancialLabel =
+    r.modality === "comercial_estandar"
+      ? r.financialStatusLabel
+      : r.modality === "exclusivo_prestigio"
+        ? "Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 (Pendiente de aceptación del titular)"
+        : "Exonerado ($0.00) — Alianza 50 Fundadores (Pendiente de aceptación del titular)";
+
+  return {
+    changed: true,
+    receipt: {
+      ...r,
+      termsAccepted: false,
+      terminos_aceptados: false,
+      invitationStatus: "precargado_pendiente",
+      clientWorkflowStatus: targetWf,
+      auditStatus: targetAudit,
+      publishedDirectly: r.publishedDirectly !== false,
+      founderSlotNumber: null,
+      hasHdvSeal: false,
+      confirmedAtIso: undefined,
+      confirmedAtFormatted: undefined,
+      confirmedByIp: undefined,
+      adminVerifiedAtIso: undefined,
+      adminVerifiedAtFormatted: undefined,
+      adminVerifiedByEmail: undefined,
+      financialStatusLabel: nextFinancialLabel,
+      termsAcceptedText:
+        "Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único",
+      badges: {
+        ...(r.badges || {}),
+        has_hdv_seal: false
+      }
+    }
+  };
+}
+
+export function ensureUnifiedQuotaSlotsOnReceipts(receipts: SalesPreRegistrationReceipt[]): {
+  receipts: SalesPreRegistrationReceipt[];
+  changed: boolean;
+} {
   if (!Array.isArray(receipts) || receipts.length === 0) {
     return { receipts: [], changed: false };
   }
+  let changed = false;
+  const preNormalized = receipts.map((r) => {
+    const res = normalizeLegacyUnverifiedReceipt(r);
+    if (res.changed) changed = true;
+    return res.receipt;
+  });
 
   const usedSlots = new Set<number>();
-  for (const r of receipts) {
-    if (r.invitationStatus === "precargado_pendiente" || r.termsAccepted === false) continue;
+  for (const r of preNormalized) {
+    if (resolveClientWorkflowStatus(r) !== "VERIFICADO") continue;
     if (typeof r.founderSlotNumber === "number" && r.founderSlotNumber > 0) {
       usedSlots.add(r.founderSlotNumber);
     }
   }
 
-  // Ordenar cronológicamente por secuencia correlativa para asignar en orden estricto si algún Prestigio histórico tenía null
-  const chronological = [...receipts].sort(
+  // Ordenar cronológicamente por secuencia correlativa para asignar cupos solo a registros VERIFICADOS
+  const chronological = [...preNormalized].sort(
     (a, b) => (a.correlativeSequence || 0) - (b.correlativeSequence || 0)
   );
 
-  let changed = false;
   const slotByFolio = new Map<string, number>();
 
   for (const r of chronological) {
-    if (r.invitationStatus === "precargado_pendiente" || r.termsAccepted === false) continue;
+    if (resolveClientWorkflowStatus(r) !== "VERIFICADO") {
+      if (r.founderSlotNumber !== null) changed = true;
+      continue;
+    }
     const isUnifiedQuotaModality =
       r.modality === "fundadores_50" || r.modality === "exclusivo_prestigio";
     if (!isUnifiedQuotaModality || r.financialStatus !== "exonerado") continue;
@@ -565,13 +655,10 @@ export function ensureUnifiedQuotaSlotsOnReceipts(
       slotByFolio.set(r.folio, r.founderSlotNumber);
       usedSlots.add(r.founderSlotNumber);
     } else if (usedSlots.size < MAX_FOUNDERS_QUOTA) {
-      const candidate =
-        r.correlativeSequence &&
-          r.correlativeSequence > 0 &&
-          r.correlativeSequence <= MAX_FOUNDERS_QUOTA &&
-          !usedSlots.has(r.correlativeSequence)
-          ? r.correlativeSequence
-          : Math.max(0, ...Array.from(usedSlots)) + 1;
+      let candidate = 1;
+      while (usedSlots.has(candidate) && candidate <= MAX_FOUNDERS_QUOTA) {
+        candidate += 1;
+      }
 
       if (candidate <= MAX_FOUNDERS_QUOTA) {
         usedSlots.add(candidate);
@@ -582,12 +669,12 @@ export function ensureUnifiedQuotaSlotsOnReceipts(
   }
 
   if (!changed) {
-    return { receipts, changed: false };
+    return { receipts: preNormalized, changed: false };
   }
 
-  const normalized = receipts.map((r) => {
-    // Una precarga pendiente (aún no confirmada con términos aceptados por el cliente) NO consume cupo hasta su confirmación
-    if (r.invitationStatus === "precargado_pendiente" || r.termsAccepted === false) {
+  const normalized = preNormalized.map((r) => {
+    // Ningún registro sin verificar (CARGADO POR AGENTE o CLIENTE ENVIADO) consume cupo de los 50
+    if (resolveClientWorkflowStatus(r) !== "VERIFICADO") {
       if (r.founderSlotNumber !== null) {
         return {
           ...r,
@@ -595,7 +682,7 @@ export function ensureUnifiedQuotaSlotsOnReceipts(
           financialStatusLabel:
             r.modality === "comercial_estandar"
               ? "Plan Estándar / HDV Connect — 0% Comisiones por Reserva"
-              : "Exonerado ($0.00) — Cliente de Prestigio / Top 50 (Cupo por asignar al confirmar)"
+              : "Exonerado ($0.00) — Pendiente de aceptación del titular (Cupo por asignar al confirmar)"
         };
       }
       return r;
@@ -621,8 +708,7 @@ export function ensureUnifiedQuotaSlotsOnReceipts(
 
 /**
  * Calcula el correlativo global unificado de los 50 cupos de exoneración
- * compartidos entre "Alianza 50 Fundadores" y "Cliente Exclusivo / Prestigio 2026",
- * respetando de forma no destructiva los cupos ya emitidos (#1/50, #2/50, #3/50...).
+ * estrictamente a partir de los comprobantes en estado VERIFICADO.
  */
 export function computeUnifiedExoneratedQuotaCount(
   receipts: SalesPreRegistrationReceipt[],
@@ -630,11 +716,7 @@ export function computeUnifiedExoneratedQuotaCount(
 ): number {
   const { receipts: normalized } = ensureUnifiedQuotaSlotsOnReceipts(receipts);
   const confirmedOnly = normalized.filter(
-    (r) => r.invitationStatus !== "precargado_pendiente" && r.termsAccepted !== false
-  );
-  const maxSlotAssigned = confirmedOnly.reduce(
-    (max, r) => Math.max(max, typeof r.founderSlotNumber === "number" ? r.founderSlotNumber : 0),
-    0
+    (r) => resolveClientWorkflowStatus(r) === "VERIFICADO"
   );
   const totalQuotaReceipts = confirmedOnly.filter(
     (r) =>
@@ -642,13 +724,13 @@ export function computeUnifiedExoneratedQuotaCount(
       (r.founderSlotNumber !== null || r.financialStatus === "exonerado")
   ).length;
 
-  // Si hay comprobantes confirmados en la lista, el contador real se deriva exclusivamente de los confirmados
-  // para que ninguna precarga o visita previa de revisión altere el contador de cupos
-  if (confirmedOnly.length > 0) {
-    return Math.min(MAX_FOUNDERS_QUOTA, Math.max(maxSlotAssigned, totalQuotaReceipts));
+  // Si existe listado de comprobantes (aunque 0 estén verificados), el contador real
+  // siempre refleja exactamente los registros VERIFICADOS (ej. 0 / 50 cuando todos están pendientes)
+  if (normalized.length > 0) {
+    return Math.min(MAX_FOUNDERS_QUOTA, totalQuotaReceipts);
   }
 
-  return Math.min(MAX_FOUNDERS_QUOTA, Math.max(storedCounter || 0, maxSlotAssigned, totalQuotaReceipts));
+  return Math.min(MAX_FOUNDERS_QUOTA, Math.max(0, storedCounter || 0));
 }
 
 /**
@@ -856,22 +938,42 @@ export async function syncSalesStateFromSupabase(): Promise<{
         ? parsed.receipts
         : [];
 
-      // Combinar comprobantes locales y remotos sin duplicar por folio
+      // Combinar comprobantes remotos (Supabase) y locales priorizando el registro más reciente
+      // (en caso de empate o ausencia de marca de edición, prevalece Supabase para no revertir normalizaciones ni cambios de Gerencia)
+      const getReceiptFreshnessMs = (rec: SalesPreRegistrationReceipt): number => {
+        const candidates = [
+          rec.updatedAtIso,
+          rec.confirmedAtIso,
+          rec.adminVerifiedAtIso,
+          rec.clientSubmittedAtIso,
+          rec.createdAtIso
+        ]
+          .filter(Boolean)
+          .map((d) => Date.parse(String(d)))
+          .filter((ms) => Number.isFinite(ms));
+        return candidates.length > 0 ? Math.max(...candidates) : 0;
+      };
+
       const mergedMap = new Map<string, SalesPreRegistrationReceipt>();
       for (const r of remoteReceipts) mergedMap.set(r.folio, r);
-      for (const r of localReceipts) mergedMap.set(r.folio, r);
+      for (const r of localReceipts) {
+        const existingRemote = mergedMap.get(r.folio);
+        if (!existingRemote) {
+          mergedMap.set(r.folio, r);
+        } else if (getReceiptFreshnessMs(r) > getReceiptFreshnessMs(existingRemote)) {
+          mergedMap.set(r.folio, r);
+        }
+      }
 
       const rawMergedReceipts = Array.from(mergedMap.values()).sort(
         (a, b) => new Date(b.createdAtIso).getTime() - new Date(a.createdAtIso).getTime()
       );
-      const { receipts: mergedReceipts } = ensureUnifiedQuotaSlotsOnReceipts(rawMergedReceipts);
+      const { receipts: mergedReceipts, changed: normalizationChanged } =
+        ensureUnifiedQuotaSlotsOnReceipts(rawMergedReceipts);
 
       const mergedCounters: SalesCountersState = {
         preRegCounter: Math.max(localCounters.preRegCounter, remoteCounters.preRegCounter, mergedReceipts.length),
-        foundersCounter: computeUnifiedExoneratedQuotaCount(
-          mergedReceipts,
-          Math.max(localCounters.foundersCounter || 0, remoteCounters.foundersCounter || 0)
-        ),
+        foundersCounter: computeUnifiedExoneratedQuotaCount(mergedReceipts, 0),
         exoneratedCounter: Math.max(
           localCounters.exoneratedCounter,
           remoteCounters.exoneratedCounter,
@@ -888,6 +990,44 @@ export async function syncSalesStateFromSupabase(): Promise<{
       if (typeof window !== "undefined") {
         localStorage.setItem(STORAGE_KEYS.COUNTERS, JSON.stringify(mergedCounters));
         localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(mergedReceipts));
+      }
+
+      // Si hubo normalización legal/contadores sobre registros históricos (0001..0005),
+      // persistir automáticamente en Supabase cuando exista sesión administrativa autenticada
+      // y apagar el Sello HDV en los establecimientos vinculados que aún no estén verificados.
+      const countersNeedRemoteSync =
+        (remoteCounters.foundersCounter ?? 0) !== mergedCounters.foundersCounter;
+      if (normalizationChanged || countersNeedRemoteSync) {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData?.session) {
+            await supabase.from("site_settings").upsert(
+              {
+                setting_key: "hdv_sales_v13_state",
+                setting_value: JSON.stringify({
+                  counters: mergedCounters,
+                  receipts: mergedReceipts.slice(0, 500)
+                })
+              },
+              { onConflict: "setting_key" }
+            );
+            const unverifiedLegacy = mergedReceipts.filter(
+              (r) =>
+                LEGACY_ADMIN_LOADED_FOLIOS.has(r.folio.toUpperCase()) &&
+                resolveClientWorkflowStatus(r) !== "VERIFICADO"
+            );
+            for (const rec of unverifiedLegacy) {
+              await syncEstablishmentHdvSeal({
+                slug: rec.establishmentSlug,
+                establishmentId: rec.establishmentId,
+                establishmentTitle: rec.establishmentTitle,
+                hasHdvSeal: false
+              });
+            }
+          }
+        } catch {
+          // Sesión pública/anónima: mantiene la normalización segura en memoria/localStorage sin errores
+        }
       }
 
       return { counters: mergedCounters, receipts: mergedReceipts };
@@ -2265,7 +2405,7 @@ export const OFFICIAL_PRELOADED_INVITATIONS: PreloadedInvitationTemplate[] = [
       has_water_247: false,
       has_starlink: true,
       is_pet_friendly: false,
-      has_hdv_seal: true
+      has_hdv_seal: false
     },
     keyServicePills: [
       "Excursiones al Salto Ángel",
@@ -3284,6 +3424,118 @@ export async function togglePreRegistrationHdvSeal(params: {
 }
 
 /**
+ * Acción rápida de Gerencia: revierte un registro VERIFICADO nuevamente a estado "CARGADO POR AGENTE",
+ * apaga el Sello HDV en el establecimiento vinculado y libera inmediatamente su cupo en el contador de 50 cupos.
+ */
+export async function revertPreRegistrationToAgentPending(params: {
+  folio: string;
+  adminEmail?: string | null;
+  adminUserId?: string | null;
+}): Promise<SalesPreRegistrationReceipt | null> {
+  const { counters, receipts } = await syncSalesStateFromSupabase();
+  const target = receipts.find((r) => r.folio === params.folio);
+  if (!target) return null;
+
+  const now = new Date();
+  const updatedAtIso = now.toISOString();
+  const updatedAtFormatted = now.toLocaleString("es-VE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  });
+
+  const nextFinancialLabel =
+    target.modality === "comercial_estandar"
+      ? target.financialStatusLabel
+      : target.modality === "exclusivo_prestigio"
+        ? "Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 (Pendiente de aceptación del titular)"
+        : "Exonerado ($0.00) — Alianza 50 Fundadores (Pendiente de aceptación del titular)";
+
+  const revertedReceipt: SalesPreRegistrationReceipt = {
+    ...target,
+    founderSlotNumber: null,
+    financialStatusLabel: nextFinancialLabel,
+    termsAccepted: false,
+    terminos_aceptados: false,
+    invitationStatus: "precargado_pendiente",
+    clientWorkflowStatus: "CARGADO POR AGENTE",
+    auditStatus:
+      target.publishedDirectly === false
+        ? "PRE-REGISTRO AGENTE"
+        : "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR",
+    hasHdvSeal: false,
+    confirmedAtIso: undefined,
+    confirmedAtFormatted: undefined,
+    confirmedByIp: undefined,
+    adminVerifiedAtIso: undefined,
+    adminVerifiedAtFormatted: undefined,
+    adminVerifiedByEmail: undefined,
+    termsAcceptedText:
+      "Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único",
+    badges: {
+      ...(target.badges || {}),
+      has_hdv_seal: false
+    },
+    updatedAtIso,
+    updatedAtFormatted,
+    updatedByEmail: params.adminEmail || "auditoria@hotelesdevenezuela.com"
+  };
+
+  const updatedReceipts = receipts.map((r) =>
+    r.folio === target.folio ? revertedReceipt : r
+  );
+  const updatedCounters: SalesCountersState = {
+    ...counters,
+    foundersCounter: computeUnifiedExoneratedQuotaCount(updatedReceipts, 0)
+  };
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(STORAGE_KEYS.COUNTERS, JSON.stringify(updatedCounters));
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(updatedReceipts));
+  }
+
+  try {
+    await supabase.from("site_settings").upsert(
+      {
+        setting_key: "hdv_sales_v13_state",
+        setting_value: JSON.stringify({
+          counters: updatedCounters,
+          receipts: updatedReceipts.slice(0, 500)
+        })
+      },
+      { onConflict: "setting_key" }
+    );
+  } catch (err) {
+    console.warn("Aviso guardando reversión a pendiente en site_settings:", err);
+  }
+
+  // Apagar automáticamente el Sello HDV en el establecimiento vinculado
+  await syncEstablishmentHdvSeal({
+    slug: revertedReceipt.establishmentSlug,
+    establishmentId: revertedReceipt.establishmentId,
+    establishmentTitle: revertedReceipt.establishmentTitle,
+    hasHdvSeal: false
+  });
+
+  await logActivity(
+    params.adminUserId || null,
+    params.adminEmail || "auditoria@hotelesdevenezuela.com",
+    "REVERSION_PRE_REGISTRO_PENDIENTE_AGENTE",
+    `Folio: ${revertedReceipt.folio} | Revertido a CARGADO POR AGENTE | Establecimiento: ${revertedReceipt.establishmentTitle} | Sello HDV apagado y cupo liberado | Fecha: ${updatedAtFormatted}`
+  );
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("hdv_sales_v13_updated"));
+  }
+
+  return revertedReceipt;
+}
+
+/**
  * Garantiza de forma no destructiva que el primer caso de prueba oficial:
  * "Wakü Lodge" (Canaima — Contacto: Lusbelys Castro, Cliente de Prestigio con exoneración)
  * esté disponible y precargado en el sistema respetando intactos los 4 pre-registros previos.
@@ -3299,12 +3551,15 @@ export async function ensureWakuLodgePreloadedInvitation(): Promise<SalesPreRegi
       normalizeEstablishmentName(r.establishmentTitle).includes("waku lodge")
   );
   if (existingWaku) {
-    // Asegurar que la ficha de Wakü Lodge conserve sus datos reales completos, etiquetas y cupo #4/50
+    const isVerified = resolveClientWorkflowStatus(existingWaku) === "VERIFICADO";
     return {
       ...existingWaku,
-      founderSlotNumber: existingWaku.founderSlotNumber || wakuTemplate.founderSlotNumber,
-      primaryImage: wakuTemplate.primaryImage,
-      galleryImages: wakuTemplate.galleryImages,
+      founderSlotNumber: isVerified ? existingWaku.founderSlotNumber : null,
+      primaryImage: existingWaku.primaryImage || wakuTemplate.primaryImage,
+      galleryImages:
+        existingWaku.galleryImages && existingWaku.galleryImages.length > 0
+          ? existingWaku.galleryImages
+          : wakuTemplate.galleryImages,
       shortDescription: existingWaku.shortDescription || wakuTemplate.shortDescription,
       officialEmail: existingWaku.officialEmail || wakuTemplate.officialEmail,
       officialWebsite: existingWaku.officialWebsite || wakuTemplate.officialWebsite,

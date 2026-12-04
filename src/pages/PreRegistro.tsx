@@ -451,9 +451,7 @@ export function PreRegistro() {
       if (resolvedReceipt) {
         setIsClientReviewMode(true);
         setProtectedFolio(urlFolio || resolvedReceipt.folio);
-        setProtectedSlotNumber(
-          resolvedReceipt.founderSlotNumber || officialTemplate?.founderSlotNumber || 4
-        );
+        setProtectedSlotNumber(resolvedReceipt.founderSlotNumber ?? null);
         setPreloadedSlug(
           officialTemplate?.slug || resolvedReceipt.establishmentSlug || urlSlug || null
         );
