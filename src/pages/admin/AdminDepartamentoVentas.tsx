@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
 import {
   Award,
   Building2,
   Calendar,
+  Camera,
   CheckCircle2,
   Clock,
   Copy,
@@ -14,6 +16,7 @@ import {
   FileText,
   Filter,
   Link2,
+  Loader2,
   Lock,
   MapPin,
   Phone,
@@ -27,6 +30,9 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Star,
+  Trash2,
+  Upload,
   UserCheck,
   Users,
   X
@@ -92,6 +98,10 @@ export function AdminDepartamentoVentas() {
   const [editModality, setEditModality] = useState<MembershipModality>("fundadores_50");
   const [editNotes, setEditNotes] = useState("");
   const [editPrimaryImage, setEditPrimaryImage] = useState("");
+  const [editRatingAvg, setEditRatingAvg] = useState<number>(4.9);
+  const [editGalleryImages, setEditGalleryImages] = useState<string[]>([]);
+  const [editGalleryUrlInput, setEditGalleryUrlInput] = useState("");
+  const [isUploadingEditPhoto, setIsUploadingEditPhoto] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // =========================================================================
@@ -292,7 +302,141 @@ export function AdminDepartamentoVentas() {
     setEditRegistrant(r.registrantName || "");
     setEditModality(r.modality || "fundadores_50");
     setEditNotes(r.notes || "");
-    setEditPrimaryImage(r.primaryImage || "");
+    const initialPrimary = (r.primaryImage || "").trim();
+    setEditPrimaryImage(initialPrimary);
+    setEditRatingAvg(
+      typeof r.ratingAvg === "number" && Number.isFinite(r.ratingAvg) ? r.ratingAvg : 4.9
+    );
+    const initialGallery = Array.from(
+      new Set(
+        [initialPrimary, ...(Array.isArray(r.galleryImages) ? r.galleryImages : [])]
+          .map((u) => (typeof u === "string" ? u.trim() : ""))
+          .filter(Boolean)
+      )
+    );
+    setEditGalleryImages(initialGallery);
+    setEditGalleryUrlInput("");
+
+    // Hidratar valoración y galería reales desde la ficha consolidada en Supabase si existe
+    if (r.establishmentSlug) {
+      supabase
+        .from("establishments")
+        .select("rating_avg, establishment_images (image_url, is_primary)")
+        .eq("slug", r.establishmentSlug)
+        .maybeSingle()
+        .then(
+          ({ data }) => {
+            if (!data) return;
+            if (typeof data.rating_avg === "number" && Number.isFinite(data.rating_avg)) {
+              setEditRatingAvg(Number(Math.min(5, Math.max(0, data.rating_avg)).toFixed(1)));
+            }
+            const dbImgs: string[] = Array.isArray((data as any).establishment_images)
+              ? (data as any).establishment_images
+                  .sort((a: any, b: any) => Number(Boolean(b?.is_primary)) - Number(Boolean(a?.is_primary)))
+                  .map((img: any) => (typeof img?.image_url === "string" ? img.image_url.trim() : ""))
+                  .filter(Boolean)
+              : [];
+            if (dbImgs.length > 0) {
+              setEditGalleryImages((prev) => Array.from(new Set([...prev, ...dbImgs])));
+              if (!initialPrimary) {
+                setEditPrimaryImage(dbImgs[0]);
+              }
+            }
+          },
+          () => {}
+        );
+    }
+  };
+
+  const uploadEditImageToStorage = async (file: File, prefix: string): Promise<string> => {
+    let uploadedUrl = "";
+    const fileExt = file.name.split(".").pop() || "jpg";
+    const fileName = `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
+    try {
+      const { data, error } = await supabase.storage
+        .from("establecimientos")
+        .upload(fileName, file, { contentType: file.type || "image/jpeg", upsert: true });
+      if (!error && data) {
+        const { data: publicUrlData } = supabase.storage
+          .from("establecimientos")
+          .getPublicUrl(fileName);
+        if (publicUrlData?.publicUrl) {
+          uploadedUrl = publicUrlData.publicUrl;
+        }
+      }
+    } catch { }
+
+    if (!uploadedUrl) {
+      await new Promise<void>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (typeof reader.result === "string") uploadedUrl = reader.result;
+          resolve();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    return uploadedUrl;
+  };
+
+  const handleUploadEditPrimaryPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingEditPhoto(true);
+    try {
+      const uploadedUrl = await uploadEditImageToStorage(file, "prereg_cover");
+      if (uploadedUrl) {
+        setEditPrimaryImage(uploadedUrl);
+        setEditGalleryImages((prev) =>
+          Array.from(new Set([uploadedUrl, ...prev.filter(Boolean)]))
+        );
+      }
+    } finally {
+      setIsUploadingEditPhoto(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleUploadEditGalleryPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setIsUploadingEditPhoto(true);
+    try {
+      const uploaded: string[] = [];
+      for (const file of Array.from(files)) {
+        const url = await uploadEditImageToStorage(file, "prereg_gallery");
+        if (url) uploaded.push(url);
+      }
+      if (uploaded.length > 0) {
+        setEditGalleryImages((prev) => Array.from(new Set([...prev.filter(Boolean), ...uploaded])));
+        if (!editPrimaryImage.trim()) {
+          setEditPrimaryImage(uploaded[0]);
+        }
+      }
+    } finally {
+      setIsUploadingEditPhoto(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleAddEditGalleryUrl = () => {
+    const cleanUrl = editGalleryUrlInput.trim();
+    if (!cleanUrl) return;
+    setEditGalleryImages((prev) => Array.from(new Set([...prev.filter(Boolean), cleanUrl])));
+    if (!editPrimaryImage.trim()) {
+      setEditPrimaryImage(cleanUrl);
+    }
+    setEditGalleryUrlInput("");
+  };
+
+  const handleRemoveEditGalleryPhoto = (urlToRemove: string) => {
+    setEditGalleryImages((prev) => {
+      const next = prev.filter((u) => u !== urlToRemove);
+      if (editPrimaryImage.trim() === urlToRemove) {
+        setEditPrimaryImage(next[0] || "");
+      }
+      return next;
+    });
   };
 
   const handleSaveEditedReceipt = async (e: React.FormEvent) => {
@@ -300,6 +444,17 @@ export function AdminDepartamentoVentas() {
     if (!editingReceipt || !editTitle.trim()) return;
     setIsSavingEdit(true);
     try {
+      const cleanPrimary = editPrimaryImage.trim();
+      const normalizedGallery = Array.from(
+        new Set(
+          [cleanPrimary, ...editGalleryImages]
+            .map((u) => (typeof u === "string" ? u.trim() : ""))
+            .filter(Boolean)
+        )
+      );
+      const clampedRating = Number(
+        Math.min(5, Math.max(0, Number(editRatingAvg) || 0)).toFixed(1)
+      );
       const updated = await updateSalesPreRegistrationReceipt({
         folio: editingReceipt.folio,
         establishmentTitle: editTitle.trim(),
@@ -311,7 +466,9 @@ export function AdminDepartamentoVentas() {
         registrantName: editRegistrant.trim(),
         modality: editModality,
         notes: editNotes.trim(),
-        primaryImage: editPrimaryImage.trim(),
+        primaryImage: cleanPrimary,
+        galleryImages: normalizedGallery,
+        ratingAvg: clampedRating,
         updatedByEmail: user?.email || "admin@hotelesdevenezuela.com",
         updatedByUserId: user?.id || null
       });
@@ -1813,16 +1970,157 @@ export function AdminDepartamentoVentas() {
 
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1">
+                    Valoración / Calificación (0.0 – 5.0)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max="5"
+                      step="0.1"
+                      value={editRatingAvg}
+                      onChange={(e) => {
+                        const raw = parseFloat(e.target.value);
+                        setEditRatingAvg(
+                          Number.isFinite(raw) ? Math.min(5, Math.max(0, raw)) : 0
+                        );
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                    />
+                    <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2.5 rounded-xl shrink-0 font-black text-xs">
+                      <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                      <span>{(Number(editRatingAvg) || 0).toFixed(1)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1">
                     URL de Imagen Principal (Opcional)
                   </label>
-                  <input
-                    type="text"
-                    value={editPrimaryImage}
-                    onChange={(e) => setEditPrimaryImage(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
-                  />
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={editPrimaryImage}
+                      onChange={(e) => setEditPrimaryImage(e.target.value)}
+                      placeholder="https://..."
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                    />
+                    <label className="px-3.5 py-2.5 rounded-xl bg-[#FF0096] hover:bg-[#e00083] text-white text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors shadow-xs">
+                      {isUploadingEditPhoto ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5" />
+                      )}
+                      <span>Subir Portada</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isUploadingEditPhoto}
+                        onChange={handleUploadEditPrimaryPhoto}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
                 </div>
+              </div>
+
+              {/* Galería de Fotos del Establecimiento (URLs o Supabase Storage) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                    <Upload className="w-3.5 h-3.5 text-[#9B00CC]" />
+                    <span>Galería de Fotos ({editGalleryImages.length})</span>
+                  </span>
+                  <label className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#9B00CC] to-[#00C8D4] hover:opacity-95 text-white text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer transition-opacity shadow-xs">
+                    {isUploadingEditPhoto ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Subiendo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>+ Subir Fotos</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={isUploadingEditPhoto}
+                      onChange={handleUploadEditGalleryPhotos}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="url"
+                    value={editGalleryUrlInput}
+                    onChange={(e) => setEditGalleryUrlInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddEditGalleryUrl();
+                      }
+                    }}
+                    placeholder="Agregar URL de foto adicional a la galería (https://...)"
+                    className="flex-1 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddEditGalleryUrl}
+                    className="px-3 py-2 rounded-xl bg-[#0e011f] hover:bg-[#1a0533] text-white text-xs font-black shrink-0 cursor-pointer transition-colors"
+                  >
+                    + URL
+                  </button>
+                </div>
+
+                {editGalleryImages.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
+                    {editGalleryImages.map((url, idx) => {
+                      const isPrimary = editPrimaryImage.trim() === url;
+                      return (
+                        <div
+                          key={`${url}-${idx}`}
+                          className={`relative rounded-xl overflow-hidden border aspect-video group bg-slate-200 ${
+                            isPrimary ? "ring-2 ring-[#00C8D4] border-[#00C8D4]" : "border-slate-200"
+                          }`}
+                        >
+                          <img
+                            src={url}
+                            alt={`Foto ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-[#0e011f]/65 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1 p-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditPrimaryImage(url)}
+                              className="px-1.5 py-0.5 rounded bg-[#00C8D4] text-slate-950 text-[9px] font-black uppercase cursor-pointer"
+                            >
+                              {isPrimary ? "Portada" : "Usar"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveEditGalleryPhoto(url)}
+                              className="p-1 rounded bg-rose-600 text-white cursor-pointer"
+                              title="Quitar foto"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                          {isPrimary && (
+                            <span className="absolute top-1 left-1 bg-[#00C8D4] text-slate-950 text-[8px] font-black uppercase px-1.5 py-0.5 rounded shadow">
+                              Portada
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div>

@@ -476,6 +476,7 @@ export interface SalesPreRegistrationReceipt {
   latitude?: string;
   longitude?: string;
   galleryImages?: string[];
+  ratingAvg?: number;
   contactPersonName?: string;
   invitationStatus?: "precargado_pendiente" | "confirmado_activo";
   confirmedAtIso?: string;
@@ -2068,6 +2069,8 @@ export interface UpdateSalesReceiptOperationalInput {
   modality: MembershipModality;
   notes?: string;
   primaryImage?: string;
+  galleryImages?: string[];
+  ratingAvg?: number;
   updatedByEmail?: string | null;
   updatedByUserId?: string | null;
 }
@@ -2123,6 +2126,22 @@ export async function updateSalesPreRegistrationReceipt(
     nextModalityLabel = `Membresía Comercial — ${selectedPlan.name}`;
   }
 
+  const nextPrimaryImage =
+    input.primaryImage !== undefined ? input.primaryImage.trim() : target.primaryImage;
+  const cleanedGallery = Array.isArray(input.galleryImages)
+    ? Array.from(
+        new Set(
+          [nextPrimaryImage, ...input.galleryImages]
+            .map((u) => (typeof u === "string" ? u.trim() : ""))
+            .filter(Boolean)
+        )
+      )
+    : target.galleryImages;
+  const nextRatingAvg =
+    typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg)
+      ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
+      : target.ratingAvg;
+
   const updatedReceipt: SalesPreRegistrationReceipt = {
     ...target,
     // Campos de auditoría estrictamente inmutables:
@@ -2163,7 +2182,9 @@ export async function updateSalesPreRegistrationReceipt(
     modality: input.modality,
     modalityLabel: nextModalityLabel,
     financialStatusLabel: nextFinancialStatusLabel,
-    primaryImage: input.primaryImage?.trim() || target.primaryImage,
+    primaryImage: nextPrimaryImage || target.primaryImage,
+    galleryImages: cleanedGallery,
+    ratingAvg: nextRatingAvg,
     notes: input.notes !== undefined ? input.notes.trim() : target.notes,
     updatedAtIso,
     updatedAtFormatted,
@@ -2202,6 +2223,14 @@ export async function updateSalesPreRegistrationReceipt(
         ? "diamante"
         : selectedPlan.tierKey;
 
+  const allPhotosToSync = Array.from(
+    new Set(
+      [updatedReceipt.primaryImage, ...(updatedReceipt.galleryImages || [])]
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter(Boolean)
+    )
+  );
+
   if (typeof window !== "undefined") {
     try {
       const preregKey = `hdv_prereg_${slug}`;
@@ -2218,7 +2247,13 @@ export async function updateSalesPreRegistrationReceipt(
             city: updatedReceipt.city,
             state: updatedReceipt.state,
             whatsapp_number: updatedReceipt.whatsappNumber,
-            primary_image: updatedReceipt.primaryImage || parsedPrereg.primary_image
+            primary_image: updatedReceipt.primaryImage || parsedPrereg.primary_image,
+            gallery_images:
+              allPhotosToSync.length > 0 ? allPhotosToSync : parsedPrereg.gallery_images,
+            rating_avg:
+              typeof updatedReceipt.ratingAvg === "number"
+                ? updatedReceipt.ratingAvg
+                : parsedPrereg.rating_avg
           })
         );
       }
@@ -2245,7 +2280,19 @@ export async function updateSalesPreRegistrationReceipt(
             phone: updatedReceipt.whatsappNumber,
             whatsapp: updatedReceipt.whatsappNumber,
             membership_tier: resolvedTier,
-            primary_image: updatedReceipt.primaryImage || item.primary_image
+            primary_image: updatedReceipt.primaryImage || item.primary_image,
+            ...(allPhotosToSync.length > 0
+              ? {
+                  images: allPhotosToSync,
+                  establishment_images: allPhotosToSync.map((url, idx) => ({
+                    image_url: url,
+                    is_primary: idx === 0
+                  }))
+                }
+              : {}),
+            ...(typeof updatedReceipt.ratingAvg === "number"
+              ? { rating_avg: updatedReceipt.ratingAvg }
+              : {})
           };
         }
         return item;
@@ -2265,11 +2312,16 @@ export async function updateSalesPreRegistrationReceipt(
           category_name: updatedReceipt.categoryName,
           destination_name: updatedReceipt.destinationName,
           primary_image: updatedReceipt.primaryImage,
-          rating_avg: 4.9,
+          images: allPhotosToSync,
+          establishment_images: allPhotosToSync.map((url, idx) => ({
+            image_url: url,
+            is_primary: idx === 0
+          })),
+          rating_avg: typeof updatedReceipt.ratingAvg === "number" ? updatedReceipt.ratingAvg : 4.9,
           review_count: 12,
           price_level: "$$$",
           is_featured: true,
-          has_hdv_seal: true,
+          has_hdv_seal: Boolean(updatedReceipt.hasHdvSeal),
           membership_tier: resolvedTier,
           status: "approved"
         });
@@ -2280,30 +2332,63 @@ export async function updateSalesPreRegistrationReceipt(
   }
 
   try {
-    await Promise.allSettled([
+    const estUpdatePayload: Record<string, any> = {
+      name: updatedReceipt.establishmentTitle,
+      address: `${updatedReceipt.city}, ${updatedReceipt.state}`,
+      city: updatedReceipt.city,
+      state: updatedReceipt.state,
+      phone: updatedReceipt.whatsappNumber,
+      whatsapp: updatedReceipt.whatsappNumber,
+      membership_tier: resolvedTier
+    };
+    if (typeof updatedReceipt.ratingAvg === "number") {
+      estUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
+    }
+
+    const propUpdatePayload: Record<string, any> = {
+      title: updatedReceipt.establishmentTitle,
+      destination_name: updatedReceipt.destinationName,
+      city: updatedReceipt.city,
+      state: updatedReceipt.state,
+      whatsapp_number: updatedReceipt.whatsappNumber
+    };
+    if (updatedReceipt.primaryImage) {
+      propUpdatePayload.primary_image = updatedReceipt.primaryImage;
+    }
+    if (typeof updatedReceipt.ratingAvg === "number") {
+      propUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
+    }
+
+    const [estRes] = await Promise.allSettled([
       supabase
         .from("establishments")
-        .update({
-          name: updatedReceipt.establishmentTitle,
-          address: `${updatedReceipt.city}, ${updatedReceipt.state}`,
-          city: updatedReceipt.city,
-          state: updatedReceipt.state,
-          phone: updatedReceipt.whatsappNumber,
-          whatsapp: updatedReceipt.whatsappNumber,
-          membership_tier: resolvedTier
-        })
-        .eq("slug", slug),
+        .update(estUpdatePayload)
+        .eq("slug", slug)
+        .select("id")
+        .maybeSingle(),
       supabase
         .from("properties")
-        .update({
-          title: updatedReceipt.establishmentTitle,
-          destination_name: updatedReceipt.destinationName,
-          city: updatedReceipt.city,
-          state: updatedReceipt.state,
-          whatsapp_number: updatedReceipt.whatsappNumber
-        })
+        .update(propUpdatePayload)
         .eq("slug", slug)
     ]);
+
+    const syncedEstId =
+      (estRes.status === "fulfilled" && estRes.value?.data?.id) ||
+      (typeof updatedReceipt.establishmentId === "number" ? updatedReceipt.establishmentId : null);
+
+    if (syncedEstId && allPhotosToSync.length > 0 && Array.isArray(input.galleryImages)) {
+      await supabase
+        .from("establishment_images")
+        .delete()
+        .eq("establishment_id", syncedEstId);
+      await supabase.from("establishment_images").insert(
+        allPhotosToSync.map((imgUrl, idx) => ({
+          establishment_id: syncedEstId,
+          image_url: imgUrl,
+          is_primary: idx === 0
+        }))
+      );
+    }
   } catch (err) {
     console.warn("Aviso sincronizando edición de ficha en Supabase:", err);
   }
