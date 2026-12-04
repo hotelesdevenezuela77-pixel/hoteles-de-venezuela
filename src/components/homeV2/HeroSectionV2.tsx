@@ -207,7 +207,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
               className="py-5 font-mono font-black text-[9px] sm:text-[11px] tracking-[0.25em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#00C8D4] via-white to-[#FF0096] writing-mode-vertical rotate-180 flex items-center gap-3 drop-shadow-[0_0_8px_rgba(0,200,212,0.35)] opacity-85"
             >
               <span className="text-[#00C8D4] text-[10px]">✦</span>
-              <span>¡Próximo lanzamiento!</span>
+              <span>WEB ACTIVA • 0% COMISIONES •</span>
             </div>
           ))}
         </div>
@@ -222,7 +222,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
               className="py-5 font-mono font-black text-[9px] sm:text-[11px] tracking-[0.25em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#FF0096] via-white to-[#00C8D4] writing-mode-vertical flex items-center gap-3 drop-shadow-[0_0_8px_rgba(255,0,150,0.35)] opacity-85"
             >
               <span className="text-[#FF0096] text-[10px]">✦</span>
-              <span>¡Próximo lanzamiento!</span>
+              <span>WEB ACTIVA • 0% COMISIONES •</span>
             </div>
           ))}
         </div>
@@ -248,16 +248,16 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
             </span>
           </h1>
 
-          {/* Botón Titilante estilo Oleaje Tucacas: Próximo Lanzamiento */}
+          {/* Cintillo Central de Estado Activo */}
           <div className="pt-2 pb-1 flex justify-center">
             <div className="inline-flex items-center gap-2.5 p-[2px] rounded-full bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] shadow-2xl animate-pulse hover:scale-105 transition-all cursor-pointer">
-              <div className="px-5 py-2 rounded-full bg-slate-950/90 backdrop-blur-md flex items-center gap-2.5">
+              <div className="px-5 py-2 rounded-full bg-[#0e011f]/90 backdrop-blur-md flex items-center gap-2.5">
                 <span className="relative flex h-3 w-3 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00C8D4] opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-[#00C8D4]"></span>
                 </span>
                 <span className="text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-[#00C8D4] drop-shadow">
-                  🚀 PRÓXIMO LANZAMIENTO! • PLATAFORMA WEB EN CONSTRUCCIÓN
+                  PLATAFORMA WEB ACTIVA • RESERVAS DIRECTAS SIN COMISIONES
                 </span>
               </div>
             </div>
