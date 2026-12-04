@@ -355,6 +355,7 @@ export function PreRegistro() {
   const [salesCounters, setSalesCounters] = useState<SalesCountersState>(() => getSalesCounters());
   const [emittedReceipt, setEmittedReceipt] = useState<SalesPreRegistrationReceipt | null>(null);
   const [detectedExistingMatch, setDetectedExistingMatch] = useState<ExistingEstablishmentMatch | null>(null);
+  const [acceptedExistingMatch, setAcceptedExistingMatch] = useState<ExistingEstablishmentMatch | null>(null);
 
   // =========================================================================
   // MODO DE REVISIÓN Y VALIDACIÓN DE FICHA OFICIAL (?folio=HDV-PR-2026-... o ?slug=...)
@@ -511,6 +512,21 @@ export function PreRegistro() {
         setShortDescription(
           resolvedReceipt.shortDescription || officialTemplate?.shortDescription || ""
         );
+        if (typeof resolvedReceipt.ratingAvg === "number" && Number.isFinite(resolvedReceipt.ratingAvg)) {
+          setRatingAvg(resolvedReceipt.ratingAvg);
+        } else {
+          try {
+            const rawLocalPrereg = localStorage.getItem(
+              `hdv_prereg_${resolvedReceipt.establishmentSlug || urlSlug}`
+            );
+            if (rawLocalPrereg) {
+              const parsedLocal = JSON.parse(rawLocalPrereg);
+              if (typeof parsedLocal?.rating_avg === "number" && Number.isFinite(parsedLocal.rating_avg)) {
+                setRatingAvg(parsedLocal.rating_avg);
+              }
+            }
+          } catch { }
+        }
 
         const realPrimaryImg =
           officialTemplate?.primaryImage || resolvedReceipt.primaryImage || "";
@@ -634,6 +650,9 @@ export function PreRegistro() {
         setWhatsappNumber(dirEst.whatsapp || dirEst.phone || "");
         setOfficialWebsiteOrInstagram(dirEst.website || "");
         setShortDescription(dirEst.description || "");
+        if (typeof dirEst.rating_avg === "number" && Number.isFinite(dirEst.rating_avg)) {
+          setRatingAvg(dirEst.rating_avg);
+        }
         setPrimaryImage(dirEst.primary_image || "");
         setGalleryImages(dirEst.primary_image ? [dirEst.primary_image] : []);
         setBadges({
@@ -951,22 +970,47 @@ export function PreRegistro() {
 
     try {
       setIsSaving(true);
-      const generatedCandidateSlug = `${generateSlug(title)}-${generateSlug(destinationName)}`;
+      const titleSlugPart = generateSlug(title);
+      const destSlugPart = generateSlug(destinationName.split(/[(\-–—,]/)[0] || destinationName);
+      const generatedCandidateSlug =
+        destSlugPart && !titleSlugPart.includes(destSlugPart)
+          ? `${titleSlugPart}-${destSlugPart}`
+          : titleSlugPart;
 
-      // 0. RECONOCIMIENTO AUTOMÁTICO (UPSERT SIN DUPLICADOS):
-      // Verificar si ya existe un establecimiento o cliente con el mismo nombre normalizado o el mismo WhatsApp/teléfono
-      const existingMatch = await findExistingEstablishmentMatch({
+      // 0. RECONOCIMIENTO SEGURO SIN CRUCE ENTRE HOTELES DISTINTOS:
+      // Solo consolidar contra un establecimiento existente si:
+      //   a) El usuario pulsó explícitamente "Cargar Datos Actuales" (acceptedExistingMatch), O
+      //   b) Coincide exactamente por el mismo nombre comercial normalizado (nunca por teléfono compartido de otro hotel).
+      const candidateMatch = await findExistingEstablishmentMatch({
         title: title.trim(),
         whatsappNumber: whatsappNumber.trim(),
         candidateSlug: generatedCandidateSlug
       });
 
-      // Mantener limpio el slug/URL original si ya existía, o usar el nuevo si es un registro nuevo
+      const isExplicitlyAccepted = Boolean(
+        acceptedExistingMatch &&
+          (!title.trim() ||
+            normalizeEstablishmentName(acceptedExistingMatch.name) === normalizeEstablishmentName(title) ||
+            (candidateMatch && acceptedExistingMatch.slug === candidateMatch.slug))
+      );
+      const isSameHotelByExactName = Boolean(
+        candidateMatch &&
+          (candidateMatch.matchReason === "nombre" || candidateMatch.matchReason === "slug") &&
+          normalizeEstablishmentName(candidateMatch.name) === normalizeEstablishmentName(title)
+      );
+      const existingMatch = isExplicitlyAccepted
+        ? acceptedExistingMatch
+        : isSameHotelByExactName
+          ? candidateMatch
+          : null;
+
+      // Mantener limpio el slug/URL original solo si viene de invitación precargada o consolidación confirmada del MISMO hotel
       const slug =
-        preloadedSlug ||
+        (isClientReviewMode && preloadedSlug) ||
         (existingMatch?.slug ? existingMatch.slug : generatedCandidateSlug);
-      const wasConsolidatedExisting = Boolean(isClientReviewMode || existingMatch?.matched);
-      const consolidatedMatchReason = existingMatch?.matchReason || (isClientReviewMode ? "slug" : null);
+      const wasConsolidatedExisting = Boolean((isClientReviewMode && preloadedSlug) || existingMatch?.matched);
+      const consolidatedMatchReason =
+        existingMatch?.matchReason || (isClientReviewMode && preloadedSlug ? "slug" : null);
       const existingEstId = existingMatch?.id ?? null;
 
       const onboardingStatus = effectivePublishDirectly ? "COMPLETED" : "PRE_REGISTERED";
@@ -1027,6 +1071,7 @@ export function PreRegistro() {
           shortDescription: shortDescription.trim() || undefined,
           primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
           galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
+          ratingAvg: Number(Math.min(5, Math.max(0, Number(ratingAvg) || 0)).toFixed(1)),
           latitude: latitude || undefined,
           longitude: longitude || undefined,
           basePriceFrom: effectiveBasePrice,
@@ -1054,7 +1099,9 @@ export function PreRegistro() {
           state: state.trim(),
           city: city.trim(),
           whatsappNumber: whatsappNumber.trim(),
-          primaryImage,
+          primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
+          galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
+          ratingAvg: Number(Math.min(5, Math.max(0, Number(ratingAvg) || 0)).toFixed(1)),
           basePriceFrom: effectiveBasePrice,
           origin: effectiveOrigin,
           ownerOrManagerName: ownerOrManagerName.trim() || undefined,
@@ -1327,15 +1374,6 @@ export function PreRegistro() {
           if (item.slug && String(item.slug).toLowerCase() === slug.toLowerCase()) return false;
           const itemNameNorm = normalizeEstablishmentName(item.name);
           if (normNewName && itemNameNorm && normNewName === itemNameNorm) return false;
-          const itemPhoneNorm = normalizePhoneKey(item.whatsapp || item.phone);
-          if (
-            normNewPhone &&
-            !isPlaceholderPhone &&
-            itemPhoneNorm &&
-            normNewPhone === itemPhoneNorm
-          ) {
-            return false;
-          }
           return true;
         });
 
@@ -1439,14 +1477,26 @@ export function PreRegistro() {
 
     try {
       setIsSendingClientDraft(true);
-      const generatedCandidateSlug = `${generateSlug(title)}-${generateSlug(destinationName)}`;
-      const existingMatch = await findExistingEstablishmentMatch({
+      const titleSlugPart = generateSlug(title);
+      const destSlugPart = generateSlug(destinationName.split(/[(\-–—,]/)[0] || destinationName);
+      const generatedCandidateSlug =
+        destSlugPart && !titleSlugPart.includes(destSlugPart)
+          ? `${titleSlugPart}-${destSlugPart}`
+          : titleSlugPart;
+      const candidateMatch = await findExistingEstablishmentMatch({
         title: title.trim(),
         whatsappNumber: whatsappNumber.trim(),
         candidateSlug: generatedCandidateSlug
       });
+      const existingMatch =
+        acceptedExistingMatch ||
+        (candidateMatch &&
+        (candidateMatch.matchReason === "nombre" || candidateMatch.matchReason === "slug") &&
+        normalizeEstablishmentName(candidateMatch.name) === normalizeEstablishmentName(title)
+          ? candidateMatch
+          : null);
       const slug =
-        preloadedSlug ||
+        (isClientReviewMode && preloadedSlug) ||
         (existingMatch?.slug ? existingMatch.slug : generatedCandidateSlug);
       const effectiveBasePrice = showOfficialPrice && basePriceFrom > 0 ? basePriceFrom : 0;
       const safePrimaryImage =
@@ -1473,6 +1523,7 @@ export function PreRegistro() {
         shortDescription: shortDescription.trim() || undefined,
         primaryImage: safePrimaryImage,
         galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
+        ratingAvg: Number(Math.min(5, Math.max(0, Number(ratingAvg) || 0)).toFixed(1)),
         latitude: latitude || undefined,
         longitude: longitude || undefined,
         basePriceFrom: effectiveBasePrice,
@@ -1841,7 +1892,16 @@ export function PreRegistro() {
                 <input
                   type="text"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setTitle(nextVal);
+                    if (
+                      acceptedExistingMatch &&
+                      normalizeEstablishmentName(nextVal) !== normalizeEstablishmentName(acceptedExistingMatch.name)
+                    ) {
+                      setAcceptedExistingMatch(null);
+                    }
+                  }}
                   placeholder="Ej. Posada Paraíso Azul"
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4] focus:bg-white transition-all"
                 />
@@ -1857,46 +1917,72 @@ export function PreRegistro() {
                           Establecimiento Existente Detectado ({detectedExistingMatch.name})
                         </span>
                         <span className="text-[10px] text-slate-600 font-semibold block">
-                          Coincidencia por {detectedExistingMatch.matchReason === "whatsapp" ? "WhatsApp/Teléfono" : "Nombre comercial"} • Se actualizará y consolidará su ficha única (<code>/establecimiento/{detectedExistingMatch.slug}</code>) sin crear duplicados.
+                          {acceptedExistingMatch?.slug === detectedExistingMatch.slug ? (
+                            <>
+                              Vinculado explícitamente para consolidar su ficha única (<code>/establecimiento/{detectedExistingMatch.slug}</code>).
+                            </>
+                          ) : (
+                            <>
+                              Coincidencia por {detectedExistingMatch.matchReason === "whatsapp" ? "WhatsApp/Teléfono compartido" : "Nombre comercial"} • Si es un establecimiento distinto, se guardará con su propio slug sin cruzarse con <code>/establecimiento/{detectedExistingMatch.slug}</code> salvo que pulses &ldquo;Cargar Datos Actuales&rdquo;.
+                            </>
+                          )}
                         </span>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (detectedExistingMatch.name) setTitle(detectedExistingMatch.name);
-                        if (detectedExistingMatch.categoryName) handleSelectCategoryByName(detectedExistingMatch.categoryName);
-                        if (detectedExistingMatch.destinationName) setDestinationName(detectedExistingMatch.destinationName);
-                        if (detectedExistingMatch.state) setState(detectedExistingMatch.state);
-                        if (detectedExistingMatch.city) setCity(detectedExistingMatch.city);
-                        if (detectedExistingMatch.whatsapp) setWhatsappNumber(detectedExistingMatch.whatsapp);
-                        if (detectedExistingMatch.description) setShortDescription(detectedExistingMatch.description);
-                        if (detectedExistingMatch.primaryImage) setPrimaryImage(detectedExistingMatch.primaryImage);
-                        if (detectedExistingMatch.galleryImages && detectedExistingMatch.galleryImages.length > 0) {
-                          setGalleryImages(detectedExistingMatch.galleryImages);
-                        }
-                        if (detectedExistingMatch.latitude) setLatitude(String(detectedExistingMatch.latitude));
-                        if (detectedExistingMatch.longitude) setLongitude(String(detectedExistingMatch.longitude));
-                        const existingRealTags = getRealEstablishmentBadgesAndTags({
-                          slug: detectedExistingMatch.slug,
-                          services: detectedExistingMatch.services,
-                          badges: (detectedExistingMatch as any).badges,
-                          has_hdv_seal: Boolean((detectedExistingMatch as any).hasHdvSeal)
-                        });
-                        setBadges({
-                          has_power_plant: existingRealTags.hasPowerPlant,
-                          has_water_247: existingRealTags.hasWater247,
-                          has_starlink: existingRealTags.hasStarlink,
-                          is_pet_friendly: existingRealTags.isPetFriendly,
-                          has_hdv_seal: Boolean(existingRealTags.hasHdvSeal)
-                        });
-                        setPills(existingRealTags.displayPills.slice(0, MAX_PILLS_COUNT));
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-[#0e011f] hover:bg-[#1a0533] text-[#00C8D4] text-[10px] font-black uppercase tracking-wider shrink-0 cursor-pointer transition-colors"
-                    >
-                      Cargar Datos Actuales
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {acceptedExistingMatch?.slug === detectedExistingMatch.slug && (
+                        <button
+                          type="button"
+                          onClick={() => setAcceptedExistingMatch(null)}
+                          className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-black uppercase tracking-wider cursor-pointer transition-colors"
+                        >
+                          Desvincular
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAcceptedExistingMatch(detectedExistingMatch);
+                          if (detectedExistingMatch.name) setTitle(detectedExistingMatch.name);
+                          if (detectedExistingMatch.categoryName) handleSelectCategoryByName(detectedExistingMatch.categoryName);
+                          if (detectedExistingMatch.destinationName) setDestinationName(detectedExistingMatch.destinationName);
+                          if (detectedExistingMatch.state) setState(detectedExistingMatch.state);
+                          if (detectedExistingMatch.city) setCity(detectedExistingMatch.city);
+                          if (detectedExistingMatch.whatsapp) setWhatsappNumber(detectedExistingMatch.whatsapp);
+                          if (detectedExistingMatch.description) setShortDescription(detectedExistingMatch.description);
+                          if (detectedExistingMatch.primaryImage) setPrimaryImage(detectedExistingMatch.primaryImage);
+                          if (detectedExistingMatch.galleryImages && detectedExistingMatch.galleryImages.length > 0) {
+                            setGalleryImages(detectedExistingMatch.galleryImages);
+                          }
+                          if (
+                            typeof detectedExistingMatch.ratingAvg === "number" &&
+                            Number.isFinite(detectedExistingMatch.ratingAvg)
+                          ) {
+                            setRatingAvg(detectedExistingMatch.ratingAvg);
+                          }
+                          if (detectedExistingMatch.latitude) setLatitude(String(detectedExistingMatch.latitude));
+                          if (detectedExistingMatch.longitude) setLongitude(String(detectedExistingMatch.longitude));
+                          const existingRealTags = getRealEstablishmentBadgesAndTags({
+                            slug: detectedExistingMatch.slug,
+                            services: detectedExistingMatch.services,
+                            badges: (detectedExistingMatch as any).badges,
+                            has_hdv_seal: Boolean((detectedExistingMatch as any).hasHdvSeal)
+                          });
+                          setBadges({
+                            has_power_plant: existingRealTags.hasPowerPlant,
+                            has_water_247: existingRealTags.hasWater247,
+                            has_starlink: existingRealTags.hasStarlink,
+                            is_pet_friendly: existingRealTags.isPetFriendly,
+                            has_hdv_seal: Boolean(existingRealTags.hasHdvSeal)
+                          });
+                          setPills(existingRealTags.displayPills.slice(0, MAX_PILLS_COUNT));
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-[#0e011f] hover:bg-[#1a0533] text-[#00C8D4] text-[10px] font-black uppercase tracking-wider shrink-0 cursor-pointer transition-colors"
+                      >
+                        Cargar Datos Actuales
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -2085,10 +2171,15 @@ export function PreRegistro() {
                     <input
                       type="number"
                       step="0.1"
-                      min="1.0"
+                      min="0"
                       max="5.0"
                       value={ratingAvg}
-                      onChange={(e) => setRatingAvg(Number(e.target.value))}
+                      onChange={(e) => {
+                        const parsed = parseFloat(e.target.value);
+                        setRatingAvg(
+                          Number.isFinite(parsed) ? Math.min(5, Math.max(0, parsed)) : 0
+                        );
+                      }}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
                     />
                     <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2.5 rounded-xl shrink-0 font-black text-xs">

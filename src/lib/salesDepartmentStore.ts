@@ -43,6 +43,16 @@ export function isSameEstablishmentOrClient(
   if (nameA && nameB && nameA === nameB) {
     return true;
   }
+  // Si ambos registros tienen nombres comerciales claramente distintos (ej. JW Marriott vs Renaissance Caracas),
+  // NO cruzarlos ni fusionarlos aunque compartan un teléfono/WhatsApp corporativo de cadena.
+  const hasDistinctNonEmptyNames =
+    Boolean(nameA && nameB) &&
+    nameA !== nameB &&
+    !nameA.includes(nameB) &&
+    !nameB.includes(nameA);
+  if (hasDistinctNonEmptyNames) {
+    return false;
+  }
   const phoneA = normalizePhoneKey(a.whatsapp || a.phone);
   const phoneB = normalizePhoneKey(b.whatsapp || b.phone);
   // Evitar falsos positivos con el número genérico de ejemplo "+58 412 1234567" si los nombres son distintos
@@ -300,7 +310,16 @@ export function consolidateAndDeduplicateEstablishments<T extends {
         category_slug:
           (candidate.category_slug && candidate.category_slug.trim()) ||
           existing.category_slug ||
-          ""
+          "",
+        rating_avg:
+          typeof (candidate as any).rating_avg === "number" &&
+          Number.isFinite((candidate as any).rating_avg) &&
+          (candidate as any).rating_avg > 0
+            ? (candidate as any).rating_avg
+            : typeof (existing as any).rating_avg === "number" &&
+                Number.isFinite((existing as any).rating_avg)
+              ? (existing as any).rating_avg
+              : (candidate as any).rating_avg
       };
     }
   }
@@ -750,6 +769,8 @@ export interface SalesPreRegistrationReceipt {
   city: string;
   whatsappNumber: string;
   primaryImage: string;
+  galleryImages?: string[];
+  ratingAvg?: number;
   basePriceFrom: number;
 
   // Clasificación Comercial
@@ -801,8 +822,6 @@ export interface SalesPreRegistrationReceipt {
   shortDescription?: string;
   latitude?: string;
   longitude?: string;
-  galleryImages?: string[];
-  ratingAvg?: number;
   contactPersonName?: string;
   invitationStatus?: "precargado_pendiente" | "confirmado_activo";
   confirmedAtIso?: string;
@@ -1585,6 +1604,8 @@ export interface CreateSalesPreRegistrationInput {
   city: string;
   whatsappNumber: string;
   primaryImage: string;
+  galleryImages?: string[];
+  ratingAvg?: number;
   basePriceFrom: number;
 
   origin: RegistrationOrigin;
@@ -1818,6 +1839,14 @@ export async function processSalesPreRegistration(
     city: input.city,
     whatsappNumber: input.whatsappNumber,
     primaryImage: input.primaryImage,
+    galleryImages:
+      Array.isArray(input.galleryImages) && input.galleryImages.length > 0
+        ? input.galleryImages
+        : existingDraftToOverwrite?.galleryImages,
+    ratingAvg:
+      typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg)
+        ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
+        : existingDraftToOverwrite?.ratingAvg,
     basePriceFrom: input.basePriceFrom,
     origin: input.origin,
     registrantName,
@@ -2755,6 +2784,7 @@ export interface PreloadedInvitationTemplate {
   shortDescription: string;
   primaryImage: string;
   galleryImages?: string[];
+  ratingAvg?: number;
   latitude?: string;
   longitude?: string;
   contactPersonName: string;
@@ -2872,6 +2902,7 @@ export interface CreateOrUpdatePreloadedInvitationInput {
   shortDescription?: string;
   primaryImage: string;
   galleryImages?: string[];
+  ratingAvg?: number;
   latitude?: string;
   longitude?: string;
   contactPersonName: string;
@@ -3195,6 +3226,7 @@ export interface ConfirmPreloadedPreRegistrationInput {
   shortDescription?: string;
   primaryImage: string;
   galleryImages?: string[];
+  ratingAvg?: number;
   latitude?: string;
   longitude?: string;
   basePriceFrom: number;
@@ -3364,6 +3396,10 @@ export async function confirmPreloadedPreRegistration(
     shortDescription: input.shortDescription?.trim() || "",
     primaryImage: input.primaryImage.trim(),
     galleryImages: input.galleryImages || targetReceipt.galleryImages,
+    ratingAvg:
+      typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg)
+        ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
+        : targetReceipt.ratingAvg,
     latitude: input.latitude ?? targetReceipt.latitude,
     longitude: input.longitude ?? targetReceipt.longitude,
     basePriceFrom: input.basePriceFrom,
@@ -3559,6 +3595,10 @@ export async function submitClientDraftPreRegistration(
     shortDescription: input.shortDescription?.trim() || "",
     primaryImage: input.primaryImage.trim(),
     galleryImages: input.galleryImages || targetReceipt.galleryImages,
+    ratingAvg:
+      typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg)
+        ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
+        : targetReceipt.ratingAvg,
     latitude: input.latitude ?? targetReceipt.latitude,
     longitude: input.longitude ?? targetReceipt.longitude,
     basePriceFrom: input.basePriceFrom,

@@ -612,7 +612,20 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             destination_name: validatedReceipt?.destinationName || dbData.destinations?.name || dbData.destination_name || "Venezuela",
             destination_slug: dbData.destinations?.slug || "venezuela",
             primary_image: primaryImg,
-            rating_avg: dbData.rating_avg || 4.8,
+            rating_avg:
+              (typeof preregOverride?.rating_avg === "number" &&
+              Number.isFinite(preregOverride.rating_avg)
+                ? preregOverride.rating_avg
+                : undefined) ??
+              (typeof validatedReceipt?.ratingAvg === "number" &&
+              Number.isFinite(validatedReceipt.ratingAvg)
+                ? validatedReceipt.ratingAvg
+                : undefined) ??
+              (typeof dbData.rating_avg === "number" &&
+              Number.isFinite(dbData.rating_avg) &&
+              dbData.rating_avg > 0
+                ? dbData.rating_avg
+                : 4.8),
             review_count: dbData.review_count || 0,
             price_level: dbData.price_level || "$$",
             is_featured: dbData.is_featured || false,
