@@ -248,7 +248,7 @@ export function PreRegistro() {
   const [destinationName, setDestinationName] = useState<string>("Morrocoy");
   const [state, setState] = useState<string>("Falcón");
   const [city, setCity] = useState<string>("Tucacas");
-  const [ratingAvg, setRatingAvg] = useState<number>(4.9);
+  const [ratingAvg, setRatingAvg] = useState<number | null>(null);
   const [shortDescription, setShortDescription] = useState<string>(
     "Exclusiva posada frente a los cayos más cristalinos de Morrocoy. Muelle privado, gastronomía marina y atención de primer nivel."
   );
@@ -512,20 +512,58 @@ export function PreRegistro() {
         setShortDescription(
           resolvedReceipt.shortDescription || officialTemplate?.shortDescription || ""
         );
-        if (typeof resolvedReceipt.ratingAvg === "number" && Number.isFinite(resolvedReceipt.ratingAvg)) {
+        if (
+          typeof resolvedReceipt.ratingAvg === "number" &&
+          Number.isFinite(resolvedReceipt.ratingAvg) &&
+          resolvedReceipt.ratingAvg > 0
+        ) {
           setRatingAvg(resolvedReceipt.ratingAvg);
         } else {
+          let foundRating: number | null = null;
+          const lookupSlug = resolvedReceipt.establishmentSlug || urlSlug;
           try {
-            const rawLocalPrereg = localStorage.getItem(
-              `hdv_prereg_${resolvedReceipt.establishmentSlug || urlSlug}`
-            );
-            if (rawLocalPrereg) {
-              const parsedLocal = JSON.parse(rawLocalPrereg);
-              if (typeof parsedLocal?.rating_avg === "number" && Number.isFinite(parsedLocal.rating_avg)) {
-                setRatingAvg(parsedLocal.rating_avg);
+            if (lookupSlug) {
+              const rawLocalPrereg = localStorage.getItem(`hdv_prereg_${lookupSlug}`);
+              if (rawLocalPrereg) {
+                const parsedLocal = JSON.parse(rawLocalPrereg);
+                if (
+                  typeof parsedLocal?.rating_avg === "number" &&
+                  Number.isFinite(parsedLocal.rating_avg) &&
+                  parsedLocal.rating_avg > 0
+                ) {
+                  foundRating = parsedLocal.rating_avg;
+                }
               }
             }
           } catch { }
+
+          if (foundRating === null && lookupSlug) {
+            try {
+              const [{ data: estRatingRow }, { data: propRatingRow }] = await Promise.all([
+                supabase
+                  .from("establishments")
+                  .select("rating_avg")
+                  .eq("slug", lookupSlug)
+                  .maybeSingle(),
+                supabase
+                  .from("properties")
+                  .select("rating_avg")
+                  .eq("slug", lookupSlug)
+                  .maybeSingle()
+              ]);
+              const dbRating =
+                typeof estRatingRow?.rating_avg === "number" && estRatingRow.rating_avg > 0
+                  ? estRatingRow.rating_avg
+                  : typeof propRatingRow?.rating_avg === "number" && propRatingRow.rating_avg > 0
+                    ? propRatingRow.rating_avg
+                    : null;
+              if (dbRating !== null) {
+                foundRating = Number(Math.min(5, Math.max(0, dbRating)).toFixed(1));
+              }
+            } catch { }
+          }
+
+          setRatingAvg(foundRating);
         }
 
         const realPrimaryImg =
@@ -650,8 +688,14 @@ export function PreRegistro() {
         setWhatsappNumber(dirEst.whatsapp || dirEst.phone || "");
         setOfficialWebsiteOrInstagram(dirEst.website || "");
         setShortDescription(dirEst.description || "");
-        if (typeof dirEst.rating_avg === "number" && Number.isFinite(dirEst.rating_avg)) {
+        if (
+          typeof dirEst.rating_avg === "number" &&
+          Number.isFinite(dirEst.rating_avg) &&
+          dirEst.rating_avg > 0
+        ) {
           setRatingAvg(dirEst.rating_avg);
+        } else {
+          setRatingAvg(null);
         }
         setPrimaryImage(dirEst.primary_image || "");
         setGalleryImages(dirEst.primary_image ? [dirEst.primary_image] : []);
@@ -1017,6 +1061,10 @@ export function PreRegistro() {
       const status = effectivePublishDirectly ? "ACTIVE" : "ACTIVE";
 
       const effectiveBasePrice = showOfficialPrice && basePriceFrom > 0 ? basePriceFrom : 0;
+      const effectiveRatingAvg =
+        typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0
+          ? Number(Math.min(5, Math.max(0, ratingAvg)).toFixed(1))
+          : undefined;
 
       const payload: PreRegistrationPayload & Record<string, any> = {
         service_category_id: serviceCategoryId,
@@ -1028,7 +1076,7 @@ export function PreRegistro() {
         state,
         city,
         badges,
-        rating_avg: ratingAvg,
+        rating_avg: effectiveRatingAvg ?? 0,
         key_service_pills: pills,
         short_description: shortDescription,
         base_price_from: effectiveBasePrice,
@@ -1071,7 +1119,7 @@ export function PreRegistro() {
           shortDescription: shortDescription.trim() || undefined,
           primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
           galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
-          ratingAvg: Number(Math.min(5, Math.max(0, Number(ratingAvg) || 0)).toFixed(1)),
+          ratingAvg: effectiveRatingAvg,
           latitude: latitude || undefined,
           longitude: longitude || undefined,
           basePriceFrom: effectiveBasePrice,
@@ -1101,7 +1149,7 @@ export function PreRegistro() {
           whatsappNumber: whatsappNumber.trim(),
           primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
           galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
-          ratingAvg: Number(Math.min(5, Math.max(0, Number(ratingAvg) || 0)).toFixed(1)),
+          ratingAvg: effectiveRatingAvg,
           basePriceFrom: effectiveBasePrice,
           origin: effectiveOrigin,
           ownerOrManagerName: ownerOrManagerName.trim() || undefined,
@@ -1177,7 +1225,7 @@ export function PreRegistro() {
         commercial: {
           "C00.1.1": title,
           "C00.1.9": shortDescription,
-          rating: ratingAvg,
+          rating: effectiveRatingAvg ?? null,
           price_from: effectiveBasePrice,
           show_official_prices: showOfficialPrice && effectiveBasePrice > 0,
           pills: pills
@@ -1221,7 +1269,7 @@ export function PreRegistro() {
             longitude: longitude ? parseFloat(longitude) : null,
             short_description: shortDescription.trim(),
             base_price_from: effectiveBasePrice,
-            rating_avg: ratingAvg,
+            rating_avg: effectiveRatingAvg ?? null,
             whatsapp_number: whatsappNumber.trim(),
             primary_image: primaryImage,
             has_power_plant: effectiveBadgesToSave.has_power_plant,
@@ -1272,7 +1320,7 @@ export function PreRegistro() {
           whatsapp: whatsappNumber.trim(),
           email: officialEmail.trim() || undefined,
           website: officialWebsiteOrInstagram.trim() || undefined,
-          rating_avg: ratingAvg,
+          ...(effectiveRatingAvg !== undefined ? { rating_avg: effectiveRatingAvg } : {}),
           price_min: effectiveBasePrice > 0 ? effectiveBasePrice : null,
           base_price: effectiveBasePrice > 0 ? effectiveBasePrice : null,
           is_featured: resolvedIsFeatured,
@@ -1407,7 +1455,7 @@ export function PreRegistro() {
             image_url: url,
             is_primary: idx === 0
           })),
-          rating_avg: ratingAvg,
+          rating_avg: effectiveRatingAvg ?? 0,
           review_count: 12,
           price_level: "$$$",
           price_min: effectiveBasePrice > 0 ? effectiveBasePrice : null,
@@ -1523,7 +1571,10 @@ export function PreRegistro() {
         shortDescription: shortDescription.trim() || undefined,
         primaryImage: safePrimaryImage,
         galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
-        ratingAvg: Number(Math.min(5, Math.max(0, Number(ratingAvg) || 0)).toFixed(1)),
+        ratingAvg:
+          typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0
+            ? Number(Math.min(5, Math.max(0, ratingAvg)).toFixed(1))
+            : undefined,
         latitude: latitude || undefined,
         longitude: longitude || undefined,
         basePriceFrom: effectiveBasePrice,
@@ -2173,18 +2224,28 @@ export function PreRegistro() {
                       step="0.1"
                       min="0"
                       max="5.0"
-                      value={ratingAvg}
+                      placeholder="Ej. 4.6"
+                      value={ratingAvg ?? ""}
                       onChange={(e) => {
-                        const parsed = parseFloat(e.target.value);
+                        const raw = e.target.value;
+                        if (raw.trim() === "") {
+                          setRatingAvg(null);
+                          return;
+                        }
+                        const parsed = parseFloat(raw);
                         setRatingAvg(
-                          Number.isFinite(parsed) ? Math.min(5, Math.max(0, parsed)) : 0
+                          Number.isFinite(parsed) ? Math.min(5, Math.max(0, parsed)) : null
                         );
                       }}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
                     />
                     <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2.5 rounded-xl shrink-0 font-black text-xs">
                       <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                      <span>{ratingAvg.toFixed(1)}</span>
+                      <span>
+                        {typeof ratingAvg === "number" && Number.isFinite(ratingAvg)
+                          ? ratingAvg.toFixed(1)
+                          : "—"}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -3297,13 +3358,15 @@ export function PreRegistro() {
                     </div>
                   )}
 
-                  {/* Rating Top Right */}
-                  <div className="absolute top-3 right-3 z-20">
-                    <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/20 text-white text-[10px] font-black shadow-md">
-                      <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                      <span>{ratingAvg.toFixed(1)}</span>
+                  {/* Rating Top Right — Renderiza estrictamente el valor real asignado sin fallback fijo 4.9 */}
+                  {typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0 && (
+                    <div className="absolute top-3 right-3 z-20">
+                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0e011f]/80 backdrop-blur-md border border-white/20 text-white text-[10px] font-black shadow-md">
+                        <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                        <span>{ratingAvg.toFixed(1)}</span>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Contenido de la Tarjeta */}
