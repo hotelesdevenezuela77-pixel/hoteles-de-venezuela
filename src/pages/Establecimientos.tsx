@@ -487,8 +487,17 @@ export function Establecimientos() {
               destination_name: item.destination_name || resolvedDest.name || "Venezuela",
               destination_slug: resolvedDest.slug || item.destination_slug || "",
               primary_image: item.primary_image || "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
-              rating_avg: item.rating_avg || 5.0,
-              review_count: item.review_count || 1,
+              rating_avg:
+                typeof item.rating_avg === "number" && Number.isFinite(item.rating_avg) && item.rating_avg > 0
+                  ? item.rating_avg
+                  : 0,
+              review_count:
+                typeof item.review_count === "number" &&
+                Number.isFinite(item.review_count) &&
+                item.review_count > 0 &&
+                item.review_count !== 12
+                  ? item.review_count
+                  : 0,
               price_level: item.price_level || "",
               price_min: item.price_min,
               base_price: item.base_price,
@@ -562,17 +571,17 @@ export function Establecimientos() {
 
           setEstablishments(
             consolidateAndDeduplicateEstablishments([
-              ...mappedPublishedReceipts,
+              ...mapped,
               ...mappedLocal,
-              ...mapped
+              ...mappedPublishedReceipts
             ])
           );
         } else {
           setEstablishments(
             consolidateAndDeduplicateEstablishments([
               ...ESTABLISHMENTS_MOCK,
-              ...mappedPublishedReceipts,
-              ...mappedLocal
+              ...mappedLocal,
+              ...mappedPublishedReceipts
             ])
           );
         }

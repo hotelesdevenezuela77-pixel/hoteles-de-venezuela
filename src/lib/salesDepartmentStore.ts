@@ -319,7 +319,55 @@ export function consolidateAndDeduplicateEstablishments<T extends {
             : typeof (existing as any).rating_avg === "number" &&
                 Number.isFinite((existing as any).rating_avg)
               ? (existing as any).rating_avg
-              : (candidate as any).rating_avg
+              : 0,
+        review_count:
+          typeof (candidate as any).review_count === "number" &&
+          (candidate as any).review_count > 0 &&
+          (candidate as any).review_count !== 12
+            ? (candidate as any).review_count
+            : typeof (existing as any).review_count === "number" &&
+                (existing as any).review_count > 0 &&
+                (existing as any).review_count !== 12
+              ? (existing as any).review_count
+              : 0,
+        services: (() => {
+          const candRaw = (candidate as any).services;
+          const existRaw = (existing as any).services;
+          const hasNonEmpty = (v: any) =>
+            typeof v === "string"
+              ? v.trim().length > 2 && v.trim() !== "[]"
+              : Array.isArray(v) && v.length > 0;
+          if (hasNonEmpty(candRaw)) return candRaw;
+          if (hasNonEmpty(existRaw)) return existRaw;
+          return candRaw ?? existRaw ?? "[]";
+        })(),
+        key_service_pills:
+          Array.isArray((candidate as any).key_service_pills) &&
+          (candidate as any).key_service_pills.length > 0
+            ? (candidate as any).key_service_pills
+            : Array.isArray((existing as any).key_service_pills) &&
+                (existing as any).key_service_pills.length > 0
+              ? (existing as any).key_service_pills
+              : (candidate as any).key_service_pills,
+        badges:
+          (candidate as any).badges || (existing as any).badges || undefined,
+        has_power_plant:
+          typeof (candidate as any).has_power_plant === "boolean"
+            ? (candidate as any).has_power_plant
+            : (existing as any).has_power_plant,
+        has_water_247:
+          typeof (candidate as any).has_water_247 === "boolean"
+            ? (candidate as any).has_water_247
+            : (existing as any).has_water_247,
+        has_starlink:
+          typeof (candidate as any).has_starlink === "boolean"
+            ? (candidate as any).has_starlink
+            : (existing as any).has_starlink,
+        is_pet_friendly:
+          typeof (candidate as any).is_pet_friendly === "boolean"
+            ? (candidate as any).is_pet_friendly
+            : (existing as any).is_pet_friendly,
+        features: (candidate as any).features || (existing as any).features
       };
     }
   }
@@ -677,8 +725,11 @@ export function mapPublishedReceiptToPublicEstablishment(
     primary_image: gallery[0] || "",
     images: gallery,
     establishment_images: gallery.map((url, idx) => ({ image_url: url, is_primary: idx === 0 })),
-    rating_avg: typeof r.ratingAvg === "number" && Number.isFinite(r.ratingAvg) ? r.ratingAvg : 4.9,
-    review_count: 1,
+    rating_avg:
+      typeof r.ratingAvg === "number" && Number.isFinite(r.ratingAvg) && r.ratingAvg > 0
+        ? r.ratingAvg
+        : 0,
+    review_count: 0,
     price_level: "",
     price_min: r.basePriceFrom > 0 ? r.basePriceFrom : null,
     base_price: r.basePriceFrom > 0 ? r.basePriceFrom : null,
@@ -694,6 +745,13 @@ export function mapPublishedReceiptToPublicEstablishment(
     badges: {
       ...(r.badges || {}),
       has_hdv_seal: effectiveSeal
+    },
+    features: {
+      pre_registration: {
+        folio: r.folio,
+        audit_status: r.auditStatus,
+        client_workflow_status: workflowStatus
+      }
     },
     has_reservations_enabled: false,
     is_ads_enabled: false
@@ -1033,6 +1091,64 @@ export function normalizeLegacyUnverifiedReceipt(
   };
 }
 
+function rehydrateSpecificPreRegistrationData(
+  r: SalesPreRegistrationReceipt
+): { receipt: SalesPreRegistrationReceipt; changed: boolean } {
+  const folioUpper = (r.folio || "").trim().toUpperCase();
+  const titleNorm = normalizeEstablishmentName(r.establishmentTitle);
+
+  // Re-hidratación puntual no destructiva para HDV-PR-2026-0007 (Renaissance Caracas La Castellana):
+  // corrige el slug cruzado de JW Marriott, preserva valoración real 4.6 y sus garantías/amenidades activas.
+  if (folioUpper === "HDV-PR-2026-0007" || titleNorm.includes("renaissance caracas la castellana")) {
+    const cleanSlug = resolveConsistentEstablishmentSlug(
+      r.establishmentSlug,
+      r.establishmentTitle || "Renaissance Caracas La Castellana",
+      r.folio
+    );
+    const needsSlugFix = r.establishmentSlug !== cleanSlug || r.establishmentId === 69;
+    const needsRatingFix =
+      typeof r.ratingAvg !== "number" || !Number.isFinite(r.ratingAvg) || r.ratingAvg <= 0;
+    const defaultPills0007 = [
+      "Piscina Rooftop",
+      "Spa & Bienestar",
+      "Gimnasio",
+      "Estacionamiento / Valet",
+      "Restaurante de Chef",
+      "Salones Ejecutivos"
+    ];
+    const hasExistingPills = Array.isArray(r.keyServicePills) && r.keyServicePills.length > 0;
+    const hasExistingBadges = Boolean(
+      r.badges && (r.badges.has_power_plant || r.badges.has_water_247 || r.badges.has_starlink)
+    );
+
+    if (!needsSlugFix && !needsRatingFix && hasExistingPills && hasExistingBadges) {
+      return { receipt: r, changed: false };
+    }
+
+    return {
+      changed: true,
+      receipt: {
+        ...r,
+        establishmentId: r.establishmentId === 69 ? null : r.establishmentId,
+        establishmentSlug: cleanSlug,
+        ratingAvg: needsRatingFix ? 4.6 : r.ratingAvg,
+        badges: hasExistingBadges
+          ? r.badges
+          : {
+              has_power_plant: true,
+              has_water_247: true,
+              has_starlink: true,
+              is_pet_friendly: false,
+              has_hdv_seal: Boolean(r.hasHdvSeal)
+            },
+        keyServicePills: hasExistingPills ? r.keyServicePills : defaultPills0007
+      }
+    };
+  }
+
+  return { receipt: r, changed: false };
+}
+
 export function ensureUnifiedQuotaSlotsOnReceipts(receipts: SalesPreRegistrationReceipt[]): {
   receipts: SalesPreRegistrationReceipt[];
   changed: boolean;
@@ -1042,9 +1158,11 @@ export function ensureUnifiedQuotaSlotsOnReceipts(receipts: SalesPreRegistration
   }
   let changed = false;
   const preNormalized = receipts.map((r) => {
-    const res = normalizeLegacyUnverifiedReceipt(r);
-    if (res.changed) changed = true;
-    return res.receipt;
+    const legacyRes = normalizeLegacyUnverifiedReceipt(r);
+    if (legacyRes.changed) changed = true;
+    const specificRes = rehydrateSpecificPreRegistrationData(legacyRes.receipt);
+    if (specificRes.changed) changed = true;
+    return specificRes.receipt;
   });
 
   const usedSlots = new Set<number>();
@@ -1304,6 +1422,52 @@ export function getValidatedPreRegistrationForEstablishment(est?: {
       !isPlaceholderPhone &&
       normalizePhoneKey(r.whatsappNumber) === phoneNorm
     ) {
+      return true;
+    }
+    return false;
+  });
+
+  return matched || null;
+}
+
+/**
+ * Devuelve el comprobante de Pre-Registro PUBLICADO (incluye CARGADO POR AGENTE con vitrina pública,
+ * CLIENTE ENVIADO y VERIFICADO) asociado a un establecimiento para renderizar sus garantías y amenidades reales.
+ */
+export function getPublishedPreRegistrationForEstablishment(est?: {
+  id?: number | string | null;
+  slug?: string | null;
+  name?: string | null;
+  title?: string | null;
+  whatsapp?: string | null;
+  phone?: string | null;
+  features?: any;
+} | null): SalesPreRegistrationReceipt | null {
+  if (!est) return null;
+  const receipts = getSalesReceipts();
+  if (!Array.isArray(receipts) || receipts.length === 0) return null;
+
+  const slugClean = String(est.slug || "").trim().toLowerCase();
+  const nameNorm = normalizeEstablishmentName(est.name || est.title);
+
+  const matched = receipts.find((r) => {
+    if (!r || !r.folio || !String(r.folio).toUpperCase().startsWith("HDV-PR-")) return false;
+    if (!isReceiptPubliclyListed(r)) return false;
+
+    const rSlugClean = String(r.establishmentSlug || "").trim().toLowerCase();
+    const rSafeSlug = resolveConsistentEstablishmentSlug(
+      r.establishmentSlug,
+      r.establishmentTitle,
+      r.folio
+    ).toLowerCase();
+    const rNameNorm = normalizeEstablishmentName(r.establishmentTitle);
+
+    if (nameNorm && rNameNorm && nameNorm === rNameNorm) return true;
+    if (slugClean && (slugClean === rSlugClean || slugClean === rSafeSlug)) {
+      // Evitar cruce si ambos nombres existen y son distintos
+      if (nameNorm && rNameNorm && nameNorm !== rNameNorm && !nameNorm.includes(rNameNorm) && !rNameNorm.includes(nameNorm)) {
+        return false;
+      }
       return true;
     }
     return false;
@@ -2673,6 +2837,20 @@ export async function updateSalesPreRegistrationReceipt(
     )
   );
 
+  const consolidatedServicesToSync = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(updatedReceipt.keyServicePills) ? updatedReceipt.keyServicePills : []),
+        ...(updatedReceipt.badges?.has_power_plant ? ["Planta Eléctrica 24/7"] : []),
+        ...(updatedReceipt.badges?.has_water_247 ? ["Agua 24/7"] : []),
+        ...(updatedReceipt.badges?.has_starlink ? ["WiFi Starlink"] : []),
+        ...(updatedReceipt.badges?.is_pet_friendly ? ["Pet Friendly"] : [])
+      ]
+        .map((s) => (typeof s === "string" ? s.trim() : ""))
+        .filter(Boolean)
+    )
+  );
+
   if (typeof window !== "undefined") {
     try {
       const preregKey = `hdv_prereg_${slug}`;
@@ -2683,6 +2861,7 @@ export async function updateSalesPreRegistrationReceipt(
           preregKey,
           JSON.stringify({
             ...parsedPrereg,
+            slug,
             title: updatedReceipt.establishmentTitle,
             category_name: updatedReceipt.categoryName,
             destination_name: updatedReceipt.destinationName,
@@ -2695,7 +2874,13 @@ export async function updateSalesPreRegistrationReceipt(
             rating_avg:
               typeof updatedReceipt.ratingAvg === "number"
                 ? updatedReceipt.ratingAvg
-                : parsedPrereg.rating_avg
+                : parsedPrereg.rating_avg,
+            badges: updatedReceipt.badges || parsedPrereg.badges,
+            key_service_pills:
+              Array.isArray(updatedReceipt.keyServicePills) &&
+              updatedReceipt.keyServicePills.length > 0
+                ? updatedReceipt.keyServicePills
+                : parsedPrereg.key_service_pills
           })
         );
       }
@@ -2713,6 +2898,7 @@ export async function updateSalesPreRegistrationReceipt(
           foundInLocal = true;
           return {
             ...item,
+            slug,
             name: updatedReceipt.establishmentTitle,
             category_name: updatedReceipt.categoryName,
             destination_name: updatedReceipt.destinationName,
@@ -2734,6 +2920,22 @@ export async function updateSalesPreRegistrationReceipt(
               : {}),
             ...(typeof updatedReceipt.ratingAvg === "number"
               ? { rating_avg: updatedReceipt.ratingAvg }
+              : {}),
+            ...(consolidatedServicesToSync.length > 0
+              ? { services: JSON.stringify(consolidatedServicesToSync) }
+              : {}),
+            ...(Array.isArray(updatedReceipt.keyServicePills) &&
+            updatedReceipt.keyServicePills.length > 0
+              ? { key_service_pills: updatedReceipt.keyServicePills }
+              : {}),
+            ...(updatedReceipt.badges
+              ? {
+                  badges: updatedReceipt.badges,
+                  has_power_plant: Boolean(updatedReceipt.badges.has_power_plant),
+                  has_water_247: Boolean(updatedReceipt.badges.has_water_247),
+                  has_starlink: Boolean(updatedReceipt.badges.has_starlink),
+                  is_pet_friendly: Boolean(updatedReceipt.badges.is_pet_friendly)
+                }
               : {})
           };
         }
@@ -2745,7 +2947,10 @@ export async function updateSalesPreRegistrationReceipt(
           id: updatedReceipt.establishmentId || Date.now(),
           slug,
           name: updatedReceipt.establishmentTitle,
-          description: updatedReceipt.notes || "Alojamiento turístico verificado por Hoteles de Venezuela con atención directa y reserva sin comisiones.",
+          description:
+            updatedReceipt.shortDescription ||
+            updatedReceipt.notes ||
+            "Alojamiento turístico en Venezuela con atención directa y reserva sin comisiones.",
           address: `${updatedReceipt.city}, ${updatedReceipt.state}`,
           city: updatedReceipt.city,
           state: updatedReceipt.state,
@@ -2759,10 +2964,20 @@ export async function updateSalesPreRegistrationReceipt(
             image_url: url,
             is_primary: idx === 0
           })),
-          rating_avg: typeof updatedReceipt.ratingAvg === "number" ? updatedReceipt.ratingAvg : 4.9,
-          review_count: 12,
-          price_level: "$$$",
+          rating_avg:
+            typeof updatedReceipt.ratingAvg === "number" && updatedReceipt.ratingAvg > 0
+              ? updatedReceipt.ratingAvg
+              : 0,
+          review_count: 0,
+          price_level: "",
           is_featured: true,
+          services: JSON.stringify(consolidatedServicesToSync),
+          key_service_pills: updatedReceipt.keyServicePills || [],
+          badges: updatedReceipt.badges,
+          has_power_plant: Boolean(updatedReceipt.badges?.has_power_plant),
+          has_water_247: Boolean(updatedReceipt.badges?.has_water_247),
+          has_starlink: Boolean(updatedReceipt.badges?.has_starlink),
+          is_pet_friendly: Boolean(updatedReceipt.badges?.is_pet_friendly),
           has_hdv_seal: Boolean(updatedReceipt.hasHdvSeal),
           membership_tier: resolvedTier,
           status: "approved"
@@ -2786,6 +3001,9 @@ export async function updateSalesPreRegistrationReceipt(
     if (typeof updatedReceipt.ratingAvg === "number") {
       estUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
     }
+    if (consolidatedServicesToSync.length > 0) {
+      estUpdatePayload.services = JSON.stringify(consolidatedServicesToSync);
+    }
 
     const propUpdatePayload: Record<string, any> = {
       title: updatedReceipt.establishmentTitle,
@@ -2799,6 +3017,15 @@ export async function updateSalesPreRegistrationReceipt(
     }
     if (typeof updatedReceipt.ratingAvg === "number") {
       propUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
+    }
+    if (updatedReceipt.badges) {
+      propUpdatePayload.has_power_plant = Boolean(updatedReceipt.badges.has_power_plant);
+      propUpdatePayload.has_water_247 = Boolean(updatedReceipt.badges.has_water_247);
+      propUpdatePayload.has_starlink = Boolean(updatedReceipt.badges.has_starlink);
+      propUpdatePayload.is_pet_friendly = Boolean(updatedReceipt.badges.is_pet_friendly);
+    }
+    if (Array.isArray(updatedReceipt.keyServicePills) && updatedReceipt.keyServicePills.length > 0) {
+      propUpdatePayload.key_service_pills = updatedReceipt.keyServicePills;
     }
 
     const [estRes] = await Promise.allSettled([

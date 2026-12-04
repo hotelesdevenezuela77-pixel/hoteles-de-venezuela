@@ -1456,7 +1456,7 @@ export function PreRegistro() {
             is_primary: idx === 0
           })),
           rating_avg: effectiveRatingAvg ?? 0,
-          review_count: 12,
+          review_count: 0,
           price_level: "$$$",
           price_min: effectiveBasePrice > 0 ? effectiveBasePrice : null,
           base_price: effectiveBasePrice > 0 ? effectiveBasePrice : null,

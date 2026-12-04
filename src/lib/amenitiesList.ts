@@ -1,4 +1,5 @@
 import {
+  getPublishedPreRegistrationForEstablishment,
   getValidatedPreRegistrationForEstablishment,
   hasValidatedPreRegistration
 } from "./salesDepartmentStore";
@@ -1112,10 +1113,11 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
 
   const isPreReg = hasValidatedPreRegistration(est);
   const validatedReceipt = getValidatedPreRegistrationForEstablishment(est);
+  const publishedReceipt = validatedReceipt || getPublishedPreRegistrationForEstablishment(est);
 
-  // REGLA GATEKEEPER: Si el establecimiento no ha pasado por /pre-registro,
+  // REGLA GATEKEEPER: Si el establecimiento no ha pasado por /pre-registro (ni verificado ni publicado por agente),
   // no mostrar ninguna etiqueta o amenidad ficticia de ejemplo.
-  if (!isPreReg && !validatedReceipt) {
+  if (!isPreReg && !publishedReceipt) {
     return {
       hasPowerPlant: false,
       hasWater247: false,
@@ -1131,7 +1133,7 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
   // Verificar si existe payload local de pre-registro actualizado para este slug
   let localPrereg: any = null;
   if (typeof window !== "undefined") {
-    const candidateSlugs = [est.slug, validatedReceipt?.establishmentSlug].filter(Boolean);
+    const candidateSlugs = [est.slug, publishedReceipt?.establishmentSlug].filter(Boolean);
     for (const s of candidateSlugs) {
       try {
         const raw = localStorage.getItem(`hdv_prereg_${s}`);
@@ -1146,8 +1148,8 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
   }
 
   // 1. Obtener lista cruda de servicios reales del pre-registro o del establecimiento auditado
-  const fromReceiptPills = Array.isArray(validatedReceipt?.keyServicePills)
-    ? parseServicesList(validatedReceipt.keyServicePills)
+  const fromReceiptPills = Array.isArray(publishedReceipt?.keyServicePills)
+    ? parseServicesList(publishedReceipt.keyServicePills)
     : [];
   const fromLocalPreregPills = Array.isArray(localPrereg?.key_service_pills)
     ? parseServicesList(localPrereg.key_service_pills)
@@ -1159,10 +1161,10 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
 
   // Priorizar los datos capturados en el pre-registro real
   const baseRawList =
-    fromLocalPreregPills.length > 0
-      ? fromLocalPreregPills
-      : fromReceiptPills.length > 0
+    fromReceiptPills.length > 0
       ? fromReceiptPills
+      : fromLocalPreregPills.length > 0
+      ? fromLocalPreregPills
       : fromKeyPills.length > 0
       ? fromKeyPills
       : fromServices;
@@ -1170,20 +1172,22 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
   // Deduplicar manteniendo orden
   const rawServices: string[] = [];
   const seenNorm = new Set<string>();
-  for (const item of [...baseRawList, ...fromLocalPreregPills, ...fromReceiptPills, ...fromKeyPills]) {
+  for (const item of [...baseRawList, ...fromReceiptPills, ...fromLocalPreregPills, ...fromKeyPills]) {
     const norm = normalizeTagToken(item);
     if (!norm || seenNorm.has(norm)) continue;
     seenNorm.add(norm);
     rawServices.push(item.trim());
   }
 
-  // 2. Resolver flags explícitos del pre-registro
-  const explicitBadges =
-    localPrereg?.badges || validatedReceipt?.badges || est.badges || null;
+  // 2. Resolver flags explícitos del pre-registro (priorizar comprobante real y caché de pre-registro sobre columnas por defecto)
+  const receiptBadges = publishedReceipt?.badges || localPrereg?.badges || null;
+  const explicitBadges = receiptBadges || est.badges || null;
   const featureBadges = est.features?.badges || null;
 
   const explicitPower: boolean | undefined =
-    typeof est.has_power_plant === "boolean"
+    typeof receiptBadges?.has_power_plant === "boolean"
+      ? receiptBadges.has_power_plant
+      : typeof est.has_power_plant === "boolean"
       ? est.has_power_plant
       : typeof explicitBadges?.has_power_plant === "boolean"
       ? explicitBadges.has_power_plant
@@ -1192,7 +1196,9 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
       : undefined;
 
   const explicitWater: boolean | undefined =
-    typeof est.has_water_247 === "boolean"
+    typeof receiptBadges?.has_water_247 === "boolean"
+      ? receiptBadges.has_water_247
+      : typeof est.has_water_247 === "boolean"
       ? est.has_water_247
       : typeof explicitBadges?.has_water_247 === "boolean"
       ? explicitBadges.has_water_247
@@ -1201,7 +1207,9 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
       : undefined;
 
   const explicitStarlink: boolean | undefined =
-    typeof est.has_starlink === "boolean"
+    typeof receiptBadges?.has_starlink === "boolean"
+      ? receiptBadges.has_starlink
+      : typeof est.has_starlink === "boolean"
       ? est.has_starlink
       : typeof explicitBadges?.has_starlink === "boolean"
       ? explicitBadges.has_starlink
@@ -1210,7 +1218,9 @@ export function getRealEstablishmentBadgesAndTags(est: any): RealEstablishmentBa
       : undefined;
 
   const explicitPet: boolean | undefined =
-    typeof est.is_pet_friendly === "boolean"
+    typeof receiptBadges?.is_pet_friendly === "boolean"
+      ? receiptBadges.is_pet_friendly
+      : typeof est.is_pet_friendly === "boolean"
       ? est.is_pet_friendly
       : typeof explicitBadges?.is_pet_friendly === "boolean"
       ? explicitBadges.is_pet_friendly
