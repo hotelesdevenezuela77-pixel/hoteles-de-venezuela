@@ -20,8 +20,11 @@ import {
 
 import { parseServicesList, getAmenityLabel, getAmenityInfo, getRealEstablishmentBadgesAndTags, CERTIFICATIONS_DOCUMENT77 } from "../lib/amenitiesList";
 import {
+  getSalesReceipts,
   hasValidatedPreRegistration,
   getValidatedPreRegistrationForEstablishment,
+  isReceiptPubliclyListed,
+  mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
 } from "../lib/salesDepartmentStore";
 import { SeoHead } from "@/components/seo/SeoHead";
@@ -448,6 +451,34 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 };
               }
             } catch {}
+          }
+        }
+
+        // 2b. Fallback a Pre-Registros publicados desde Supabase site_settings (ej. CARGADO POR AGENTE en vitrina pública)
+        if (!dbData && slug) {
+          const cleanDetailSlug = slug.toLowerCase().trim();
+          const matchedPublishedReceipt = getSalesReceipts().find((r) => {
+            if (!isReceiptPubliclyListed(r)) return false;
+            const rSlug = (r.establishmentSlug || "").toLowerCase().trim();
+            const rTitleSlug = (r.establishmentTitle || "")
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-+|-+$/g, "");
+            return rSlug === cleanDetailSlug || rTitleSlug === cleanDetailSlug;
+          });
+          if (matchedPublishedReceipt) {
+            const mappedPub = mapPublishedReceiptToPublicEstablishment(matchedPublishedReceipt);
+            dbData = {
+              ...mappedPub,
+              email: matchedPublishedReceipt.officialEmail || "",
+              website: matchedPublishedReceipt.officialWebsite || "",
+              latitude: matchedPublishedReceipt.latitude ? parseFloat(matchedPublishedReceipt.latitude) : null,
+              longitude: matchedPublishedReceipt.longitude ? parseFloat(matchedPublishedReceipt.longitude) : null,
+              categories: { name: mappedPub.category_name, slug: mappedPub.category_slug },
+              destinations: { name: mappedPub.destination_name, slug: mappedPub.destination_slug }
+            };
           }
         }
 

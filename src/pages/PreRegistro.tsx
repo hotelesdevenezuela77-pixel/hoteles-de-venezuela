@@ -66,6 +66,8 @@ import {
   confirmPreloadedPreRegistration,
   submitClientDraftPreRegistration,
   resolveClientWorkflowStatus,
+  resolveCanonicalDestinationSlug,
+  normalizeDestinationText,
   findExistingEstablishmentMatch,
   normalizeEstablishmentName,
   normalizePhoneKey,
@@ -170,8 +172,14 @@ export function PreRegistro() {
   const [subcategoryId, setSubcategoryId] = useState<number>(2); // Posadas por defecto
   const [categoryName, setCategoryName] = useState<string>("Posada Boutique");
   const [dynamicCategories, setDynamicCategories] = useState<UnifiedPreRegCategoryOption[]>(UNIFIED_PLATFORM_CATEGORIES);
+  const [catalogDestinations, setCatalogDestinations] = useState<
+    Array<{ id: number; name: string; slug: string; state?: string }>
+  >([]);
+  const [catalogDbCategories, setCatalogDbCategories] = useState<
+    Array<{ id: number; name: string; slug: string }>
+  >([]);
 
-  // Cargar y fusionar categorías adicionales desde Supabase `categories` y `SERVICE_SUBCATEGORIES_V15` para 100% cobertura
+  // Cargar y fusionar categorías adicionales desde Supabase `categories`, `destinations` y `SERVICE_SUBCATEGORIES_V15`
   useEffect(() => {
     async function loadUnifiedCategories() {
       const merged = [...UNIFIED_PLATFORM_CATEGORIES];
@@ -195,8 +203,15 @@ export function PreRegistro() {
       }
 
       try {
-        const { data } = await supabase.from("categories").select("id, name, slug").order("name");
+        const [{ data }, { data: destsData }] = await Promise.all([
+          supabase.from("categories").select("id, name, slug").order("name"),
+          supabase.from("destinations").select("id, name, slug, state").order("name")
+        ]);
+        if (Array.isArray(destsData)) {
+          setCatalogDestinations(destsData as Array<{ id: number; name: string; slug: string; state?: string }>);
+        }
         if (Array.isArray(data)) {
+          setCatalogDbCategories(data as Array<{ id: number; name: string; slug: string }>);
           for (const dbCat of data) {
             if (dbCat?.name && !existingLabels.has(String(dbCat.name).toLowerCase().trim())) {
               existingLabels.add(String(dbCat.name).toLowerCase().trim());
@@ -1175,6 +1190,30 @@ export function PreRegistro() {
           { onConflict: "slug" }
         );
 
+        const resolvedCanonicalDest = resolveCanonicalDestinationSlug(
+          {
+            destinationName: destinationName.trim(),
+            city: city.trim(),
+            state: state.trim(),
+            address: `${city.trim()}, ${state.trim()}`
+          },
+          catalogDestinations
+        );
+        const catNorm = normalizeDestinationText(categoryName);
+        const matchedDbCategory = catalogDbCategories.find((c) => {
+          const cNorm = normalizeDestinationText(c.name);
+          return (
+            cNorm === catNorm ||
+            catNorm.includes(cNorm) ||
+            cNorm.includes(catNorm) ||
+            (catNorm.includes("hotel") && c.slug === "hoteles") ||
+            (catNorm.includes("posada") && c.slug === "posadas") ||
+            (catNorm.includes("campamento") && c.slug === "campamentos") ||
+            (catNorm.includes("restaurante") && c.slug === "restaurantes") ||
+            (catNorm.includes("glamping") && c.slug === "glamping")
+          );
+        });
+
         const establishmentRecordPayload: Record<string, any> = {
           name: title.trim(),
           slug,
@@ -1195,7 +1234,9 @@ export function PreRegistro() {
           status: effectivePublishDirectly ? "approved" : "pending",
           services: JSON.stringify(consolidatedRealServices),
           latitude: latitude ? parseFloat(latitude) : null,
-          longitude: longitude ? parseFloat(longitude) : null
+          longitude: longitude ? parseFloat(longitude) : null,
+          ...(resolvedCanonicalDest.id ? { destination_id: resolvedCanonicalDest.id } : {}),
+          ...(matchedDbCategory?.id ? { category_id: matchedDbCategory.id } : {})
         };
 
         if (existingMatch?.source === "supabase" && existingMatch.id) {
@@ -1313,7 +1354,15 @@ export function PreRegistro() {
           category_name: categoryName,
           category_slug: generateSlug(categoryName),
           destination_name: destinationName.trim(),
-          destination_slug: generateSlug(destinationName),
+          destination_slug: resolveCanonicalDestinationSlug(
+            {
+              destinationName: destinationName.trim(),
+              city: city.trim(),
+              state: state.trim(),
+              address: `${city.trim()}, ${state.trim()}`
+            },
+            catalogDestinations
+          ).slug || generateSlug(destinationName),
           primary_image: primaryImage,
           images: allPhotosToSave,
           establishment_images: allPhotosToSave.map((url, idx) => ({
@@ -1861,11 +1910,37 @@ export function PreRegistro() {
                     </label>
                     <input
                       type="text"
+                      list="hdv-official-destinations-list"
                       value={destinationName}
                       onChange={(e) => setDestinationName(e.target.value)}
-                      placeholder="Ej. Morrocoy"
+                      placeholder="Ej. Caracas, Morrocoy, Isla de Margarita..."
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
                     />
+                    <datalist id="hdv-official-destinations-list">
+                      {Array.from(
+                        new Set([
+                          ...catalogDestinations.map((d) => d.name),
+                          "Caracas",
+                          "Isla de Margarita",
+                          "Los Roques",
+                          "Canaima",
+                          "Morrocoy",
+                          "Mérida",
+                          "Colonia Tovar",
+                          "Choroní",
+                          "Higuerote",
+                          "Puerto La Cruz",
+                          "Lechería",
+                          "Valencia",
+                          "Maracaibo",
+                          "Barquisimeto",
+                          "Cumaná",
+                          "Mochima"
+                        ])
+                      ).map((destOption) => (
+                        <option key={destOption} value={destOption} />
+                      ))}
+                    </datalist>
                   </div>
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">

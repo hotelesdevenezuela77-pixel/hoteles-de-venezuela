@@ -4,7 +4,14 @@ import { supabase } from "../lib/supabase";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import type { Establishment } from "../components/layout/EstablishmentCard";
 import { EstablishmentCard, EstablishmentListItem, getRealEstablishmentPrice } from "../components/layout/EstablishmentCard";
-import { consolidateAndDeduplicateEstablishments, syncSalesStateFromSupabase } from "../lib/salesDepartmentStore";
+import {
+  consolidateAndDeduplicateEstablishments,
+  isReceiptPubliclyListed,
+  mapPublishedReceiptToPublicEstablishment,
+  matchesDestinationFilter,
+  resolveCanonicalDestinationSlug,
+  syncSalesStateFromSupabase
+} from "../lib/salesDepartmentStore";
 import { getRealEstablishmentBadgesAndTags } from "../lib/amenitiesList";
 import { 
   Search, MapPin, ChevronDown, ChevronUp, X, Filter, Grid, List, Compass, Loader2, 
@@ -169,7 +176,7 @@ export function Establecimientos() {
     return establishments.filter(est => {
       const nameLower = est.name.toLowerCase();
       if (filterType === "category") return est.category_slug === value;
-      if (filterType === "destination") return est.destination_slug === value;
+      if (filterType === "destination") return matchesDestinationFilter(est, String(value || ""), destinations);
       if (filterType === "stars") {
         let stars = 3;
         if ((est as any).stars) stars = Number((est as any).stars);
@@ -416,30 +423,111 @@ export function Establecimientos() {
     fetchFilters();
   }, []);
 
-  // Fetch Establishments
+  // Fetch Establishments (Supabase + Pre-Registros Publicados por Agente/Titular + Caché Local)
   useEffect(() => {
     async function fetchData() {
       try {
         setLoading(true);
-        // Sincronizar comprobantes auditados de Pre-Registro (Gatekeeper HDV-PR-2026-...)
-        await syncSalesStateFromSupabase();
-        const { data, error } = await supabase
-          .from("establishments")
-          .select(`
-            *,
-            categories (name, slug),
-            destinations (name, slug),
-            establishment_images (image_url, is_primary)
-          `)
-          .eq("status", "approved");
+        // 1. Sincronizar comprobantes de Pre-Registro y catálogos de referencia en paralelo
+        const [salesSyncRes, estsRes, catsRes, destsRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select(`
+              *,
+              categories (name, slug),
+              destinations (name, slug),
+              establishment_images (image_url, is_primary)
+            `)
+            .eq("status", "approved"),
+          supabase.from("categories").select("id, slug, name").order("name"),
+          supabase.from("destinations").select("id, slug, name, state").order("name")
+        ]);
 
+        const catalogCategories = (catsRes.data || []) as Array<{ id: number; slug: string; name: string }>;
+        const catalogDestinations = (destsRes.data || []) as Array<{ id: number; slug: string; name: string; state: string }>;
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+
+        // Mapear pre-registros publicados (incluye "CARGADO POR AGENTE" con vitrina pública, "CLIENTE ENVIADO" y "VERIFICADO")
+        // manteniendo el Sello HDV inactivo/pendiente hasta que el titular acepte los términos o Gerencia verifique
+        const mappedPublishedReceipts: Establishment[] = syncedReceipts
+          .filter(isReceiptPubliclyListed)
+          .map((r) =>
+            mapPublishedReceiptToPublicEstablishment(r, catalogDestinations, catalogCategories) as Establishment
+          );
+
+        const localEstsKey = "hdv_mock_establishments";
+        const localEsts: any[] = JSON.parse(localStorage.getItem(localEstsKey) || "[]");
+        const mappedLocal: Establishment[] = localEsts
+          .filter((item: any) => item && item.status !== "pending")
+          .map((item: any) => {
+            const resolvedDest = resolveCanonicalDestinationSlug(
+              {
+                destinationName: item.destination_name,
+                destinationSlug: item.destination_slug,
+                city: item.city,
+                state: item.state,
+                address: item.address
+              },
+              catalogDestinations
+            );
+            return {
+              id: item.id,
+              slug: item.slug,
+              name: item.name,
+              description: item.description || "",
+              address: item.address || "",
+              city: item.city || "",
+              state: item.state || "",
+              phone: item.phone || "",
+              whatsapp: item.whatsapp || "",
+              website: item.website || "",
+              category_name: item.category_name || "Establecimiento",
+              category_slug: item.category_slug || "",
+              destination_name: item.destination_name || resolvedDest.name || "Venezuela",
+              destination_slug: resolvedDest.slug || item.destination_slug || "",
+              primary_image: item.primary_image || "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
+              rating_avg: item.rating_avg || 5.0,
+              review_count: item.review_count || 1,
+              price_level: item.price_level || "",
+              price_min: item.price_min,
+              base_price: item.base_price,
+              price: item.price,
+              is_featured: item.is_featured || false,
+              services: item.services || "[]",
+              membership_tier: item.membership_tier || "basic",
+              has_hdv_seal: item.has_hdv_seal || false,
+              has_power_plant: item.has_power_plant,
+              has_water_247: item.has_water_247,
+              has_starlink: item.has_starlink,
+              is_pet_friendly: item.is_pet_friendly,
+              key_service_pills: item.key_service_pills,
+              badges: item.badges,
+              features: item.features,
+              has_reservations_enabled: item.has_reservations_enabled || false,
+              is_ads_enabled: item.is_ads_enabled || false
+            };
+          });
+
+        const { data, error } = estsRes;
         if (error) throw error;
 
         if (data && data.length > 0) {
           const mapped: Establishment[] = data.map((item: any) => {
-            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url 
-              || item.establishment_images?.[0]?.image_url 
+            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
+              || item.establishment_images?.[0]?.image_url
               || "";
+
+            const resolvedDest = resolveCanonicalDestinationSlug(
+              {
+                destinationName: item.destinations?.name || item.destination_name,
+                destinationSlug: item.destinations?.slug || item.destination_slug,
+                city: item.city,
+                state: item.state,
+                address: item.address
+              },
+              catalogDestinations
+            );
 
             return {
               id: item.id,
@@ -447,13 +535,15 @@ export function Establecimientos() {
               name: item.name,
               description: item.description || "",
               address: item.address || "",
+              city: item.city || "",
+              state: item.state || "",
               phone: item.phone || "",
               whatsapp: item.whatsapp || "",
               website: item.website || "",
               category_name: item.categories?.name || "Establecimiento",
               category_slug: item.categories?.slug || "",
-              destination_name: item.destinations?.name || "",
-              destination_slug: item.destinations?.slug || "",
+              destination_name: item.destinations?.name || resolvedDest.name || "",
+              destination_slug: item.destinations?.slug || resolvedDest.slug || "",
               primary_image: primaryImg,
               rating_avg: item.rating_avg || 0,
               review_count: item.review_count || 0,
@@ -469,49 +559,22 @@ export function Establecimientos() {
               is_ads_enabled: item.is_ads_enabled || false
             };
           });
-          // Merge local establishments created by owners
-          const localEstsKey = "hdv_mock_establishments";
-          const localEsts = JSON.parse(localStorage.getItem(localEstsKey) || "[]");
-          const mappedLocal: Establishment[] = localEsts.map((item: any) => ({
-            id: item.id,
-            slug: item.slug,
-            name: item.name,
-            description: item.description || "",
-            address: item.address || "",
-            phone: item.phone || "",
-            whatsapp: item.whatsapp || "",
-            website: item.website || "",
-            category_name: item.category_name || "Establecimiento",
-            category_slug: item.category_slug || "",
-            destination_name: item.destination_name || "Venezuela",
-            destination_slug: item.destination_slug || "",
-            primary_image: item.primary_image || "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80",
-            rating_avg: item.rating_avg || 5.0,
-            review_count: item.review_count || 1,
-            price_level: item.price_level || "",
-            price_min: item.price_min,
-            base_price: item.base_price,
-            price: item.price,
-            is_featured: item.is_featured || false,
-            services: item.services || "[]",
-            membership_tier: item.membership_tier || "basic",
-            has_hdv_seal: item.has_hdv_seal || false,
-            has_power_plant: item.has_power_plant,
-            has_water_247: item.has_water_247,
-            has_starlink: item.has_starlink,
-            is_pet_friendly: item.is_pet_friendly,
-            key_service_pills: item.key_service_pills,
-            badges: item.badges,
-            features: item.features,
-            has_reservations_enabled: item.has_reservations_enabled || false,
-            is_ads_enabled: item.is_ads_enabled || false
-          }));
 
-          setEstablishments(consolidateAndDeduplicateEstablishments([...mapped, ...mappedLocal]));
+          setEstablishments(
+            consolidateAndDeduplicateEstablishments([
+              ...mappedPublishedReceipts,
+              ...mappedLocal,
+              ...mapped
+            ])
+          );
         } else {
-          const localEstsKey = "hdv_mock_establishments";
-          const localEsts = JSON.parse(localStorage.getItem(localEstsKey) || "[]");
-          setEstablishments(consolidateAndDeduplicateEstablishments([...ESTABLISHMENTS_MOCK, ...localEsts]));
+          setEstablishments(
+            consolidateAndDeduplicateEstablishments([
+              ...ESTABLISHMENTS_MOCK,
+              ...mappedPublishedReceipts,
+              ...mappedLocal
+            ])
+          );
         }
       } catch (err) {
         console.warn("Error consultando Supabase para establecimientos, usando datos de demostración:", err);
@@ -528,12 +591,12 @@ export function Establecimientos() {
   // Filter in-memory with 12-block logic
   const filtered = establishments.filter(est => {
     const matchesCategory = !selectedCategory || est.category_slug === selectedCategory;
-    const matchesDestination = !selectedDestination || est.destination_slug === selectedDestination;
+    const matchesDestination = matchesDestinationFilter(est, selectedDestination, destinations);
     
     // Filtro por Zona Turística Estratégica
     const activeZoneObj = TOURIST_ZONES.find(z => z.id === selectedZone);
     const matchesZone = !selectedZone || (activeZoneObj && (
-      activeZoneObj.destinations.includes(est.destination_slug || "") ||
+      activeZoneObj.destinations.some(d => matchesDestinationFilter(est, d, destinations)) ||
       activeZoneObj.destinations.some(d => (est.address || "").toLowerCase().includes(d))
     ));
 

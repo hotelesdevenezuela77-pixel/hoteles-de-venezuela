@@ -260,6 +260,11 @@ export function consolidateAndDeduplicateEstablishments<T extends {
   name?: string;
   phone?: string;
   whatsapp?: string;
+  primary_image?: string;
+  destination_name?: string;
+  destination_slug?: string;
+  category_name?: string;
+  category_slug?: string;
 }>(items: T[]): T[] {
   const result: T[] = [];
   for (const candidate of items) {
@@ -270,15 +275,336 @@ export function consolidateAndDeduplicateEstablishments<T extends {
     if (existingIdx === -1) {
       result.push(candidate);
     } else {
-      // Consolidar: mantener el registro con datos más recientes (el candidato si viene de actualización local/pre-registro)
+      const existing = result[existingIdx];
+      // Consolidar preservando campos no vacíos (imagen, destino y categoría) para no perder datos al fusionar fuentes
       result[existingIdx] = {
-        ...result[existingIdx],
+        ...existing,
         ...candidate,
-        slug: result[existingIdx].slug || candidate.slug
+        slug: existing.slug || candidate.slug,
+        primary_image:
+          (candidate.primary_image && candidate.primary_image.trim()) ||
+          existing.primary_image ||
+          "",
+        destination_name:
+          (candidate.destination_name && candidate.destination_name.trim() && candidate.destination_name !== "Venezuela")
+            ? candidate.destination_name
+            : existing.destination_name || candidate.destination_name || "",
+        destination_slug:
+          (candidate.destination_slug && candidate.destination_slug.trim() && candidate.destination_slug !== "venezuela")
+            ? candidate.destination_slug
+            : existing.destination_slug || candidate.destination_slug || "",
+        category_name:
+          (candidate.category_name && candidate.category_name.trim() && candidate.category_name !== "Establecimiento")
+            ? candidate.category_name
+            : existing.category_name || candidate.category_name || "",
+        category_slug:
+          (candidate.category_slug && candidate.category_slug.trim()) ||
+          existing.category_slug ||
+          ""
       };
     }
   }
   return result;
+}
+
+/**
+ * Normaliza texto geográfico (sin tildes, minúsculas, sin signos) para coincidencia flexible de destinos
+ * (ej. "Caracas (Chacao)" -> "caracas chacao", base "caracas").
+ */
+export function normalizeDestinationText(value?: string | null): string {
+  if (!value) return "";
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[()[\],./_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function extractBaseDestinationText(value?: string | null): string {
+  if (!value) return "";
+  const beforeParen = String(value).split(/[(\-–—,]/)[0] || value;
+  return normalizeDestinationText(beforeParen);
+}
+
+function slugifyGeoText(value?: string | null): string {
+  const norm = normalizeDestinationText(value);
+  return norm.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+const DESTINATION_ALIAS_MAP: Record<string, string[]> = {
+  caracas: ["caracas", "chacao", "altamira", "las mercedes", "el rosal", "baruta", "el hatillo", "distrito capital", "gran caracas"],
+  "isla-de-margarita": ["margarita", "isla de margarita", "pampatar", "porlamar", "playa el agua", "playa parguito", "nueva esparta", "juan griego"],
+  margarita: ["margarita", "isla de margarita", "pampatar", "porlamar", "playa el agua", "playa parguito", "nueva esparta"],
+  "los-roques": ["los roques", "gran roque", "archipielago los roques"],
+  canaima: ["canaima", "laguna de canaima", "salto angel", "gran sabana"],
+  morrocoy: ["morrocoy", "tucacas", "chichiriviche", "cayo sombrero", "parque nacional morrocoy"],
+  merida: ["merida", "mucuchies", "sierra nevada", "santo domingo merida", "apartaderos"],
+  "colonia-tovar": ["colonia tovar"],
+  choroni: ["choroni", "puerto colombia"],
+  higuerote: ["higuerote", "carenero", "buche"],
+  "puerto-la-cruz": ["puerto la cruz", "lecheria", "el morro", "barcelona anzoategui"],
+  lecheria: ["lecheria", "el morro", "puerto la cruz"],
+  valencia: ["valencia", "naguanagua", "san diego carabobo", "carabobo"],
+  maracaibo: ["maracaibo", "zulia"],
+  barquisimeto: ["barquisimeto", "cabudare", "lara"],
+  cumana: ["cumana", "mochima", "sucre"],
+  mochima: ["mochima", "santa fe sucre", "playa colorada"]
+};
+
+/**
+ * Resuelve el slug canónico de destino compatible con el catálogo principal de `/establecimientos`
+ * a partir de variantes como "Caracas (Chacao)", ciudad, estado o dirección.
+ */
+export function resolveCanonicalDestinationSlug(
+  input: {
+    destinationName?: string | null;
+    destinationSlug?: string | null;
+    city?: string | null;
+    state?: string | null;
+    address?: string | null;
+  },
+  catalogDestinations: Array<{ id?: number; slug: string; name: string; state?: string }> = []
+): { slug: string; name: string; id?: number } {
+  const rawSlug = slugifyGeoText(input.destinationSlug);
+  const fullDestNorm = normalizeDestinationText(input.destinationName);
+  const baseDestNorm = extractBaseDestinationText(input.destinationName);
+  const combinedHaystack = normalizeDestinationText(
+    [input.destinationName, input.city, input.state, input.address].filter(Boolean).join(" ")
+  );
+
+  // 1. Coincidencia contra el catálogo real de destinos de Supabase
+  if (catalogDestinations.length > 0) {
+    // 1a. Exacta por slug o nombre base
+    for (const d of catalogDestinations) {
+      const dSlug = slugifyGeoText(d.slug);
+      const dNameNorm = normalizeDestinationText(d.name);
+      if (
+        (rawSlug && rawSlug === dSlug) ||
+        (baseDestNorm && baseDestNorm === dNameNorm) ||
+        (fullDestNorm && fullDestNorm === dNameNorm)
+      ) {
+        return { slug: d.slug, name: input.destinationName?.trim() || d.name, id: d.id };
+      }
+    }
+
+    // 1b. Coincidencia flexible por prefijo / inclusión / alias (ej. "Caracas (Chacao)" -> "caracas")
+    for (const d of catalogDestinations) {
+      const dSlug = slugifyGeoText(d.slug);
+      const dNameNorm = normalizeDestinationText(d.name);
+      const aliases = DESTINATION_ALIAS_MAP[dSlug] || [];
+
+      const slugStartsMatch = Boolean(rawSlug && dSlug && (rawSlug.startsWith(`${dSlug}-`) || dSlug.startsWith(`${rawSlug}-`)));
+      const nameIncluded = Boolean(dNameNorm && dNameNorm.length >= 4 && (fullDestNorm.includes(dNameNorm) || combinedHaystack.includes(dNameNorm)));
+      const baseIncludedInCatalog = Boolean(baseDestNorm && baseDestNorm.length >= 4 && dNameNorm.includes(baseDestNorm));
+      const aliasMatched = aliases.some((al) => fullDestNorm.includes(al) || combinedHaystack.includes(al));
+
+      if (slugStartsMatch || nameIncluded || baseIncludedInCatalog || aliasMatched) {
+        return { slug: d.slug, name: input.destinationName?.trim() || d.name, id: d.id };
+      }
+    }
+  }
+
+  // 2. Fallback por mapa de alias cuando aún no se cargó el catálogo de destinos
+  for (const [canonicalSlug, aliases] of Object.entries(DESTINATION_ALIAS_MAP)) {
+    if (
+      rawSlug === canonicalSlug ||
+      (rawSlug && rawSlug.startsWith(`${canonicalSlug}-`)) ||
+      aliases.some((al) => fullDestNorm.includes(al) || combinedHaystack.includes(al))
+    ) {
+      return {
+        slug: canonicalSlug,
+        name: input.destinationName?.trim() || canonicalSlug
+      };
+    }
+  }
+
+  const fallbackSlug =
+    slugifyGeoText(baseDestNorm) || rawSlug || slugifyGeoText(input.city || input.state);
+  return {
+    slug: fallbackSlug,
+    name: input.destinationName?.trim() || input.city?.trim() || input.state?.trim() || "Venezuela"
+  };
+}
+
+/**
+ * Coincidencia flexible y normalizada para filtros de destino en `/establecimientos`:
+ * permite que "Caracas (Chacao)" o variantes con sector coincidan al filtrar por "Caracas".
+ */
+export function matchesDestinationFilter(
+  est: {
+    destination_slug?: string | null;
+    destination_name?: string | null;
+    address?: string | null;
+    city?: string | null;
+    state?: string | null;
+  },
+  selectedDestinationSlug: string,
+  catalogDestinations: Array<{ slug: string; name: string; state?: string }> = []
+): boolean {
+  if (!selectedDestinationSlug) return true;
+
+  const targetSlug = slugifyGeoText(selectedDestinationSlug);
+  const targetDestObj = catalogDestinations.find(
+    (d) => slugifyGeoText(d.slug) === targetSlug
+  );
+  const targetNameNorm = normalizeDestinationText(targetDestObj?.name || selectedDestinationSlug);
+  const targetBaseNorm = extractBaseDestinationText(targetDestObj?.name || selectedDestinationSlug);
+
+  const estSlug = slugifyGeoText(est.destination_slug);
+  const estNameNorm = normalizeDestinationText(est.destination_name);
+  const estBaseNorm = extractBaseDestinationText(est.destination_name);
+  const estGeoHaystack = normalizeDestinationText(
+    [est.destination_name, est.city, est.state, est.address].filter(Boolean).join(" ")
+  );
+
+  if (estSlug && (estSlug === targetSlug || estSlug.startsWith(`${targetSlug}-`))) {
+    return true;
+  }
+  if (estBaseNorm && targetBaseNorm && estBaseNorm === targetBaseNorm) {
+    return true;
+  }
+  if (targetBaseNorm && targetBaseNorm.length >= 4 && estNameNorm.includes(targetBaseNorm)) {
+    return true;
+  }
+  if (targetNameNorm && targetNameNorm.length >= 4 && estGeoHaystack.includes(targetNameNorm)) {
+    return true;
+  }
+  if (targetBaseNorm && targetBaseNorm.length >= 4 && estGeoHaystack.includes(targetBaseNorm)) {
+    return true;
+  }
+
+  const aliases = DESTINATION_ALIAS_MAP[targetSlug] || [];
+  if (aliases.some((al) => estNameNorm.includes(al) || estGeoHaystack.includes(al))) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Determina si un comprobante de Pre-Registro está publicado para mostrarse en el catálogo público
+ * (`/establecimientos` y `/establecimiento/:slug`), incluyendo registros cargados y publicados por Agente HDV
+ * ("CARGADO POR AGENTE" / "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR").
+ */
+export function isReceiptPubliclyListed(r: SalesPreRegistrationReceipt): boolean {
+  if (!r || !r.establishmentSlug || !r.establishmentTitle) return false;
+  if (r.publishedDirectly === false) return false;
+  if (r.auditStatus === "PRE-REGISTRO AGENTE") return false;
+  return true;
+}
+
+/**
+ * Convierte un comprobante de Pre-Registro publicado en una entrada pública compatible con `/establecimientos`,
+ * manteniendo su Sello HDV inactivo/pendiente hasta que el titular acepte los términos o Gerencia lo verifique.
+ */
+export function mapPublishedReceiptToPublicEstablishment(
+  r: SalesPreRegistrationReceipt,
+  catalogDestinations: Array<{ id?: number; slug: string; name: string; state?: string }> = [],
+  catalogCategories: Array<{ id?: number; slug: string; name: string }> = []
+) {
+  const workflowStatus = resolveClientWorkflowStatus(r);
+  const isVerified = workflowStatus === "VERIFICADO";
+  const effectiveSeal = isVerified ? Boolean(r.hasHdvSeal ?? true) : Boolean(r.hasHdvSeal === true);
+
+  const resolvedDest = resolveCanonicalDestinationSlug(
+    {
+      destinationName: r.destinationName,
+      city: r.city,
+      state: r.state,
+      address: [r.city, r.state].filter(Boolean).join(", ")
+    },
+    catalogDestinations
+  );
+
+  const catNorm = normalizeDestinationText(r.categoryName);
+  const matchedCat = catalogCategories.find((c) => {
+    const cNorm = normalizeDestinationText(c.name);
+    const cSlug = slugifyGeoText(c.slug);
+    return (
+      cNorm === catNorm ||
+      catNorm.includes(cNorm) ||
+      cNorm.includes(catNorm) ||
+      (catNorm.includes("hotel") && cSlug === "hoteles") ||
+      (catNorm.includes("posada") && cSlug === "posadas") ||
+      (catNorm.includes("campamento") && cSlug === "campamentos") ||
+      (catNorm.includes("restaurante") && cSlug === "restaurantes") ||
+      (catNorm.includes("glamping") && cSlug === "glamping")
+    );
+  });
+
+  const resolvedTier =
+    r.modality === "fundadores_50"
+      ? "fundador"
+      : r.modality === "exclusivo_prestigio"
+        ? "diamante"
+        : r.planId === "gold" || r.planId === "complejos"
+          ? "gold"
+          : r.planId === "premium"
+            ? "premium"
+            : "basic";
+
+  const gallery = Array.from(
+    new Set(
+      [r.primaryImage, ...(Array.isArray(r.galleryImages) ? r.galleryImages : [])]
+        .map((u) => (typeof u === "string" ? u.trim() : ""))
+        .filter(Boolean)
+    )
+  );
+
+  const servicesList: string[] = [
+    ...(Array.isArray(r.keyServicePills) ? r.keyServicePills : []),
+    ...(r.badges?.has_power_plant ? ["Planta Eléctrica 24/7"] : []),
+    ...(r.badges?.has_water_247 ? ["Agua 24/7"] : []),
+    ...(r.badges?.has_starlink ? ["WiFi Starlink"] : []),
+    ...(r.badges?.is_pet_friendly ? ["Pet Friendly"] : [])
+  ];
+
+  const numericId =
+    typeof r.establishmentId === "number"
+      ? r.establishmentId
+      : 900000 + (r.correlativeSequence || 1);
+
+  return {
+    id: numericId,
+    slug: r.establishmentSlug,
+    name: r.establishmentTitle,
+    description: r.shortDescription || "",
+    address: [r.city, r.state].filter(Boolean).join(", ") || r.destinationName || "Venezuela",
+    city: r.city || "",
+    state: r.state || "",
+    phone: r.whatsappNumber || "",
+    whatsapp: r.whatsappNumber || "",
+    website: r.officialWebsite || "",
+    category_name: r.categoryName || matchedCat?.name || "Establecimiento",
+    category_slug: matchedCat?.slug || slugifyGeoText(r.categoryName) || "hoteles",
+    destination_name: r.destinationName || resolvedDest.name,
+    destination_slug: resolvedDest.slug,
+    primary_image: gallery[0] || "",
+    images: gallery,
+    establishment_images: gallery.map((url, idx) => ({ image_url: url, is_primary: idx === 0 })),
+    rating_avg: typeof r.ratingAvg === "number" && Number.isFinite(r.ratingAvg) ? r.ratingAvg : 4.9,
+    review_count: 1,
+    price_level: "",
+    price_min: r.basePriceFrom > 0 ? r.basePriceFrom : null,
+    base_price: r.basePriceFrom > 0 ? r.basePriceFrom : null,
+    is_featured: r.modality !== "comercial_estandar",
+    services: JSON.stringify(servicesList),
+    membership_tier: resolvedTier,
+    has_hdv_seal: effectiveSeal,
+    has_power_plant: Boolean(r.badges?.has_power_plant),
+    has_water_247: Boolean(r.badges?.has_water_247),
+    has_starlink: Boolean(r.badges?.has_starlink),
+    is_pet_friendly: Boolean(r.badges?.is_pet_friendly),
+    key_service_pills: r.keyServicePills || [],
+    badges: {
+      ...(r.badges || {}),
+      has_hdv_seal: effectiveSeal
+    },
+    has_reservations_enabled: false,
+    is_ads_enabled: false
+  };
 }
 
 export type RegistrationOrigin = "propietario" | "agente_ventas";
