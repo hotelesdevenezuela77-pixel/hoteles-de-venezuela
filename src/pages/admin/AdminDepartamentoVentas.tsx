@@ -40,6 +40,7 @@ import {
   getSalesReceipts,
   MAX_FOUNDERS_QUOTA,
   resetAllSalesAndFinanceCountersToZero,
+  resolveReceiptAuditStatus,
   syncSalesStateFromSupabase,
   updateReceiptFinancialStatus,
   updateSalesPreRegistrationReceipt,
@@ -70,6 +71,7 @@ export function AdminDepartamentoVentas() {
   const [originFilter, setOriginFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [consolidationFilter, setConsolidationFilter] = useState<string>("all");
+  const [auditFilter, setAuditFilter] = useState<string>("all");
 
   // Estados del Modal de Edición Rápida (No destructiva)
   const [editingReceipt, setEditingReceipt] = useState<SalesPreRegistrationReceipt | null>(null);
@@ -332,10 +334,11 @@ export function AdminDepartamentoVentas() {
       if (statusFilter !== "all" && r.financialStatus !== statusFilter) return false;
       if (consolidationFilter === "consolidated" && !r.wasConsolidatedExisting) return false;
       if (consolidationFilter === "new" && r.wasConsolidatedExisting) return false;
+      if (auditFilter !== "all" && resolveReceiptAuditStatus(r) !== auditFilter) return false;
 
       return true;
     });
-  }, [receipts, searchQuery, modalityFilter, originFilter, statusFilter, consolidationFilter]);
+  }, [receipts, searchQuery, modalityFilter, originFilter, statusFilter, consolidationFilter, auditFilter]);
 
   const confirmedReceiptsOnly = receipts.filter(
     (r) => r.invitationStatus !== "precargado_pendiente" && r.termsAccepted !== false
@@ -669,8 +672,8 @@ export function AdminDepartamentoVentas() {
                     type="button"
                     onClick={() => setPreloadBenefitLevel("prestigio_top50")}
                     className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start gap-2.5 ${preloadBenefitLevel === "prestigio_top50"
-                        ? "bg-white border-[#FF0096] ring-2 ring-[#FF0096]/15 shadow-sm"
-                        : "bg-white border-slate-200 hover:border-slate-300"
+                      ? "bg-white border-[#FF0096] ring-2 ring-[#FF0096]/15 shadow-sm"
+                      : "bg-white border-slate-200 hover:border-slate-300"
                       }`}
                   >
                     <div className="w-8 h-8 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0">
@@ -690,8 +693,8 @@ export function AdminDepartamentoVentas() {
                     type="button"
                     onClick={() => setPreloadBenefitLevel("estandar_connect")}
                     className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start gap-2.5 ${preloadBenefitLevel === "estandar_connect"
-                        ? "bg-white border-[#00C8D4] ring-2 ring-[#00C8D4]/20 shadow-sm"
-                        : "bg-white border-slate-200 hover:border-slate-300"
+                      ? "bg-white border-[#00C8D4] ring-2 ring-[#00C8D4]/20 shadow-sm"
+                      : "bg-white border-slate-200 hover:border-slate-300"
                       }`}
                   >
                     <div className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0">
@@ -1004,6 +1007,19 @@ export function AdminDepartamentoVentas() {
                 <option value="consolidated">Fichas Consolidadas (Existentes)</option>
                 <option value="new">Fichas Nuevas</option>
               </select>
+
+              <select
+                value={auditFilter}
+                onChange={(e) => setAuditFilter(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+              >
+                <option value="all">Todos los Estados de Auditoría</option>
+                <option value="VERIFICADA POR TITULAR">Verificada por Titular</option>
+                <option value="PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR">
+                  Publicada — Pendiente de Aceptación
+                </option>
+                <option value="PRE-REGISTRO AGENTE">Pre-Registro Agente</option>
+              </select>
             </div>
           </div>
 
@@ -1088,10 +1104,10 @@ export function AdminDepartamentoVentas() {
                       <td className="py-3.5 px-3">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black ${r.modality === "fundadores_50"
-                              ? "bg-pink-100 text-pink-700"
-                              : r.modality === "exclusivo_prestigio"
-                                ? "bg-purple-100 text-purple-700"
-                                : "bg-cyan-100 text-cyan-800"
+                            ? "bg-pink-100 text-pink-700"
+                            : r.modality === "exclusivo_prestigio"
+                              ? "bg-purple-100 text-purple-700"
+                              : "bg-cyan-100 text-cyan-800"
                             }`}
                         >
                           {r.modalityLabel}
@@ -1109,17 +1125,46 @@ export function AdminDepartamentoVentas() {
 
                       <td className="py-3.5 px-3">
                         <span className="font-bold text-slate-800 block">{r.registrantName}</span>
-                        {r.termsAccepted !== false && r.invitationStatus !== "precargado_pendiente" ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-bold mt-0.5">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Términos y Derechos de Imagen Aceptados</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black mt-0.5">
-                            <Clock className="w-3 h-3" />
-                            <span>Precargado • Listo para validar por el cliente</span>
-                          </span>
-                        )}
+                        {(() => {
+                          const auditStatus = resolveReceiptAuditStatus(r);
+                          if (auditStatus === "VERIFICADA POR TITULAR") {
+                            return (
+                              <div className="mt-1 space-y-0.5">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black uppercase">
+                                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                  <span>VERIFICADA POR TITULAR</span>
+                                </span>
+                                <span className="block text-[10px] text-emerald-700 font-bold">
+                                  Términos y Derechos de Imagen Aceptados
+                                </span>
+                              </div>
+                            );
+                          }
+                          if (auditStatus === "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR") {
+                            return (
+                              <div className="mt-1 space-y-0.5">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-100 text-[#0e011f] border border-[#00C8D4] text-[10px] font-black uppercase">
+                                  <Clock className="w-3 h-3 text-[#008f99] shrink-0" />
+                                  <span>PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR</span>
+                                </span>
+                                <span className="block text-[10px] text-amber-700 font-bold">
+                                  Muestra montada por Agente HDV • Términos pendientes
+                                </span>
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="mt-1 space-y-0.5">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase">
+                                <FileText className="w-3 h-3 shrink-0" />
+                                <span>PRE-REGISTRO AGENTE</span>
+                              </span>
+                              <span className="block text-[10px] text-slate-500 font-bold">
+                                Borrador asistido • Pendiente de aceptación del titular
+                              </span>
+                            </div>
+                          );
+                        })()}
                         {r.notes && (
                           <span className="block text-[10px] text-slate-500 font-medium mt-0.5 truncate max-w-[220px]" title={r.notes}>
                             Nota: {r.notes}
@@ -1128,12 +1173,25 @@ export function AdminDepartamentoVentas() {
                       </td>
 
                       <td className="py-3.5 px-3">
-                        <span className="font-bold text-slate-800 block">
-                          {r.createdAtFormatted}
-                        </span>
-                        <span className="font-mono text-[10px] text-slate-500 block">
-                          IP: {r.clientIp}
-                        </span>
+                        {resolveReceiptAuditStatus(r) === "VERIFICADA POR TITULAR" ? (
+                          <>
+                            <span className="font-bold text-slate-800 block">
+                              {r.confirmedAtFormatted || r.createdAtFormatted}
+                            </span>
+                            <span className="font-mono text-[10px] text-emerald-700 font-bold block">
+                              IP Titular: {r.confirmedByIp || r.clientIp}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-bold text-slate-800 block">
+                              {r.createdAtFormatted}
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-500 block">
+                              IP Carga: {r.clientIp}
+                            </span>
+                          </>
+                        )}
                         {r.updatedAtFormatted && (
                           <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-black uppercase">
                             Editado: {r.updatedAtFormatted}
@@ -1151,8 +1209,8 @@ export function AdminDepartamentoVentas() {
                           <div className="space-y-1">
                             <span
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black ${r.financialStatus === "pagado"
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-amber-100 text-amber-800"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
                                 }`}
                             >
                               {r.financialStatus === "pagado" ? (
@@ -1343,8 +1401,11 @@ export function AdminDepartamentoVentas() {
                     <strong className="text-slate-900">{editingReceipt.createdAtFormatted}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400 font-bold">IP / Consentimiento:</span>{" "}
-                    <strong className="font-mono text-slate-900">{editingReceipt.clientIp} (✓ Legal)</strong>
+                    <span className="text-slate-400 font-bold">IP / Auditoría Legal:</span>{" "}
+                    <strong className="font-mono text-slate-900">
+                      {editingReceipt.confirmedByIp || editingReceipt.clientIp} (
+                      {resolveReceiptAuditStatus(editingReceipt)})
+                    </strong>
                   </div>
                 </div>
               </div>

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   SAAS_COMMERCIAL_PLANS,
+  resolveReceiptAuditStatus,
   type SalesPreRegistrationReceipt
 } from "../../lib/salesDepartmentStore";
 
@@ -105,11 +106,14 @@ export function printOfficialPreRegistrationReceipt(receipt: SalesPreRegistratio
     SAAS_COMMERCIAL_PLANS.find((p) => p.name.toLowerCase() === (receipt.planName || "").toLowerCase()) ||
     SAAS_COMMERCIAL_PLANS[6];
 
+  const auditStatus = resolveReceiptAuditStatus(receipt);
+  const isOwnerVerified = auditStatus === "VERIFICADA POR TITULAR";
+
   const amountHtml =
     receipt.financialStatus === "exonerado"
       ? `<div class="amount-pill exonerated">ESPACIO / MEMBRESÍA (${referencePlan.name.toUpperCase()} — VALOR REF. $${referencePlan.defaultMonthlyUsd.toFixed(
-          2
-        )} USD/MES [${referencePlan.rangeLabel}]): EXONERADO A $0.00 USD • 0% COMISIONES POR RESERVA</div>`
+        2
+      )} USD/MES [${referencePlan.rangeLabel}]): EXONERADO A $0.00 USD • 0% COMISIONES POR RESERVA</div>`
       : receipt.showAmountOnReceipt
         ? `<div class="amount-pill commercial">PLAN: ${receipt.planName.toUpperCase()} • $${receipt.monthlyAmountUsd.toFixed(
           2
@@ -495,13 +499,19 @@ export function printOfficialPreRegistrationReceipt(receipt: SalesPreRegistratio
       <!-- Sección Legal, Firma Digital y Código QR -->
       <div class="qr-section">
         <div style="flex: 1;">
-          <div style="display: inline-block; background: #e6f9fa; color: #008f99; border: 1px solid #00C8D4; padding: 3px 10px; border-radius: 6px; font-size: 9.5px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px;">
-            ✓ Sello Digital de Validación HDV • ${receipt.digitalSignatureHash}
+          <div style="display: inline-block; background: ${isOwnerVerified ? "#e6f9fa" : "#fef3c7"}; color: ${isOwnerVerified ? "#008f99" : "#92400e"}; border: 1px solid ${isOwnerVerified ? "#00C8D4" : "#f59e0b"}; padding: 3px 10px; border-radius: 6px; font-size: 9.5px; font-weight: 900; text-transform: uppercase; margin-bottom: 6px;">
+            ${isOwnerVerified ? "✓" : "⏳"} ${auditStatus} • ${receipt.digitalSignatureHash}
           </div>
-          <p class="legal-text">
+          ${isOwnerVerified
+      ? `<p class="legal-text">
             <strong>Cláusula Legal y Derechos de Imagen Aceptados:</strong> "${receipt.termsAcceptedText}"<br/>
-            <span>Consentimiento digital registrado el <strong>${receipt.createdAtFormatted}</strong> desde la dirección IP <strong>${receipt.clientIp}</strong> conforme a los Términos y Condiciones oficiales (https://hotelesdevenezuela.com/terminos).</span>
-          </p>
+            <span>Consentimiento digital registrado el <strong>${receipt.confirmedAtFormatted || receipt.createdAtFormatted}</strong> desde la dirección IP <strong>${receipt.confirmedByIp || receipt.clientIp}</strong> conforme a los Términos y Condiciones oficiales (https://hotelesdevenezuela.com/terminos).</span>
+          </p>`
+      : `<p class="legal-text">
+            <strong>Estado de Auditoría Legal (${auditStatus}):</strong> Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único.<br/>
+            <span>Registro asistido el <strong>${receipt.createdAtFormatted}</strong> (IP de carga: <strong>${receipt.clientIp}</strong>). Términos oficiales: https://hotelesdevenezuela.com/terminos.</span>
+          </p>`
+    }
           <p class="legal-text" style="margin-top: 4px;">
             <strong>Verificación Pública QR:</strong> ${verificationUrl}
           </p>
@@ -566,9 +576,8 @@ export function PreRegistrationReceiptModal({
                 </span>
                 {receipt.founderSlotNumber && (
                   <span
-                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-white text-[10px] font-black uppercase tracking-wider shadow ${
-                      receipt.modality === "exclusivo_prestigio" ? "bg-[#9B00CC]" : "bg-[#FF0096]"
-                    }`}
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-white text-[10px] font-black uppercase tracking-wider shadow ${receipt.modality === "exclusivo_prestigio" ? "bg-[#9B00CC]" : "bg-[#FF0096]"
+                      }`}
                   >
                     <Award className="w-3 h-3" />
                     <span>
@@ -714,9 +723,8 @@ export function PreRegistrationReceiptModal({
 
               {receipt.founderSlotNumber && (
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-white text-[10px] font-black uppercase ${
-                    receipt.modality === "exclusivo_prestigio" ? "bg-[#9B00CC]" : "bg-[#FF0096]"
-                  }`}
+                  className={`px-2.5 py-0.5 rounded-full text-white text-[10px] font-black uppercase ${receipt.modality === "exclusivo_prestigio" ? "bg-[#9B00CC]" : "bg-[#FF0096]"
+                    }`}
                 >
                   {receipt.modality === "exclusivo_prestigio"
                     ? `Cupo Prestigio #${receipt.founderSlotNumber} / 50`
@@ -833,26 +841,68 @@ export function PreRegistrationReceiptModal({
             </div>
 
             <div className="space-y-2 text-center sm:text-left flex-1 min-w-0">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">
-                <Lock className="w-3 h-3" />
-                <span>Sello Digital: {receipt.digitalSignatureHash}</span>
-              </div>
+              {(() => {
+                const modalAuditStatus = resolveReceiptAuditStatus(receipt);
+                const isVerifiedByOwner = modalAuditStatus === "VERIFICADA POR TITULAR";
+                return (
+                  <>
+                    <div
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase ${isVerifiedByOwner
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-900 border border-amber-300"
+                        }`}
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>
+                        {modalAuditStatus} • {receipt.digitalSignatureHash}
+                      </span>
+                    </div>
 
-              <p className="text-[11px] text-slate-700 leading-relaxed font-semibold">
-                "{receipt.termsAcceptedText}"
-              </p>
-              <p className="text-[10px] text-slate-500 font-medium">
-                Aceptación legal asentada el <strong>{receipt.createdAtFormatted}</strong> desde la IP{" "}
-                <strong className="font-mono">{receipt.clientIp}</strong> •{" "}
-                <a
-                  href="/terminos"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#008f99] underline font-bold hover:text-[#FF0096]"
-                >
-                  Ver Términos y Condiciones
-                </a>
-              </p>
+                    {isVerifiedByOwner ? (
+                      <>
+                        <p className="text-[11px] text-slate-700 leading-relaxed font-semibold">
+                          "{receipt.termsAcceptedText}"
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          Aceptación legal asentada el{" "}
+                          <strong>{receipt.confirmedAtFormatted || receipt.createdAtFormatted}</strong>{" "}
+                          desde la IP{" "}
+                          <strong className="font-mono">
+                            {receipt.confirmedByIp || receipt.clientIp}
+                          </strong>{" "}
+                          •{" "}
+                          <a
+                            href="/terminos"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#008f99] underline font-bold hover:text-[#FF0096]"
+                          >
+                            Ver Términos y Condiciones
+                          </a>
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[11px] text-amber-900 leading-relaxed font-semibold">
+                          Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          Carga asistida el <strong>{receipt.createdAtFormatted}</strong> desde la IP{" "}
+                          <strong className="font-mono">{receipt.clientIp}</strong> •{" "}
+                          <a
+                            href="/terminos"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#008f99] underline font-bold hover:text-[#FF0096]"
+                          >
+                            Ver Términos y Condiciones
+                          </a>
+                        </p>
+                      </>
+                    )}
+                  </>
+                );
+              })()}
 
               <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 <button

@@ -113,16 +113,16 @@ export async function findExistingEstablishmentMatch(params: {
         const byName = Boolean(normTitle && itemNameNorm && normTitle === itemNameNorm);
         const byPhone = Boolean(
           normPhone &&
-            !isPlaceholderPhone &&
-            itemPhoneNorm &&
-            normPhone === itemPhoneNorm
+          !isPlaceholderPhone &&
+          itemPhoneNorm &&
+          normPhone === itemPhoneNorm
         );
 
         if (byName || byPhone || bySlug) {
           const imgs: string[] = Array.isArray(item.establishment_images)
             ? item.establishment_images
-                .map((img: any) => img?.image_url)
-                .filter(Boolean)
+              .map((img: any) => img?.image_url)
+              .filter(Boolean)
             : [];
           const primary =
             item.establishment_images?.find((img: any) => img?.is_primary)?.image_url ||
@@ -175,9 +175,9 @@ export async function findExistingEstablishmentMatch(params: {
         const byName = Boolean(normTitle && itemNameNorm && normTitle === itemNameNorm);
         const byPhone = Boolean(
           normPhone &&
-            !isPlaceholderPhone &&
-            itemPhoneNorm &&
-            normPhone === itemPhoneNorm
+          !isPlaceholderPhone &&
+          itemPhoneNorm &&
+          normPhone === itemPhoneNorm
         );
 
         if (byName || byPhone || bySlug) {
@@ -205,7 +205,7 @@ export async function findExistingEstablishmentMatch(params: {
           };
         }
       }
-    } catch {}
+    } catch { }
   }
 
   // 3. Buscar en fichas precargadas de muestra `ESTABLISHMENTS_MOCK`
@@ -219,9 +219,9 @@ export async function findExistingEstablishmentMatch(params: {
     const byName = Boolean(normTitle && itemNameNorm && normTitle === itemNameNorm);
     const byPhone = Boolean(
       normPhone &&
-        !isPlaceholderPhone &&
-        itemPhoneNorm &&
-        normPhone === itemPhoneNorm
+      !isPlaceholderPhone &&
+      itemPhoneNorm &&
+      normPhone === itemPhoneNorm
     );
 
     if (byName || byPhone || bySlug) {
@@ -393,6 +393,11 @@ export interface SalesCountersState {
   initializedAt: string;
 }
 
+export type PreRegistrationAuditStatus =
+  | "VERIFICADA POR TITULAR"
+  | "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
+  | "PRE-REGISTRO AGENTE";
+
 export interface SalesPreRegistrationReceipt {
   id: string;
   folio: string;                    // HDV-PR-2026-0001
@@ -434,6 +439,10 @@ export interface SalesPreRegistrationReceipt {
 
   // Términos Legales y Telemetría de Auditoría
   termsAccepted: boolean;
+  terminos_aceptados?: boolean;
+  auditStatus?: PreRegistrationAuditStatus | string;
+  publishedDirectly?: boolean;
+  createdByAgentIp?: string;
   termsAcceptedText: string;
   clientIp: string;
   userAgent: string;
@@ -544,9 +553,9 @@ export function ensureUnifiedQuotaSlotsOnReceipts(
     } else if (usedSlots.size < MAX_FOUNDERS_QUOTA) {
       const candidate =
         r.correlativeSequence &&
-        r.correlativeSequence > 0 &&
-        r.correlativeSequence <= MAX_FOUNDERS_QUOTA &&
-        !usedSlots.has(r.correlativeSequence)
+          r.correlativeSequence > 0 &&
+          r.correlativeSequence <= MAX_FOUNDERS_QUOTA &&
+          !usedSlots.has(r.correlativeSequence)
           ? r.correlativeSequence
           : Math.max(0, ...Array.from(usedSlots)) + 1;
 
@@ -680,7 +689,7 @@ export function ensureSalesAndFinanceZeroInitialized(): SalesCountersState {
       localStorage.setItem(STORAGE_KEYS.ZERO_INIT_FLAG, "true");
       return derivedCounters;
     }
-  } catch {}
+  } catch { }
 
   const fallback: SalesCountersState = {
     preRegCounter: 0,
@@ -803,7 +812,7 @@ export function hasValidatedPreRegistration(est?: any): boolean {
     try {
       const localPrereg = localStorage.getItem(`hdv_prereg_${est.slug}`);
       if (localPrereg) return true;
-    } catch {}
+    } catch { }
   }
   return getValidatedPreRegistrationForEstablishment(est) !== null;
 }
@@ -889,7 +898,7 @@ export async function detectClientPublicIp(): Promise<string> {
       const data = await res.json();
       if (data?.ip) return String(data.ip);
     }
-  } catch {}
+  } catch { }
 
   try {
     const controller = new AbortController();
@@ -900,12 +909,44 @@ export async function detectClientPublicIp(): Promise<string> {
       const data = await res.json();
       if (data?.ip) return String(data.ip);
     }
-  } catch {}
+  } catch { }
 
   return "190.202.114.88 (Red Nacional VE)";
 }
 
+export function resolveReceiptAuditStatus(
+  receipt: Pick<
+    SalesPreRegistrationReceipt,
+    "auditStatus" | "termsAccepted" | "terminos_aceptados" | "invitationStatus" | "publishedDirectly" | "origin"
+  >
+): PreRegistrationAuditStatus {
+  if (
+    receipt.auditStatus === "VERIFICADA POR TITULAR" ||
+    receipt.auditStatus === "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR" ||
+    receipt.auditStatus === "PRE-REGISTRO AGENTE"
+  ) {
+    return receipt.auditStatus;
+  }
+
+  const isLegallyAccepted =
+    receipt.termsAccepted === true &&
+    receipt.terminos_aceptados !== false &&
+    receipt.invitationStatus !== "precargado_pendiente";
+
+  if (isLegallyAccepted) {
+    return "VERIFICADA POR TITULAR";
+  }
+
+  if (receipt.publishedDirectly === true) {
+    return "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR";
+  }
+
+  return "PRE-REGISTRO AGENTE";
+}
+
 export interface CreateSalesPreRegistrationInput {
+  targetFolio?: string;
+  publishedDirectly?: boolean;
   establishmentId?: number | string | null;
   wasConsolidatedExisting?: boolean;
   consolidatedMatchReason?: "nombre" | "whatsapp" | "slug" | null;
@@ -982,21 +1023,53 @@ export async function processSalesPreRegistration(
     hour12: true
   });
 
-  // 1. Incrementar correlativo de Pre-Registro
-  const nextPreRegSeq = counters.preRegCounter + 1;
-  const folio = `HDV-PR-2026-${pad4(nextPreRegSeq)}`;
+  const isAgentOrigin = input.origin === "agente_ventas";
+  const effectiveTermsAccepted = isAgentOrigin ? false : Boolean(input.termsAccepted);
+  const effectivePublishedDirectly =
+    input.publishedDirectly !== undefined ? Boolean(input.publishedDirectly) : true;
+  const effectiveAuditStatus: PreRegistrationAuditStatus = effectiveTermsAccepted
+    ? "VERIFICADA POR TITULAR"
+    : effectivePublishedDirectly
+      ? "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
+      : "PRE-REGISTRO AGENTE";
+  const effectiveInvitationStatus: "precargado_pendiente" | "confirmado_activo" =
+    effectiveTermsAccepted ? "confirmado_activo" : "precargado_pendiente";
+
+  // Verificar si ya existe un borrador/prospección previa sin validar para sobrescribir sin duplicar el folio
+  const cleanTargetFolio = (input.targetFolio || "").trim().toUpperCase();
+  const cleanInputSlug = (input.establishmentSlug || "").trim().toLowerCase();
+  const existingDraftToOverwrite =
+    (cleanTargetFolio
+      ? receipts.find((r) => r.folio.toUpperCase() === cleanTargetFolio)
+      : null) ||
+    (cleanInputSlug
+      ? receipts.find(
+        (r) =>
+          r.establishmentSlug?.toLowerCase() === cleanInputSlug &&
+          (r.termsAccepted === false || r.invitationStatus === "precargado_pendiente")
+      )
+      : null) ||
+    null;
+
+  // 1. Incrementar correlativo de Pre-Registro solo si no se está sobrescribiendo un borrador existente
+  const nextPreRegSeq = existingDraftToOverwrite
+    ? existingDraftToOverwrite.correlativeSequence
+    : counters.preRegCounter + 1;
+  const folio = existingDraftToOverwrite
+    ? existingDraftToOverwrite.folio
+    : `HDV-PR-2026-${pad4(nextPreRegSeq)}`;
 
   const selectedPlan =
     SAAS_COMMERCIAL_PLANS.find((p) => p.id === input.planId) || SAAS_COMMERCIAL_PLANS[6]; // default Premium
 
   let effectiveModality: MembershipModality = input.modality;
-  let founderSlotNumber: number | null = null;
+  let founderSlotNumber: number | null = existingDraftToOverwrite?.founderSlotNumber ?? null;
   let nextFoundersCounter = counters.foundersCounter;
   let nextExoneratedCounter = counters.exoneratedCounter;
   let nextInvoiceCounter = counters.invoiceCounter;
 
-  let financialCorrelative = "";
-  let invoiceNumber: string | null = null;
+  let financialCorrelative = existingDraftToOverwrite?.financialCorrelative || "";
+  let invoiceNumber: string | null = existingDraftToOverwrite?.invoiceNumber ?? null;
   let financialStatus: FinancialStatus = "exonerado";
   let financialStatusLabel = "Exonerado ($0.00) - Lanzamiento";
   let modalityLabel = "";
@@ -1005,15 +1078,36 @@ export async function processSalesPreRegistration(
 
   // Regla de Sincronización Correlativa Unificada (50 Cupos Globales = Fundadores + Prestigio 2026):
   // Tanto "Alianza 50 Fundadores" como "Cliente Exclusivo / Prestigio 2026" consumen del mismo
-  // contador global de 50 cupos (Cupo #1/50 .. #50/50), continuando desde el #4/50 sin reiniciar.
-  // Si ya se completaron los 50 cupos globales, se activa automáticamente la facturación correlativa HDV-FAC.
+  // contador global de 50 cupos (Cupo #1/50 .. #50/50), continuando sin reiniciar.
+  // Si el registro proviene de un Agente HDV (terminos_aceptados: false), el cupo queda reservado al confirmar el titular.
   if (effectiveModality === "fundadores_50" || effectiveModality === "exclusivo_prestigio") {
     const currentUnifiedUsed = computeUnifiedExoneratedQuotaCount(receipts, counters.foundersCounter);
-    if (currentUnifiedUsed < MAX_FOUNDERS_QUOTA) {
+    if (!effectiveTermsAccepted) {
+      founderSlotNumber = null;
+      if (!financialCorrelative) {
+        nextExoneratedCounter = counters.exoneratedCounter + 1;
+        financialCorrelative = `HDV-EXO-2026-${pad4(nextExoneratedCounter)}`;
+      }
+      invoiceNumber = null;
+      financialStatus = "exonerado";
+      monthlyAmountUsd = 0;
+      showAmountOnReceipt = true;
+      if (effectiveModality === "fundadores_50") {
+        modalityLabel = "Membresía Exonerada - Alianza 50 Fundadores";
+        financialStatusLabel =
+          "Exonerado ($0.00) — Alianza 50 Fundadores (Pendiente de aceptación del titular)";
+      } else {
+        modalityLabel = "Membresía Exonerada - Selección Exclusiva Prestigio 2026";
+        financialStatusLabel =
+          "Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 (Pendiente de aceptación del titular)";
+      }
+    } else if (currentUnifiedUsed < MAX_FOUNDERS_QUOTA) {
       nextFoundersCounter = currentUnifiedUsed + 1;
-      founderSlotNumber = nextFoundersCounter;
-      nextExoneratedCounter = counters.exoneratedCounter + 1;
-      financialCorrelative = `HDV-EXO-2026-${pad4(nextExoneratedCounter)}`;
+      founderSlotNumber = founderSlotNumber || nextFoundersCounter;
+      if (!financialCorrelative) {
+        nextExoneratedCounter = counters.exoneratedCounter + 1;
+        financialCorrelative = `HDV-EXO-2026-${pad4(nextExoneratedCounter)}`;
+      }
       invoiceNumber = null;
       financialStatus = "exonerado";
       monthlyAmountUsd = 0;
@@ -1033,8 +1127,10 @@ export async function processSalesPreRegistration(
   }
 
   if (effectiveModality === "comercial_estandar") {
-    nextInvoiceCounter = counters.invoiceCounter + 1;
-    invoiceNumber = `HDV-FAC-2026-${pad4(nextInvoiceCounter)}`;
+    if (!invoiceNumber) {
+      nextInvoiceCounter = counters.invoiceCounter + 1;
+      invoiceNumber = `HDV-FAC-2026-${pad4(nextInvoiceCounter)}`;
+    }
     financialCorrelative = invoiceNumber;
     monthlyAmountUsd =
       typeof input.customMonthlyUsd === "number" && input.customMonthlyUsd > 0
@@ -1068,18 +1164,20 @@ export async function processSalesPreRegistration(
       : `Propietario / Gerente: ${input.ownerOrManagerName?.trim() || input.establishmentTitle}`;
 
   const verificationPath = `/verificar-registro/${folio}`;
-  const digitalSignatureHash = buildDigitalSignature(folio, financialCorrelative, createdAtIso);
+  const digitalSignatureHash =
+    existingDraftToOverwrite?.digitalSignatureHash ||
+    buildDigitalSignature(folio, financialCorrelative, createdAtIso);
 
   const newReceipt: SalesPreRegistrationReceipt = {
-    id: crypto.randomUUID(),
+    id: existingDraftToOverwrite?.id || crypto.randomUUID(),
     folio,
     financialCorrelative,
     invoiceNumber,
     correlativeSequence: nextPreRegSeq,
     founderSlotNumber,
-    establishmentId: input.establishmentId ?? null,
-    wasConsolidatedExisting: Boolean(input.wasConsolidatedExisting),
-    consolidatedMatchReason: input.consolidatedMatchReason ?? null,
+    establishmentId: input.establishmentId ?? existingDraftToOverwrite?.establishmentId ?? null,
+    wasConsolidatedExisting: Boolean(input.wasConsolidatedExisting || existingDraftToOverwrite),
+    consolidatedMatchReason: input.consolidatedMatchReason ?? existingDraftToOverwrite?.consolidatedMatchReason ?? null,
     establishmentTitle: input.establishmentTitle,
     establishmentSlug: input.establishmentSlug,
     categoryName: input.categoryName,
@@ -1091,8 +1189,8 @@ export async function processSalesPreRegistration(
     basePriceFrom: input.basePriceFrom,
     origin: input.origin,
     registrantName,
-    salesAgentCode: input.origin === "agente_ventas" ? input.salesAgentCode : undefined,
-    salesAgentName: input.origin === "agente_ventas" ? input.salesAgentName : undefined,
+    salesAgentCode: input.origin === "agente_ventas" ? input.salesAgentCode : existingDraftToOverwrite?.salesAgentCode,
+    salesAgentName: input.origin === "agente_ventas" ? input.salesAgentName : existingDraftToOverwrite?.salesAgentName,
     modality: effectiveModality,
     modalityLabel,
     planId: selectedPlan.id,
@@ -1103,15 +1201,32 @@ export async function processSalesPreRegistration(
     showAmountOnReceipt,
     financialStatus,
     financialStatusLabel,
-    termsAccepted: input.termsAccepted,
-    termsAcceptedText:
-      "Acepto los Términos y Condiciones de Hoteles de Venezuela y autorizo expresamente la publicación y uso promocional de la información comercial, logotipo y fotografías del establecimiento.",
+    termsAccepted: effectiveTermsAccepted,
+    terminos_aceptados: effectiveTermsAccepted,
+    auditStatus: effectiveAuditStatus,
+    publishedDirectly: effectivePublishedDirectly,
+    invitationStatus: effectiveInvitationStatus,
+    createdByAgentIp: isAgentOrigin
+      ? clientIp
+      : existingDraftToOverwrite?.createdByAgentIp,
+    termsAcceptedText: effectiveTermsAccepted
+      ? "Acepto los Términos y Condiciones de Hoteles de Venezuela y autorizo expresamente la publicación y uso promocional de la información comercial, logotipo y fotografías del establecimiento."
+      : "Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único",
     clientIp,
     userAgent,
-    createdAtIso,
-    createdAtFormatted,
+    createdAtIso: existingDraftToOverwrite?.createdAtIso || createdAtIso,
+    createdAtFormatted: existingDraftToOverwrite?.createdAtFormatted || createdAtFormatted,
+    confirmedAtIso: effectiveTermsAccepted ? createdAtIso : undefined,
+    confirmedAtFormatted: effectiveTermsAccepted ? createdAtFormatted : undefined,
+    confirmedByIp: effectiveTermsAccepted ? clientIp : undefined,
+    updatedAtIso: existingDraftToOverwrite ? createdAtIso : undefined,
+    updatedAtFormatted: existingDraftToOverwrite ? createdAtFormatted : undefined,
     digitalSignatureHash,
     verificationPath,
+    contactPersonName:
+      input.origin === "propietario"
+        ? input.ownerOrManagerName?.trim() || input.establishmentTitle
+        : existingDraftToOverwrite?.contactPersonName,
     officialEmail: input.officialEmail?.trim() || undefined,
     officialWebsite: input.officialWebsite?.trim() || undefined,
     shortDescription: input.shortDescription?.trim() || undefined,
@@ -1120,16 +1235,21 @@ export async function processSalesPreRegistration(
     realRooms: input.realRooms
   };
 
-  // Actualizar contadores y listado de comprobantes
+  // Actualizar contadores y listado de comprobantes (sobrescribiendo borrador si existía sin duplicar folio)
+  const updatedReceipts = existingDraftToOverwrite
+    ? receipts.map((r) => (r.folio === existingDraftToOverwrite.folio ? newReceipt : r))
+    : [newReceipt, ...receipts];
+
   const updatedCounters: SalesCountersState = {
-    preRegCounter: nextPreRegSeq,
-    foundersCounter: nextFoundersCounter,
-    exoneratedCounter: nextExoneratedCounter,
-    invoiceCounter: nextInvoiceCounter,
+    preRegCounter: Math.max(counters.preRegCounter, nextPreRegSeq),
+    foundersCounter: computeUnifiedExoneratedQuotaCount(
+      updatedReceipts,
+      Math.max(counters.foundersCounter, nextFoundersCounter)
+    ),
+    exoneratedCounter: Math.max(counters.exoneratedCounter, nextExoneratedCounter),
+    invoiceCounter: Math.max(counters.invoiceCounter, nextInvoiceCounter),
     initializedAt: counters.initializedAt
   };
-
-  const updatedReceipts = [newReceipt, ...receipts];
 
   if (typeof window !== "undefined") {
     localStorage.setItem(STORAGE_KEYS.COUNTERS, JSON.stringify(updatedCounters));
@@ -1157,8 +1277,8 @@ export async function processSalesPreRegistration(
     effectiveModality === "fundadores_50"
       ? "fundador"
       : effectiveModality === "exclusivo_prestigio"
-      ? "gold"
-      : selectedPlan.tierKey;
+        ? "gold"
+        : selectedPlan.tierKey;
 
   const financeNotes = [
     `[FOLIO:${folio}]`,
@@ -1302,7 +1422,7 @@ export async function processSalesPreRegistration(
         notes: financeNotes,
         status: quoteRecord.status
       });
-    } catch {}
+    } catch { }
   }
 
   // 3. SINCRONIZACIÓN AUTOMÁTICA CON BASE DE CLIENTES Y PIPELINE CRM / WHATSAPP CRM (UPSERT SIN DUPLICADOS)
@@ -1392,9 +1512,9 @@ export async function processSalesPreRegistration(
         const sameName = Boolean(targetNameNorm && lNameNorm && targetNameNorm === lNameNorm);
         const samePhone = Boolean(
           targetPhoneNorm &&
-            !isPlaceholderTargetPhone &&
-            lPhoneNorm &&
-            targetPhoneNorm === lPhoneNorm
+          !isPlaceholderTargetPhone &&
+          lPhoneNorm &&
+          targetPhoneNorm === lPhoneNorm
         );
         return !(sameName || samePhone);
       });
@@ -1415,9 +1535,9 @@ export async function processSalesPreRegistration(
         const sameName = Boolean(targetNameNorm && pNameNorm && targetNameNorm === pNameNorm);
         const samePhone = Boolean(
           targetPhoneNorm &&
-            !isPlaceholderTargetPhone &&
-            pPhoneNorm &&
-            targetPhoneNorm === pPhoneNorm
+          !isPlaceholderTargetPhone &&
+          pPhoneNorm &&
+          targetPhoneNorm === pPhoneNorm
         );
         return !(sameName || samePhone);
       });
@@ -1438,9 +1558,9 @@ export async function processSalesPreRegistration(
         const sameName = Boolean(targetNameNorm && lNameNorm && targetNameNorm === lNameNorm);
         const samePhone = Boolean(
           targetPhoneNorm &&
-            !isPlaceholderTargetPhone &&
-            lPhoneNorm &&
-            targetPhoneNorm === lPhoneNorm
+          !isPlaceholderTargetPhone &&
+          lPhoneNorm &&
+          targetPhoneNorm === lPhoneNorm
         );
         return sameName || samePhone;
       });
@@ -1475,7 +1595,7 @@ export async function processSalesPreRegistration(
           notes: leadPayload.notes
         });
       }
-    } catch {}
+    } catch { }
 
     // Upsert sin duplicados en Supabase `commercial_prospects`
     try {
@@ -1488,9 +1608,9 @@ export async function processSalesPreRegistration(
         const sameName = Boolean(targetNameNorm && pNameNorm && targetNameNorm === pNameNorm);
         const samePhone = Boolean(
           targetPhoneNorm &&
-            !isPlaceholderTargetPhone &&
-            pPhoneNorm &&
-            targetPhoneNorm === pPhoneNorm
+          !isPlaceholderTargetPhone &&
+          pPhoneNorm &&
+          targetPhoneNorm === pPhoneNorm
         );
         return sameName || samePhone;
       });
@@ -1529,7 +1649,7 @@ export async function processSalesPreRegistration(
           notes: prospectPayload.notes
         });
       }
-    } catch {}
+    } catch { }
   } catch (err) {
     console.warn("Aviso sincronizando CRM:", err);
   }
@@ -1550,9 +1670,9 @@ export async function processSalesPreRegistration(
   await logActivity(
     input.userId || null,
     input.userEmail ||
-      (input.origin === "agente_ventas"
-        ? `${input.salesAgentCode?.toLowerCase() || "ventas"}@hotelesdevenezuela.com`
-        : "propietario@hotelesdevenezuela.com"),
+    (input.origin === "agente_ventas"
+      ? `${input.salesAgentCode?.toLowerCase() || "ventas"}@hotelesdevenezuela.com`
+      : "propietario@hotelesdevenezuela.com"),
     "PRE_REGISTRO_VENTAS",
     auditDetails
   );
@@ -1579,8 +1699,8 @@ export async function updateReceiptFinancialStatus(
       newStatus === "pagado"
         ? `Factura ${r.financialCorrelative} — Pagada ($${r.monthlyAmountUsd.toFixed(2)} USD/mes)`
         : newStatus === "pendiente_pago"
-        ? `Orden de Cobro ${r.financialCorrelative} — Pendiente de Pago ($${r.monthlyAmountUsd.toFixed(2)} USD/mes)`
-        : r.financialStatusLabel;
+          ? `Orden de Cobro ${r.financialCorrelative} — Pendiente de Pago ($${r.monthlyAmountUsd.toFixed(2)} USD/mes)`
+          : r.financialStatusLabel;
     return {
       ...r,
       financialStatus: newStatus,
@@ -1610,7 +1730,7 @@ export async function updateReceiptFinancialStatus(
       },
       { onConflict: "setting_key" }
     );
-  } catch {}
+  } catch { }
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("hdv_sales_v13_updated"));
@@ -1697,6 +1817,10 @@ export async function updateSalesPreRegistrationReceipt(
     createdAtIso: target.createdAtIso,
     createdAtFormatted: target.createdAtFormatted,
     termsAccepted: target.termsAccepted,
+    terminos_aceptados: target.terminos_aceptados ?? target.termsAccepted,
+    auditStatus: target.auditStatus,
+    publishedDirectly: target.publishedDirectly,
+    createdByAgentIp: target.createdByAgentIp,
     termsAcceptedText: target.termsAcceptedText,
     digitalSignatureHash: target.digitalSignatureHash,
     verificationPath: target.verificationPath,
@@ -1748,8 +1872,8 @@ export async function updateSalesPreRegistrationReceipt(
     updatedReceipt.modality === "fundadores_50"
       ? "fundador"
       : updatedReceipt.modality === "exclusivo_prestigio"
-      ? "diamante"
-      : selectedPlan.tierKey;
+        ? "diamante"
+        : selectedPlan.tierKey;
 
   if (typeof window !== "undefined") {
     try {
@@ -1825,7 +1949,7 @@ export async function updateSalesPreRegistrationReceipt(
       }
 
       localStorage.setItem(localEstsKey, JSON.stringify(updatedLocalEsts));
-    } catch {}
+    } catch { }
   }
 
   try {
@@ -2063,8 +2187,8 @@ export async function createOrUpdatePreloadedInvitation(
     input.benefitLevel === "estandar_connect"
       ? "comercial_estandar"
       : input.modality === "fundadores_50"
-      ? "fundadores_50"
-      : "exclusivo_prestigio";
+        ? "fundadores_50"
+        : "exclusivo_prestigio";
 
   const selectedPlan =
     SAAS_COMMERCIAL_PLANS.find((p) => p.id === (input.planId || "premium")) ||
@@ -2084,8 +2208,8 @@ export async function createOrUpdatePreloadedInvitation(
       effectiveModality === "exclusivo_prestigio"
         ? "Cliente de Prestigio / Aliado Fundador (Top 50) — 0% Comisiones"
         : effectiveModality === "fundadores_50"
-        ? "Membresía Exonerada - Alianza 50 Fundadores (Top 50) — 0% Comisiones"
-        : "Plan Estándar / HDV Connect (0% Comisiones)";
+          ? "Membresía Exonerada - Alianza 50 Fundadores (Top 50) — 0% Comisiones"
+          : "Plan Estándar / HDV Connect (0% Comisiones)";
 
     const financialStatus: FinancialStatus = "exonerado";
 
@@ -2093,8 +2217,8 @@ export async function createOrUpdatePreloadedInvitation(
       effectiveModality === "comercial_estandar"
         ? "Plan Estándar / HDV Connect — 0% Comisiones por Reserva"
         : isAlreadyConfirmed && preservedSlot
-        ? `Exonerado ($0.00) — Cliente de Prestigio / Top 50 [Cupo #${preservedSlot}/${MAX_FOUNDERS_QUOTA}]`
-        : "Exonerado ($0.00) — Cliente de Prestigio / Top 50 (Cupo por asignar al confirmar)";
+          ? `Exonerado ($0.00) — Cliente de Prestigio / Top 50 [Cupo #${preservedSlot}/${MAX_FOUNDERS_QUOTA}]`
+          : "Exonerado ($0.00) — Cliente de Prestigio / Top 50 (Cupo por asignar al confirmar)";
 
     const updatedExisting: SalesPreRegistrationReceipt = {
       ...existingReceipt,
@@ -2123,11 +2247,10 @@ export async function createOrUpdatePreloadedInvitation(
       longitude: input.longitude ?? existingReceipt.longitude,
       contactPersonName:
         input.contactPersonName.trim() || existingReceipt.contactPersonName || "Gerencia General",
-      registrantName: `Propietario / Gerente: ${
-        input.contactPersonName.trim() ||
+      registrantName: `Propietario / Gerente: ${input.contactPersonName.trim() ||
         existingReceipt.contactPersonName ||
         existingReceipt.establishmentTitle
-      }`,
+        }`,
       modality: effectiveModality,
       modalityLabel,
       founderSlotNumber: preservedSlot,
@@ -2161,7 +2284,7 @@ export async function createOrUpdatePreloadedInvitation(
         },
         { onConflict: "setting_key" }
       );
-    } catch {}
+    } catch { }
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("hdv_sales_v13_updated"));
@@ -2188,8 +2311,8 @@ export async function createOrUpdatePreloadedInvitation(
     effectiveModality === "exclusivo_prestigio"
       ? "Cliente de Prestigio / Aliado Fundador (Top 50) — 0% Comisiones"
       : effectiveModality === "fundadores_50"
-      ? "Membresía Exonerada - Alianza 50 Fundadores (Top 50) — 0% Comisiones"
-      : "Plan Estándar / HDV Connect (0% Comisiones)";
+        ? "Membresía Exonerada - Alianza 50 Fundadores (Top 50) — 0% Comisiones"
+        : "Plan Estándar / HDV Connect (0% Comisiones)";
 
   const financialStatusLabel =
     effectiveModality === "comercial_estandar"
@@ -2223,16 +2346,15 @@ export async function createOrUpdatePreloadedInvitation(
       input.galleryImages && input.galleryImages.length > 0
         ? input.galleryImages
         : input.primaryImage
-        ? [input.primaryImage]
-        : [],
+          ? [input.primaryImage]
+          : [],
     latitude: input.latitude || "",
     longitude: input.longitude || "",
     basePriceFrom: 0,
     origin: "propietario",
     contactPersonName: input.contactPersonName.trim() || "Gerencia General",
-    registrantName: `Propietario / Gerente: ${
-      input.contactPersonName.trim() || input.establishmentTitle.trim()
-    }`,
+    registrantName: `Propietario / Gerente: ${input.contactPersonName.trim() || input.establishmentTitle.trim()
+      }`,
     modality: effectiveModality,
     modalityLabel,
     planId: selectedPlan.id,
@@ -2246,8 +2368,11 @@ export async function createOrUpdatePreloadedInvitation(
     // Regla estricta: inicia con termsAccepted = false e invitationStatus = "precargado_pendiente"
     // hasta que el cliente abra su enlace, marque el check obligatorio y pulse "Confirmar y Activar Ficha"
     termsAccepted: false,
+    terminos_aceptados: false,
+    auditStatus: "PRE-REGISTRO AGENTE",
+    publishedDirectly: false,
     termsAcceptedText:
-      "Acepto los Términos y Condiciones de Hoteles de Venezuela y autorizo expresamente la publicación y uso promocional de la información comercial, logotipo y fotografías del establecimiento.",
+      "Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único",
     clientIp: "Pendiente de validación por el cliente",
     userAgent: "Precarga Oficial HDV Operaciones",
     createdAtIso: nowIso,
@@ -2400,11 +2525,11 @@ export async function confirmPreloadedPreRegistration(
     ) ||
     (isWakuAliasFolio || isWakuAliasSlug
       ? receipts.find(
-          (r) =>
-            r.folio.toUpperCase() === "HDV-PR-2026-0004" ||
-            r.establishmentSlug?.toLowerCase() === "waku-lodge" ||
-            normalizeEstablishmentName(r.establishmentTitle).includes("waku lodge")
-        )
+        (r) =>
+          r.folio.toUpperCase() === "HDV-PR-2026-0004" ||
+          r.establishmentSlug?.toLowerCase() === "waku-lodge" ||
+          normalizeEstablishmentName(r.establishmentTitle).includes("waku lodge")
+      )
       : null) ||
     null;
 
@@ -2460,15 +2585,15 @@ export async function confirmPreloadedPreRegistration(
     input.modality === "fundadores_50"
       ? "Membresía Exonerada - Alianza 50 Fundadores"
       : input.modality === "exclusivo_prestigio"
-      ? "Membresía Exonerada - Selección Exclusiva Prestigio 2026"
-      : "Plan Estándar / HDV Connect (0% Comisiones)";
+        ? "Membresía Exonerada - Selección Exclusiva Prestigio 2026"
+        : "Plan Estándar / HDV Connect (0% Comisiones)";
 
   const financialStatusLabel =
     input.modality === "fundadores_50"
       ? `Exonerado ($0.00) — Alianza 50 Fundadores [Cupo #${preservedSlot || 1}/${MAX_FOUNDERS_QUOTA}]`
       : input.modality === "exclusivo_prestigio"
-      ? `Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 [Cupo #${preservedSlot || 1}/${MAX_FOUNDERS_QUOTA}]`
-      : "Plan Estándar / HDV Connect — 0% Comisiones por Reserva";
+        ? `Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 [Cupo #${preservedSlot || 1}/${MAX_FOUNDERS_QUOTA}]`
+        : "Plan Estándar / HDV Connect — 0% Comisiones por Reserva";
 
   const contactName =
     input.contactPersonName?.trim() ||
@@ -2502,6 +2627,7 @@ export async function confirmPreloadedPreRegistration(
     latitude: input.latitude ?? targetReceipt.latitude,
     longitude: input.longitude ?? targetReceipt.longitude,
     basePriceFrom: input.basePriceFrom,
+    origin: "propietario",
     contactPersonName: contactName,
     registrantName: `Propietario / Gerente: ${contactName}`,
     modality: input.modality,
@@ -2510,13 +2636,19 @@ export async function confirmPreloadedPreRegistration(
 
     // Confirmación legal y telemetría de aceptación del cliente
     termsAccepted: true,
+    terminos_aceptados: true,
+    auditStatus: "VERIFICADA POR TITULAR",
+    publishedDirectly: true,
     termsAcceptedText:
       "Acepto los Términos y Condiciones de Hoteles de Venezuela y autorizo expresamente la publicación y uso promocional de la información comercial, logotipo y fotografías del establecimiento.",
-    clientIp:
-      targetReceipt.clientIp &&
-      !targetReceipt.clientIp.toLowerCase().includes("pendiente")
+    createdByAgentIp:
+      targetReceipt.createdByAgentIp ||
+      (targetReceipt.origin === "agente_ventas" &&
+        targetReceipt.clientIp &&
+        !targetReceipt.clientIp.toLowerCase().includes("pendiente")
         ? targetReceipt.clientIp
-        : clientIp,
+        : undefined),
+    clientIp,
     userAgent,
     invitationStatus: "confirmado_activo",
     confirmedAtIso,
@@ -2570,10 +2702,9 @@ export async function confirmPreloadedPreRegistration(
     input.userId || null,
     input.userEmail || input.officialEmail || "propietario@hotelesdevenezuela.com",
     "CONFIRMACION_FICHA_PRECARGADA",
-    `Folio Confirmado: ${confirmedReceipt.folio} (${confirmedReceipt.financialCorrelative}) | Establecimiento: ${confirmedReceipt.establishmentTitle} (${confirmedReceipt.destinationName}) | Responsable: ${contactName} | Cupo: ${
-      confirmedReceipt.founderSlotNumber
-        ? `#${confirmedReceipt.founderSlotNumber}/${MAX_FOUNDERS_QUOTA}`
-        : "Estándar"
+    `Folio Confirmado: ${confirmedReceipt.folio} (${confirmedReceipt.financialCorrelative}) | Establecimiento: ${confirmedReceipt.establishmentTitle} (${confirmedReceipt.destinationName}) | Responsable: ${contactName} | Cupo: ${confirmedReceipt.founderSlotNumber
+      ? `#${confirmedReceipt.founderSlotNumber}/${MAX_FOUNDERS_QUOTA}`
+      : "Estándar"
     } | Habitaciones Reales Cargadas: ${confirmedReceipt.realRooms?.length || 0} | IP Confirmación: ${clientIp} | Fecha: ${confirmedAtFormatted}`
   );
 

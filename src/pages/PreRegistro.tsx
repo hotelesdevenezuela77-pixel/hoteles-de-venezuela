@@ -1,23 +1,23 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { 
-  Zap, 
-  Droplets, 
-  Wifi, 
-  Dog, 
-  ShieldCheck, 
-  Star, 
-  MapPin, 
-  ArrowRight, 
-  Sparkles, 
-  CheckCircle2, 
-  Phone, 
-  Eye, 
-  Layers, 
-  BedDouble, 
-  DollarSign, 
-  Building, 
-  Tag, 
+import {
+  Zap,
+  Droplets,
+  Wifi,
+  Dog,
+  ShieldCheck,
+  Star,
+  MapPin,
+  ArrowRight,
+  Sparkles,
+  CheckCircle2,
+  Phone,
+  Eye,
+  Layers,
+  BedDouble,
+  DollarSign,
+  Building,
+  Tag,
   FileText,
   AlertCircle,
   ExternalLink,
@@ -133,8 +133,33 @@ export const UNIFIED_PLATFORM_CATEGORIES: UnifiedPreRegCategoryOption[] = [
 
 export function PreRegistro() {
   const [, setLocation] = useLocation();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { bcvRate } = useBcvExchangeRate();
+
+  // Detección de Modo Cliente (Vista pública por invitación) vs. Modo Agente de Ventas HDV
+  const userEmailLower = (user?.email || profile?.email || "").toLowerCase().trim();
+  const isAdminSession = Boolean(
+    profile?.role === "admin" ||
+    profile?.role === "sales_agent" ||
+    profile?.role === "agent" ||
+    userEmailLower === "hotelesdevenezuela77@gmail.com" ||
+    userEmailLower === "webmasterpro177@gmail.com" ||
+    userEmailLower.includes("admin")
+  );
+
+  const hasInvitationParams = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    const params = new URLSearchParams(window.location.search);
+    return Boolean(
+      (params.get("folio") || "").trim() ||
+      (params.get("slug") || "").trim() ||
+      (params.get("contacto") || "").trim() ||
+      (params.get("nivel") || "").trim()
+    );
+  }, []);
+
+  const isClientInvitationMode = hasInvitationParams && !isAdminSession;
+  const userTouchedOriginRef = useRef<boolean>(false);
 
   // Estados del Formulario de Pre-Registro (Ficha Pública)
   const [serviceCategoryId, setServiceCategoryId] = useState<number>(1);
@@ -183,7 +208,7 @@ export function PreRegistro() {
             }
           }
         }
-      } catch {}
+      } catch { }
 
       setDynamicCategories(merged);
     }
@@ -322,6 +347,19 @@ export function PreRegistro() {
   const [protectedSlotNumber, setProtectedSlotNumber] = useState<number | null>(null);
   const [preloadedSlug, setPreloadedSlug] = useState<string | null>(null);
 
+  const isAgentOrigin = !isClientInvitationMode && origin === "agente_ventas";
+  const requiresTermsAcceptance = !isAgentOrigin;
+
+  useEffect(() => {
+    if (isClientInvitationMode) {
+      setOrigin("propietario");
+      setPublishDirectly(true);
+      setIsClientReviewMode(true);
+    } else if (isAdminSession && !hasInvitationParams && !userTouchedOriginRef.current) {
+      setOrigin("agente_ventas");
+    }
+  }, [isClientInvitationMode, isAdminSession, hasInvitationParams]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       if (!title.trim() && !whatsappNumber.trim()) {
@@ -352,7 +390,19 @@ export function PreRegistro() {
       const urlContact = (params.get("contacto") || "").trim();
       const urlNivel = (params.get("nivel") || "").trim();
 
-      if (!urlFolio && !urlSlug) return;
+      if (!urlFolio && !urlSlug && !urlContact && !urlNivel) return;
+
+      if (!urlFolio && !urlSlug) {
+        if (urlContact) setOwnerOrManagerName(urlContact);
+        if (urlNivel) {
+          setModality(
+            urlNivel === "estandar_connect" ? "comercial_estandar" : "exclusivo_prestigio"
+          );
+        }
+        setOrigin("propietario");
+        setTermsAccepted(false);
+        return;
+      }
 
       const allReceipts = getSalesReceipts();
       const matchedReceipt =
@@ -382,13 +432,13 @@ export function PreRegistro() {
         matchedReceipt ||
         (officialTemplate
           ? allReceipts.find(
-              (r) =>
-                r.folio.toUpperCase() === officialTemplate.defaultFolio.toUpperCase() ||
-                officialTemplate.aliasFolios?.some((af) => af.toUpperCase() === r.folio.toUpperCase()) ||
-                officialTemplate.aliasSlugs?.some(
-                  (as) => as.toLowerCase() === (r.establishmentSlug || "").toLowerCase()
-                )
-            ) || null
+            (r) =>
+              r.folio.toUpperCase() === officialTemplate.defaultFolio.toUpperCase() ||
+              officialTemplate.aliasFolios?.some((af) => af.toUpperCase() === r.folio.toUpperCase()) ||
+              officialTemplate.aliasSlugs?.some(
+                (as) => as.toLowerCase() === (r.establishmentSlug || "").toLowerCase()
+              )
+          ) || null
           : null);
 
       if (resolvedReceipt) {
@@ -405,14 +455,15 @@ export function PreRegistro() {
         // permanece 100% abierto y editable para que Lusbelys Castro pueda revisar, editar y confirmar con el check de términos.
         const alreadyValidatedByClient =
           resolvedReceipt.invitationStatus === "confirmado_activo" &&
-          resolvedReceipt.termsAccepted === true;
+          resolvedReceipt.termsAccepted === true &&
+          resolvedReceipt.terminos_aceptados !== false;
 
         setIsFolioValidatedAndLocked(alreadyValidatedByClient);
         setValidatedTimestampLabel(
           alreadyValidatedByClient
             ? resolvedReceipt.confirmedAtFormatted ||
-                resolvedReceipt.updatedAtFormatted ||
-                resolvedReceipt.createdAtFormatted
+            resolvedReceipt.updatedAtFormatted ||
+            resolvedReceipt.createdAtFormatted
             : null
         );
 
@@ -450,8 +501,8 @@ export function PreRegistro() {
             officialTemplate?.galleryImages && officialTemplate.galleryImages.length > 0
               ? officialTemplate.galleryImages
               : resolvedReceipt.galleryImages && resolvedReceipt.galleryImages.length > 0
-              ? resolvedReceipt.galleryImages
-              : [realPrimaryImg]
+                ? resolvedReceipt.galleryImages
+                : [realPrimaryImg]
           );
         }
         if (resolvedReceipt.latitude || officialTemplate?.latitude) {
@@ -472,20 +523,20 @@ export function PreRegistro() {
         });
         const resolvedPills =
           Array.isArray(resolvedReceipt.keyServicePills) &&
-          resolvedReceipt.keyServicePills.length > 0
+            resolvedReceipt.keyServicePills.length > 0
             ? resolvedReceipt.keyServicePills
             : officialTemplate?.keyServicePills || [];
         setPills(resolvedPills);
         setRealRoomsInventory(
           Array.isArray(resolvedReceipt.realRooms)
             ? resolvedReceipt.realRooms.map((rm) => ({
-                name: rm.name,
-                capacity: rm.capacity || 2,
-                price_per_night: rm.price_per_night || 0,
-                size_m2: rm.size_m2,
-                beds_summary: rm.beds_summary || "",
-                amenities: rm.amenities || ""
-              }))
+              name: rm.name,
+              capacity: rm.capacity || 2,
+              price_per_night: rm.price_per_night || 0,
+              size_m2: rm.size_m2,
+              beds_summary: rm.beds_summary || "",
+              amenities: rm.amenities || ""
+            }))
             : []
         );
 
@@ -549,7 +600,7 @@ export function PreRegistro() {
         setIsClientReviewMode(true);
         setProtectedFolio(
           urlFolio ||
-            `HDV-PR-2026-${String(res.counters.preRegCounter + 1).padStart(4, "0")}`
+          `HDV-PR-2026-${String(res.counters.preRegCounter + 1).padStart(4, "0")}`
         );
         setPreloadedSlug(dirEst.slug);
         setTitle(dirEst.name);
@@ -666,7 +717,7 @@ export function PreRegistro() {
           uploadedUrl = publicUrlData.publicUrl;
         }
       }
-    } catch {}
+    } catch { }
 
     if (!uploadedUrl) {
       await new Promise<void>((resolve) => {
@@ -851,6 +902,12 @@ export function PreRegistro() {
   const handleSavePreRegistration = async () => {
     setValidationError(null);
 
+    const effectiveOrigin: RegistrationOrigin = isClientInvitationMode
+      ? "propietario"
+      : origin;
+    const effectivePublishDirectly = isClientInvitationMode ? true : publishDirectly;
+    const effectiveIsAgentOrigin = effectiveOrigin === "agente_ventas";
+
     if (!title.trim() || !destinationName.trim() || !whatsappNumber.trim()) {
       setValidationError(
         "Por favor completa el Nombre Comercial, el Destino Turístico y el WhatsApp de Contacto."
@@ -858,12 +915,12 @@ export function PreRegistro() {
       return;
     }
 
-    if (origin === "agente_ventas" && !customAgentName.trim()) {
+    if (effectiveIsAgentOrigin && !customAgentName.trim()) {
       setValidationError("Por favor indica el nombre o código del Agente de Ventas HDV.");
       return;
     }
 
-    if (!termsAccepted) {
+    if (!effectiveIsAgentOrigin && !termsAccepted) {
       setValidationError(
         "Debes marcar la casilla obligatoria de Términos Legales y Derechos de Imagen para emitir el comprobante oficial."
       );
@@ -890,8 +947,8 @@ export function PreRegistro() {
       const consolidatedMatchReason = existingMatch?.matchReason || (isClientReviewMode ? "slug" : null);
       const existingEstId = existingMatch?.id ?? null;
 
-      const onboardingStatus = publishDirectly ? "COMPLETED" : "PRE_REGISTERED";
-      const status = publishDirectly ? "ACTIVE" : "ACTIVE";
+      const onboardingStatus = effectivePublishDirectly ? "COMPLETED" : "PRE_REGISTERED";
+      const status = effectivePublishDirectly ? "ACTIVE" : "ACTIVE";
 
       const effectiveBasePrice = showOfficialPrice && basePriceFrom > 0 ? basePriceFrom : 0;
 
@@ -918,82 +975,93 @@ export function PreRegistro() {
       };
 
       // 1. Procesar el Pre-Registro:
-      // - Si viene de un enlace precargado o folio existente (isClientReviewMode && protectedFolio),
-      //   confirmamos y actualizamos ese mismo folio inalterable sin duplicar registros ni alterar el contador de 50 cupos.
-      // - Si es un registro nuevo manual, emite el siguiente folio correlativo.
-      const receipt =
-        isClientReviewMode && protectedFolio
-          ? await confirmPreloadedPreRegistration({
-              folio: protectedFolio,
-              establishmentId: existingEstId,
-              establishmentTitle: title.trim(),
-              establishmentSlug: slug,
-              categoryName,
-              destinationName: destinationName.trim(),
-              state: state.trim(),
-              city: city.trim(),
-              whatsappNumber: whatsappNumber.trim(),
-              officialEmail: officialEmail.trim() || undefined,
-              officialWebsite: officialWebsiteOrInstagram.trim() || undefined,
-              shortDescription: shortDescription.trim() || undefined,
-              primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
-              galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
-              latitude: latitude || undefined,
-              longitude: longitude || undefined,
-              basePriceFrom: effectiveBasePrice,
-              contactPersonName: ownerOrManagerName.trim() || title.trim(),
-              modality,
-              planId: selectedPlanId,
-              bcvRate: bcvRate || 45.8,
-              termsAccepted: true,
-              badges,
-              keyServicePills: pills,
-              realRooms: realRoomsInventory,
-              userId: user?.id || null,
-              userEmail: user?.email || null
-            })
-          : await processSalesPreRegistration({
-              establishmentId: existingEstId,
-              wasConsolidatedExisting,
-              consolidatedMatchReason,
-              establishmentTitle: title.trim(),
-              establishmentSlug: slug,
-              categoryName,
-              destinationName: destinationName.trim(),
-              state: state.trim(),
-              city: city.trim(),
-              whatsappNumber: whatsappNumber.trim(),
-              primaryImage,
-              basePriceFrom: effectiveBasePrice,
-              origin,
-              ownerOrManagerName: ownerOrManagerName.trim() || undefined,
-              salesAgentCode: origin === "agente_ventas" ? selectedAgentCode : undefined,
-              salesAgentName: origin === "agente_ventas" ? customAgentName.trim() : undefined,
-              modality,
-              planId: selectedPlanId,
-              customMonthlyUsd:
-                origin === "agente_ventas"
-                  ? customMonthlyUsd
-                  : currentPlanObj.defaultMonthlyUsd,
-              initialPaymentStatus,
-              bcvRate: bcvRate || 45.8,
-              termsAccepted,
-              userId: user?.id || null,
-              userEmail: user?.email || null,
-              officialEmail: officialEmail.trim() || undefined,
-              officialWebsite: officialWebsiteOrInstagram.trim() || undefined,
-              shortDescription: shortDescription.trim() || undefined,
-              badges,
-              keyServicePills: pills,
-              realRooms: realRoomsInventory
-            });
+      // - Si confirma el titular/gerente y existe folio protegido o borrador/prospección previa por slug,
+      //   confirmamos y sobrescribimos ese mismo folio inalterable sin duplicarlo, registrando IP real, fecha/hora exacta y "VERIFICADA POR TITULAR".
+      // - Si carga un Agente de Ventas HDV, guardamos terminos_aceptados: false y el estado "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR" o "PRE-REGISTRO AGENTE".
+      const existingPendingDraftForSlug = !effectiveIsAgentOrigin
+        ? getSalesReceipts().find(
+          (r) =>
+            r.establishmentSlug?.toLowerCase() === slug.toLowerCase() &&
+            (r.termsAccepted === false || r.invitationStatus === "precargado_pendiente")
+        )
+        : null;
+      const targetFolioToConfirm = !effectiveIsAgentOrigin
+        ? (isClientReviewMode && protectedFolio) || existingPendingDraftForSlug?.folio || null
+        : null;
 
-      // Construcción JSONB para features incluyendo trazabilidad del folio y finanzas
+      const receipt = targetFolioToConfirm
+        ? await confirmPreloadedPreRegistration({
+          folio: targetFolioToConfirm,
+          establishmentId: existingEstId,
+          establishmentTitle: title.trim(),
+          establishmentSlug: slug,
+          categoryName,
+          destinationName: destinationName.trim(),
+          state: state.trim(),
+          city: city.trim(),
+          whatsappNumber: whatsappNumber.trim(),
+          officialEmail: officialEmail.trim() || undefined,
+          officialWebsite: officialWebsiteOrInstagram.trim() || undefined,
+          shortDescription: shortDescription.trim() || undefined,
+          primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
+          galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
+          latitude: latitude || undefined,
+          longitude: longitude || undefined,
+          basePriceFrom: effectiveBasePrice,
+          contactPersonName: ownerOrManagerName.trim() || title.trim(),
+          modality,
+          planId: selectedPlanId,
+          bcvRate: bcvRate || 45.8,
+          termsAccepted: true,
+          badges,
+          keyServicePills: pills,
+          realRooms: realRoomsInventory,
+          userId: user?.id || null,
+          userEmail: user?.email || null
+        })
+        : await processSalesPreRegistration({
+          targetFolio: protectedFolio || undefined,
+          publishedDirectly: effectivePublishDirectly,
+          establishmentId: existingEstId,
+          wasConsolidatedExisting,
+          consolidatedMatchReason,
+          establishmentTitle: title.trim(),
+          establishmentSlug: slug,
+          categoryName,
+          destinationName: destinationName.trim(),
+          state: state.trim(),
+          city: city.trim(),
+          whatsappNumber: whatsappNumber.trim(),
+          primaryImage,
+          basePriceFrom: effectiveBasePrice,
+          origin: effectiveOrigin,
+          ownerOrManagerName: ownerOrManagerName.trim() || undefined,
+          salesAgentCode: effectiveIsAgentOrigin ? selectedAgentCode : undefined,
+          salesAgentName: effectiveIsAgentOrigin ? customAgentName.trim() : undefined,
+          modality,
+          planId: selectedPlanId,
+          customMonthlyUsd: effectiveIsAgentOrigin
+            ? customMonthlyUsd
+            : currentPlanObj.defaultMonthlyUsd,
+          initialPaymentStatus,
+          bcvRate: bcvRate || 45.8,
+          termsAccepted: effectiveIsAgentOrigin ? false : termsAccepted,
+          userId: user?.id || null,
+          userEmail: user?.email || null,
+          officialEmail: officialEmail.trim() || undefined,
+          officialWebsite: officialWebsiteOrInstagram.trim() || undefined,
+          shortDescription: shortDescription.trim() || undefined,
+          badges,
+          keyServicePills: pills,
+          realRooms: realRoomsInventory
+        });
+
+      // Construcción JSONB para features incluyendo trazabilidad del folio, auditoría legal y finanzas
       const initialFeatures = {
         pre_registration: {
-          captured_at: receipt.createdAtIso,
+          captured_at: receipt.confirmedAtIso || receipt.createdAtIso,
           source: "DEPARTAMENTO_VENTAS_V13",
-          published_directly: publishDirectly,
+          published_directly: effectivePublishDirectly,
           was_consolidated_existing: wasConsolidatedExisting,
           consolidated_match_reason: consolidatedMatchReason,
           folio: receipt.folio,
@@ -1002,8 +1070,16 @@ export function PreRegistro() {
           modality_label: receipt.modalityLabel,
           origin: receipt.origin,
           registrant: receipt.registrantName,
-          client_ip: receipt.clientIp,
-          terms_accepted: true
+          client_ip: receipt.confirmedByIp || receipt.clientIp,
+          terms_accepted: Boolean(receipt.termsAccepted),
+          terminos_aceptados: Boolean(receipt.termsAccepted),
+          audit_status:
+            receipt.auditStatus ||
+            (receipt.termsAccepted
+              ? "VERIFICADA POR TITULAR"
+              : effectivePublishDirectly
+                ? "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
+                : "PRE-REGISTRO AGENTE")
         },
         gps: {
           latitude: latitude || null,
@@ -1034,8 +1110,8 @@ export function PreRegistro() {
         modality === "fundadores_50"
           ? "fundador"
           : modality === "exclusivo_prestigio"
-          ? "diamante"
-          : currentPlanObj.tierKey;
+            ? "diamante"
+            : currentPlanObj.tierKey;
 
       const resolvedIsFeatured =
         modality !== "comercial_estandar" || selectedPlanId === "premium" || selectedPlanId === "gold";
@@ -1096,7 +1172,7 @@ export function PreRegistro() {
           is_featured: resolvedIsFeatured,
           has_hdv_seal: badges.has_hdv_seal,
           membership_tier: resolvedTier,
-          status: publishDirectly ? "approved" : "pending",
+          status: effectivePublishDirectly ? "approved" : "pending",
           services: JSON.stringify(consolidatedRealServices),
           latitude: latitude ? parseFloat(latitude) : null,
           longitude: longitude ? parseFloat(longitude) : null
@@ -1173,7 +1249,7 @@ export function PreRegistro() {
             localRoomsKey,
             JSON.stringify([...newLocalRooms, ...existingLocalRooms])
           );
-        } catch {}
+        } catch { }
       }
 
       // 3. CONSOLIDACIÓN EN LOCALSTORAGE (`hdv_mock_establishments` y `hdv_prereg_<slug>`) SIN DUPLICAR TARJETAS
@@ -1242,14 +1318,14 @@ export function PreRegistro() {
           has_hdv_seal: badges.has_hdv_seal,
           latitude: latitude ? parseFloat(latitude) : null,
           longitude: longitude ? parseFloat(longitude) : null,
-          status: publishDirectly ? "approved" : "pending"
+          status: effectivePublishDirectly ? "approved" : "pending"
         };
 
         localStorage.setItem(
           localEstsKey,
           JSON.stringify([consolidatedLocalEntry, ...filteredLocal])
         );
-      } catch {}
+      } catch { }
 
       if (showOfficialPrice && effectiveBasePrice > 0) {
         localStorage.setItem(`hdv_show_official_prices_${slug}`, "true");
@@ -1258,8 +1334,9 @@ export function PreRegistro() {
       }
       setSalesCounters(getSalesCounters());
       setEmittedReceipt(receipt);
-      if (isClientReviewMode) {
+      if (isClientReviewMode && receipt.termsAccepted) {
         setIsFolioValidatedAndLocked(true);
+        setProtectedFolio(receipt.folio);
         setProtectedSlotNumber(receipt.founderSlotNumber);
         setValidatedTimestampLabel(
           receipt.confirmedAtFormatted || receipt.updatedAtFormatted || receipt.createdAtFormatted
@@ -1277,7 +1354,7 @@ export function PreRegistro() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
-      
+
       {/* Banner Superior Corporativo (Directriz AGENTS.md: Full Bleed, Gradiente de Fondo, Sin Negro Puro) */}
       <div className="relative w-full bg-gradient-to-r from-[#0e011f] via-[#15062c] to-[#1a0533] text-white py-14 px-4 sm:px-6 lg:px-8 overflow-hidden">
         {/* Acentos de luz sutiles */}
@@ -1291,7 +1368,7 @@ export function PreRegistro() {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Volver al inicio</span>
               </Link>
-              
+
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold uppercase tracking-wider text-[#00C8D4] mb-3 ml-3">
                 <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
                 <span>
@@ -1325,11 +1402,10 @@ export function PreRegistro() {
               <button
                 type="button"
                 onClick={() => setActiveTab("card_form")}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-                  activeTab === "card_form"
+                className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${activeTab === "card_form"
                     ? "bg-[#00C8D4] text-slate-950 shadow-md"
                     : "text-white hover:bg-white/10"
-                }`}
+                  }`}
               >
                 <Tag className="w-4 h-4" />
                 <span>1. Ficha Pública</span>
@@ -1338,11 +1414,10 @@ export function PreRegistro() {
               <button
                 type="button"
                 onClick={() => setActiveTab("bedrooms_config")}
-                className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-                  activeTab === "bedrooms_config"
+                className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${activeTab === "bedrooms_config"
                     ? "bg-[#FF0096] text-white shadow-md"
                     : "text-white hover:bg-white/10"
-                }`}
+                  }`}
               >
                 <BedDouble className="w-4 h-4" />
                 <span>2. Dormitorios Flexibles (V13)</span>
@@ -1354,7 +1429,7 @@ export function PreRegistro() {
 
       {/* Contenedor de Trabajo */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-        
+
         {saveSuccess && (
           <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between shadow-sm animate-fade-in">
             <div className="flex items-center gap-3">
@@ -1382,9 +1457,8 @@ export function PreRegistro() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div className="flex items-start gap-3.5">
                 <div
-                  className={`w-12 h-12 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md ${
-                    modality === "comercial_estandar" ? "bg-[#00C8D4]" : "bg-[#FF0096]"
-                  }`}
+                  className={`w-12 h-12 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md ${modality === "comercial_estandar" ? "bg-[#00C8D4]" : "bg-[#FF0096]"
+                    }`}
                 >
                   <Award className="w-6 h-6 text-white" />
                 </div>
@@ -1526,10 +1600,10 @@ export function PreRegistro() {
 
         {activeTab === "card_form" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
+
             {/* Columna Izquierda: Formulario Estricto de 9 Campos */}
             <div className="lg:col-span-7 bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-xl space-y-6">
-              
+
               <div className="border-b border-slate-100 pb-4">
                 <h2 className="text-xl font-black text-slate-900" style={{ fontFamily: "'Playfair Display', serif" }}>
                   Datos Esenciales de la Ficha Pública
@@ -1568,8 +1642,8 @@ export function PreRegistro() {
                     {!dynamicCategories.some(
                       (c) => c.label.toLowerCase().trim() === categoryName.toLowerCase().trim()
                     ) && (
-                      <option value={categoryName}>{categoryName} (Categoría Actual)</option>
-                    )}
+                        <option value={categoryName}>{categoryName} (Categoría Actual)</option>
+                      )}
 
                     {Array.from(new Set(dynamicCategories.map((c) => c.groupTitle))).map(
                       (groupTitle) => (
@@ -1796,11 +1870,10 @@ export function PreRegistro() {
                         key={b.key}
                         type="button"
                         onClick={() => toggleBadge(b.key)}
-                        className={`p-3 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
-                          isActive
+                        className={`p-3 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${isActive
                             ? "bg-slate-900 text-white border-slate-900 shadow-md scale-[1.02]"
                             : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
+                          }`}
                       >
                         {/* Caja de color sólido con icono en blanco puro (Regla #3) */}
                         <div className={`w-8 h-8 rounded-xl ${b.color} flex items-center justify-center text-white shrink-0 shadow-sm`}>
@@ -1897,11 +1970,10 @@ export function PreRegistro() {
                     6. Pills / Etiquetas Secundarias de Servicios Clave (Máx {MAX_PILLS_COUNT})
                   </label>
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                      pills.length >= MAX_PILLS_COUNT
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${pills.length >= MAX_PILLS_COUNT
                         ? "bg-amber-100 text-amber-800 border border-amber-300"
                         : "bg-slate-100 text-slate-600"
-                    }`}
+                      }`}
                   >
                     {pills.length} / {MAX_PILLS_COUNT} seleccionadas
                   </span>
@@ -1918,11 +1990,10 @@ export function PreRegistro() {
                           type="button"
                           onClick={() => togglePill(pill)}
                           title={pill}
-                          className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1 max-w-[180px] ${
-                            isSelected
+                          className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1 max-w-[180px] ${isSelected
                               ? "bg-[#FF0096] text-white shadow-sm"
                               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                          }`}
+                            }`}
                         >
                           <span className="shrink-0">{isSelected ? "✓" : "+"}</span>
                           <span className="truncate">{pill}</span>
@@ -2199,9 +2270,8 @@ export function PreRegistro() {
                       {galleryImages.map((url, idx) => (
                         <div
                           key={idx}
-                          className={`relative rounded-xl overflow-hidden border aspect-video group shadow-xs ${
-                            primaryImage === url ? "ring-2 ring-[#00C8D4] border-[#00C8D4]" : "border-slate-200"
-                          }`}
+                          className={`relative rounded-xl overflow-hidden border aspect-video group shadow-xs ${primaryImage === url ? "ring-2 ring-[#00C8D4] border-[#00C8D4]" : "border-slate-200"
+                            }`}
                         >
                           <img src={url} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
                           <div className="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
@@ -2233,51 +2303,51 @@ export function PreRegistro() {
                 </div>
               </div>
 
-              {/* Selector de Modalidad de Publicación Inmediata (Agentes de Campo) */}
-              <div className="bg-slate-900 text-white p-4.5 rounded-2xl space-y-3 shadow-lg">
-                <span className="text-xs font-black uppercase tracking-wider text-[#00C8D4] flex items-center gap-1.5">
-                  <Radio className="w-4 h-4 text-[#FF0096] animate-pulse" />
-                  <span>Estado al Guardar (Agente en Frente del Hotel)</span>
-                </span>
-                
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setPublishDirectly(true)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      publishDirectly
-                        ? "bg-emerald-500/20 border-emerald-400 text-white ring-1 ring-emerald-400"
-                        : "bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-750"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 font-bold text-xs text-emerald-300 mb-0.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Publicar Ahora Mismo</span>
-                    </div>
-                    <p className="text-[10px] text-slate-300">
-                      Publica de inmediato la ficha con el GPS y fotos capturadas en la plataforma pública.
-                    </p>
-                  </button>
+              {/* Selector de Modalidad de Publicación Inmediata (Agentes de Campo) — Oculto en Modo Cliente */}
+              {!isClientInvitationMode && (
+                <div className="bg-slate-900 text-white p-4.5 rounded-2xl space-y-3 shadow-lg">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#00C8D4] flex items-center gap-1.5">
+                    <Radio className="w-4 h-4 text-[#FF0096] animate-pulse" />
+                    <span>Estado al Guardar (Agente en Frente del Hotel)</span>
+                  </span>
 
-                  <button
-                    type="button"
-                    onClick={() => setPublishDirectly(false)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      !publishDirectly
-                        ? "bg-[#00C8D4]/20 border-[#00C8D4] text-white ring-1 ring-[#00C8D4]"
-                        : "bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-750"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 font-bold text-xs text-[#00C8D4] mb-0.5">
-                      <FileText className="w-4 h-4" />
-                      <span>Guardar como Pre-Registro</span>
-                    </div>
-                    <p className="text-[10px] text-slate-300">
-                      Guarda la ficha como borrador en estado <code>PRE_REGISTERED</code> para revisiones posteriores.
-                    </p>
-                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setPublishDirectly(true)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${publishDirectly
+                          ? "bg-emerald-500/20 border-emerald-400 text-white ring-1 ring-emerald-400"
+                          : "bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-750"
+                        }`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-xs text-emerald-300 mb-0.5">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Publicar Ahora Mismo</span>
+                      </div>
+                      <p className="text-[10px] text-slate-300">
+                        Publica de inmediato la ficha con el GPS y fotos capturadas en la plataforma pública.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPublishDirectly(false)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${!publishDirectly
+                          ? "bg-[#00C8D4]/20 border-[#00C8D4] text-white ring-1 ring-[#00C8D4]"
+                          : "bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-750"
+                        }`}
+                    >
+                      <div className="flex items-center gap-2 font-bold text-xs text-[#00C8D4] mb-0.5">
+                        <FileText className="w-4 h-4" />
+                        <span>Guardar como Pre-Registro</span>
+                      </div>
+                      <p className="text-[10px] text-slate-300">
+                        Guarda la ficha como borrador en estado <code>PRE_REGISTERED</code> para revisiones posteriores.
+                      </p>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* ========================================================================
                   10. CLASIFICACIÓN COMERCIAL • DEPARTAMENTO DE VENTAS & FINANZAS HDV
@@ -2314,22 +2384,26 @@ export function PreRegistro() {
                     A. Origen del Registro (Obligatorio) *
                   </label>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className={`grid grid-cols-1 ${isClientInvitationMode ? "" : "sm:grid-cols-2"} gap-3`}>
                     <button
                       type="button"
-                      onClick={() => setOrigin("propietario")}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-                        origin === "propietario"
+                      onClick={() => {
+                        if (!isClientInvitationMode) {
+                          userTouchedOriginRef.current = true;
+                          setOrigin("propietario");
+                        }
+                      }}
+                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 ${isClientInvitationMode ? "cursor-default" : "cursor-pointer"
+                        } ${origin === "propietario" || isClientInvitationMode
                           ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg"
                           : "bg-white/5 border-white/15 text-slate-200 hover:bg-white/10"
-                      }`}
+                        }`}
                     >
                       <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                          origin === "propietario"
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${origin === "propietario" || isClientInvitationMode
                             ? "bg-[#0e011f] text-white"
                             : "bg-[#00C8D4] text-white"
-                        }`}
+                          }`}
                       >
                         <UserCheck className="w-4 h-4" />
                       </div>
@@ -2338,48 +2412,52 @@ export function PreRegistro() {
                           Propietario / Gerente del Establecimiento
                         </span>
                         <span
-                          className={`text-[10px] block mt-0.5 ${
-                            origin === "propietario" ? "text-slate-800 font-semibold" : "text-slate-400"
-                          }`}
+                          className={`text-[10px] block mt-0.5 ${origin === "propietario" || isClientInvitationMode
+                              ? "text-slate-800 font-semibold"
+                              : "text-slate-400"
+                            }`}
                         >
                           Registro directo por el titular o representante del hospedaje.
                         </span>
                       </div>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setOrigin("agente_ventas")}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${
-                        origin === "agente_ventas"
-                          ? "bg-[#FF0096] text-white border-white shadow-lg"
-                          : "bg-white/5 border-white/15 text-slate-200 hover:bg-white/10"
-                      }`}
-                    >
-                      <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                          origin === "agente_ventas"
-                            ? "bg-[#0e011f] text-white"
-                            : "bg-[#FF0096] text-white"
-                        }`}
-                      >
-                        <Briefcase className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="block text-xs font-black">Agente de Ventas HDV</span>
-                        <span
-                          className={`text-[10px] block mt-0.5 ${
-                            origin === "agente_ventas" ? "text-white/90 font-semibold" : "text-slate-400"
+                    {!isClientInvitationMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          userTouchedOriginRef.current = true;
+                          setOrigin("agente_ventas");
+                          setValidationError(null);
+                        }}
+                        className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${origin === "agente_ventas"
+                            ? "bg-[#FF0096] text-white border-white shadow-lg"
+                            : "bg-white/5 border-white/15 text-slate-200 hover:bg-white/10"
                           }`}
+                      >
+                        <div
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${origin === "agente_ventas"
+                              ? "bg-[#0e011f] text-white"
+                              : "bg-[#FF0096] text-white"
+                            }`}
                         >
-                          Afiliación comercial asistida con asignación de plan y monto SaaS.
-                        </span>
-                      </div>
-                    </button>
+                          <Briefcase className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <span className="block text-xs font-black">Agente de Ventas HDV</span>
+                          <span
+                            className={`text-[10px] block mt-0.5 ${origin === "agente_ventas" ? "text-white/90 font-semibold" : "text-slate-400"
+                              }`}
+                          >
+                            Afiliación comercial asistida con asignación de plan y monto SaaS.
+                          </span>
+                        </div>
+                      </button>
+                    )}
                   </div>
 
                   {/* Campos condicionales según el Origen */}
-                  {origin === "propietario" ? (
+                  {origin === "propietario" || isClientInvitationMode ? (
                     <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
                       <label className="block text-[10px] font-black uppercase tracking-wider text-[#00C8D4] mb-1">
                         Nombre del Propietario o Gerente Responsable
@@ -2446,40 +2524,36 @@ export function PreRegistro() {
                     <button
                       type="button"
                       onClick={() => setModality("fundadores_50")}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
-                        modality === "fundadores_50"
+                      className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${modality === "fundadores_50"
                           ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg"
                           : "bg-white/5 border-white/15 text-white hover:bg-white/10"
-                      }`}
+                        }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                              modality === "fundadores_50"
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${modality === "fundadores_50"
                                 ? "bg-[#0e011f] text-white"
                                 : "bg-[#00C8D4] text-white"
-                            }`}
+                              }`}
                           >
                             <Award className="w-4 h-4" />
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                              modality === "fundadores_50"
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${modality === "fundadores_50"
                                 ? "bg-[#FF0096] text-white"
                                 : "bg-white/15 text-[#00C8D4]"
-                            }`}
+                              }`}
                           >
                             Cupos: {foundersOccupied}/50
                           </span>
                         </div>
                         <span className="block text-xs font-black">Programa 50 Fundadores</span>
                         <span
-                          className={`text-[10px] block mt-1 ${
-                            modality === "fundadores_50"
+                          className={`text-[10px] block mt-1 ${modality === "fundadores_50"
                               ? "text-slate-900 font-bold"
                               : "text-slate-300"
-                          }`}
+                            }`}
                         >
                           Membresía Exonerada - Alianza 50 Fundadores ($0.00)
                         </span>
@@ -2490,20 +2564,18 @@ export function PreRegistro() {
                     <button
                       type="button"
                       onClick={() => setModality("exclusivo_prestigio")}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
-                        modality === "exclusivo_prestigio"
+                      className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${modality === "exclusivo_prestigio"
                           ? "bg-[#FF0096] text-white border-white shadow-lg"
                           : "bg-white/5 border-white/15 text-white hover:bg-white/10"
-                      }`}
+                        }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                              modality === "exclusivo_prestigio"
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${modality === "exclusivo_prestigio"
                                 ? "bg-[#0e011f] text-white"
                                 : "bg-[#FF0096] text-white"
-                            }`}
+                              }`}
                           >
                             <Sparkles className="w-4 h-4" />
                           </div>
@@ -2515,11 +2587,10 @@ export function PreRegistro() {
                           Cliente Exclusivo / Prestigio 2026
                         </span>
                         <span
-                          className={`text-[10px] block mt-1 ${
-                            modality === "exclusivo_prestigio"
+                          className={`text-[10px] block mt-1 ${modality === "exclusivo_prestigio"
                               ? "text-white font-bold"
                               : "text-slate-300"
-                          }`}
+                            }`}
                         >
                           Membresía Exonerada - Selección Exclusiva ($0.00)
                         </span>
@@ -2530,20 +2601,18 @@ export function PreRegistro() {
                     <button
                       type="button"
                       onClick={() => setModality("comercial_estandar")}
-                      className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
-                        modality === "comercial_estandar"
+                      className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${modality === "comercial_estandar"
                           ? "bg-[#9B00CC] text-white border-white shadow-lg"
                           : "bg-white/5 border-white/15 text-white hover:bg-white/10"
-                      }`}
+                        }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${
-                              modality === "comercial_estandar"
+                            className={`w-7 h-7 rounded-lg flex items-center justify-center ${modality === "comercial_estandar"
                                 ? "bg-[#0e011f] text-white"
                                 : "bg-[#9B00CC] text-white"
-                            }`}
+                              }`}
                           >
                             <DollarSign className="w-4 h-4" />
                           </div>
@@ -2555,11 +2624,10 @@ export function PreRegistro() {
                           Membresía Comercial / Estándar
                         </span>
                         <span
-                          className={`text-[10px] block mt-1 ${
-                            modality === "comercial_estandar"
+                          className={`text-[10px] block mt-1 ${modality === "comercial_estandar"
                               ? "text-white font-bold"
                               : "text-slate-300"
-                          }`}
+                            }`}
                         >
                           Genera Orden de Cobro / Factura Correlativa en Finanzas.
                         </span>
@@ -2674,16 +2742,13 @@ export function PreRegistro() {
                       : realRoomsInventory.length;
                   const statusLabel =
                     configuredBedroomGroups.length > 0
-                      ? `${totalConfiguredUnitsOrBedrooms} ${
-                          totalConfiguredUnitsOrBedrooms === 1 ? "dormitorio configurado" : "dormitorios configurados"
-                        } (${configuredBedroomGroups.length} ${
-                          configuredBedroomGroups.length === 1 ? "grupo V13" : "grupos V13"
-                        })`
+                      ? `${totalConfiguredUnitsOrBedrooms} ${totalConfiguredUnitsOrBedrooms === 1 ? "dormitorio configurado" : "dormitorios configurados"
+                      } (${configuredBedroomGroups.length} ${configuredBedroomGroups.length === 1 ? "grupo V13" : "grupos V13"
+                      })`
                       : realRoomsInventory.length > 0
-                      ? `${realRoomsInventory.length} ${
-                          realRoomsInventory.length === 1 ? "habitación registrada" : "habitaciones registradas"
+                        ? `${realRoomsInventory.length} ${realRoomsInventory.length === 1 ? "habitación registrada" : "habitaciones registradas"
                         } · Desglose V13 opcional`
-                      : "0 dormitorios configurados · Opcional";
+                        : "0 dormitorios configurados · Opcional";
 
                   return (
                     <div className="p-4 rounded-2xl bg-white/10 border border-[#00C8D4]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
@@ -2724,38 +2789,63 @@ export function PreRegistro() {
                   );
                 })()}
 
-                {/* C. CHECK OBLIGATORIO DE TÉRMINOS, CONDICIONES Y DERECHOS DE IMAGEN */}
-                <label className="flex items-start gap-3 p-4 rounded-2xl bg-white/10 border border-white/25 cursor-pointer hover:bg-white/15 transition-colors">
-                  <input
-                    type="checkbox"
-                    required
-                    checked={termsAccepted}
-                    onChange={(e) => {
-                      setTermsAccepted(e.target.checked);
-                      if (e.target.checked) setValidationError(null);
-                    }}
-                    className="mt-0.5 w-4.5 h-4.5 accent-[#00C8D4] rounded cursor-pointer shrink-0"
-                  />
-                  <div className="text-xs leading-relaxed text-slate-100">
-                    <span className="font-black text-[#00C8D4] uppercase tracking-wider block mb-0.5">
-                      Acepto los términos y condiciones (Obligatorio) *
-                    </span>
-                    <span>
-                      Acepto los{" "}
-                      <a
-                        href="/terminos"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-[#00C8D4] underline hover:text-white font-black inline-flex items-center gap-1"
-                      >
-                        <span>Términos y Condiciones</span>
-                        <ExternalLink className="w-3 h-3 inline" />
-                      </a>{" "}
-                      de Hoteles de Venezuela y autorizo expresamente la publicación y uso promocional de la información comercial, logotipo y fotografías del establecimiento.
-                    </span>
+                {/* C. CHECK OBLIGATORIO DE TÉRMINOS (PROPIETARIO/CLIENTE) O AVISO INFORMATIVO (AGENTE HDV) */}
+                {isAgentOrigin ? (
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#00C8D4]/15 border border-[#00C8D4]/50">
+                    <div className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                      <ShieldCheck className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="text-xs leading-relaxed text-slate-100">
+                      <span className="font-black text-[#00C8D4] uppercase tracking-wider block mb-0.5">
+                        Auditoría Legal — Carga Asistida por Ventas HDV
+                      </span>
+                      <p className="font-semibold text-white">
+                        Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único
+                      </p>
+                      <span className="block text-[10px] text-slate-300 mt-1">
+                        Estado asignado:{" "}
+                        <strong className="text-[#00C8D4]">
+                          {publishDirectly
+                            ? "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
+                            : "PRE-REGISTRO AGENTE"}
+                        </strong>{" "}
+                        (<code>terminos_aceptados: false</code>).
+                      </span>
+                    </div>
                   </div>
-                </label>
+                ) : (
+                  <label className="flex items-start gap-3 p-4 rounded-2xl bg-white/10 border border-white/25 cursor-pointer hover:bg-white/15 transition-colors">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={termsAccepted}
+                      onChange={(e) => {
+                        setTermsAccepted(e.target.checked);
+                        if (e.target.checked) setValidationError(null);
+                      }}
+                      className="mt-0.5 w-4.5 h-4.5 accent-[#00C8D4] rounded cursor-pointer shrink-0"
+                    />
+                    <div className="text-xs leading-relaxed text-slate-100">
+                      <span className="font-black text-[#00C8D4] uppercase tracking-wider block mb-0.5">
+                        Acepto los términos y condiciones (Obligatorio) *
+                      </span>
+                      <span>
+                        Acepto los{" "}
+                        <a
+                          href="/terminos"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[#00C8D4] underline hover:text-white font-black inline-flex items-center gap-1"
+                        >
+                          <span>Términos y Condiciones</span>
+                          <ExternalLink className="w-3 h-3 inline" />
+                        </a>{" "}
+                        de Hoteles de Venezuela y autorizo expresamente la publicación y uso promocional de la información comercial, logotipo y fotografías del establecimiento.
+                      </span>
+                    </div>
+                  </label>
+                )}
 
                 {validationError && (
                   <div className="p-3.5 rounded-2xl bg-rose-500/20 border border-rose-400 text-rose-100 text-xs font-bold flex items-center gap-2">
@@ -2787,31 +2877,45 @@ export function PreRegistro() {
                     </span>
                   </p>
                   <p className="text-[10px] text-slate-500 max-w-xs">
-                    {!termsAccepted
-                      ? "Marca la casilla obligatoria 'Acepto los términos y condiciones' para habilitar el botón."
-                      : isClientReviewMode
-                      ? "Activa inmediatamente tu ficha verificada y emite tu credencial oficial con QR."
-                      : "Emite comprobante automático con QR y sincroniza con Finanzas, CRM y Logs."}
+                    {isAgentOrigin
+                      ? publishDirectly
+                        ? "Publica la ficha como muestra visible en estado 'PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR'."
+                        : "Guarda el borrador en estado 'PRE-REGISTRO AGENTE' con aceptación legal pendiente del titular."
+                      : !termsAccepted
+                        ? "Marca la casilla obligatoria 'Acepto los términos y condiciones' para habilitar el botón."
+                        : isClientReviewMode
+                          ? "Activa inmediatamente tu ficha verificada y emite tu credencial oficial con QR."
+                          : "Emite comprobante automático con QR y sincroniza con Finanzas, CRM y Logs."}
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleSavePreRegistration}
-                  disabled={isSaving || !termsAccepted || isFolioValidatedAndLocked}
+                  disabled={isSaving || (requiresTermsAcceptance && !termsAccepted) || isFolioValidatedAndLocked}
                   title={
                     isFolioValidatedAndLocked
                       ? "Esta ficha ya fue confirmada y activada oficialmente"
-                      : !termsAccepted
-                      ? "Debes marcar 'Acepto los términos y condiciones' para habilitar Confirmar y Activar Ficha"
-                      : "Confirmar y Activar Ficha Oficial"
+                      : requiresTermsAcceptance && !termsAccepted
+                        ? "Debes marcar 'Acepto los términos y condiciones' para habilitar Confirmar y Activar Ficha"
+                        : isAgentOrigin
+                          ? publishDirectly
+                            ? "Publicar muestra pública (pendiente de aceptación legal del titular)"
+                            : "Guardar borrador como Pre-Registro Agente"
+                          : "Confirmar y Activar Ficha Oficial"
                   }
                   className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] hover:opacity-95 text-white font-black text-xs shadow-xl shadow-pink-900/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:scale-102 active:scale-98"
                 >
                   {isSaving ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Confirmando y Activando Ficha...</span>
+                      <span>
+                        {isAgentOrigin
+                          ? publishDirectly
+                            ? "Publicando Muestra HDV..."
+                            : "Guardando Pre-Registro Agente..."
+                          : "Confirmando y Activando Ficha..."}
+                      </span>
                     </>
                   ) : isFolioValidatedAndLocked ? (
                     <>
@@ -2822,11 +2926,11 @@ export function PreRegistro() {
                     <>
                       <CheckCircle2 className="w-4.5 h-4.5" />
                       <span>
-                        {isClientReviewMode
+                        {isClientInvitationMode || (isClientReviewMode && !isAgentOrigin)
                           ? "Confirmar y Activar Ficha"
                           : publishDirectly
-                          ? "Publicar y Emitir Comprobante con QR"
-                          : "Guardar Pre-Registro y Emitir Comprobante QR"}
+                            ? "Publicar y Emitir Comprobante con QR"
+                            : "Guardar Pre-Registro y Emitir Comprobante QR"}
                       </span>
                     </>
                   )}
@@ -2837,7 +2941,7 @@ export function PreRegistro() {
 
             {/* Columna Derecha: Previsualización en Vivo de la Ficha Pública */}
             <div className="lg:col-span-5 sticky top-8 space-y-4">
-              
+
               <div className="flex items-center justify-between px-2">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                   <Eye className="w-3.5 h-3.5 text-[#00C8D4]" />
@@ -2850,7 +2954,7 @@ export function PreRegistro() {
 
               {/* Tarjeta Pública Renderizada (BoutiqueEstablishmentCard Spec) */}
               <div className="group rounded-3xl overflow-hidden transition-all duration-300 flex flex-col bg-gradient-to-br from-[#0e011f] via-[#15062c] to-[#1a0533] text-white border border-[#9B00CC]/50 shadow-2xl shadow-purple-950/40">
-                
+
                 {/* Carrusel / Foto Superior */}
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900">
                   <img
@@ -2858,7 +2962,7 @@ export function PreRegistro() {
                     alt={title}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
-                  
+
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/40 pointer-events-none" />
 
                   {/* Sello HDV Top Left */}
@@ -2884,7 +2988,7 @@ export function PreRegistro() {
 
                 {/* Contenido de la Tarjeta */}
                 <div className="p-5 space-y-3.5 text-left">
-                  
+
                   {/* Categoría & Destino */}
                   <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wider">
                     <span className="text-[#00C8D4] font-extrabold">{categoryName}</span>
@@ -3010,27 +3114,25 @@ export function PreRegistro() {
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <span className="block text-[10px] font-black uppercase text-[#FF0096]">
                     {modality === "fundadores_50"
-                      ? `Membresía Exonerada - Alianza 50 Fundadores (Cupo #${
-                          isClientReviewMode && protectedSlotNumber
-                            ? protectedSlotNumber
-                            : Math.min(50, foundersOccupied + 1)
-                        }/50)`
+                      ? `Membresía Exonerada - Alianza 50 Fundadores (Cupo #${isClientReviewMode && protectedSlotNumber
+                        ? protectedSlotNumber
+                        : Math.min(50, foundersOccupied + 1)
+                      }/50)`
                       : modality === "exclusivo_prestigio"
-                      ? `Membresía Exonerada - Selección Exclusiva Prestigio 2026 (Cupo #${
-                          isClientReviewMode && protectedSlotNumber
-                            ? protectedSlotNumber
-                            : Math.min(50, foundersOccupied + 1)
+                        ? `Membresía Exonerada - Selección Exclusiva Prestigio 2026 (Cupo #${isClientReviewMode && protectedSlotNumber
+                          ? protectedSlotNumber
+                          : Math.min(50, foundersOccupied + 1)
                         }/50)`
-                      : `Membresía Comercial — ${currentPlanObj.name}`}
+                        : `Membresía Comercial — ${currentPlanObj.name}`}
                   </span>
                   <p className="text-xs font-extrabold text-slate-900">
                     {modality !== "comercial_estandar" && foundersOccupied < MAX_FOUNDERS_QUOTA
                       ? `Espacio / Membresía (${currentPlanObj.name}): Valor ref. $${currentPlanObj.defaultMonthlyUsd.toFixed(2)} USD/mes (${currentPlanObj.rangeLabel}) → Exonerado a $0.00 USD • 0% Comisiones por Reserva`
                       : origin === "agente_ventas"
-                      ? `Factura Correlativa HDV-FAC-2026-${String(
+                        ? `Factura Correlativa HDV-FAC-2026-${String(
                           salesCounters.invoiceCounter + 1
                         ).padStart(4, "0")} • $${customMonthlyUsd.toFixed(2)} USD/mes`
-                      : `Orden Comercial HDV-FAC-2026-${String(
+                        : `Orden Comercial HDV-FAC-2026-${String(
                           salesCounters.invoiceCounter + 1
                         ).padStart(4, "0")} • ${currentPlanObj.name}`}
                   </p>
@@ -3054,10 +3156,10 @@ export function PreRegistro() {
               initialBedroomsCount={
                 configuredBedroomGroups.length > 0
                   ? configuredBedroomGroups.reduce(
-                      (acc, g) =>
-                        acc + (Array.isArray(g.bedroom_numbers) ? Math.max(1, g.bedroom_numbers.length) : 1),
-                      0
-                    )
+                    (acc, g) =>
+                      acc + (Array.isArray(g.bedroom_numbers) ? Math.max(1, g.bedroom_numbers.length) : 1),
+                    0
+                  )
                   : realRoomsInventory.length
               }
               initialGroups={configuredBedroomGroups}
