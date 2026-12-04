@@ -40,10 +40,14 @@ import {
   getSalesReceipts,
   MAX_FOUNDERS_QUOTA,
   resetAllSalesAndFinanceCountersToZero,
+  resolveClientWorkflowStatus,
   resolveReceiptAuditStatus,
   syncSalesStateFromSupabase,
+  togglePreRegistrationHdvSeal,
   updateReceiptFinancialStatus,
   updateSalesPreRegistrationReceipt,
+  verifyPreRegistrationByAdmin,
+  type ClientWorkflowStatus,
   type FinancialStatus,
   type MembershipModality,
   type SalesCountersState,
@@ -72,6 +76,8 @@ export function AdminDepartamentoVentas() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [consolidationFilter, setConsolidationFilter] = useState<string>("all");
   const [auditFilter, setAuditFilter] = useState<string>("all");
+  const [workflowFilter, setWorkflowFilter] = useState<"all" | ClientWorkflowStatus>("all");
+  const [busyActionFolio, setBusyActionFolio] = useState<string | null>(null);
 
   // Estados del Modal de Edición Rápida (No destructiva)
   const [editingReceipt, setEditingReceipt] = useState<SalesPreRegistrationReceipt | null>(null);
@@ -314,6 +320,43 @@ export function AdminDepartamentoVentas() {
     setReceipts(getSalesReceipts());
   };
 
+  const handleVerifyByAdmin = async (receipt: SalesPreRegistrationReceipt) => {
+    setBusyActionFolio(receipt.folio);
+    try {
+      const verified = await verifyPreRegistrationByAdmin({
+        folio: receipt.folio,
+        adminEmail: user?.email || "auditoria@hotelesdevenezuela.com",
+        adminUserId: user?.id || null
+      });
+      setReceipts(getSalesReceipts());
+      setCounters(getSalesCounters());
+      if (verified && selectedReceipt?.folio === verified.folio) {
+        setSelectedReceipt(verified);
+      }
+    } finally {
+      setBusyActionFolio(null);
+    }
+  };
+
+  const handleToggleHdvSealFromPreReg = async (receipt: SalesPreRegistrationReceipt) => {
+    const currentSeal = Boolean(receipt.hasHdvSeal ?? receipt.badges?.has_hdv_seal ?? true);
+    setBusyActionFolio(receipt.folio);
+    try {
+      const updated = await togglePreRegistrationHdvSeal({
+        folio: receipt.folio,
+        nextValue: !currentSeal,
+        adminEmail: user?.email || "admin@hotelesdevenezuela.com",
+        adminUserId: user?.id || null
+      });
+      setReceipts(getSalesReceipts());
+      if (updated && selectedReceipt?.folio === updated.folio) {
+        setSelectedReceipt(updated);
+      }
+    } finally {
+      setBusyActionFolio(null);
+    }
+  };
+
   const filteredReceipts = useMemo(() => {
     return receipts.filter((r) => {
       if (searchQuery.trim() !== "") {
@@ -335,10 +378,24 @@ export function AdminDepartamentoVentas() {
       if (consolidationFilter === "consolidated" && !r.wasConsolidatedExisting) return false;
       if (consolidationFilter === "new" && r.wasConsolidatedExisting) return false;
       if (auditFilter !== "all" && resolveReceiptAuditStatus(r) !== auditFilter) return false;
+      if (workflowFilter !== "all" && resolveClientWorkflowStatus(r) !== workflowFilter) return false;
 
       return true;
     });
-  }, [receipts, searchQuery, modalityFilter, originFilter, statusFilter, consolidationFilter, auditFilter]);
+  }, [receipts, searchQuery, modalityFilter, originFilter, statusFilter, consolidationFilter, auditFilter, workflowFilter]);
+
+  const countAgentLoaded = useMemo(
+    () => receipts.filter((r) => resolveClientWorkflowStatus(r) === "CARGADO POR AGENTE").length,
+    [receipts]
+  );
+  const countClientSent = useMemo(
+    () => receipts.filter((r) => resolveClientWorkflowStatus(r) === "CLIENTE ENVIADO").length,
+    [receipts]
+  );
+  const countVerified = useMemo(
+    () => receipts.filter((r) => resolveClientWorkflowStatus(r) === "VERIFICADO").length,
+    [receipts]
+  );
 
   const confirmedReceiptsOnly = receipts.filter(
     (r) => r.invitationStatus !== "precargado_pendiente" && r.termsAccepted !== false
@@ -950,6 +1007,82 @@ export function AdminDepartamentoVentas() {
 
         {/* Barra de Filtros y Buscador */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+          {/* Filtro Rápido de 3 Estados del Flujo del Cliente */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1">
+                Estado del Flujo del Cliente:
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setWorkflowFilter("all")}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                  workflowFilter === "all"
+                    ? "bg-[#0e011f] text-white shadow-sm"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                <span>Todos</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-white/15 text-[10px] font-mono">
+                  {receipts.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWorkflowFilter("CARGADO POR AGENTE")}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1.5 border ${
+                  workflowFilter === "CARGADO POR AGENTE"
+                    ? "bg-amber-500 text-white border-amber-500 shadow-sm"
+                    : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>CARGADO POR AGENTE</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-black/10 text-[10px] font-mono">
+                  {countAgentLoaded}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWorkflowFilter("CLIENTE ENVIADO")}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1.5 border ${
+                  workflowFilter === "CLIENTE ENVIADO"
+                    ? "bg-[#9B00CC] text-white border-[#9B00CC] shadow-sm"
+                    : "bg-purple-50 text-[#9B00CC] border-[#9B00CC]/30 hover:bg-purple-100"
+                }`}
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>CLIENTE ENVIADO</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-black/10 text-[10px] font-mono">
+                  {countClientSent}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWorkflowFilter("VERIFICADO")}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer inline-flex items-center gap-1.5 border ${
+                  workflowFilter === "VERIFICADO"
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                    : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>VERIFICADO</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-black/10 text-[10px] font-mono">
+                  {countVerified}
+                </span>
+              </button>
+            </div>
+
+            <span className="text-[10px] font-bold text-slate-400">
+              Sello HDV se activa automáticamente solo en estado VERIFICADO
+            </span>
+          </div>
+
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -1015,6 +1148,7 @@ export function AdminDepartamentoVentas() {
               >
                 <option value="all">Todos los Estados de Auditoría</option>
                 <option value="VERIFICADA POR TITULAR">Verificada por Titular</option>
+                <option value="CLIENTE ENVIADO">Cliente Enviado</option>
                 <option value="PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR">
                   Publicada — Pendiente de Aceptación
                 </option>
@@ -1126,42 +1260,83 @@ export function AdminDepartamentoVentas() {
                       <td className="py-3.5 px-3">
                         <span className="font-bold text-slate-800 block">{r.registrantName}</span>
                         {(() => {
+                          const workflowStatus = resolveClientWorkflowStatus(r);
                           const auditStatus = resolveReceiptAuditStatus(r);
-                          if (auditStatus === "VERIFICADA POR TITULAR") {
-                            return (
-                              <div className="mt-1 space-y-0.5">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black uppercase">
-                                  <CheckCircle2 className="w-3 h-3 shrink-0" />
-                                  <span>VERIFICADA POR TITULAR</span>
-                                </span>
-                                <span className="block text-[10px] text-emerald-700 font-bold">
-                                  Términos y Derechos de Imagen Aceptados
-                                </span>
-                              </div>
-                            );
-                          }
-                          if (auditStatus === "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR") {
-                            return (
-                              <div className="mt-1 space-y-0.5">
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-100 text-[#0e011f] border border-[#00C8D4] text-[10px] font-black uppercase">
-                                  <Clock className="w-3 h-3 text-[#008f99] shrink-0" />
-                                  <span>PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR</span>
-                                </span>
-                                <span className="block text-[10px] text-amber-700 font-bold">
-                                  Muestra montada por Agente HDV • Términos pendientes
-                                </span>
-                              </div>
-                            );
-                          }
+                          const isSealActive = Boolean(
+                            r.hasHdvSeal ??
+                              (workflowStatus === "VERIFICADO"
+                                ? r.badges?.has_hdv_seal ?? true
+                                : false)
+                          );
+                          const isBusy = busyActionFolio === r.folio;
+
                           return (
-                            <div className="mt-1 space-y-0.5">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase">
-                                <FileText className="w-3 h-3 shrink-0" />
-                                <span>PRE-REGISTRO AGENTE</span>
-                              </span>
-                              <span className="block text-[10px] text-slate-500 font-bold">
-                                Borrador asistido • Pendiente de aceptación del titular
-                              </span>
+                            <div className="mt-1 space-y-1.5">
+                              {/* Insignia principal de los 3 estados del flujo del cliente */}
+                              {workflowStatus === "VERIFICADO" ? (
+                                <div className="space-y-0.5">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black uppercase">
+                                    <ShieldCheck className="w-3 h-3 shrink-0" />
+                                    <span>VERIFICADO</span>
+                                  </span>
+                                  <span className="block text-[10px] text-emerald-700 font-bold">
+                                    {r.termsAccepted
+                                      ? "Términos aceptados por titular"
+                                      : `Validado por Gerencia (${r.adminVerifiedByEmail || "Auditoría"})`}
+                                  </span>
+                                </div>
+                              ) : workflowStatus === "CLIENTE ENVIADO" ? (
+                                <div className="space-y-0.5">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100 text-[#9B00CC] border border-[#9B00CC]/40 text-[10px] font-black uppercase">
+                                    <Send className="w-3 h-3 shrink-0" />
+                                    <span>CLIENTE ENVIADO</span>
+                                  </span>
+                                  <span className="block text-[10px] text-purple-800 font-bold">
+                                    Formulario enviado por cliente • Pendiente validación final
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="space-y-0.5">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black uppercase">
+                                    <Clock className="w-3 h-3 shrink-0" />
+                                    <span>CARGADO POR AGENTE</span>
+                                  </span>
+                                  <span className="block text-[10px] text-slate-500 font-bold">
+                                    {auditStatus === "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
+                                      ? "Vitrina pública • Pendiente de cliente"
+                                      : "Pre-Registro borrador • Pendiente de cliente"}
+                                  </span>
+                                </div>
+                              )}
+
+                              {/* Control / Estado del Sello HDV sincronizado */}
+                              {workflowStatus === "VERIFICADO" ? (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleToggleHdvSealFromPreReg(r)}
+                                  title="Activar o desactivar directamente el Sello HDV en el establecimiento vinculado"
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition-all cursor-pointer border disabled:opacity-50 ${
+                                    isSealActive
+                                      ? "bg-[#FF0096] text-white border-[#FF0096] hover:bg-[#e00083]"
+                                      : "bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200"
+                                  }`}
+                                >
+                                  <ShieldCheck className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    {isBusy
+                                      ? "Sincronizando..."
+                                      : isSealActive
+                                        ? "Sello HDV: ACTIVO"
+                                        : "Sello HDV: APAGADO"}
+                                  </span>
+                                </button>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-bold uppercase">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>Sello HDV inactivo hasta verificar</span>
+                                </span>
+                              )}
                             </div>
                           );
                         })()}
@@ -1173,25 +1348,47 @@ export function AdminDepartamentoVentas() {
                       </td>
 
                       <td className="py-3.5 px-3">
-                        {resolveReceiptAuditStatus(r) === "VERIFICADA POR TITULAR" ? (
-                          <>
-                            <span className="font-bold text-slate-800 block">
-                              {r.confirmedAtFormatted || r.createdAtFormatted}
-                            </span>
-                            <span className="font-mono text-[10px] text-emerald-700 font-bold block">
-                              IP Titular: {r.confirmedByIp || r.clientIp}
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="font-bold text-slate-800 block">
-                              {r.createdAtFormatted}
-                            </span>
-                            <span className="font-mono text-[10px] text-slate-500 block">
-                              IP Carga: {r.clientIp}
-                            </span>
-                          </>
-                        )}
+                        {(() => {
+                          const wf = resolveClientWorkflowStatus(r);
+                          if (wf === "VERIFICADO") {
+                            return (
+                              <>
+                                <span className="font-bold text-slate-800 block">
+                                  {r.confirmedAtFormatted || r.adminVerifiedAtFormatted || r.createdAtFormatted}
+                                </span>
+                                <span className="font-mono text-[10px] text-emerald-700 font-bold block">
+                                  {r.confirmedByIp
+                                    ? `IP Titular: ${r.confirmedByIp}`
+                                    : r.adminVerifiedByEmail
+                                      ? `Verif.: ${r.adminVerifiedByEmail}`
+                                      : `IP: ${r.clientIp}`}
+                                </span>
+                              </>
+                            );
+                          }
+                          if (wf === "CLIENTE ENVIADO") {
+                            return (
+                              <>
+                                <span className="font-bold text-slate-800 block">
+                                  {r.clientSubmittedAtFormatted || r.updatedAtFormatted || r.createdAtFormatted}
+                                </span>
+                                <span className="font-mono text-[10px] text-[#9B00CC] font-bold block">
+                                  IP Envío Cliente: {r.clientSubmittedByIp || r.clientIp}
+                                </span>
+                              </>
+                            );
+                          }
+                          return (
+                            <>
+                              <span className="font-bold text-slate-800 block">
+                                {r.createdAtFormatted}
+                              </span>
+                              <span className="font-mono text-[10px] text-slate-500 block">
+                                IP Carga Agente: {r.clientIp}
+                              </span>
+                            </>
+                          );
+                        })()}
                         {r.updatedAtFormatted && (
                           <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-black uppercase">
                             Editado: {r.updatedAtFormatted}
@@ -1245,6 +1442,22 @@ export function AdminDepartamentoVentas() {
 
                       <td className="py-3.5 px-3 text-right">
                         <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {/* Confirmación Final por Gerencia/Auditoría -> Pasa a VERIFICADO y enciende Sello HDV */}
+                          {resolveClientWorkflowStatus(r) !== "VERIFICADO" && (
+                            <button
+                              type="button"
+                              disabled={busyActionFolio === r.folio}
+                              onClick={() => handleVerifyByAdmin(r)}
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                              title="Confirmar validación final (pasa a VERIFICADO y activa automáticamente el Sello HDV)"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>
+                                {busyActionFolio === r.folio ? "Verificando..." : "Verificar"}
+                              </span>
+                            </button>
+                          )}
+
                           {/* 0. Copiar Enlace Único de Revisión del Cliente (?folio=HDV-PR-2026-...) */}
                           <button
                             type="button"

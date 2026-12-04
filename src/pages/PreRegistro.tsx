@@ -36,7 +36,8 @@ import {
   Briefcase,
   QrCode,
   Lock,
-  ChevronDown
+  ChevronDown,
+  Send
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
@@ -63,12 +64,15 @@ import {
   syncSalesStateFromSupabase,
   processSalesPreRegistration,
   confirmPreloadedPreRegistration,
+  submitClientDraftPreRegistration,
+  resolveClientWorkflowStatus,
   findExistingEstablishmentMatch,
   normalizeEstablishmentName,
   normalizePhoneKey,
   type ExistingEstablishmentMatch,
   type RegistrationOrigin,
   type MembershipModality,
+  type ClientWorkflowStatus,
   type SalesPreRegistrationReceipt,
   type SalesCountersState
 } from "../lib/salesDepartmentStore";
@@ -298,13 +302,13 @@ export function PreRegistro() {
   // Estado de Publicación Directa (Agente en Ruta)
   const [publishDirectly, setPublishDirectly] = useState<boolean>(true);
 
-  // Badges Destacados (Sin inyección por defecto de Starlink, Pet Friendly, Planta o Agua no seleccionados)
+  // Badges Destacados (Sello HDV inicia apagado y se activa automáticamente al pasar a VERIFICADO)
   const [badges, setBadges] = useState<PreRegistrationBadgeFlags>({
     has_power_plant: false,
     has_water_247: false,
     has_starlink: false,
     is_pet_friendly: false,
-    has_hdv_seal: true
+    has_hdv_seal: false
   });
 
   // Pills / Etiquetas Secundarias Seleccionadas (Inicia limpia sin etiquetas pre-rellenadas por defecto)
@@ -346,6 +350,9 @@ export function PreRegistro() {
   const [protectedFolio, setProtectedFolio] = useState<string | null>(null);
   const [protectedSlotNumber, setProtectedSlotNumber] = useState<number | null>(null);
   const [preloadedSlug, setPreloadedSlug] = useState<string | null>(null);
+  const [clientWorkflowState, setClientWorkflowState] = useState<ClientWorkflowStatus>("CARGADO POR AGENTE");
+  const [isSendingClientDraft, setIsSendingClientDraft] = useState<boolean>(false);
+  const [clientDraftSentMsg, setClientDraftSentMsg] = useState<string | null>(null);
 
   const isAgentOrigin = !isClientInvitationMode && origin === "agente_ventas";
   const requiresTermsAcceptance = !isAgentOrigin;
@@ -451,20 +458,19 @@ export function PreRegistro() {
           officialTemplate?.slug || resolvedReceipt.establishmentSlug || urlSlug || null
         );
 
-        // Un enlace precargado (`precargado_pendiente` o `termsAccepted === false`) o abierto con ?folio=HDV-PR-2026-0005
-        // permanece 100% abierto y editable para que Lusbelys Castro pueda revisar, editar y confirmar con el check de términos.
-        const alreadyValidatedByClient =
-          resolvedReceipt.invitationStatus === "confirmado_activo" &&
-          resolvedReceipt.termsAccepted === true &&
-          resolvedReceipt.terminos_aceptados !== false;
+        const resolvedWorkflowStatus = resolveClientWorkflowStatus(resolvedReceipt);
+        setClientWorkflowState(resolvedWorkflowStatus);
+
+        const alreadyValidatedByClient = resolvedWorkflowStatus === "VERIFICADO";
 
         setIsFolioValidatedAndLocked(alreadyValidatedByClient);
         setValidatedTimestampLabel(
           alreadyValidatedByClient
             ? resolvedReceipt.confirmedAtFormatted ||
+            resolvedReceipt.adminVerifiedAtFormatted ||
             resolvedReceipt.updatedAtFormatted ||
             resolvedReceipt.createdAtFormatted
-            : null
+            : resolvedReceipt.clientSubmittedAtFormatted || null
         );
 
         setTitle(
@@ -512,14 +518,17 @@ export function PreRegistro() {
           setLongitude(resolvedReceipt.longitude || officialTemplate?.longitude || "");
         }
 
-        // Etiquetas y badges reales del establecimiento (sincronizados con su ficha real en /establecimientos)
+        // Etiquetas y badges reales del establecimiento (Sello HDV solo activo si ya está VERIFICADO o encendido manualmente)
         const resolvedBadges = resolvedReceipt.badges || officialTemplate?.badges;
+        const resolvedHdvSeal = alreadyValidatedByClient
+          ? Boolean(resolvedReceipt.hasHdvSeal ?? resolvedBadges?.has_hdv_seal ?? true)
+          : Boolean(resolvedReceipt.hasHdvSeal === true);
         setBadges({
           has_power_plant: Boolean(resolvedBadges?.has_power_plant),
           has_water_247: Boolean(resolvedBadges?.has_water_247),
           has_starlink: Boolean(resolvedBadges?.has_starlink),
           is_pet_friendly: Boolean(resolvedBadges?.is_pet_friendly),
-          has_hdv_seal: resolvedBadges?.has_hdv_seal ?? true
+          has_hdv_seal: resolvedHdvSeal
         });
         const resolvedPills =
           Array.isArray(resolvedReceipt.keyServicePills) &&
@@ -619,7 +628,7 @@ export function PreRegistro() {
           has_water_247: false,
           has_starlink: false,
           is_pet_friendly: false,
-          has_hdv_seal: true
+          has_hdv_seal: false
         });
         setPills([]);
         setRealRoomsInventory([]);
@@ -1056,6 +1065,18 @@ export function PreRegistro() {
           realRooms: realRoomsInventory
         });
 
+      // Regla Sello HDV: solo se enciende automáticamente al pasar a VERIFICADO; nunca en CARGADO POR AGENTE o CLIENTE ENVIADO
+      const resolvedWorkflow = resolveClientWorkflowStatus(receipt);
+      const effectiveHdvSeal =
+        resolvedWorkflow === "VERIFICADO"
+          ? Boolean(receipt.hasHdvSeal ?? true)
+          : false;
+      const effectiveBadgesToSave: PreRegistrationBadgeFlags = {
+        ...badges,
+        has_hdv_seal: effectiveHdvSeal
+      };
+      payload.badges = effectiveBadgesToSave;
+
       // Construcción JSONB para features incluyendo trazabilidad del folio, auditoría legal y finanzas
       const initialFeatures = {
         pre_registration: {
@@ -1073,6 +1094,7 @@ export function PreRegistro() {
           client_ip: receipt.confirmedByIp || receipt.clientIp,
           terms_accepted: Boolean(receipt.termsAccepted),
           terminos_aceptados: Boolean(receipt.termsAccepted),
+          client_workflow_status: resolvedWorkflow,
           audit_status:
             receipt.auditStatus ||
             (receipt.termsAccepted
@@ -1086,11 +1108,11 @@ export function PreRegistro() {
           longitude: longitude || null
         },
         badges: {
-          "C03.4.1": badges.has_power_plant,
-          "C03.4.2": badges.has_water_247,
-          "C11.4.6": badges.has_starlink,
-          "C06.2.1": badges.is_pet_friendly,
-          "C00.5.9": badges.has_hdv_seal
+          "C03.4.1": effectiveBadgesToSave.has_power_plant,
+          "C03.4.2": effectiveBadgesToSave.has_water_247,
+          "C11.4.6": effectiveBadgesToSave.has_starlink,
+          "C06.2.1": effectiveBadgesToSave.is_pet_friendly,
+          "C00.5.9": effectiveHdvSeal
         },
         commercial: {
           "C00.1.1": title,
@@ -1121,7 +1143,7 @@ export function PreRegistro() {
       );
 
       // Arreglo consolidado únicamente con las pills seleccionadas y los badges que estén verdaderamente activos
-      const consolidatedRealServices = buildConsolidatedServicesArray(pills, badges);
+      const consolidatedRealServices = buildConsolidatedServicesArray(pills, effectiveBadgesToSave);
 
       // 2. ACTUALIZACIÓN Y CONSOLIDACIÓN EN SUPABASE (`properties`, `establishments` y `establishment_images`) SIN DUPLICAR
       let consolidatedDbId: number | string | null = existingEstId;
@@ -1142,11 +1164,11 @@ export function PreRegistro() {
             rating_avg: ratingAvg,
             whatsapp_number: whatsappNumber.trim(),
             primary_image: primaryImage,
-            has_power_plant: badges.has_power_plant,
-            has_water_247: badges.has_water_247,
-            has_starlink: badges.has_starlink,
-            is_pet_friendly: badges.is_pet_friendly,
-            has_hdv_seal: badges.has_hdv_seal,
+            has_power_plant: effectiveBadgesToSave.has_power_plant,
+            has_water_247: effectiveBadgesToSave.has_water_247,
+            has_starlink: effectiveBadgesToSave.has_starlink,
+            is_pet_friendly: effectiveBadgesToSave.is_pet_friendly,
+            has_hdv_seal: effectiveHdvSeal,
             key_service_pills: pills,
             onboarding_status: onboardingStatus,
             status: status,
@@ -1170,7 +1192,7 @@ export function PreRegistro() {
           price_min: effectiveBasePrice > 0 ? effectiveBasePrice : null,
           base_price: effectiveBasePrice > 0 ? effectiveBasePrice : null,
           is_featured: resolvedIsFeatured,
-          has_hdv_seal: badges.has_hdv_seal,
+          has_hdv_seal: effectiveHdvSeal,
           membership_tier: resolvedTier,
           status: effectivePublishDirectly ? "approved" : "pending",
           services: JSON.stringify(consolidatedRealServices),
@@ -1309,13 +1331,13 @@ export function PreRegistro() {
           is_featured: resolvedIsFeatured,
           services: JSON.stringify(consolidatedRealServices),
           key_service_pills: pills,
-          badges,
-          has_power_plant: badges.has_power_plant,
-          has_water_247: badges.has_water_247,
-          has_starlink: badges.has_starlink,
-          is_pet_friendly: badges.is_pet_friendly,
+          badges: effectiveBadgesToSave,
+          has_power_plant: effectiveBadgesToSave.has_power_plant,
+          has_water_247: effectiveBadgesToSave.has_water_247,
+          has_starlink: effectiveBadgesToSave.has_starlink,
+          is_pet_friendly: effectiveBadgesToSave.is_pet_friendly,
           membership_tier: resolvedTier,
-          has_hdv_seal: badges.has_hdv_seal,
+          has_hdv_seal: effectiveHdvSeal,
           latitude: latitude ? parseFloat(latitude) : null,
           longitude: longitude ? parseFloat(longitude) : null,
           status: effectivePublishDirectly ? "approved" : "pending"
@@ -1332,9 +1354,12 @@ export function PreRegistro() {
       } else {
         localStorage.removeItem(`hdv_show_official_prices_${slug}`);
       }
+      setBadges(effectiveBadgesToSave);
+      setClientWorkflowState(resolvedWorkflow);
+      setClientDraftSentMsg(null);
       setSalesCounters(getSalesCounters());
       setEmittedReceipt(receipt);
-      if (isClientReviewMode && receipt.termsAccepted) {
+      if (isClientReviewMode && resolvedWorkflow === "VERIFICADO") {
         setIsFolioValidatedAndLocked(true);
         setProtectedFolio(receipt.folio);
         setProtectedSlotNumber(receipt.founderSlotNumber);
@@ -1349,6 +1374,85 @@ export function PreRegistro() {
       setValidationError("Ocurrió un error al procesar el registro. Intenta nuevamente.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Envío intermedio por parte del cliente ("CLIENTE ENVIADO"):
+  // Permite guardar y remitir sus datos actualizados a Auditoría antes de completar la aceptación legal final (NO activa el Sello HDV).
+  const handleSubmitClientDraft = async () => {
+    setValidationError(null);
+    setClientDraftSentMsg(null);
+
+    if (!title.trim() || !destinationName.trim() || !whatsappNumber.trim()) {
+      setValidationError(
+        "Por favor completa el Nombre Comercial, el Destino Turístico y el WhatsApp de Contacto."
+      );
+      return;
+    }
+
+    try {
+      setIsSendingClientDraft(true);
+      const generatedCandidateSlug = `${generateSlug(title)}-${generateSlug(destinationName)}`;
+      const existingMatch = await findExistingEstablishmentMatch({
+        title: title.trim(),
+        whatsappNumber: whatsappNumber.trim(),
+        candidateSlug: generatedCandidateSlug
+      });
+      const slug =
+        preloadedSlug ||
+        (existingMatch?.slug ? existingMatch.slug : generatedCandidateSlug);
+      const effectiveBasePrice = showOfficialPrice && basePriceFrom > 0 ? basePriceFrom : 0;
+      const safePrimaryImage =
+        primaryImage && primaryImage.trim().length > 0
+          ? primaryImage.trim()
+          : galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "";
+      const draftBadges: PreRegistrationBadgeFlags = {
+        ...badges,
+        has_hdv_seal: false
+      };
+
+      const submittedReceipt = await submitClientDraftPreRegistration({
+        folio: protectedFolio || "",
+        establishmentId: existingMatch?.id ?? null,
+        establishmentTitle: title.trim(),
+        establishmentSlug: slug,
+        categoryName,
+        destinationName: destinationName.trim(),
+        state: state.trim(),
+        city: city.trim(),
+        whatsappNumber: whatsappNumber.trim(),
+        officialEmail: officialEmail.trim() || undefined,
+        officialWebsite: officialWebsiteOrInstagram.trim() || undefined,
+        shortDescription: shortDescription.trim() || undefined,
+        primaryImage: safePrimaryImage,
+        galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
+        latitude: latitude || undefined,
+        longitude: longitude || undefined,
+        basePriceFrom: effectiveBasePrice,
+        contactPersonName: ownerOrManagerName.trim() || title.trim(),
+        modality,
+        planId: selectedPlanId,
+        bcvRate: bcvRate || 45.8,
+        termsAccepted: false,
+        badges: draftBadges,
+        keyServicePills: pills,
+        realRooms: realRoomsInventory,
+        userId: user?.id || null,
+        userEmail: user?.email || null
+      });
+
+      setProtectedFolio(submittedReceipt.folio);
+      setClientWorkflowState("CLIENTE ENVIADO");
+      setBadges(draftBadges);
+      setSalesCounters(getSalesCounters());
+      setClientDraftSentMsg(
+        `Datos enviados a Auditoría HDV (Folio ${submittedReceipt.folio} — Estado: CLIENTE ENVIADO). Cuando estés listo, marca los Términos y Condiciones para pasar a VERIFICADO y activar tu Sello HDV.`
+      );
+    } catch (err) {
+      console.error("Error enviando borrador de cliente:", err);
+      setValidationError("No se pudo enviar el borrador para revisión. Intenta nuevamente.");
+    } finally {
+      setIsSendingClientDraft(false);
     }
   };
 
@@ -1568,16 +1672,23 @@ export function PreRegistro() {
                     {ownerOrManagerName || "Propietario / Gerente General"}
                   </strong>
                 </span>
-                {isFolioValidatedAndLocked ? (
+                {isFolioValidatedAndLocked || clientWorkflowState === "VERIFICADO" ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-black uppercase">
-                    <Lock className="w-3 h-3" />
+                    <ShieldCheck className="w-3 h-3" />
                     <span>
-                      Estado: Validado / Bloqueado ({validatedTimestampLabel || "Confirmado"})
+                      Estado: VERIFICADO ({validatedTimestampLabel || "Confirmado"})
+                    </span>
+                  </span>
+                ) : clientWorkflowState === "CLIENTE ENVIADO" ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-100 text-[#9B00CC] border border-[#9B00CC]/40 text-[10px] font-black uppercase">
+                    <Send className="w-3 h-3" />
+                    <span>
+                      Estado: CLIENTE ENVIADO (Pendiente de aceptación legal / validación final)
                     </span>
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-black uppercase">
-                    <span>Estado: Abierto para Revisión y Edición (Solo Lectura al Visitar)</span>
+                    <span>Estado: CARGADO POR AGENTE • Pendiente de cliente</span>
                   </span>
                 )}
               </div>
@@ -1724,14 +1835,14 @@ export function PreRegistro() {
                           slug: detectedExistingMatch.slug,
                           services: detectedExistingMatch.services,
                           badges: (detectedExistingMatch as any).badges,
-                          has_hdv_seal: (detectedExistingMatch as any).hasHdvSeal ?? true
+                          has_hdv_seal: Boolean((detectedExistingMatch as any).hasHdvSeal)
                         });
                         setBadges({
                           has_power_plant: existingRealTags.hasPowerPlant,
                           has_water_247: existingRealTags.hasWater247,
                           has_starlink: existingRealTags.hasStarlink,
                           is_pet_friendly: existingRealTags.isPetFriendly,
-                          has_hdv_seal: existingRealTags.hasHdvSeal || true
+                          has_hdv_seal: Boolean(existingRealTags.hasHdvSeal)
                         });
                         setPills(existingRealTags.displayPills.slice(0, MAX_PILLS_COUNT));
                       }}
@@ -2889,52 +3000,85 @@ export function PreRegistro() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleSavePreRegistration}
-                  disabled={isSaving || (requiresTermsAcceptance && !termsAccepted) || isFolioValidatedAndLocked}
-                  title={
-                    isFolioValidatedAndLocked
-                      ? "Esta ficha ya fue confirmada y activada oficialmente"
-                      : requiresTermsAcceptance && !termsAccepted
-                        ? "Debes marcar 'Acepto los términos y condiciones' para habilitar Confirmar y Activar Ficha"
-                        : isAgentOrigin
-                          ? publishDirectly
-                            ? "Publicar muestra pública (pendiente de aceptación legal del titular)"
-                            : "Guardar borrador como Pre-Registro Agente"
-                          : "Confirmar y Activar Ficha Oficial"
-                  }
-                  className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] hover:opacity-95 text-white font-black text-xs shadow-xl shadow-pink-900/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:scale-102 active:scale-98"
-                >
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>
-                        {isAgentOrigin
-                          ? publishDirectly
-                            ? "Publicando Muestra HDV..."
-                            : "Guardando Pre-Registro Agente..."
-                          : "Confirmando y Activando Ficha..."}
-                      </span>
-                    </>
-                  ) : isFolioValidatedAndLocked ? (
-                    <>
-                      <Lock className="w-4 h-4" />
-                      <span>Ficha Validada y Bloqueada ({protectedFolio})</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4.5 h-4.5" />
-                      <span>
-                        {isClientInvitationMode || (isClientReviewMode && !isAgentOrigin)
-                          ? "Confirmar y Activar Ficha"
-                          : publishDirectly
-                            ? "Publicar y Emitir Comprobante con QR"
-                            : "Guardar Pre-Registro y Emitir Comprobante QR"}
-                      </span>
-                    </>
-                  )}
-                </button>
+                {clientDraftSentMsg && (
+                  <div className="w-full p-3.5 rounded-2xl bg-purple-50 border border-[#9B00CC]/35 text-[#0e011f] text-xs font-bold flex items-start gap-2">
+                    <Send className="w-4 h-4 text-[#9B00CC] shrink-0 mt-0.5" />
+                    <span>{clientDraftSentMsg}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {(isClientInvitationMode || (isClientReviewMode && !isAgentOrigin)) &&
+                    !isFolioValidatedAndLocked &&
+                    !termsAccepted && (
+                      <button
+                        type="button"
+                        onClick={handleSubmitClientDraft}
+                        disabled={isSendingClientDraft || isSaving}
+                        title="Envía tus datos actualizados para revisión (Estado: CLIENTE ENVIADO, sin activar términos ni Sello HDV aún)"
+                        className="px-5 py-3.5 rounded-2xl bg-white hover:bg-purple-50 text-[#9B00CC] border-2 border-[#9B00CC]/50 font-black text-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                      >
+                        {isSendingClientDraft ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Enviando Datos...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-4 h-4" />
+                            <span>Enviar Datos para Revisión</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+
+                  <button
+                    type="button"
+                    onClick={handleSavePreRegistration}
+                    disabled={isSaving || (requiresTermsAcceptance && !termsAccepted) || isFolioValidatedAndLocked}
+                    title={
+                      isFolioValidatedAndLocked
+                        ? "Esta ficha ya fue confirmada y activada oficialmente"
+                        : requiresTermsAcceptance && !termsAccepted
+                          ? "Debes marcar 'Acepto los términos y condiciones' para habilitar Confirmar y Activar Ficha"
+                          : isAgentOrigin
+                            ? publishDirectly
+                              ? "Publicar muestra pública (pendiente de aceptación legal del titular)"
+                              : "Guardar borrador como Pre-Registro Agente"
+                            : "Confirmar y Activar Ficha Oficial"
+                    }
+                    className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] hover:opacity-95 text-white font-black text-xs shadow-xl shadow-pink-900/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:scale-102 active:scale-98"
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>
+                          {isAgentOrigin
+                            ? publishDirectly
+                              ? "Publicando Muestra HDV..."
+                              : "Guardando Pre-Registro Agente..."
+                            : "Confirmando y Activando Ficha..."}
+                        </span>
+                      </>
+                    ) : isFolioValidatedAndLocked ? (
+                      <>
+                        <Lock className="w-4 h-4" />
+                        <span>Ficha Verificada ({protectedFolio})</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4.5 h-4.5" />
+                        <span>
+                          {isClientInvitationMode || (isClientReviewMode && !isAgentOrigin)
+                            ? "Confirmar y Activar Ficha"
+                            : publishDirectly
+                              ? "Publicar y Emitir Comprobante con QR"
+                              : "Guardar Pre-Registro y Emitir Comprobante QR"}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
             </div>

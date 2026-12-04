@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   SAAS_COMMERCIAL_PLANS,
+  resolveClientWorkflowStatus,
   resolveReceiptAuditStatus,
   type SalesPreRegistrationReceipt
 } from "../../lib/salesDepartmentStore";
@@ -107,7 +108,8 @@ export function printOfficialPreRegistrationReceipt(receipt: SalesPreRegistratio
     SAAS_COMMERCIAL_PLANS[6];
 
   const auditStatus = resolveReceiptAuditStatus(receipt);
-  const isOwnerVerified = auditStatus === "VERIFICADA POR TITULAR";
+  const workflowStatus = resolveClientWorkflowStatus(receipt);
+  const isOwnerVerified = workflowStatus === "VERIFICADO";
 
   const amountHtml =
     receipt.financialStatus === "exonerado"
@@ -842,19 +844,23 @@ export function PreRegistrationReceiptModal({
 
             <div className="space-y-2 text-center sm:text-left flex-1 min-w-0">
               {(() => {
+                const modalWorkflowStatus = resolveClientWorkflowStatus(receipt);
                 const modalAuditStatus = resolveReceiptAuditStatus(receipt);
-                const isVerifiedByOwner = modalAuditStatus === "VERIFICADA POR TITULAR";
+                const isVerifiedByOwner = modalWorkflowStatus === "VERIFICADO";
                 return (
                   <>
                     <div
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase ${isVerifiedByOwner
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase ${
+                        isVerifiedByOwner
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-900 border border-amber-300"
-                        }`}
+                          : modalWorkflowStatus === "CLIENTE ENVIADO"
+                            ? "bg-purple-100 text-[#9B00CC] border border-[#9B00CC]/40"
+                            : "bg-amber-100 text-amber-900 border border-amber-300"
+                      }`}
                     >
                       <Lock className="w-3 h-3" />
                       <span>
-                        {modalAuditStatus} • {receipt.digitalSignatureHash}
+                        {modalWorkflowStatus} ({modalAuditStatus}) • {receipt.digitalSignatureHash}
                       </span>
                     </div>
 

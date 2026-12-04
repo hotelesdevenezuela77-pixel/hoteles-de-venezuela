@@ -443,7 +443,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                   is_featured: true,
                   services: JSON.stringify(prereg.key_service_pills || []),
                   membership_tier: "basic",
-                  has_hdv_seal: prereg.badges?.has_hdv_seal ?? true,
+                  has_hdv_seal: prereg.badges?.has_hdv_seal ?? false,
                   establishment_images: galleryArr.map((u: string, idx: number) => ({ image_url: u, is_primary: idx === 0 }))
                 };
               }
@@ -599,10 +599,12 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 ? "fundador"
                 : dbData.membership_tier || "basic",
             has_hdv_seal:
-              preregOverride?.badges?.has_hdv_seal ??
-              validatedReceipt?.badges?.has_hdv_seal ??
-              dbData.has_hdv_seal ??
-              false,
+              typeof dbData.has_hdv_seal === "boolean"
+                ? dbData.has_hdv_seal
+                : validatedReceipt?.hasHdvSeal ??
+                  validatedReceipt?.badges?.has_hdv_seal ??
+                  preregOverride?.badges?.has_hdv_seal ??
+                  false,
             has_power_plant:
               preregOverride?.badges?.has_power_plant ??
               validatedReceipt?.badges?.has_power_plant ??

@@ -396,7 +396,13 @@ export interface SalesCountersState {
 export type PreRegistrationAuditStatus =
   | "VERIFICADA POR TITULAR"
   | "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
-  | "PRE-REGISTRO AGENTE";
+  | "PRE-REGISTRO AGENTE"
+  | "CLIENTE ENVIADO";
+
+export type ClientWorkflowStatus =
+  | "CARGADO POR AGENTE"
+  | "CLIENTE ENVIADO"
+  | "VERIFICADO";
 
 export interface SalesPreRegistrationReceipt {
   id: string;
@@ -441,8 +447,16 @@ export interface SalesPreRegistrationReceipt {
   termsAccepted: boolean;
   terminos_aceptados?: boolean;
   auditStatus?: PreRegistrationAuditStatus | string;
+  clientWorkflowStatus?: ClientWorkflowStatus;
   publishedDirectly?: boolean;
+  hasHdvSeal?: boolean;
   createdByAgentIp?: string;
+  clientSubmittedAtIso?: string;
+  clientSubmittedAtFormatted?: string;
+  clientSubmittedByIp?: string;
+  adminVerifiedAtIso?: string;
+  adminVerifiedAtFormatted?: string;
+  adminVerifiedByEmail?: string;
   termsAcceptedText: string;
   clientIp: string;
   userAgent: string;
@@ -914,27 +928,73 @@ export async function detectClientPublicIp(): Promise<string> {
   return "190.202.114.88 (Red Nacional VE)";
 }
 
+export function resolveClientWorkflowStatus(
+  receipt: Pick<
+    SalesPreRegistrationReceipt,
+    | "clientWorkflowStatus"
+    | "auditStatus"
+    | "termsAccepted"
+    | "terminos_aceptados"
+    | "invitationStatus"
+    | "clientSubmittedAtIso"
+    | "adminVerifiedAtIso"
+  >
+): ClientWorkflowStatus {
+  if (
+    receipt.clientWorkflowStatus === "CARGADO POR AGENTE" ||
+    receipt.clientWorkflowStatus === "CLIENTE ENVIADO" ||
+    receipt.clientWorkflowStatus === "VERIFICADO"
+  ) {
+    return receipt.clientWorkflowStatus;
+  }
+
+  const isLegallyVerified =
+    (receipt.termsAccepted === true &&
+      receipt.terminos_aceptados !== false &&
+      receipt.invitationStatus !== "precargado_pendiente") ||
+    receipt.auditStatus === "VERIFICADA POR TITULAR" ||
+    Boolean(receipt.adminVerifiedAtIso);
+
+  if (isLegallyVerified) {
+    return "VERIFICADO";
+  }
+
+  if (Boolean(receipt.clientSubmittedAtIso) || receipt.auditStatus === "CLIENTE ENVIADO") {
+    return "CLIENTE ENVIADO";
+  }
+
+  return "CARGADO POR AGENTE";
+}
+
 export function resolveReceiptAuditStatus(
   receipt: Pick<
     SalesPreRegistrationReceipt,
-    "auditStatus" | "termsAccepted" | "terminos_aceptados" | "invitationStatus" | "publishedDirectly" | "origin"
+    | "auditStatus"
+    | "clientWorkflowStatus"
+    | "termsAccepted"
+    | "terminos_aceptados"
+    | "invitationStatus"
+    | "publishedDirectly"
+    | "origin"
+    | "clientSubmittedAtIso"
+    | "adminVerifiedAtIso"
   >
 ): PreRegistrationAuditStatus {
   if (
     receipt.auditStatus === "VERIFICADA POR TITULAR" ||
     receipt.auditStatus === "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR" ||
-    receipt.auditStatus === "PRE-REGISTRO AGENTE"
+    receipt.auditStatus === "PRE-REGISTRO AGENTE" ||
+    receipt.auditStatus === "CLIENTE ENVIADO"
   ) {
     return receipt.auditStatus;
   }
 
-  const isLegallyAccepted =
-    receipt.termsAccepted === true &&
-    receipt.terminos_aceptados !== false &&
-    receipt.invitationStatus !== "precargado_pendiente";
-
-  if (isLegallyAccepted) {
+  const workflow = resolveClientWorkflowStatus(receipt);
+  if (workflow === "VERIFICADO") {
     return "VERIFICADA POR TITULAR";
+  }
+  if (workflow === "CLIENTE ENVIADO") {
+    return "CLIENTE ENVIADO";
   }
 
   if (receipt.publishedDirectly === true) {
@@ -942,6 +1002,106 @@ export function resolveReceiptAuditStatus(
   }
 
   return "PRE-REGISTRO AGENTE";
+}
+
+/**
+ * Sincroniza el estado del Sello HDV (`has_hdv_seal`) en el establecimiento vinculado
+ * (Supabase `establishments` y `properties`, y almacenamiento local `hdv_prereg_<slug>` y `hdv_mock_establishments`),
+ * manteniendo 100% compatible el interruptor manual de `/admin/establecimientos`.
+ */
+export async function syncEstablishmentHdvSeal(params: {
+  slug?: string | null;
+  establishmentId?: number | string | null;
+  establishmentTitle?: string | null;
+  hasHdvSeal: boolean;
+}): Promise<void> {
+  const cleanSlug = (params.slug || "").trim().toLowerCase();
+  const nextSeal = Boolean(params.hasHdvSeal);
+
+  if (typeof window !== "undefined") {
+    try {
+      if (cleanSlug) {
+        const preregKey = `hdv_prereg_${cleanSlug}`;
+        const rawPrereg = localStorage.getItem(preregKey);
+        if (rawPrereg) {
+          const parsed = JSON.parse(rawPrereg);
+          localStorage.setItem(
+            preregKey,
+            JSON.stringify({
+              ...parsed,
+              has_hdv_seal: nextSeal,
+              badges: {
+                ...(parsed.badges || {}),
+                has_hdv_seal: nextSeal
+              }
+            })
+          );
+        }
+      }
+
+      const localEstsKey = "hdv_mock_establishments";
+      const localEsts: any[] = JSON.parse(localStorage.getItem(localEstsKey) || "[]");
+      const normTitle = normalizeEstablishmentName(params.establishmentTitle);
+      let changedLocal = false;
+      const updatedLocal = localEsts.map((item: any) => {
+        if (!item) return item;
+        const matchSlug =
+          cleanSlug && item.slug && String(item.slug).toLowerCase() === cleanSlug;
+        const matchId =
+          params.establishmentId != null &&
+          item.id != null &&
+          String(item.id) === String(params.establishmentId);
+        const matchTitle =
+          normTitle && normalizeEstablishmentName(item.name) === normTitle;
+        if (matchSlug || matchId || matchTitle) {
+          changedLocal = true;
+          return {
+            ...item,
+            has_hdv_seal: nextSeal,
+            badges: {
+              ...(item.badges || {}),
+              has_hdv_seal: nextSeal
+            }
+          };
+        }
+        return item;
+      });
+      if (changedLocal) {
+        localStorage.setItem(localEstsKey, JSON.stringify(updatedLocal));
+      }
+    } catch {}
+  }
+
+  try {
+    const ops: PromiseLike<any>[] = [];
+    if (cleanSlug) {
+      ops.push(
+        supabase
+          .from("establishments")
+          .update({ has_hdv_seal: nextSeal })
+          .eq("slug", cleanSlug)
+      );
+      ops.push(
+        supabase
+          .from("properties")
+          .update({ has_hdv_seal: nextSeal })
+          .eq("slug", cleanSlug)
+      );
+    }
+    if (typeof params.establishmentId === "number") {
+      ops.push(
+        supabase
+          .from("establishments")
+          .update({ has_hdv_seal: nextSeal })
+          .eq("id", params.establishmentId)
+      );
+    }
+    if (ops.length > 0) {
+      await Promise.allSettled(ops);
+    }
+  } catch (err) {
+    console.warn("Aviso sincronizando Sello HDV en Supabase:", err);
+  }
 }
 
 export interface CreateSalesPreRegistrationInput {
@@ -1034,6 +1194,11 @@ export async function processSalesPreRegistration(
       : "PRE-REGISTRO AGENTE";
   const effectiveInvitationStatus: "precargado_pendiente" | "confirmado_activo" =
     effectiveTermsAccepted ? "confirmado_activo" : "precargado_pendiente";
+  const effectiveClientWorkflowStatus: ClientWorkflowStatus = effectiveTermsAccepted
+    ? "VERIFICADO"
+    : "CARGADO POR AGENTE";
+  // Regla Sello HDV: solo se enciende automáticamente al estar VERIFICADO; nunca en CARGADO POR AGENTE
+  const effectiveAutoHdvSeal = effectiveTermsAccepted ? true : false;
 
   // Verificar si ya existe un borrador/prospección previa sin validar para sobrescribir sin duplicar el folio
   const cleanTargetFolio = (input.targetFolio || "").trim().toUpperCase();
@@ -1204,7 +1369,9 @@ export async function processSalesPreRegistration(
     termsAccepted: effectiveTermsAccepted,
     terminos_aceptados: effectiveTermsAccepted,
     auditStatus: effectiveAuditStatus,
+    clientWorkflowStatus: effectiveClientWorkflowStatus,
     publishedDirectly: effectivePublishedDirectly,
+    hasHdvSeal: effectiveAutoHdvSeal,
     invitationStatus: effectiveInvitationStatus,
     createdByAgentIp: isAgentOrigin
       ? clientIp
@@ -1230,7 +1397,10 @@ export async function processSalesPreRegistration(
     officialEmail: input.officialEmail?.trim() || undefined,
     officialWebsite: input.officialWebsite?.trim() || undefined,
     shortDescription: input.shortDescription?.trim() || undefined,
-    badges: input.badges,
+    badges: {
+      ...(input.badges || {}),
+      has_hdv_seal: effectiveAutoHdvSeal
+    },
     keyServicePills: input.keyServicePills,
     realRooms: input.realRooms
   };
@@ -1677,6 +1847,15 @@ export async function processSalesPreRegistration(
     auditDetails
   );
 
+  if (effectiveAutoHdvSeal) {
+    await syncEstablishmentHdvSeal({
+      slug: newReceipt.establishmentSlug,
+      establishmentId: newReceipt.establishmentId,
+      establishmentTitle: newReceipt.establishmentTitle,
+      hasHdvSeal: true
+    });
+  }
+
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("hdv_sales_v13_updated"));
   }
@@ -1819,8 +1998,16 @@ export async function updateSalesPreRegistrationReceipt(
     termsAccepted: target.termsAccepted,
     terminos_aceptados: target.terminos_aceptados ?? target.termsAccepted,
     auditStatus: target.auditStatus,
+    clientWorkflowStatus: target.clientWorkflowStatus,
     publishedDirectly: target.publishedDirectly,
+    hasHdvSeal: target.hasHdvSeal,
     createdByAgentIp: target.createdByAgentIp,
+    clientSubmittedAtIso: target.clientSubmittedAtIso,
+    clientSubmittedAtFormatted: target.clientSubmittedAtFormatted,
+    clientSubmittedByIp: target.clientSubmittedByIp,
+    adminVerifiedAtIso: target.adminVerifiedAtIso,
+    adminVerifiedAtFormatted: target.adminVerifiedAtFormatted,
+    adminVerifiedByEmail: target.adminVerifiedByEmail,
     termsAcceptedText: target.termsAcceptedText,
     digitalSignatureHash: target.digitalSignatureHash,
     verificationPath: target.verificationPath,
@@ -2370,7 +2557,9 @@ export async function createOrUpdatePreloadedInvitation(
     termsAccepted: false,
     terminos_aceptados: false,
     auditStatus: "PRE-REGISTRO AGENTE",
+    clientWorkflowStatus: "CARGADO POR AGENTE",
     publishedDirectly: false,
+    hasHdvSeal: false,
     termsAcceptedText:
       "Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único",
     clientIp: "Pendiente de validación por el cliente",
@@ -2383,13 +2572,13 @@ export async function createOrUpdatePreloadedInvitation(
     officialEmail: input.officialEmail?.trim() || "",
     officialWebsite: input.officialWebsite?.trim() || "",
     shortDescription: input.shortDescription?.trim() || "",
-    // Regla estricta de cero datos inventados: 0 etiquetas no confirmadas y 0 habitaciones ficticias
+    // Regla estricta de cero datos inventados y Sello HDV apagado hasta verificación
     badges: {
       has_power_plant: false,
       has_water_247: false,
       has_starlink: false,
       is_pet_friendly: false,
-      has_hdv_seal: true
+      has_hdv_seal: false
     },
     keyServicePills: [],
     realRooms: []
@@ -2638,7 +2827,9 @@ export async function confirmPreloadedPreRegistration(
     termsAccepted: true,
     terminos_aceptados: true,
     auditStatus: "VERIFICADA POR TITULAR",
+    clientWorkflowStatus: "VERIFICADO",
     publishedDirectly: true,
+    hasHdvSeal: true,
     termsAcceptedText:
       "Acepto los Términos y Condiciones de Hoteles de Venezuela y autorizo expresamente la publicación y uso promocional de la información comercial, logotipo y fotografías del establecimiento.",
     createdByAgentIp:
@@ -2656,7 +2847,10 @@ export async function confirmPreloadedPreRegistration(
     confirmedByIp: clientIp,
     updatedAtIso: confirmedAtIso,
     updatedAtFormatted: confirmedAtFormatted,
-    badges: input.badges,
+    badges: {
+      ...(input.badges || {}),
+      has_hdv_seal: true
+    },
     keyServicePills: input.keyServicePills || [],
     realRooms: input.realRooms || []
   };
@@ -2708,11 +2902,385 @@ export async function confirmPreloadedPreRegistration(
     } | Habitaciones Reales Cargadas: ${confirmedReceipt.realRooms?.length || 0} | IP Confirmación: ${clientIp} | Fecha: ${confirmedAtFormatted}`
   );
 
+  // Activar automáticamente el Sello HDV en el establecimiento vinculado al pasar a VERIFICADO
+  await syncEstablishmentHdvSeal({
+    slug: confirmedReceipt.establishmentSlug,
+    establishmentId: confirmedReceipt.establishmentId,
+    establishmentTitle: confirmedReceipt.establishmentTitle,
+    hasHdvSeal: true
+  });
+
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("hdv_sales_v13_updated"));
   }
 
   return confirmedReceipt;
+}
+
+/**
+ * Registra el envío/actualización del formulario por parte del cliente en su enlace único
+ * cuando aún NO ha completado su aceptación legal final de términos (`CLIENTE ENVIADO`).
+ * - Conserva el folio original sin duplicarlo.
+ * - Mantiene `termsAccepted: false` / `terminos_aceptados: false`.
+ * - NO enciende automáticamente el Sello HDV.
+ */
+export async function submitClientDraftPreRegistration(
+  input: ConfirmPreloadedPreRegistrationInput
+): Promise<SalesPreRegistrationReceipt> {
+  const { receipts } = await syncSalesStateFromSupabase();
+  const clientIp = await detectClientPublicIp();
+  const userAgent =
+    typeof navigator !== "undefined" ? navigator.userAgent : "HDV-Client-Browser";
+
+  const now = new Date();
+  const submittedAtIso = now.toISOString();
+  const submittedAtFormatted = now.toLocaleString("es-VE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  });
+
+  const cleanFolio = (input.folio || "").trim().toUpperCase();
+  const cleanSlug = (input.establishmentSlug || "").trim().toLowerCase();
+
+  let targetReceipt =
+    (cleanFolio ? receipts.find((r) => r.folio.toUpperCase() === cleanFolio) : null) ||
+    (cleanSlug
+      ? receipts.find(
+          (r) => r.establishmentSlug && r.establishmentSlug.toLowerCase() === cleanSlug
+        )
+      : null) ||
+    null;
+
+  if (!targetReceipt) {
+    targetReceipt = await createOrUpdatePreloadedInvitation({
+      targetFolio: cleanFolio || undefined,
+      establishmentId: input.establishmentId,
+      establishmentTitle: input.establishmentTitle,
+      establishmentSlug: input.establishmentSlug,
+      categoryName: input.categoryName,
+      destinationName: input.destinationName,
+      state: input.state,
+      city: input.city,
+      whatsappNumber: input.whatsappNumber,
+      officialEmail: input.officialEmail,
+      officialWebsite: input.officialWebsite,
+      shortDescription: input.shortDescription,
+      primaryImage: input.primaryImage,
+      galleryImages: input.galleryImages,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      contactPersonName: input.contactPersonName || input.establishmentTitle,
+      benefitLevel:
+        input.modality === "comercial_estandar" ? "estandar_connect" : "prestigio_top50",
+      modality: input.modality,
+      planId: input.planId
+    });
+  }
+
+  const latestReceipts = getSalesReceipts();
+  const latestCounters = getSalesCounters();
+  const contactName =
+    input.contactPersonName?.trim() ||
+    targetReceipt.contactPersonName ||
+    input.establishmentTitle;
+
+  const submittedReceipt: SalesPreRegistrationReceipt = {
+    ...targetReceipt,
+    folio: targetReceipt.folio,
+    financialCorrelative: targetReceipt.financialCorrelative,
+    correlativeSequence: targetReceipt.correlativeSequence,
+    establishmentId: input.establishmentId ?? targetReceipt.establishmentId ?? null,
+    wasConsolidatedExisting: true,
+    establishmentTitle: input.establishmentTitle.trim(),
+    establishmentSlug: input.establishmentSlug.trim(),
+    categoryName: input.categoryName.trim(),
+    destinationName: input.destinationName.trim(),
+    state: input.state.trim(),
+    city: input.city.trim(),
+    whatsappNumber: input.whatsappNumber.trim(),
+    officialEmail: input.officialEmail?.trim() || "",
+    officialWebsite: input.officialWebsite?.trim() || "",
+    shortDescription: input.shortDescription?.trim() || "",
+    primaryImage: input.primaryImage.trim(),
+    galleryImages: input.galleryImages || targetReceipt.galleryImages,
+    latitude: input.latitude ?? targetReceipt.latitude,
+    longitude: input.longitude ?? targetReceipt.longitude,
+    basePriceFrom: input.basePriceFrom,
+    origin: "propietario",
+    contactPersonName: contactName,
+    registrantName: `Propietario / Gerente: ${contactName}`,
+    modality: input.modality,
+    termsAccepted: false,
+    terminos_aceptados: false,
+    auditStatus: "CLIENTE ENVIADO",
+    clientWorkflowStatus: "CLIENTE ENVIADO",
+    invitationStatus: "precargado_pendiente",
+    // Regla Sello HDV: NO encender automáticamente en CLIENTE ENVIADO
+    hasHdvSeal: false,
+    createdByAgentIp:
+      targetReceipt.createdByAgentIp ||
+      (targetReceipt.origin === "agente_ventas" ? targetReceipt.clientIp : undefined),
+    clientSubmittedAtIso: submittedAtIso,
+    clientSubmittedAtFormatted: submittedAtFormatted,
+    clientSubmittedByIp: clientIp,
+    clientIp,
+    userAgent,
+    updatedAtIso: submittedAtIso,
+    updatedAtFormatted: submittedAtFormatted,
+    badges: {
+      ...(input.badges || {}),
+      has_hdv_seal: false
+    },
+    keyServicePills: input.keyServicePills || [],
+    realRooms: input.realRooms || []
+  };
+
+  const existsInList = latestReceipts.some((r) => r.folio === submittedReceipt.folio);
+  const updatedReceipts = existsInList
+    ? latestReceipts.map((r) => (r.folio === submittedReceipt.folio ? submittedReceipt : r))
+    : [submittedReceipt, ...latestReceipts];
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(updatedReceipts));
+  }
+
+  try {
+    await supabase.from("site_settings").upsert(
+      {
+        setting_key: "hdv_sales_v13_state",
+        setting_value: JSON.stringify({
+          counters: latestCounters,
+          receipts: updatedReceipts.slice(0, 500)
+        })
+      },
+      { onConflict: "setting_key" }
+    );
+  } catch (err) {
+    console.warn("Aviso guardando envío de cliente en site_settings:", err);
+  }
+
+  await logActivity(
+    input.userId || null,
+    input.userEmail || input.officialEmail || "propietario@hotelesdevenezuela.com",
+    "ENVIO_CLIENTE_PRE_REGISTRO",
+    `Folio: ${submittedReceipt.folio} | Estado: CLIENTE ENVIADO | Establecimiento: ${submittedReceipt.establishmentTitle} | Contacto: ${contactName} | IP Cliente: ${clientIp} | Fecha: ${submittedAtFormatted}`
+  );
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("hdv_sales_v13_updated"));
+  }
+
+  return submittedReceipt;
+}
+
+/**
+ * Confirmación final de Gerencia / Auditoría desde `/admin/pre-registros`:
+ * - Pasa el folio a estado "VERIFICADO".
+ * - Asigna cupo de los 50 Fundadores/Prestigio si aplica y aún no tenía cupo asignado.
+ * - Activa automáticamente el Sello HDV en el establecimiento vinculado.
+ */
+export async function verifyPreRegistrationByAdmin(params: {
+  folio: string;
+  adminEmail?: string | null;
+  adminUserId?: string | null;
+}): Promise<SalesPreRegistrationReceipt | null> {
+  const { counters, receipts } = await syncSalesStateFromSupabase();
+  const target = receipts.find((r) => r.folio === params.folio);
+  if (!target) return null;
+
+  const now = new Date();
+  const verifiedAtIso = now.toISOString();
+  const verifiedAtFormatted = now.toLocaleString("es-VE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  });
+
+  let nextSlot = target.founderSlotNumber;
+  let nextFoundersCounter = counters.foundersCounter;
+  if (
+    (target.modality === "fundadores_50" || target.modality === "exclusivo_prestigio") &&
+    !nextSlot
+  ) {
+    const currentUsed = computeUnifiedExoneratedQuotaCount(receipts, counters.foundersCounter);
+    if (currentUsed < MAX_FOUNDERS_QUOTA) {
+      nextSlot = currentUsed + 1;
+      nextFoundersCounter = nextSlot;
+    }
+  }
+
+  const nextFinancialLabel =
+    target.modality === "fundadores_50" && nextSlot
+      ? `Exonerado ($0.00) — Alianza 50 Fundadores [Cupo #${nextSlot}/${MAX_FOUNDERS_QUOTA}]`
+      : target.modality === "exclusivo_prestigio" && nextSlot
+      ? `Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 [Cupo #${nextSlot}/${MAX_FOUNDERS_QUOTA}]`
+      : target.financialStatusLabel;
+
+  const verifiedReceipt: SalesPreRegistrationReceipt = {
+    ...target,
+    founderSlotNumber: nextSlot,
+    financialStatusLabel: nextFinancialLabel,
+    invitationStatus: "confirmado_activo",
+    clientWorkflowStatus: "VERIFICADO",
+    auditStatus: target.termsAccepted ? "VERIFICADA POR TITULAR" : "VERIFICADA POR TITULAR",
+    hasHdvSeal: true,
+    adminVerifiedAtIso: verifiedAtIso,
+    adminVerifiedAtFormatted: verifiedAtFormatted,
+    adminVerifiedByEmail: params.adminEmail || "auditoria@hotelesdevenezuela.com",
+    updatedAtIso: verifiedAtIso,
+    updatedAtFormatted: verifiedAtFormatted,
+    updatedByEmail: params.adminEmail || "auditoria@hotelesdevenezuela.com",
+    badges: {
+      ...(target.badges || {}),
+      has_hdv_seal: true
+    }
+  };
+
+  const updatedReceipts = receipts.map((r) =>
+    r.folio === target.folio ? verifiedReceipt : r
+  );
+  const updatedCounters: SalesCountersState = {
+    ...counters,
+    foundersCounter: computeUnifiedExoneratedQuotaCount(
+      updatedReceipts,
+      Math.max(counters.foundersCounter, nextFoundersCounter)
+    )
+  };
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(STORAGE_KEYS.COUNTERS, JSON.stringify(updatedCounters));
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(updatedReceipts));
+  }
+
+  try {
+    await supabase.from("site_settings").upsert(
+      {
+        setting_key: "hdv_sales_v13_state",
+        setting_value: JSON.stringify({
+          counters: updatedCounters,
+          receipts: updatedReceipts.slice(0, 500)
+        })
+      },
+      { onConflict: "setting_key" }
+    );
+  } catch (err) {
+    console.warn("Aviso guardando verificación administrativa en site_settings:", err);
+  }
+
+  // Activar automáticamente el Sello HDV en el establecimiento vinculado
+  await syncEstablishmentHdvSeal({
+    slug: verifiedReceipt.establishmentSlug,
+    establishmentId: verifiedReceipt.establishmentId,
+    establishmentTitle: verifiedReceipt.establishmentTitle,
+    hasHdvSeal: true
+  });
+
+  await logActivity(
+    params.adminUserId || null,
+    params.adminEmail || "auditoria@hotelesdevenezuela.com",
+    "VALIDACION_FINAL_PRE_REGISTRO_ADMIN",
+    `Folio: ${verifiedReceipt.folio} | Estado: VERIFICADO (Gerencia/Auditoría) | Establecimiento: ${verifiedReceipt.establishmentTitle} | Sello HDV activado automáticamente | Fecha: ${verifiedAtFormatted}`
+  );
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("hdv_sales_v13_updated"));
+  }
+
+  return verifiedReceipt;
+}
+
+/**
+ * Interruptor directo del Sello HDV desde un Pre-Registro VERIFICADO en `/admin/pre-registros`,
+ * sincronizado en tiempo real con el establecimiento vinculado (sin reemplazar el control manual en Establecimientos).
+ */
+export async function togglePreRegistrationHdvSeal(params: {
+  folio: string;
+  nextValue: boolean;
+  adminEmail?: string | null;
+  adminUserId?: string | null;
+}): Promise<SalesPreRegistrationReceipt | null> {
+  const { counters, receipts } = await syncSalesStateFromSupabase();
+  const target = receipts.find((r) => r.folio === params.folio);
+  if (!target) return null;
+
+  const now = new Date();
+  const updatedAtIso = now.toISOString();
+  const updatedAtFormatted = now.toLocaleString("es-VE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  });
+
+  const nextSeal = Boolean(params.nextValue);
+  const updatedReceipt: SalesPreRegistrationReceipt = {
+    ...target,
+    hasHdvSeal: nextSeal,
+    badges: {
+      ...(target.badges || {}),
+      has_hdv_seal: nextSeal
+    },
+    updatedAtIso,
+    updatedAtFormatted,
+    updatedByEmail: params.adminEmail || "admin@hotelesdevenezuela.com"
+  };
+
+  const updatedReceipts = receipts.map((r) =>
+    r.folio === target.folio ? updatedReceipt : r
+  );
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(updatedReceipts));
+  }
+
+  try {
+    await supabase.from("site_settings").upsert(
+      {
+        setting_key: "hdv_sales_v13_state",
+        setting_value: JSON.stringify({
+          counters,
+          receipts: updatedReceipts.slice(0, 500)
+        })
+      },
+      { onConflict: "setting_key" }
+    );
+  } catch (err) {
+    console.warn("Aviso guardando toggle Sello HDV en site_settings:", err);
+  }
+
+  await syncEstablishmentHdvSeal({
+    slug: updatedReceipt.establishmentSlug,
+    establishmentId: updatedReceipt.establishmentId,
+    establishmentTitle: updatedReceipt.establishmentTitle,
+    hasHdvSeal: nextSeal
+  });
+
+  await logActivity(
+    params.adminUserId || null,
+    params.adminEmail || "admin@hotelesdevenezuela.com",
+    "TOGGLE_SELLO_HDV_PREREGISTRO",
+    `Folio: ${updatedReceipt.folio} | Establecimiento: ${updatedReceipt.establishmentTitle} | Sello HDV: ${
+      nextSeal ? "ACTIVADO" : "DESACTIVADO"
+    } | Fecha: ${updatedAtFormatted}`
+  );
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("hdv_sales_v13_updated"));
+  }
+
+  return updatedReceipt;
 }
 
 /**
