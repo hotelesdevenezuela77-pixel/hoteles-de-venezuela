@@ -208,15 +208,69 @@ export function AdminDepartamentoVentas() {
     }
   };
 
-  const handleCopyClientReviewUrl = async (receipt: SalesPreRegistrationReceipt) => {
-    const url = buildPreloadedClientReviewUrl({
-      folio: receipt.folio,
-      establishmentSlug: receipt.establishmentSlug,
-      contactPersonName:
+  const buildSafeClientReviewUrlForReceipt = (
+    receipt: SalesPreRegistrationReceipt,
+    baseOrigin?: string
+  ): string => {
+    const slugify = (val?: string | null) =>
+      String(val || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+    const rawSlug = slugify(receipt.establishmentSlug);
+    const titleSlug = slugify(receipt.establishmentTitle);
+    const titleTokens = titleSlug.split("-").filter((t) => t.length >= 3);
+    const rawSlugMatchesTitle =
+      Boolean(rawSlug) &&
+      (titleTokens.length === 0 || titleTokens.some((tok) => rawSlug.includes(tok)));
+    const resolvedSlug = rawSlugMatchesTitle
+      ? rawSlug
+      : titleSlug || rawSlug || slugify(receipt.folio);
+
+    const isAgentLabel = (val?: string | null) => {
+      const s = String(val || "").trim();
+      if (!s) return true;
+      if (/agente\s+de\s+ventas/i.test(s)) return true;
+      if (/\bAG-\d+/i.test(s) || /\bAG-HDV\b/i.test(s) || /\bAG-CUSTOM\b/i.test(s)) return true;
+      if (receipt.salesAgentCode && s.toLowerCase().includes(receipt.salesAgentCode.toLowerCase())) return true;
+      if (receipt.salesAgentName && s.toLowerCase().includes(receipt.salesAgentName.toLowerCase())) return true;
+      return false;
+    };
+
+    const estFallbackContact = receipt.establishmentTitle?.trim() || "Gerencia / Propietario";
+    let resolvedContact = estFallbackContact;
+
+    if (receipt.origin === "agente_ventas") {
+      // Nunca exponer nombre del Agente HDV ni código AG-001 en el parámetro contacto=
+      resolvedContact =
+        receipt.contactPersonName && !isAgentLabel(receipt.contactPersonName)
+          ? receipt.contactPersonName.trim()
+          : estFallbackContact;
+    } else {
+      const candidate = (
         receipt.contactPersonName ||
-        receipt.registrantName.replace(/^Propietario \/ Gerente:\s*/i, ""),
-      modality: receipt.modality
-    });
+        (receipt.registrantName || "").replace(/^Propietario \/ Gerente:\s*/i, "")
+      ).trim();
+      resolvedContact = candidate && !isAgentLabel(candidate) ? candidate : estFallbackContact;
+    }
+
+    return buildPreloadedClientReviewUrl(
+      {
+        folio: receipt.folio,
+        establishmentSlug: resolvedSlug,
+        contactPersonName: resolvedContact,
+        modality: receipt.modality
+      },
+      baseOrigin
+    );
+  };
+
+  const handleCopyClientReviewUrl = async (receipt: SalesPreRegistrationReceipt) => {
+    const url = buildSafeClientReviewUrlForReceipt(receipt);
     try {
       await navigator.clipboard.writeText(url);
       setCopiedLinkFolio(receipt.folio);
@@ -974,15 +1028,7 @@ export function AdminDepartamentoVentas() {
                   </button>
 
                   <a
-                    href={buildPreloadedClientReviewUrl(
-                      {
-                        folio: generatedPreloadReceipt.folio,
-                        establishmentSlug: generatedPreloadReceipt.establishmentSlug,
-                        contactPersonName: generatedPreloadReceipt.contactPersonName,
-                        modality: generatedPreloadReceipt.modality
-                      },
-                      ""
-                    )}
+                    href={buildSafeClientReviewUrlForReceipt(generatedPreloadReceipt, "")}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 text-xs font-black inline-flex items-center gap-1.5 shadow-2xs"
@@ -994,12 +1040,7 @@ export function AdminDepartamentoVentas() {
               </div>
 
               <div className="p-3 rounded-xl bg-white border border-slate-200 font-mono text-xs font-bold text-slate-800 break-all select-all">
-                {buildPreloadedClientReviewUrl({
-                  folio: generatedPreloadReceipt.folio,
-                  establishmentSlug: generatedPreloadReceipt.establishmentSlug,
-                  contactPersonName: generatedPreloadReceipt.contactPersonName,
-                  modality: generatedPreloadReceipt.modality
-                })}
+                {buildSafeClientReviewUrlForReceipt(generatedPreloadReceipt)}
               </div>
             </div>
           )}
