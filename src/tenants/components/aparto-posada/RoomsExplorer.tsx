@@ -1,6 +1,6 @@
-﻿import React, { useState, useEffect } from "react";
-import { 
-  Users, Bed, Wifi, Wind, Waves, Utensils, MessageCircle, 
+import React, { useState, useEffect } from "react";
+import {
+  Users, Bed, Wifi, Wind, Waves, Utensils, MessageCircle,
   Eye, ArrowRight, Sparkles, Check, ChevronRight, Layers, Maximize2, ShieldCheck, ShieldAlert
 } from "lucide-react";
 import { APARTO_FEATURED_ROOMS, type ApartoRoomItem } from "../../lib/apartoPosadaData";
@@ -98,10 +98,10 @@ export function RoomsExplorer({
   return (
     <section id="habitaciones" className="py-20 md:py-28 bg-slate-50/60 px-4 sm:px-6 lg:px-8 border-b border-slate-200/80 font-roboto">
       <div className="max-w-7xl mx-auto space-y-14">
-        
+
         {/* Encabezado Editorial Boutique */}
         <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FF0096]/10 border border-[#FF0096]/30 text-[#FF0096] text-[11px] font-bold tracking-[0.25em] uppercase font-caviar">
+          <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-[#FF0096]/10 border border-[#FF0096]/30 text-[#FF0096] text-[10px] sm:text-[11px] font-bold tracking-[0.12em] sm:tracking-[0.25em] uppercase font-caviar">
             <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
             {t.badge}
           </div>
@@ -129,11 +129,10 @@ export function RoomsExplorer({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-5 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider transition-all duration-300 cursor-pointer font-roboto ${
-                  isActive
+                className={`min-h-[44px] px-4 sm:px-5 py-2.5 rounded-full text-xs font-semibold uppercase tracking-wider transition-all duration-300 cursor-pointer font-roboto ${isActive
                     ? "bg-[#00C8D4] text-white shadow-lg shadow-[#00C8D4]/30 scale-105"
                     : "bg-white hover:bg-[#00C8D4]/10 text-slate-700 hover:text-[#00C8D4] border border-slate-200/90 shadow-xs"
-                }`}
+                  }`}
               >
                 {tab.label}
               </button>
@@ -313,11 +312,10 @@ export function RoomsExplorer({
                     <button
                       type="button"
                       onClick={() => onToggleCart(room)}
-                      className={`w-full py-2 px-3 rounded-xl text-[11px] font-normal transition-all flex items-center justify-center gap-1.5 cursor-pointer font-roboto ${
-                        isInCart
+                      className={`w-full py-2 px-3 rounded-xl text-[11px] font-normal transition-all flex items-center justify-center gap-1.5 cursor-pointer font-roboto ${isInCart
                           ? "bg-pink-50 text-[#FF0096] border border-[#FF0096]/30 font-semibold"
                           : "text-slate-500 hover:text-slate-800 hover:bg-slate-50"
-                      }`}
+                        }`}
                     >
                       <Check className={`w-3.5 h-3.5 ${isInCart ? "text-[#FF0096]" : "opacity-0"}`} />
                       <span>{isInCart ? (language === "es" ? "Agregada a cotización múltiple" : "Added to multi-booking") : (language === "es" ? "+ Añadir a cotización múltiple" : "+ Add to multi-booking")}</span>

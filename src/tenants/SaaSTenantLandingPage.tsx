@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { 
-  MapPin, Phone, Mail, Clock, Star, ShieldCheck, Wifi, Coffee, Compass, 
+import {
+  MapPin, Phone, Mail, Clock, Star, ShieldCheck, Wifi, Coffee, Compass,
   Utensils, Car, Sparkles, CheckCircle2, MessageCircle, ExternalLink, Calendar,
   Bed, Users, Award, ChevronDown, Layers, ArrowRight, Heart, Navigation, X, ShoppingBag,
   ChefHat, Flame, Fish, Waves, Beef, Wine, Cake, Soup, Plus, Minus, Search,
@@ -110,7 +110,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
     try {
       const saved = localStorage.getItem("aparto_posada_language");
       if (saved === "es" || saved === "en") return saved;
-    } catch {}
+    } catch { }
     return "es";
   });
 
@@ -118,7 +118,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
     setApartoLang(lang);
     try {
       localStorage.setItem("aparto_posada_language", lang);
-    } catch {}
+    } catch { }
   };
 
   const tAparto = APARTO_TRANSLATIONS[apartoLang];
@@ -153,8 +153,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
   // Sincronizar favicon y título oficial de Aparto Posada del Mar / Inquilino
   useEffect(() => {
-    const faviconUrl = isApartoPosada 
-      ? "/images/aparto-posada/favicon.png" 
+    const faviconUrl = isApartoPosada
+      ? "/images/aparto-posada/favicon.png"
       : (config.branding?.logo_url || "/images/logo-hdv-transparent.png");
 
     let link: HTMLLinkElement | null = document.querySelector("link[rel*='icon']");
@@ -271,12 +271,12 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
         const saved = localStorage.getItem("hdv_area_photos");
         if (saved) {
           const parsed = JSON.parse(saved);
-          const matched = parsed[config.establishment_id] || 
-                          parsed[String(config.establishment_id)] || 
-                          (establishmentDetail?.id && parsed[establishmentDetail.id]) ||
-                          (establishmentDetail?.id && parsed[String(establishmentDetail.id)]) ||
-                          parsed[config.slug] || 
-                          (establishmentDetail?.slug && parsed[establishmentDetail.slug]);
+          const matched = parsed[config.establishment_id] ||
+            parsed[String(config.establishment_id)] ||
+            (establishmentDetail?.id && parsed[establishmentDetail.id]) ||
+            (establishmentDetail?.id && parsed[String(establishmentDetail.id)]) ||
+            parsed[config.slug] ||
+            (establishmentDetail?.slug && parsed[establishmentDetail.slug]);
           if (matched && Object.keys(matched).length > 0) {
             const filteredMatched: Record<string, string[]> = {};
             Object.entries(matched).forEach(([k, v]) => {
@@ -290,7 +290,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             }
           }
         }
-      } catch (e) {}
+      } catch (e) { }
 
       if (isMyCampers) {
         setAreaPhotos({
@@ -455,7 +455,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
               localRooms = filtered.length > 0 ? filtered : parsedLocal.filter((r: any) => r.is_active !== false);
             }
           }
-        } catch (e) {}
+        } catch (e) { }
 
         // Combinar habitaciones reales de DB y locales evitando duplicados
         const combinedMap = new Map<string, Room>();
@@ -708,17 +708,17 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
   const generalWaUrl = isWaChannelPaused ? "#contacto" : `https://wa.me/${cleanWhatsapp}?text=${generalWaMsg}`;
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 selection:bg-[#FF0096] selection:text-white font-sans">
-      
-      <header className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
-          
-          <a href="#inicio" className="flex items-center gap-3.5 group">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden [overflow-x:clip] bg-white text-slate-900 selection:bg-[#FF0096] selection:text-white font-sans">
+
+      <header className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm w-full">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-[64px] sm:min-h-[80px] py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-4">
+
+          <a href="#inicio" className="flex items-center gap-2 sm:gap-3.5 group min-w-0 flex-1 md:flex-initial">
             {isApartoPosada ? (
               <img
                 src="/images/aparto-posada/logo.png"
                 alt={config.name}
-                className="h-12 sm:h-14 md:h-15 w-auto object-contain shrink-0 group-hover:scale-105 transition-transform duration-200"
+                className="h-9 sm:h-12 md:h-14 w-auto max-w-[44px] sm:max-w-none object-contain shrink-0 group-hover:scale-105 transition-transform duration-200"
                 onError={(e) => {
                   const target = e.currentTarget as HTMLImageElement;
                   if (!target.src.includes("logo-oficial.png")) {
@@ -730,23 +730,21 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
               <img
                 src={config.branding?.logo_url}
                 alt={config.name}
-                className="h-11 sm:h-12 w-auto object-contain max-w-[160px]"
+                className="h-9 sm:h-12 w-auto object-contain max-w-[120px] sm:max-w-[160px] shrink-0"
                 onError={() => setLogoError(true)}
               />
             ) : (
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center text-white font-black font-serif text-lg shadow-lg shrink-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center text-white font-black font-serif text-base sm:text-lg shadow-lg shrink-0">
                 {(config.name || 'H').charAt(0)}
               </div>
             )}
-            <div>
-              <span className={`text-lg sm:text-xl tracking-wide group-hover:text-[#FF0096] transition-colors block leading-tight ${
-                isApartoPosada ? "font-semibold font-montserrat text-[#1e293b]" : "font-black font-serif text-[#1e293b]"
-              }`}>
+            <div className="min-w-0 flex-1">
+              <span className={`text-[13px] min-[390px]:text-sm sm:text-xl tracking-normal sm:tracking-wide group-hover:text-[#FF0096] transition-colors block leading-snug break-words ${isApartoPosada ? "font-semibold font-montserrat text-[#1e293b]" : "font-black font-serif text-[#1e293b]"
+                }`}>
                 {config.name}
               </span>
-              <span className={`text-[10px] text-[#0099AA] uppercase block ${
-                isApartoPosada ? "font-bold font-caviar tracking-widest" : "font-black tracking-widest"
-              }`}>
+              <span className={`text-[9px] sm:text-[10px] text-[#0099AA] uppercase block leading-tight mt-0.5 truncate sm:whitespace-normal ${isApartoPosada ? "font-bold font-caviar tracking-[0.06em] sm:tracking-widest" : "font-black tracking-[0.06em] sm:tracking-widest"
+                }`}>
                 Sello Oficial de Excelencia
               </span>
             </div>
@@ -781,30 +779,28 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             </nav>
           )}
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {isApartoPosada && (
-              <div className="flex items-center bg-slate-100 hover:bg-slate-200/80 p-0.5 rounded-full border border-slate-200 shadow-inner">
+              <div className="flex items-center bg-slate-100 hover:bg-slate-200/80 p-0.5 rounded-full border border-slate-200 shadow-inner shrink-0">
                 <button
                   type="button"
                   onClick={() => handleApartoLangChange("es")}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-black tracking-wide transition-all flex items-center gap-1 cursor-pointer ${
-                    apartoLang === "es"
+                  className={`px-2 sm:px-2.5 py-1 min-h-[32px] sm:min-h-0 rounded-full text-[10px] sm:text-[11px] font-black tracking-wide transition-all flex items-center gap-1 cursor-pointer ${apartoLang === "es"
                       ? "bg-[#00C8D4] text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                   title="Cambiar a Español"
                 >
-                  <Globe className="w-3 h-3" />
+                  <Globe className="hidden sm:inline-block w-3 h-3" />
                   <span>ES</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleApartoLangChange("en")}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-black tracking-wide transition-all flex items-center gap-1 cursor-pointer ${
-                    apartoLang === "en"
+                  className={`px-2 sm:px-2.5 py-1 min-h-[32px] sm:min-h-0 rounded-full text-[10px] sm:text-[11px] font-black tracking-wide transition-all flex items-center gap-1 cursor-pointer ${apartoLang === "en"
                       ? "bg-[#00C8D4] text-white shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                   title="Switch to English"
                 >
                   <span>EN</span>
@@ -814,14 +810,14 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
             {isWaChannelPaused ? (
               <span
-                className="flex items-center gap-2 px-3.5 py-2 rounded-full text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-300 shadow-xs shrink-0"
+                className="flex items-center justify-center gap-1.5 p-2 sm:px-3.5 sm:py-2 min-w-[36px] min-h-[36px] rounded-full text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-300 shadow-xs shrink-0"
                 title={
                   apartoLang === "en"
                     ? "WhatsApp temporarily paused for line recovery and security verification"
                     : "WhatsApp temporalmente en pausa preventiva. Activo tras recuperación y verificación de línea."
                 }
               >
-                <MessageCircle className="w-3.5 h-3.5 text-amber-600" />
+                <MessageCircle className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-600 shrink-0" />
                 <span className="hidden sm:inline">
                   {apartoLang === "en" ? "WhatsApp in Security Verification" : "WhatsApp en Verificación"}
                 </span>
@@ -831,11 +827,10 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 href={generalWaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-full text-xs text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-md hover:shadow-lg active:scale-95 shrink-0 cursor-pointer ${
-                  isApartoPosada ? "font-roboto font-semibold" : "font-black"
-                }`}
+                className={`flex items-center justify-center gap-2 p-2.5 sm:px-4 sm:py-2.5 min-w-[40px] min-h-[40px] rounded-full text-xs text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-md hover:shadow-lg active:scale-95 shrink-0 cursor-pointer ${isApartoPosada ? "font-roboto font-semibold" : "font-black"
+                  }`}
               >
-                <MessageCircle className="w-4 h-4 fill-current" />
+                <MessageCircle className="w-4 h-4 fill-current shrink-0" />
                 <span className="hidden sm:inline">
                   {isApartoPosada ? tAparto.nav.directWa : "WhatsApp Directo"}
                 </span>
@@ -846,8 +841,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
         </div>
 
         {/* Submenú Franja (Estilo Oficial Hoteles de Venezuela con degradado Magenta a Púrpura) */}
-        <div 
-          className="relative h-8 sm:h-9 flex items-center select-none overflow-hidden text-white"
+        <div
+          className="relative min-h-[36px] sm:min-h-[38px] py-1.5 sm:py-2 px-3 sm:px-4 flex items-center select-none text-white w-full"
           style={{
             background: "linear-gradient(90deg, #FF0096 0%, #9B00CC 100%)"
           }}
@@ -864,9 +859,9 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
           </div>
 
           {/* Centro: Contacto directo del establecimiento o aviso de pausa preventiva si el canal está suspendido */}
-          <div className="flex-1 flex items-center justify-center px-4 text-center">
+          <div className="flex-1 min-w-0 flex items-center justify-center px-0.5 sm:px-4 text-center">
             {isWaChannelPaused ? (
-              <span className="text-[11px] sm:text-xs font-semibold tracking-wide">
+              <span className="text-[10px] sm:text-xs font-semibold leading-snug sm:leading-normal tracking-normal sm:tracking-wide whitespace-normal break-words max-w-full">
                 {isApartoPosada && apartoLang === "en"
                   ? "Direct WhatsApp contact is temporarily paused for security. It will be active again once line recovery and verification are completed."
                   : "Contacto directo por WhatsApp temporalmente en pausa por prevención de seguridad. Estará activo nuevamente tras la recuperación y verificación de la línea."}
@@ -876,10 +871,10 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 href={generalWaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] sm:text-xs font-bold tracking-wide hover:underline flex items-center gap-1.5"
+                className="text-[10px] sm:text-xs font-bold leading-snug tracking-normal sm:tracking-wide hover:underline inline-flex items-center justify-center gap-1.5 flex-wrap"
               >
                 <Phone className="w-3.5 h-3.5 text-white shrink-0" />
-                <span>Reservas Directas Sin Intermediarios • Atención Oficial {phone ? `al ${phone}` : "vía WhatsApp"}</span>
+                <span className="break-words">Reservas Directas Sin Intermediarios • Atención Oficial {phone ? `al ${phone}` : "vía WhatsApp"}</span>
               </a>
             )}
           </div>
@@ -904,8 +899,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
         </div>
       </header>
 
-      <section id="inicio" className="relative w-full min-h-[85vh] flex items-center justify-center overflow-hidden bg-slate-950">
-        
+      <section id="inicio" className="relative w-full min-h-[76vh] sm:min-h-[85vh] flex items-center justify-center overflow-x-clip bg-slate-950">
+
         <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
           {videoUrl ? (
             <video
@@ -921,7 +916,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 if (isApartoPosada && vid.currentTime < 4) {
                   vid.currentTime = 4;
                 }
-                vid.play().catch(() => {});
+                vid.play().catch(() => { });
               }}
               onTimeUpdate={(e) => {
                 if (!isApartoPosada) return;
@@ -930,17 +925,16 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                   vid.currentTime = 4;
                 } else if (vid.duration && vid.currentTime >= vid.duration - 0.12) {
                   vid.currentTime = 4;
-                  vid.play().catch(() => {});
+                  vid.play().catch(() => { });
                 }
               }}
               onEnded={(e) => {
                 const vid = e.currentTarget;
                 vid.currentTime = isApartoPosada ? 4 : 0;
-                vid.play().catch(() => {});
+                vid.play().catch(() => { });
               }}
-              className={`w-full h-full object-cover scale-[1.08] ${
-                isApartoPosada ? "filter brightness-105 contrast-[1.02]" : "filter brightness-95"
-              }`}
+              className={`w-full h-full object-cover scale-[1.08] ${isApartoPosada ? "filter brightness-105 contrast-[1.02]" : "filter brightness-95"
+                }`}
             >
               <source src={isApartoPosada && !videoUrl.includes("#t=") ? `${videoUrl}#t=4` : videoUrl} type="video/mp4" />
               <img
@@ -953,9 +947,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             <img
               src={bannerImage}
               alt={config.name}
-              className={`w-full h-full object-cover scale-[1.08] transition-transform duration-1000 ${
-                isApartoPosada ? "filter brightness-105 contrast-[1.02]" : "filter brightness-95"
-              }`}
+              className={`w-full h-full object-cover scale-[1.08] transition-transform duration-1000 ${isApartoPosada ? "filter brightness-105 contrast-[1.02]" : "filter brightness-95"
+                }`}
             />
           )}
           {!isApartoPosada && (
@@ -966,7 +959,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
         {isRestaurant ? (
           <div className="relative z-10 max-w-5xl mx-auto px-6 py-20 text-center space-y-8 animate-fade-in">
-            
+
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/80 backdrop-blur border border-[#00C8D4]/40 text-[#00C8D4] text-[11px] font-extrabold tracking-[0.25em] uppercase shadow-2xl">
               <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
               EL PARAÍSO GASTRONÓMICO DE TUCACAS • RESTAURANTE DE ALTA GAMA & CLUB DE PLAYA
@@ -1014,7 +1007,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             </div>
 
             <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
-              
+
               <a
                 href="#menu"
                 className="px-8 py-4 rounded-2xl font-extrabold text-sm text-white bg-[#00C8D4] hover:bg-[#00b0bc] transition-all shadow-xl active:scale-95 flex items-center gap-2 cursor-pointer"
@@ -1038,56 +1031,55 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
           </div>
         ) : (
-          <div className="relative z-10 max-w-5xl mx-auto px-6 py-20 text-center space-y-8 animate-fade-in">
-            
-            <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/80 backdrop-blur border border-[#00C8D4]/40 text-[#00C8D4] text-[11px] uppercase shadow-2xl ${
-              isApartoPosada ? "font-caviar font-bold tracking-[0.25em]" : "font-extrabold tracking-[0.25em]"
-            }`}>
-              <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
-              {isApartoPosada 
-                ? tAparto.hero.tagline 
-                : isMyCampers 
-                  ? "DONDE EL SILENCIO SE VUELVE MÚSICA • CUBIRO, LARA" 
-                  : isPerlaNegra 
-                    ? "BIENVENIDOS A MORROCOY • POSADA PERLA NEGRA" 
-                    : "EL PARAÍSO TE ESPERA • HOSPEDAJE DE EXCELENCIA"}
+          <div className="relative z-10 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-8 sm:py-16 md:py-20 text-center space-y-4 sm:space-y-7 animate-fade-in">
+
+            <div className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 max-w-[94%] sm:max-w-none px-3 sm:px-4 py-1 sm:py-1.5 rounded-2xl sm:rounded-full bg-[#0e011f]/75 backdrop-blur border border-[#00C8D4]/40 text-[#00C8D4] text-[9px] sm:text-[11px] uppercase leading-snug shadow-xl ${isApartoPosada ? "font-caviar font-bold tracking-[0.1em] sm:tracking-[0.22em]" : "font-extrabold tracking-[0.1em] sm:tracking-[0.22em]"
+              }`}>
+              <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FF0096] shrink-0" />
+              <span className="break-words">
+                {isApartoPosada
+                  ? tAparto.hero.tagline
+                  : isMyCampers
+                    ? "DONDE EL SILENCIO SE VUELVE MÚSICA • CUBIRO, LARA"
+                    : isPerlaNegra
+                      ? "BIENVENIDOS A MORROCOY • POSADA PERLA NEGRA"
+                      : "EL PARAÍSO TE ESPERA • HOSPEDAJE DE EXCELENCIA"}
+              </span>
             </div>
 
-            <h1 className={`text-4xl sm:text-6xl md:text-7xl text-white tracking-tight leading-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)] ${
-              isApartoPosada ? "font-montserrat font-semibold" : "font-serif font-black"
-            }`}>
+            <h1 className={`text-[26px] min-[390px]:text-[30px] sm:text-5xl md:text-7xl text-white tracking-tight leading-[1.12] px-1 drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)] ${isApartoPosada ? "font-montserrat font-semibold" : "font-serif font-black"
+              }`}>
               {config.name}
             </h1>
 
-            <div className="flex flex-col items-center justify-center gap-3">
-              <div className={`inline-flex items-center gap-2.5 p-[2px] ${isPerlaNegra ? "rounded-2xl" : "rounded-full"} bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] shadow-2xl animate-pulse hover:scale-105 transition-all cursor-pointer`}>
-                <div className={`px-5 py-2 ${isPerlaNegra ? "rounded-[14px] bg-slate-900/90" : "rounded-full bg-slate-950/90"} backdrop-blur-md flex items-center gap-2.5`}>
-                  <span className="relative flex h-3 w-3 shrink-0">
+            <div className="flex flex-col items-center justify-center gap-2.5 sm:gap-3">
+              <div className={`inline-flex items-center max-w-[94%] sm:max-w-none p-[1.5px] sm:p-[2px] ${isPerlaNegra ? "rounded-2xl" : "rounded-2xl sm:rounded-full"} bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] shadow-xl animate-pulse hover:scale-[1.02] sm:hover:scale-105 transition-all cursor-pointer`}>
+                <div className={`px-3 sm:px-5 py-1.5 sm:py-2 ${isPerlaNegra ? "rounded-[14px] bg-slate-900/90" : "rounded-[14px] sm:rounded-full bg-[#0e011f]/85"} backdrop-blur-md flex items-center justify-center gap-2 sm:gap-2.5`}>
+                  <span className="relative flex h-2.5 w-2.5 sm:h-3 sm:w-3 shrink-0">
                     <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${isApartoPosada ? "bg-[#00C8D4]" : isPerlaNegra ? "bg-amber-400" : isMyCampers ? "bg-emerald-400" : "bg-[#00C8D4]"} opacity-75`}></span>
-                    <span className={`relative inline-flex rounded-full h-3 w-3 ${isApartoPosada ? "bg-[#00C8D4]" : isPerlaNegra ? "bg-amber-400" : isMyCampers ? "bg-emerald-400" : "bg-[#00C8D4]"}`}></span>
+                    <span className={`relative inline-flex rounded-full h-2.5 w-2.5 sm:h-3 sm:w-3 ${isApartoPosada ? "bg-[#00C8D4]" : isPerlaNegra ? "bg-amber-400" : isMyCampers ? "bg-emerald-400" : "bg-[#00C8D4]"}`}></span>
                   </span>
-                  <span className={`text-xs sm:text-sm uppercase tracking-[0.2em] ${isApartoPosada ? "text-[#00C8D4] font-caviar font-bold" : isPerlaNegra ? "text-amber-300 font-black" : isMyCampers ? "text-emerald-300 font-black" : "text-[#00C8D4] font-black"} drop-shadow`}>
+                  <span className={`text-[10px] sm:text-sm uppercase leading-snug tracking-[0.06em] sm:tracking-[0.18em] text-center break-words ${isApartoPosada ? "text-[#00C8D4] font-caviar font-bold" : isPerlaNegra ? "text-amber-300 font-black" : isMyCampers ? "text-emerald-300 font-black" : "text-[#00C8D4] font-black"} drop-shadow`}>
                     {isApartoPosada
                       ? tAparto.hero.upcomingLaunch
                       : isMyCampers
-                        ? "✨ SELLO OFICIAL DE EXCELENCIA • CUBIRO, LARA"
+                        ? "SELLO OFICIAL DE EXCELENCIA • CUBIRO, LARA"
                         : isPerlaNegra
-                          ? "🛠️ EN MANTENIMIENTO PROGRAMADO • PLATAFORMA WEB EN CONSTRUCCIÓN"
-                          : "🚀 PRÓXIMO LANZAMIENTO! • APLICACIÓN MULTI PLATAFORMA WEB EN ACTUALIZACIÓN"}
+                          ? "EN MANTENIMIENTO PROGRAMADO • PLATAFORMA WEB EN CONSTRUCCIÓN"
+                          : "PRÓXIMO LANZAMIENTO • APLICACIÓN MULTI PLATAFORMA WEB EN ACTUALIZACIÓN"}
                   </span>
                 </div>
               </div>
 
-              <p 
-                className={`text-sm sm:text-base md:text-lg text-white/95 font-normal max-w-2xl mx-auto leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] tracking-normal ${
-                  isApartoPosada ? "font-roboto" : "font-sans"
-                }`}
+              <p
+                className={`text-xs sm:text-base md:text-lg text-white/95 font-normal max-w-[94%] sm:max-w-2xl mx-auto leading-relaxed drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] bg-[#0e011f]/35 sm:bg-transparent backdrop-blur-[2px] sm:backdrop-blur-none px-3 py-1.5 sm:p-0 rounded-xl tracking-normal ${isApartoPosada ? "font-roboto" : "font-sans"
+                  }`}
               >
                 {isApartoPosada
                   ? tAparto.hero.subtitle
                   : isMyCampers
                     ? "Vive la experiencia de hospedarte en un Camper exclusivo rodeado del clima fresco y paisajes icónicos de Cubiro, Estado Lara. Confort de alta gama, fogatas nocturnas, vistas impresionantes y tranquilidad absoluta."
-                    : isPerlaNegra 
+                    : isPerlaNegra
                       ? "Descubra el verdadero significado de descansar en Morrocoy. 21 habitaciones confortables con aire acondicionado 24/7, piscina iluminada, WiFi Starlink, planta eléctrica y paseos directos a los cayos."
                       : "Más que un Hospedaje, su refugio perfecto. Disfrute de una experiencia inolvidable con atención personalizada y garantía directa de tarifa."
                 }
@@ -1095,8 +1087,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             </div>
 
             {/* BARRA DE BÚSQUEDA DE TRES NIVELES FLOTANTE (ESTILO HOTELES DE VENEZUELA) */}
-            <div className="max-w-5xl mx-auto bg-white/95 backdrop-blur-xl p-2.5 sm:p-3.5 rounded-2xl md:rounded-full border border-white/60 shadow-2xl shadow-cyan-950/30 text-slate-800 relative z-40">
-              <form 
+            <div className="w-full max-w-5xl mx-auto bg-white/95 backdrop-blur-xl p-2 sm:p-3.5 rounded-2xl md:rounded-full border border-white/60 shadow-2xl shadow-cyan-950/30 text-slate-800 relative z-40">
+              <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   setOpenRoomDropdown(false);
@@ -1104,16 +1096,16 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                   setOpenFacDropdown(false);
                   const el = document.getElementById("habitaciones");
                   if (el) el.scrollIntoView({ behavior: "smooth" });
-                }} 
-                className="flex flex-col md:flex-row items-center gap-2 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-slate-200"
+                }}
+                className="flex flex-col md:flex-row items-stretch md:items-center gap-1 md:gap-0 divide-y md:divide-y-0 md:divide-x divide-slate-200"
               >
-                
+
                 {/* SEGMENTO 1: TIPO DE HABITACIÓN (Base de datos Aparto Posada del Mar) */}
-                <div ref={roomFilterRef} className="w-full md:w-[36%] px-3.5 py-2 text-left relative">
+                <div ref={roomFilterRef} className="w-full md:w-[36%] px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-left relative">
                   <button
                     type="button"
                     onClick={() => { setOpenRoomDropdown(!openRoomDropdown); setOpenCapDropdown(false); setOpenFacDropdown(false); }}
-                    className="w-full flex items-center gap-3 group text-left cursor-pointer"
+                    className="w-full min-h-[48px] py-1 flex items-center gap-3 group text-left cursor-pointer"
                   >
                     <div className="w-9 h-9 rounded-2xl bg-[#00C8D4]/15 border border-[#00C8D4]/30 flex items-center justify-center text-[#00C8D4] shrink-0 group-hover:scale-105 transition-transform">
                       {React.createElement(
@@ -1129,14 +1121,14 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                         <span className="text-xs font-extrabold text-slate-900 truncate">
                           {(APM_ROOM_TYPES.find(r => r.val === filterRoomType) || APM_ROOM_TYPES[0]).label}
                         </span>
-                        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openRoomDropdown ? "rotate-180" : ""}`} />
+                        <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${openRoomDropdown ? "rotate-180" : ""}`} />
                       </div>
                     </div>
                   </button>
 
                   {/* Dropdown Segmento 1 */}
                   {openRoomDropdown && (
-                    <div className="absolute top-full left-0 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-96 overflow-y-auto">
+                    <div className="absolute top-full left-0 right-0 md:right-auto mt-2 w-full md:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-80 sm:max-h-96 overflow-y-auto">
                       <div className="px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100">
                         {isApartoPosada && apartoLang === "en" ? "Select Room Type" : "Seleccionar Habitación"}
                       </div>
@@ -1148,9 +1140,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                             key={item.val}
                             type="button"
                             onClick={() => { setFilterRoomType(item.val); setOpenRoomDropdown(false); }}
-                            className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${
-                              isSelected ? "bg-[#00C8D4]/10 text-[#00C8D4] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
-                            }`}
+                            className={`w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left cursor-pointer ${isSelected ? "bg-[#00C8D4]/10 text-[#00C8D4] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
+                              }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-xs" style={{ backgroundColor: item.solidBg }}>
@@ -1170,11 +1161,11 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 </div>
 
                 {/* SEGMENTO 2: HUÉSPEDES / CAPACIDAD */}
-                <div ref={capFilterRef} className="w-full md:w-[32%] px-3.5 py-2 text-left relative">
+                <div ref={capFilterRef} className="w-full md:w-[32%] px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-left relative">
                   <button
                     type="button"
                     onClick={() => { setOpenCapDropdown(!openCapDropdown); setOpenRoomDropdown(false); setOpenFacDropdown(false); }}
-                    className="w-full flex items-center gap-3 group text-left cursor-pointer"
+                    className="w-full min-h-[48px] py-1 flex items-center gap-3 group text-left cursor-pointer"
                   >
                     <div className="w-9 h-9 rounded-2xl bg-[#FF0096]/15 border border-[#FF0096]/30 flex items-center justify-center text-[#FF0096] shrink-0 group-hover:scale-105 transition-transform">
                       {React.createElement(
@@ -1190,14 +1181,14 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                         <span className="text-xs font-extrabold text-slate-900 truncate">
                           {(APM_CAPACITIES.find(c => c.val === filterCapacity) || APM_CAPACITIES[0]).label}
                         </span>
-                        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openCapDropdown ? "rotate-180" : ""}`} />
+                        <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${openCapDropdown ? "rotate-180" : ""}`} />
                       </div>
                     </div>
                   </button>
 
                   {/* Dropdown Segmento 2 */}
                   {openCapDropdown && (
-                    <div className="absolute top-full left-0 md:left-1/2 md:-translate-x-1/2 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-96 overflow-y-auto">
+                    <div className="absolute top-full left-0 right-0 md:left-1/2 md:right-auto md:-translate-x-1/2 mt-2 w-full md:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-80 sm:max-h-96 overflow-y-auto">
                       <div className="px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100">
                         {isApartoPosada && apartoLang === "en" ? "Guest Capacity" : "Capacidad de Huéspedes"}
                       </div>
@@ -1209,9 +1200,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                             key={item.val}
                             type="button"
                             onClick={() => { setFilterCapacity(item.val); setOpenCapDropdown(false); }}
-                            className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${
-                              isSelected ? "bg-[#FF0096]/10 text-[#FF0096] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
-                            }`}
+                            className={`w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left cursor-pointer ${isSelected ? "bg-[#FF0096]/10 text-[#FF0096] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
+                              }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-xs" style={{ backgroundColor: item.solidBg }}>
@@ -1231,11 +1221,11 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 </div>
 
                 {/* SEGMENTO 3: INSTALACIONES & SERVICIOS */}
-                <div ref={facFilterRef} className="w-full md:w-[32%] px-3.5 py-2 text-left relative">
+                <div ref={facFilterRef} className="w-full md:w-[32%] px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-left relative">
                   <button
                     type="button"
                     onClick={() => { setOpenFacDropdown(!openFacDropdown); setOpenRoomDropdown(false); setOpenCapDropdown(false); }}
-                    className="w-full flex items-center gap-3 group text-left cursor-pointer"
+                    className="w-full min-h-[48px] py-1 flex items-center gap-3 group text-left cursor-pointer"
                   >
                     <div className="w-9 h-9 rounded-2xl bg-[#9B00CC]/15 border border-[#9B00CC]/30 flex items-center justify-center text-[#9B00CC] shrink-0 group-hover:scale-105 transition-transform">
                       {React.createElement(
@@ -1251,14 +1241,14 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                         <span className="text-xs font-extrabold text-slate-900 truncate">
                           {(APM_FACILITIES.find(f => f.val === filterFacility) || APM_FACILITIES[0]).label}
                         </span>
-                        <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${openFacDropdown ? "rotate-180" : ""}`} />
+                        <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${openFacDropdown ? "rotate-180" : ""}`} />
                       </div>
                     </div>
                   </button>
 
                   {/* Dropdown Segmento 3 */}
                   {openFacDropdown && (
-                    <div className="absolute top-full left-0 md:left-auto md:right-0 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-96 overflow-y-auto">
+                    <div className="absolute top-full left-0 right-0 md:left-auto md:right-0 mt-2 w-full md:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-80 sm:max-h-96 overflow-y-auto">
                       <div className="px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100">
                         {isApartoPosada && apartoLang === "en" ? "Facilities & Amenities" : "Instalaciones & Servicios"}
                       </div>
@@ -1270,9 +1260,8 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                             key={item.val}
                             type="button"
                             onClick={() => { setFilterFacility(item.val); setOpenFacDropdown(false); }}
-                            className={`w-full px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left ${
-                              isSelected ? "bg-[#9B00CC]/10 text-[#9B00CC] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
-                            }`}
+                            className={`w-full min-h-[48px] px-4 py-3 flex items-center justify-between text-xs font-bold transition-all text-left cursor-pointer ${isSelected ? "bg-[#9B00CC]/10 text-[#9B00CC] font-extrabold" : "text-slate-900 hover:bg-slate-100/80"
+                              }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="w-7 h-7 rounded-full flex items-center justify-center text-white shrink-0 shadow-xs" style={{ backgroundColor: item.solidBg }}>
@@ -1292,10 +1281,10 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 </div>
 
                 {/* BOTÓN DE ACCIÓN */}
-                <div className="w-full md:w-auto p-1 text-right shrink-0">
+                <div className="w-full md:w-auto pt-2 md:pt-0 p-1 text-right shrink-0">
                   <button
                     type="submit"
-                    className="w-full md:w-auto px-7 py-3.5 rounded-xl md:rounded-full bg-gradient-to-r from-[#00C8D4] to-[#00b2be] hover:from-[#00b2be] hover:to-[#00C8D4] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-[#00C8D4]/30 hover:scale-[1.03] transition-all cursor-pointer"
+                    className="w-full md:w-auto min-h-[48px] px-6 sm:px-7 py-3.5 rounded-xl md:rounded-full bg-gradient-to-r from-[#00C8D4] to-[#00b2be] hover:from-[#00b2be] hover:to-[#00C8D4] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-[#00C8D4]/30 hover:scale-[1.02] transition-all cursor-pointer"
                   >
                     <Search className="w-4 h-4 text-white stroke-[2.5]" />
                     <span>{isApartoPosada ? tAparto.hero.searchBtn : "Buscar"}</span>
@@ -1333,7 +1322,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                       const el = document.getElementById("habitaciones");
                       if (el) el.scrollIntoView({ behavior: "smooth" });
                     }}
-                    className="px-3.5 py-1.5 rounded-full bg-slate-900/60 hover:bg-slate-900/80 border border-white/20 text-white text-[11px] font-bold flex items-center gap-1.5 backdrop-blur-md transition-all hover:scale-105 cursor-pointer shadow-xs"
+                    className="min-h-[44px] sm:min-h-0 px-3 py-2 sm:px-3.5 sm:py-1.5 rounded-full bg-[#0e011f]/65 hover:bg-[#0e011f]/85 border border-white/20 text-white text-[11px] font-bold flex items-center gap-1.5 backdrop-blur-md transition-all hover:scale-105 cursor-pointer shadow-xs"
                   >
                     <div
                       className="w-4 h-4 rounded-full flex items-center justify-center text-white shrink-0"
@@ -1382,27 +1371,25 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
               </div>
             )}
 
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
-              
+            <div className="pt-2 sm:pt-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-2.5 sm:gap-4 w-full sm:w-auto">
+
               <a
                 href="#habitaciones"
-                className={`px-8 py-4 rounded-2xl text-sm text-white bg-[#00C8D4] hover:bg-[#00b0bc] transition-all shadow-xl active:scale-95 flex items-center gap-2 cursor-pointer ${
-                  isApartoPosada ? "font-roboto font-semibold" : "font-extrabold"
-                }`}
+                className={`w-full sm:w-auto min-h-[48px] px-5 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm text-white bg-[#00C8D4] hover:bg-[#00b0bc] transition-all shadow-xl active:scale-95 flex items-center justify-center gap-2 cursor-pointer ${isApartoPosada ? "font-roboto font-semibold" : "font-extrabold"
+                  }`}
               >
                 <span>{isApartoPosada ? (apartoLang === "es" ? "Ver Habitaciones & Tarifas" : "Explore Rooms & Rates") : "Ver Habitaciones & Tarifas"}</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </a>
 
               <a
                 href={generalWaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`px-8 py-4 rounded-2xl text-sm text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-xl active:scale-95 flex items-center gap-2 cursor-pointer ${
-                  isApartoPosada ? "font-roboto font-semibold" : "font-extrabold"
-                }`}
+                className={`w-full sm:w-auto min-h-[48px] px-5 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm text-white bg-[#25D366] hover:bg-[#20bd5a] transition-all shadow-xl active:scale-95 flex items-center justify-center gap-2 cursor-pointer ${isApartoPosada ? "font-roboto font-semibold" : "font-extrabold"
+                  }`}
               >
-                <MessageCircle className="w-4 h-4 fill-current" />
+                <MessageCircle className="w-4 h-4 fill-current shrink-0" />
                 <span>{isApartoPosada ? (apartoLang === "es" ? "Reservar Directo por WhatsApp" : "Book Directly on WhatsApp") : "Reservar Directo por WhatsApp"}</span>
               </a>
 
@@ -1504,11 +1491,10 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 <button
                   key={cat.id}
                   onClick={() => setActiveMenuCategory(cat.id)}
-                  className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all cursor-pointer ${
-                    activeMenuCategory === cat.id
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all cursor-pointer ${activeMenuCategory === cat.id
                       ? "bg-[#00C8D4] text-white shadow-lg scale-105"
                       : "bg-[#00C8D4]/10 text-[#009da7] hover:bg-[#00C8D4]/20 border border-[#00C8D4]/30"
-                  }`}
+                    }`}
                 >
                   {cat.name}
                 </button>
@@ -1659,98 +1645,191 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
       ) : (
         <>
           <section id="habitaciones" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          
-          <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
-            <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#00C8D4] uppercase block">
-              {isMyCampers ? "EXPERIENCIA GLAMPING & SUITES VIP EN CUBIRO" : isPerlaNegra ? "PLANTA BAJA & PLANTA ALTA (10 HABITACIONES)" : "SU REFUGIO DE DESCANSO (BLOQUE 1)"}
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900">
-              {isMyCampers ? "Nuestros Campers, Cabañas & Suites de Montaña" : isPerlaNegra ? "Habitaciones Familiares Estándar (F1 a F6)" : "Nuestras Habitaciones & Suites (Edificio Principal)"}
-            </h2>
-            <p className="text-slate-600 text-sm sm:text-base font-normal leading-relaxed">
-              {isMyCampers ? "Explore nuestras exclusivas opciones de hospedaje en las lomas de Cubiro. Campers equipados, suites VIP con vista al valle y cabañas para familias." : isPerlaNegra ? "Habitaciones acogedoras para 4 personas equipadas con aire acondicionado split, WiFi Starlink, TV HD y baño privado." : "Explore nuestras opciones de hospedaje completamente equipadas. Seleccione las habitaciones ideales para su grupo o familia."}
-            </p>
-          </div>
 
-          {/* Indicador de Filtro Activo con Opción de Limpiar y Consultar */}
-          {(filterRoomType !== "all" || filterCapacity !== "all" || filterFacility !== "all") && (
-            <div className="mb-10 p-4 rounded-2xl bg-white/95 border border-[#00C8D4]/40 shadow-xl flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-[#00C8D4]/15 flex items-center justify-center text-[#00C8D4] shrink-0">
-                  <Sparkles className="w-4 h-4 text-[#00C8D4]" />
+            <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
+              <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#00C8D4] uppercase block">
+                {isMyCampers ? "EXPERIENCIA GLAMPING & SUITES VIP EN CUBIRO" : isPerlaNegra ? "PLANTA BAJA & PLANTA ALTA (10 HABITACIONES)" : "SU REFUGIO DE DESCANSO (BLOQUE 1)"}
+              </span>
+              <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900">
+                {isMyCampers ? "Nuestros Campers, Cabañas & Suites de Montaña" : isPerlaNegra ? "Habitaciones Familiares Estándar (F1 a F6)" : "Nuestras Habitaciones & Suites (Edificio Principal)"}
+              </h2>
+              <p className="text-slate-600 text-sm sm:text-base font-normal leading-relaxed">
+                {isMyCampers ? "Explore nuestras exclusivas opciones de hospedaje en las lomas de Cubiro. Campers equipados, suites VIP con vista al valle y cabañas para familias." : isPerlaNegra ? "Habitaciones acogedoras para 4 personas equipadas con aire acondicionado split, WiFi Starlink, TV HD y baño privado." : "Explore nuestras opciones de hospedaje completamente equipadas. Seleccione las habitaciones ideales para su grupo o familia."}
+              </p>
+            </div>
+
+            {/* Indicador de Filtro Activo con Opción de Limpiar y Consultar */}
+            {(filterRoomType !== "all" || filterCapacity !== "all" || filterFacility !== "all") && (
+              <div className="mb-10 p-4 rounded-2xl bg-white/95 border border-[#00C8D4]/40 shadow-xl flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-[#00C8D4]/15 flex items-center justify-center text-[#00C8D4] shrink-0">
+                    <Sparkles className="w-4 h-4 text-[#00C8D4]" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-900 block">
+                      Filtro aplicado: <span className="text-[#00C8D4] font-extrabold">{(APM_ROOM_TYPES.find(r => r.val === filterRoomType) || APM_ROOM_TYPES[0]).label}</span> • <span className="text-[#FF0096] font-extrabold">{(APM_CAPACITIES.find(c => c.val === filterCapacity) || APM_CAPACITIES[0]).label}</span> • <span className="text-[#9B00CC] font-extrabold">{(APM_FACILITIES.find(f => f.val === filterFacility) || APM_FACILITIES[0]).label}</span>
+                    </span>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      Mostrando habitaciones que coinciden con su búsqueda
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-xs font-bold text-slate-900 block">
-                    Filtro aplicado: <span className="text-[#00C8D4] font-extrabold">{(APM_ROOM_TYPES.find(r => r.val === filterRoomType) || APM_ROOM_TYPES[0]).label}</span> • <span className="text-[#FF0096] font-extrabold">{(APM_CAPACITIES.find(c => c.val === filterCapacity) || APM_CAPACITIES[0]).label}</span> • <span className="text-[#9B00CC] font-extrabold">{(APM_FACILITIES.find(f => f.val === filterFacility) || APM_FACILITIES[0]).label}</span>
-                  </span>
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    Mostrando habitaciones que coinciden con su búsqueda
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => { setFilterRoomType("all"); setFilterCapacity("all"); setFilterFacility("all"); }}
-                  className="px-4 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer"
-                >
-                  Restablecer
-                </button>
-                {!isWaChannelPaused && (
-                  <a
-                    href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
-                      `¡Hola! Estoy visitando la web de ${config.name} y deseo consultar disponibilidad para:\n` +
-                      `🏨 Habitación: ${(APM_ROOM_TYPES.find(r => r.val === filterRoomType) || APM_ROOM_TYPES[0]).label}\n` +
-                      `👥 Capacidad: ${(APM_CAPACITIES.find(c => c.val === filterCapacity) || APM_CAPACITIES[0]).label}\n` +
-                      `✨ Servicio: ${(APM_FACILITIES.find(f => f.val === filterFacility) || APM_FACILITIES[0]).label}\n\n` +
-                      `¿Tienen disponibilidad en estas fechas?`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2 rounded-full text-xs font-extrabold text-white bg-[#25D366] hover:bg-[#20bd5a] flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { setFilterRoomType("all"); setFilterCapacity("all"); setFilterFacility("all"); }}
+                    className="px-4 py-2 rounded-full text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-all cursor-pointer"
                   >
-                    <MessageCircle className="w-3.5 h-3.5 fill-current" />
-                    <span>Consultar esta búsqueda</span>
-                  </a>
-                )}
+                    Restablecer
+                  </button>
+                  {!isWaChannelPaused && (
+                    <a
+                      href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
+                        `¡Hola! Estoy visitando la web de ${config.name} y deseo consultar disponibilidad para:\n` +
+                        `🏨 Habitación: ${(APM_ROOM_TYPES.find(r => r.val === filterRoomType) || APM_ROOM_TYPES[0]).label}\n` +
+                        `👥 Capacidad: ${(APM_CAPACITIES.find(c => c.val === filterCapacity) || APM_CAPACITIES[0]).label}\n` +
+                        `✨ Servicio: ${(APM_FACILITIES.find(f => f.val === filterFacility) || APM_FACILITIES[0]).label}\n\n` +
+                        `¿Tienen disponibilidad en estas fechas?`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-4 py-2 rounded-full text-xs font-extrabold text-white bg-[#25D366] hover:bg-[#20bd5a] flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 fill-current" />
+                      <span>Consultar esta búsqueda</span>
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {loadingRooms ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-96 bg-slate-100 rounded-3xl animate-pulse border border-slate-200"></div>
-              ))}
+            {loadingRooms ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-96 bg-slate-100 rounded-3xl animate-pulse border border-slate-200"></div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {rooms
+                  .filter(room => {
+                    if (filterRoomType !== "all") {
+                      const text = `${room.name || ""} ${room.nombre || ""} ${room.category || ""} ${room.description || ""}`.toLowerCase();
+                      if (filterRoomType === "matrimonial" && !text.includes("matrimonial") && !text.includes("pareja") && !text.includes("king")) return false;
+                      if (filterRoomType === "triple" && !text.includes("triple") && room.capacity !== 3) return false;
+                      if (filterRoomType === "cuadruple" && !text.includes("cuádruple") && !text.includes("cuadruple") && room.capacity !== 4) return false;
+                      if (filterRoomType === "apartamento" && !text.includes("apartamento") && !text.includes("suite") && !text.includes("cocina")) return false;
+                      if (filterRoomType === "piscina" && !text.includes("piscina") && !text.includes("mar")) return false;
+                    }
+                    if (filterCapacity !== "all") {
+                      if (filterCapacity === "2" && room.capacity > 2 && room.capacity !== 2) return false;
+                      if (filterCapacity === "3" && room.capacity !== 3) return false;
+                      if (filterCapacity === "4" && room.capacity !== 4) return false;
+                      if (filterCapacity === "5+" && room.capacity < 5) return false;
+                    }
+                    if (filterFacility !== "all") {
+                      const amenities = (room.amenities || room.comodidades || []).map(a => String(a).toLowerCase());
+                      const desc = (room.description || "").toLowerCase();
+                      if (filterFacility === "cocina" && !amenities.some(a => a.includes("cocina")) && !desc.includes("cocina")) return false;
+                      if (filterFacility === "piscina" && !amenities.some(a => a.includes("piscina") || a.includes("mar")) && !desc.includes("piscina") && !desc.includes("mar")) return false;
+                    }
+                    return true;
+                  })
+                  .slice(0, 9)
+                  .map((room) => (
+                    <RoomCard
+                      key={room.id}
+                      room={room}
+                      hotelName={config.name}
+                      whatsappPhone={whatsapp}
+                      onOpenDetail={(r) => setSelectedRoom(r)}
+                      onToggleCart={toggleCartRoom}
+                      isInCart={cartRooms.some(cr => String(cr.id) === String(room.id))}
+                    />
+                  ))}
+              </div>
+            )}
+
+          </section>
+
+          {/* ── INTERSECCIÓN 1: SERVICIOS Y EXPERIENCIA EXCLUSIVA ── */}
+          <section id="servicios" className="py-20 bg-slate-50 border-y border-slate-200/80 px-4 sm:px-6 lg:px-8">
+
+            <div className="max-w-7xl mx-auto space-y-16">
+
+              <div className="text-center space-y-3 max-w-3xl mx-auto">
+                <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#FF0096] uppercase block">
+                  EXPERIENCIA EXCLUSIVA
+                </span>
+                <h2 className="text-3xl sm:text-4xl font-black font-serif text-slate-900">
+                  Servicios e Instalaciones Incluidas
+                </h2>
+                <p className="text-slate-600 text-sm font-normal">
+                  Todo lo que necesita para disfrutar de una estancia cómoda, segura y sin preocupaciones.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {[
+                  {
+                    icon: <Wifi className="w-6 h-6 text-white" />,
+                    title: "Conexión a Internet",
+                    desc: "Internet libre en todas las habitaciones y áreas comunes.",
+                    bg: "bg-[#00C8D4]"
+                  },
+                  {
+                    icon: <ShieldCheck className="w-6 h-6 text-white" />,
+                    title: "Seguridad & Planta Eléctrica",
+                    desc: "Vigilancia 24 horas y respaldo eléctrico continuo durante su estancia.",
+                    bg: "bg-[#9B00CC]"
+                  },
+                  {
+                    icon: <Coffee className="w-6 h-6 text-white" />,
+                    title: "Atención de Desayunos",
+                    desc: "Opciones gastronómicas locales y frescas servidas a diario.",
+                    bg: "bg-[#FF0096]"
+                  },
+                  {
+                    icon: <Car className="w-6 h-6 text-white" />,
+                    title: "Estacionamiento Privado",
+                    desc: "Espacio de aparcamiento cómodo y seguro dentro de las instalaciones.",
+                    bg: "bg-emerald-600"
+                  }
+                ].map((service, idx) => (
+                  <div
+                    key={idx}
+                    className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 space-y-4 group"
+                  >
+                    <div className={`w-12 h-12 rounded-2xl ${service.bg} flex items-center justify-center shadow-md shrink-0 group-hover:scale-110 transition-transform`}>
+                      {service.icon}
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-900 font-serif">{service.title}</h3>
+                    <p className="text-slate-600 text-xs font-normal leading-relaxed">{service.desc}</p>
+                  </div>
+                ))}
+              </div>
+
             </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {rooms
-                .filter(room => {
-                  if (filterRoomType !== "all") {
-                    const text = `${room.name || ""} ${room.nombre || ""} ${room.category || ""} ${room.description || ""}`.toLowerCase();
-                    if (filterRoomType === "matrimonial" && !text.includes("matrimonial") && !text.includes("pareja") && !text.includes("king")) return false;
-                    if (filterRoomType === "triple" && !text.includes("triple") && room.capacity !== 3) return false;
-                    if (filterRoomType === "cuadruple" && !text.includes("cuádruple") && !text.includes("cuadruple") && room.capacity !== 4) return false;
-                    if (filterRoomType === "apartamento" && !text.includes("apartamento") && !text.includes("suite") && !text.includes("cocina")) return false;
-                    if (filterRoomType === "piscina" && !text.includes("piscina") && !text.includes("mar")) return false;
-                  }
-                  if (filterCapacity !== "all") {
-                    if (filterCapacity === "2" && room.capacity > 2 && room.capacity !== 2) return false;
-                    if (filterCapacity === "3" && room.capacity !== 3) return false;
-                    if (filterCapacity === "4" && room.capacity !== 4) return false;
-                    if (filterCapacity === "5+" && room.capacity < 5) return false;
-                  }
-                  if (filterFacility !== "all") {
-                    const amenities = (room.amenities || room.comodidades || []).map(a => String(a).toLowerCase());
-                    const desc = (room.description || "").toLowerCase();
-                    if (filterFacility === "cocina" && !amenities.some(a => a.includes("cocina")) && !desc.includes("cocina")) return false;
-                    if (filterFacility === "piscina" && !amenities.some(a => a.includes("piscina") || a.includes("mar")) && !desc.includes("piscina") && !desc.includes("mar")) return false;
-                  }
-                  return true;
-                })
-                .slice(0, 9)
-                .map((room) => (
+
+          </section>
+
+          {/* ── BLOQUE 2 DE HABITACIONES (EDIFICIO DE LA PISCINA) ── */}
+          {rooms.length > 6 && (
+            <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+              <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
+                <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#00C8D4] uppercase block">
+                  {isPerlaNegra ? "EDIFICIO B - VISTA PISCINA (HABITACIONES F7-F10 Y G1-G2)" : "ÁREA PISCINA & CONFORT (BLOQUE 2)"}
+                </span>
+                <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900">
+                  {isPerlaNegra ? "Habitaciones Familiares & Grandes (F7-F10 / G1-G2)" : "Habitaciones & Apartamentos (Edificio Piscina)"}
+                </h2>
+                <p className="text-slate-600 text-sm sm:text-base font-normal leading-relaxed">
+                  {isPerlaNegra ? "Unidades de 4 a 6 puestos cercanas a la piscina iluminada de noche y áreas de solárium." : "Unidades acogedoras frente al solárium y la piscina con vistas privilegiadas."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {rooms.slice(6, 12).map((room) => (
                   <RoomCard
                     key={room.id}
                     room={room}
@@ -1761,537 +1840,441 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                     isInCart={cartRooms.some(cr => String(cr.id) === String(room.id))}
                   />
                 ))}
-            </div>
+              </div>
+            </section>
           )}
 
-        </section>
+          {/* ── INTERSECCIÓN 2: MOSAICO Y GALERÍA DE INSTALACIONES ── */}
+          <section id="galeria" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-100">
+            <div className="text-center space-y-4 max-w-3xl mx-auto mb-12">
+              <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#FF0096] uppercase block">
+                INSTALACIONES & ESPACIOS DE DISTINCIÓN
+              </span>
+              <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900 leading-tight">
+                Mosaico & Galería de Instalaciones
+              </h2>
+              <p className="text-slate-600 text-sm font-normal">
+                Recorra cada rincón de {config.name}. Haz clic en cualquier imagen del collage para abrir la vista panorámica en alta resolución.
+              </p>
+            </div>
 
-      {/* ── INTERSECCIÓN 1: SERVICIOS Y EXPERIENCIA EXCLUSIVA ── */}
-      <section id="servicios" className="py-20 bg-slate-50 border-y border-slate-200/80 px-4 sm:px-6 lg:px-8">
-        
-        <div className="max-w-7xl mx-auto space-y-16">
-          
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#FF0096] uppercase block">
-              EXPERIENCIA EXCLUSIVA
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black font-serif text-slate-900">
-              Servicios e Instalaciones Incluidas
-            </h2>
-            <p className="text-slate-600 text-sm font-normal">
-              Todo lo que necesita para disfrutar de una estancia cómoda, segura y sin preocupaciones.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                icon: <Wifi className="w-6 h-6 text-white" />,
-                title: "Conexión a Internet",
-                desc: "Internet libre en todas las habitaciones y áreas comunes.",
-                bg: "bg-[#00C8D4]"
-              },
-              {
-                icon: <ShieldCheck className="w-6 h-6 text-white" />,
-                title: "Seguridad & Planta Eléctrica",
-                desc: "Vigilancia 24 horas y respaldo eléctrico continuo durante su estancia.",
-                bg: "bg-[#9B00CC]"
-              },
-              {
-                icon: <Coffee className="w-6 h-6 text-white" />,
-                title: "Atención de Desayunos",
-                desc: "Opciones gastronómicas locales y frescas servidas a diario.",
-                bg: "bg-[#FF0096]"
-              },
-              {
-                icon: <Car className="w-6 h-6 text-white" />,
-                title: "Estacionamiento Privado",
-                desc: "Espacio de aparcamiento cómodo y seguro dentro de las instalaciones.",
-                bg: "bg-emerald-600"
-              }
-            ].map((service, idx) => (
-              <div
-                key={idx}
-                className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 space-y-4 group"
-              >
-                <div className={`w-12 h-12 rounded-2xl ${service.bg} flex items-center justify-center shadow-md shrink-0 group-hover:scale-110 transition-transform`}>
-                  {service.icon}
-                </div>
-                <h3 className="text-lg font-bold text-slate-900 font-serif">{service.title}</h3>
-                <p className="text-slate-600 text-xs font-normal leading-relaxed">{service.desc}</p>
-              </div>
-            ))}
-          </div>
-
-        </div>
-
-      </section>
-
-      {/* ── BLOQUE 2 DE HABITACIONES (EDIFICIO DE LA PISCINA) ── */}
-      {rooms.length > 6 && (
-        <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-          <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
-            <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#00C8D4] uppercase block">
-              {isPerlaNegra ? "EDIFICIO B - VISTA PISCINA (HABITACIONES F7-F10 Y G1-G2)" : "ÁREA PISCINA & CONFORT (BLOQUE 2)"}
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900">
-              {isPerlaNegra ? "Habitaciones Familiares & Grandes (F7-F10 / G1-G2)" : "Habitaciones & Apartamentos (Edificio Piscina)"}
-            </h2>
-            <p className="text-slate-600 text-sm sm:text-base font-normal leading-relaxed">
-              {isPerlaNegra ? "Unidades de 4 a 6 puestos cercanas a la piscina iluminada de noche y áreas de solárium." : "Unidades acogedoras frente al solárium y la piscina con vistas privilegiadas."}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {rooms.slice(6, 12).map((room) => (
-              <RoomCard
-                key={room.id}
-                room={room}
-                hotelName={config.name}
-                whatsappPhone={whatsapp}
-                onOpenDetail={(r) => setSelectedRoom(r)}
-                onToggleCart={toggleCartRoom}
-                isInCart={cartRooms.some(cr => String(cr.id) === String(room.id))}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── INTERSECCIÓN 2: MOSAICO Y GALERÍA DE INSTALACIONES ── */}
-      <section id="galeria" className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-100">
-        <div className="text-center space-y-4 max-w-3xl mx-auto mb-12">
-          <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#FF0096] uppercase block">
-            INSTALACIONES & ESPACIOS DE DISTINCIÓN
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900 leading-tight">
-            Mosaico & Galería de Instalaciones
-          </h2>
-          <p className="text-slate-600 text-sm font-normal">
-            Recorra cada rincón de {config.name}. Haz clic en cualquier imagen del collage para abrir la vista panorámica en alta resolución.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-2 mb-10">
-          {[
-            { id: "todas", label: "✨ Todas las Áreas" },
-            { id: "campers", label: "🚐 Campers VIP & Kombis" },
-            { id: "suites", label: "🏡 Suites & Cabañas" },
-            { id: "fogata", label: "🔥 Fogatas & Jardines" },
-            { id: "piscina", label: "🏊 Piscina & Solárium" },
-            { id: "restaurante", label: "🍽️ Restaurante & Bar" },
-            { id: "parque", label: "🌳 Parque & Recreación" },
-            { id: "fachada", label: "🏛️ Fachada & Exteriores" },
-            { id: "lobby", label: "🛋️ Lobby & Recepción" },
-            { id: "spa", label: "💆‍♀️ Spa & Bienestar" },
-            { id: "eventos", label: "🎭 Salón de Eventos" },
-            { id: "deportes", label: "🏋️ Gimnasio & Deportes" },
-            { id: "playa", label: "🏖️ Playa & Marina" }
-          ].filter(tab => tab.id === "todas" || (Array.isArray(areaPhotos[tab.id]) && areaPhotos[tab.id].length > 0)).map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveAreaTab(tab.id)}
-              className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all cursor-pointer ${
-                activeAreaTab === tab.id
-                  ? "bg-[#00C8D4] text-white shadow-lg scale-102"
-                  : "bg-[#00C8D4]/20 text-[#009da7] hover:bg-[#00C8D4]/30 border border-[#00C8D4]/40"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Dynamic Mosaic / Collage Layout Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 auto-rows-[220px]">
-          {Object.entries(areaPhotos)
-            .filter(([key, urls]) => (activeAreaTab === "todas" || activeAreaTab === key) && Array.isArray(urls))
-            .flatMap(([areaKey, urls]) => (Array.isArray(urls) ? urls : []).map((url, i) => ({ areaKey, url, id: `${areaKey}-${i}` })))
-            .map((item, idx) => {
-              const isHeroTile = idx === 0 && activeAreaTab === "todas";
-              const isWideTile = idx % 5 === 3;
-              const isTallTile = idx % 7 === 2;
-
-              let spanClasses = "col-span-1 row-span-1";
-              if (isHeroTile) {
-                spanClasses = "sm:col-span-2 sm:row-span-2 min-h-[440px]";
-              } else if (isWideTile) {
-                spanClasses = "sm:col-span-2 row-span-1";
-              } else if (isTallTile) {
-                spanClasses = "col-span-1 sm:row-span-2 min-h-[440px]";
-              }
-
-              const categoryLabels: Record<string, string> = {
-                campers: "Campers VIP & Kombis",
-                suites: "Suites & Cabañas",
-                fogata: "Fogatas & Jardines",
-                piscina: "Piscina & Solárium",
-                restaurante: "Restaurante & Bar",
-                fachada: "Fachada & Exteriores",
-                lobby: "Lobby & Recepción",
-                parque: "Parque & Recreación",
-                playa: "Playa & Marina",
-                spa: "Spa & Bienestar",
-                eventos: "Salón de Eventos",
-                deportes: "Gimnasio & Deportes"
-              };
-
-              return (
-                <div 
-                  key={item.id} 
-                  onClick={() => setActiveLightboxImg({ url: item.url, category: categoryLabels[item.areaKey] || item.areaKey })}
-                  className={`relative rounded-3xl overflow-hidden border border-slate-200/90 group bg-slate-900 cursor-pointer hover:border-[#00C8D4] shadow-md hover:shadow-2xl transition-all duration-300 ${spanClasses}`}
+            <div className="flex flex-wrap justify-center gap-2 mb-10">
+              {[
+                { id: "todas", label: "✨ Todas las Áreas" },
+                { id: "campers", label: "🚐 Campers VIP & Kombis" },
+                { id: "suites", label: "🏡 Suites & Cabañas" },
+                { id: "fogata", label: "🔥 Fogatas & Jardines" },
+                { id: "piscina", label: "🏊 Piscina & Solárium" },
+                { id: "restaurante", label: "🍽️ Restaurante & Bar" },
+                { id: "parque", label: "🌳 Parque & Recreación" },
+                { id: "fachada", label: "🏛️ Fachada & Exteriores" },
+                { id: "lobby", label: "🛋️ Lobby & Recepción" },
+                { id: "spa", label: "💆‍♀️ Spa & Bienestar" },
+                { id: "eventos", label: "🎭 Salón de Eventos" },
+                { id: "deportes", label: "🏋️ Gimnasio & Deportes" },
+                { id: "playa", label: "🏖️ Playa & Marina" }
+              ].filter(tab => tab.id === "todas" || (Array.isArray(areaPhotos[tab.id]) && areaPhotos[tab.id].length > 0)).map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveAreaTab(tab.id)}
+                  className={`px-4 py-2.5 rounded-2xl text-xs font-black transition-all cursor-pointer ${activeAreaTab === tab.id
+                      ? "bg-[#00C8D4] text-white shadow-lg scale-102"
+                      : "bg-[#00C8D4]/20 text-[#009da7] hover:bg-[#00C8D4]/30 border border-[#00C8D4]/40"
+                    }`}
                 >
-                  <img src={item.url} alt={item.areaKey} loading="lazy" className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out opacity-90 group-hover:opacity-100" />
-                  
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity flex flex-col justify-between p-4">
-                    <div className="flex justify-end">
-                      <span className="text-[10px] font-black uppercase text-white tracking-widest bg-[#00C8D4]/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/30 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
-                        🔍 Ampliar
-                      </span>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Dynamic Mosaic / Collage Layout Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 auto-rows-[220px]">
+              {Object.entries(areaPhotos)
+                .filter(([key, urls]) => (activeAreaTab === "todas" || activeAreaTab === key) && Array.isArray(urls))
+                .flatMap(([areaKey, urls]) => (Array.isArray(urls) ? urls : []).map((url, i) => ({ areaKey, url, id: `${areaKey}-${i}` })))
+                .map((item, idx) => {
+                  const isHeroTile = idx === 0 && activeAreaTab === "todas";
+                  const isWideTile = idx % 5 === 3;
+                  const isTallTile = idx % 7 === 2;
+
+                  let spanClasses = "col-span-1 row-span-1";
+                  if (isHeroTile) {
+                    spanClasses = "sm:col-span-2 sm:row-span-2 min-h-[440px]";
+                  } else if (isWideTile) {
+                    spanClasses = "sm:col-span-2 row-span-1";
+                  } else if (isTallTile) {
+                    spanClasses = "col-span-1 sm:row-span-2 min-h-[440px]";
+                  }
+
+                  const categoryLabels: Record<string, string> = {
+                    campers: "Campers VIP & Kombis",
+                    suites: "Suites & Cabañas",
+                    fogata: "Fogatas & Jardines",
+                    piscina: "Piscina & Solárium",
+                    restaurante: "Restaurante & Bar",
+                    fachada: "Fachada & Exteriores",
+                    lobby: "Lobby & Recepción",
+                    parque: "Parque & Recreación",
+                    playa: "Playa & Marina",
+                    spa: "Spa & Bienestar",
+                    eventos: "Salón de Eventos",
+                    deportes: "Gimnasio & Deportes"
+                  };
+
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => setActiveLightboxImg({ url: item.url, category: categoryLabels[item.areaKey] || item.areaKey })}
+                      className={`relative rounded-3xl overflow-hidden border border-slate-200/90 group bg-slate-900 cursor-pointer hover:border-[#00C8D4] shadow-md hover:shadow-2xl transition-all duration-300 ${spanClasses}`}
+                    >
+                      <img src={item.url} alt={item.areaKey} loading="lazy" className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out opacity-90 group-hover:opacity-100" />
+
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity flex flex-col justify-between p-4">
+                        <div className="flex justify-end">
+                          <span className="text-[10px] font-black uppercase text-white tracking-widest bg-[#00C8D4]/90 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/30 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                            🔍 Ampliar
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase text-white tracking-wider bg-[#00C8D4]/90 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-lg border border-white/30">
+                            {categoryLabels[item.areaKey] || item.areaKey}
+                          </span>
+                          <span className="text-xs text-white/90 font-bold font-serif hidden sm:inline">
+                            {config.name}
+                          </span>
+                        </div>
+                      </div>
                     </div>
+                  );
+                })}
+            </div>
+          </section>
+
+          {/* ── BLOQUE 3 DE HABITACIONES (EDIFICIO DE RECEPCIÓN & APARTAMENTOS FAMILIARES) ── */}
+          {rooms.length > 12 && (
+            <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-100">
+              <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
+                <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#9B00CC] uppercase block">
+                  {isPerlaNegra ? "EDIFICIO B, C & PRINCIPAL (G3-G8, EXTRAFAMILIARES X1-X2 & EJECUTIVA E1)" : "EDIFICIO RECEPCIÓN & APARTAMENTOS (BLOQUE 3)"}
+                </span>
+                <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900">
+                  {isPerlaNegra ? "Habitaciones Grandes, Extrafamiliares & Suite Ejecutiva" : "Habitaciones & Apartamentos de Gran Capacidad"}
+                </h2>
+                <p className="text-slate-600 text-sm sm:text-base font-normal leading-relaxed">
+                  {isPerlaNegra ? "Habitaciones de gran espacio para 6 a 8 personas y nuestra Suite Ejecutiva con balcón privado." : "Unidades amplias diseñadas para familias grandes y grupos en estadías prolongadas."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {rooms.slice(12).map((room) => (
+                  <RoomCard
+                    key={room.id}
+                    room={room}
+                    hotelName={config.name}
+                    whatsappPhone={whatsapp}
+                    onOpenDetail={(r) => setSelectedRoom(r)}
+                    onToggleCart={toggleCartRoom}
+                    isInCart={cartRooms.some(cr => String(cr.id) === String(room.id))}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ── SECCIÓN DE UBICACIÓN & MAPA INTERACTIVO (ULTRA PREMIUM DARK DESIGN ALIANZA ESTRATÉGICA) ── */}
+          <section id="sobre-nosotros" className="py-24 bg-gradient-to-b from-slate-950 via-[#0e011f] to-slate-950 text-white relative overflow-hidden border-t border-slate-800/80">
+
+            {/* Glows de fondo ambiente (Fucsia y Turquesa sobre el púrpura profundo #0e011f) */}
+            <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#9B00CC]/20 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#00C8D4]/15 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-12">
+
+              <div className="text-center space-y-3 max-w-3xl mx-auto">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0e011f] border border-[#00C8D4]/40 text-[#00C8D4] text-[11px] font-extrabold tracking-[0.25em] uppercase shadow-2xl">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
+                  <span>UBICACIÓN ESTRATÉGICA & ACCESO DIRECTO</span>
+                </div>
+                <h2 className="text-3xl sm:text-5xl font-black font-serif text-white leading-tight drop-shadow-md">
+                  {isMyCampers ? "Más que un Hospedaje, Su Refugio en las Montañas" : "Más que un Hospedaje, Su Casa en la Playa"}
+                </h2>
+                <p className="text-slate-300 text-sm sm:text-base font-normal max-w-2xl mx-auto leading-relaxed">
+                  {description}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+
+                {/* ── TARJETA IZQUIERDA: UBICACIÓN GPS EN VIVO (COLOR OSCURO PREMIUM ALIANZA ESTRATÉGICA) ── */}
+                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#0e011f] via-[#1a0533] to-[#090114] border border-white/15 p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-2xl hover:border-[#FF0096]/50 transition-all duration-500 relative overflow-hidden group">
+
+                  {/* Resplandor interno sutil */}
+                  <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-[#FF0096]/10 via-transparent to-transparent rounded-full blur-xl pointer-events-none" />
+
+                  <div className="space-y-6 relative z-10">
+
+                    {/* Badge Pulsante de GPS */}
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-black uppercase text-white tracking-wider bg-[#00C8D4]/90 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-lg border border-white/30">
-                        {categoryLabels[item.areaKey] || item.areaKey}
-                      </span>
-                      <span className="text-xs text-white/90 font-bold font-serif hidden sm:inline">
-                        {config.name}
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 backdrop-blur border border-[#00C8D4]/50 text-[#00C8D4] text-[10px] font-black uppercase tracking-widest shadow-lg">
+                        <span className="relative flex h-2.5 w-2.5 shrink-0">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00C8D4] opacity-75"></span>
+                          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#00C8D4]"></span>
+                        </span>
+                        <span>SISTEMA GPS EN VIVO • RADAR ONLINE</span>
+                      </div>
+
+                      <span className="text-[10px] font-black uppercase text-pink-300 tracking-wider bg-[#FF0096]/20 px-3 py-1 rounded-full border border-[#FF0096]/30">
+                        Sello de Excelencia
                       </span>
                     </div>
-                  </div>
-                </div>
-              );
-            })}
-        </div>
-      </section>
 
-      {/* ── BLOQUE 3 DE HABITACIONES (EDIFICIO DE RECEPCIÓN & APARTAMENTOS FAMILIARES) ── */}
-      {rooms.length > 12 && (
-        <section className="py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-slate-100">
-          <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
-            <span className="text-[11px] tracking-[0.25em] font-extrabold text-[#9B00CC] uppercase block">
-              {isPerlaNegra ? "EDIFICIO B, C & PRINCIPAL (G3-G8, EXTRAFAMILIARES X1-X2 & EJECUTIVA E1)" : "EDIFICIO RECEPCIÓN & APARTAMENTOS (BLOQUE 3)"}
-            </span>
-            <h2 className="text-3xl sm:text-5xl font-black font-serif text-slate-900">
-              {isPerlaNegra ? "Habitaciones Grandes, Extrafamiliares & Suite Ejecutiva" : "Habitaciones & Apartamentos de Gran Capacidad"}
-            </h2>
-            <p className="text-slate-600 text-sm sm:text-base font-normal leading-relaxed">
-              {isPerlaNegra ? "Habitaciones de gran espacio para 6 a 8 personas y nuestra Suite Ejecutiva con balcón privado." : "Unidades amplias diseñadas para familias grandes y grupos en estadías prolongadas."}
-            </p>
-          </div>
+                    {/* Título & Dirección con Icono de Mapa */}
+                    <div className="flex items-start gap-4 pt-2">
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FF0096] to-[#9B00CC] flex items-center justify-center text-white shadow-xl shrink-0 group-hover:scale-105 transition-transform border border-white/20">
+                        <MapPin className="w-7 h-7 text-white animate-bounce" />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-xs text-[#00C8D4] font-extrabold uppercase tracking-widest block font-mono">
+                          {destName} • ESTADO {coords.state}
+                        </span>
+                        <h3 className="text-xl sm:text-2xl font-black font-serif text-white leading-snug">
+                          {config.name}
+                        </h3>
+                        <p className="text-slate-300 text-xs font-normal leading-relaxed pt-1">
+                          📍 {address}
+                        </p>
+                      </div>
+                    </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {rooms.slice(12).map((room) => (
-              <RoomCard
-                key={room.id}
-                room={room}
-                hotelName={config.name}
-                whatsappPhone={whatsapp}
-                onOpenDetail={(r) => setSelectedRoom(r)}
-                onToggleCart={toggleCartRoom}
-                isInCart={cartRooms.some(cr => String(cr.id) === String(room.id))}
-              />
-            ))}
-          </div>
-        </section>
-      )}
+                    {/* Badge Coordenadas Exactas interactivo con Copiar */}
+                    <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-white/15 flex items-center justify-between gap-3 text-xs font-mono">
+                      <div className="flex items-center gap-2 text-slate-200 truncate">
+                        <Globe className="w-4 h-4 text-[#00C8D4] shrink-0 animate-pulse" />
+                        <span className="truncate">GPS: <strong className="text-white">{latStr}° N, {lngStr}° W</strong></span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(`${coords.lat}, ${coords.lng}`);
+                          setCopiedCoords(true);
+                          setTimeout(() => setCopiedCoords(false), 2000);
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-extrabold text-white transition-all flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95"
+                      >
+                        {copiedCoords ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            <span className="text-emerald-400">¡Copiadas!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5 text-[#00C8D4]" />
+                            <span>Copiar Coordenadas</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
 
-      {/* ── SECCIÓN DE UBICACIÓN & MAPA INTERACTIVO (ULTRA PREMIUM DARK DESIGN ALIANZA ESTRATÉGICA) ── */}
-      <section id="sobre-nosotros" className="py-24 bg-gradient-to-b from-slate-950 via-[#0e011f] to-slate-950 text-white relative overflow-hidden border-t border-slate-800/80">
-        
-        {/* Glows de fondo ambiente (Fucsia y Turquesa sobre el púrpura profundo #0e011f) */}
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#9B00CC]/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#00C8D4]/15 rounded-full blur-3xl pointer-events-none" />
+                    {/* Beneficios / Características Destacadas de la Zona */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+                      <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2.5 text-xs text-slate-200">
+                        <ShieldCheck className="w-4 h-4 text-[#00C8D4] shrink-0" />
+                        <span className="text-[11px] font-semibold">Vigilancia 24/7</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2.5 text-xs text-slate-200">
+                        <Car className="w-4 h-4 text-[#FF0096] shrink-0" />
+                        <span className="text-[11px] font-semibold">Acceso Asfaltado</span>
+                      </div>
+                      <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2.5 text-xs text-slate-200">
+                        <Compass className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span className="text-[11px] font-semibold">Ruta Directa</span>
+                      </div>
+                    </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 space-y-12">
-          
-          <div className="text-center space-y-3 max-w-3xl mx-auto">
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0e011f] border border-[#00C8D4]/40 text-[#00C8D4] text-[11px] font-extrabold tracking-[0.25em] uppercase shadow-2xl">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
-              <span>UBICACIÓN ESTRATÉGICA & ACCESO DIRECTO</span>
-            </div>
-            <h2 className="text-3xl sm:text-5xl font-black font-serif text-white leading-tight drop-shadow-md">
-              {isMyCampers ? "Más que un Hospedaje, Su Refugio en las Montañas" : "Más que un Hospedaje, Su Casa en la Playa"}
-            </h2>
-            <p className="text-slate-300 text-sm sm:text-base font-normal max-w-2xl mx-auto leading-relaxed">
-              {description}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-            
-            {/* ── TARJETA IZQUIERDA: UBICACIÓN GPS EN VIVO (COLOR OSCURO PREMIUM ALIANZA ESTRATÉGICA) ── */}
-            <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#0e011f] via-[#1a0533] to-[#090114] border border-white/15 p-6 sm:p-8 flex flex-col justify-between space-y-6 shadow-2xl hover:border-[#FF0096]/50 transition-all duration-500 relative overflow-hidden group">
-              
-              {/* Resplandor interno sutil */}
-              <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-[#FF0096]/10 via-transparent to-transparent rounded-full blur-xl pointer-events-none" />
-
-              <div className="space-y-6 relative z-10">
-                
-                {/* Badge Pulsante de GPS */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/90 backdrop-blur border border-[#00C8D4]/50 text-[#00C8D4] text-[10px] font-black uppercase tracking-widest shadow-lg">
-                    <span className="relative flex h-2.5 w-2.5 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00C8D4] opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#00C8D4]"></span>
-                    </span>
-                    <span>SISTEMA GPS EN VIVO • RADAR ONLINE</span>
                   </div>
 
-                  <span className="text-[10px] font-black uppercase text-pink-300 tracking-wider bg-[#FF0096]/20 px-3 py-1 rounded-full border border-[#FF0096]/30">
-                    Sello de Excelencia
-                  </span>
-                </div>
+                  {/* Botones de Acción (Navegación GPS & WhatsApp Directo) */}
+                  <div className="pt-6 border-t border-white/15 space-y-3 relative z-10">
+                    <div className="grid grid-cols-2 gap-3">
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-3 px-4 rounded-2xl text-xs font-extrabold text-white bg-white/10 hover:bg-white/20 border border-white/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
+                      >
+                        <MapPin className="w-4 h-4 text-[#00C8D4]" />
+                        <span>Google Maps</span>
+                      </a>
+                      <a
+                        href={`https://www.waze.com/ul?ll=${coords.lat},${coords.lng}&navigate=yes`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-3 px-4 rounded-2xl text-xs font-extrabold text-white bg-white/10 hover:bg-white/20 border border-white/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
+                      >
+                        <Navigation className="w-4 h-4 text-cyan-400" />
+                        <span>Navegar en Waze</span>
+                      </a>
+                    </div>
 
-                {/* Título & Dirección con Icono de Mapa */}
-                <div className="flex items-start gap-4 pt-2">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FF0096] to-[#9B00CC] flex items-center justify-center text-white shadow-xl shrink-0 group-hover:scale-105 transition-transform border border-white/20">
-                    <MapPin className="w-7 h-7 text-white animate-bounce" />
+                    <a
+                      href={generalWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:from-[#e00084] hover:to-[#8800b5] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xl shadow-[#FF0096]/20 active:scale-98"
+                    >
+                      <MessageCircle className="w-4 h-4 fill-current text-white" />
+                      <span>Solicitar Guía de Llegada por WhatsApp</span>
+                    </a>
                   </div>
-                  <div className="space-y-1">
-                    <span className="text-xs text-[#00C8D4] font-extrabold uppercase tracking-widest block font-mono">
-                      {destName} • ESTADO {coords.state}
-                    </span>
-                    <h3 className="text-xl sm:text-2xl font-black font-serif text-white leading-snug">
-                      {config.name}
-                    </h3>
-                    <p className="text-slate-300 text-xs font-normal leading-relaxed pt-1">
-                      📍 {address}
-                    </p>
-                  </div>
+
                 </div>
 
-                {/* Badge Coordenadas Exactas interactivo con Copiar */}
-                <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-white/15 flex items-center justify-between gap-3 text-xs font-mono">
-                  <div className="flex items-center gap-2 text-slate-200 truncate">
-                    <Globe className="w-4 h-4 text-[#00C8D4] shrink-0 animate-pulse" />
-                    <span className="truncate">GPS: <strong className="text-white">{latStr}° N, {lngStr}° W</strong></span>
+                {/* ── TARJETA DERECHA: MARCO DEL MAPA SATELITAL DE ALTA DEFINICIÓN (COLOR OSCURO PREMIUM ALIANZA ESTRATÉGICA) ── */}
+                <div className="lg:col-span-6 rounded-3xl overflow-hidden border-2 border-white/15 shadow-2xl bg-gradient-to-br from-[#0e011f] via-[#1a0533] to-[#090114] flex flex-col justify-between hover:border-[#00C8D4]/50 transition-all duration-500 group">
+
+                  {/* Cabecera del Mapa */}
+                  <div className="p-4 bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border-b border-white/15 flex items-center justify-between text-white shrink-0">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-3 h-3 rounded-full bg-[#00C8D4] animate-ping" />
+                      <div>
+                        <span className="text-xs font-extrabold text-white font-serif uppercase tracking-wider block">
+                          MAPA INTERACTIVO & VISOR SATELITAL
+                        </span>
+                        <span className="text-[10px] text-[#00C8D4] font-mono block">
+                          FEED {destName.toUpperCase()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex bg-slate-900/90 rounded-2xl p-1 border border-white/20 gap-1 shadow-inner">
+                      <button
+                        onClick={() => setMapViewMode("satelite")}
+                        className={`px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all cursor-pointer ${mapViewMode === "satelite"
+                            ? "bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white shadow-md shadow-[#FF0096]/30"
+                            : "text-slate-300 hover:text-white"
+                          }`}
+                      >
+                        🛰️ Satélite HD
+                      </button>
+                      <button
+                        onClick={() => setMapViewMode("estandar")}
+                        className={`px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all cursor-pointer ${mapViewMode === "estandar"
+                            ? "bg-[#00C8D4] text-white shadow-md shadow-[#00C8D4]/30"
+                            : "text-slate-300 hover:text-white"
+                          }`}
+                      >
+                        🗺️ Terrestre GPS
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(`${coords.lat}, ${coords.lng}`);
-                      setCopiedCoords(true);
-                      setTimeout(() => setCopiedCoords(false), 2000);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-extrabold text-white transition-all flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95"
-                  >
-                    {copiedCoords ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-400">¡Copiadas!</span>
-                      </>
+
+                  {/* Viewport del Mapa Iframe */}
+                  <div className="relative h-[380px] sm:h-[420px] w-full overflow-hidden bg-slate-900 flex-1">
+                    {mapViewMode === "satelite" ? (
+                      <div className="w-full h-full relative">
+                        <iframe
+                          title="Mapa Satelital del Establecimiento"
+                          width="100%"
+                          height="100%"
+                          frameBorder="0"
+                          scrolling="no"
+                          src={`https://maps.google.com/maps?q=${coords.lat},${coords.lng}&t=k&z=17&ie=UTF8&iwloc=&output=embed`}
+                          className="w-full h-full filter contrast-105 brightness-95"
+                        />
+
+                        {/* Insignia Flotante Superior Izquierda */}
+                        <div className="absolute top-4 left-4 bg-[#0e011f]/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 text-[10px] text-white font-black flex items-center gap-2 shadow-2xl">
+                          <span className="relative flex h-2.5 w-2.5 shrink-0">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+                          </span>
+                          <span>VISTA AÉREA EN TIEMPO REAL: {destName}</span>
+                        </div>
+
+                        {/* Radar Pulse Overlay Indicator */}
+                        <div className="absolute bottom-4 right-4 bg-[#0e011f]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/20 text-[10px] font-mono text-[#00C8D4] flex items-center gap-2 shadow-xl">
+                          <Radio className="w-3.5 h-3.5 text-[#FF0096] animate-pulse" />
+                          <span>SAT-FEED 100% ONLINE</span>
+                        </div>
+                      </div>
                     ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5 text-[#00C8D4]" />
-                        <span>Copiar Coordenadas</span>
-                      </>
+                      <div className="w-full h-full relative">
+                        <iframe
+                          title="Mapa Terrestre del Establecimiento"
+                          width="100%"
+                          height="100%"
+                          frameBorder="0"
+                          scrolling="no"
+                          src={`https://maps.google.com/maps?q=${coords.lat},${coords.lng}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
+                          className="w-full h-full"
+                        />
+                        <div className="absolute top-4 left-4 bg-[#0e011f]/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 text-[10px] text-white font-black flex items-center gap-2 shadow-2xl">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#00C8D4] animate-pulse" />
+                          <span>NAVEGACIÓN TERRESTRE Y ACCESOS</span>
+                        </div>
+                      </div>
                     )}
-                  </button>
+                  </div>
+
+                  {/* Pie de Página del Marco del Mapa */}
+                  <div className="p-4 bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border-t border-white/15 flex items-center justify-between text-white shrink-0">
+                    <div>
+                      <span className="text-[10px] text-[#00C8D4] uppercase font-extrabold block tracking-wider font-mono">
+                        SELLO DE CALIDAD & VERIFICACIÓN GPS
+                      </span>
+                      <span className="text-xs font-black text-white">
+                        {config.name} • Red Oficial Hoteles de Venezuela
+                      </span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-[#FF0096]/20 border border-[#FF0096]/40 text-[#FF0096]">
+                      <Award className="w-5 h-5 text-[#FF0096]" />
+                    </div>
+                  </div>
+
                 </div>
 
-                {/* Beneficios / Características Destacadas de la Zona */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
-                  <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2.5 text-xs text-slate-200">
-                    <ShieldCheck className="w-4 h-4 text-[#00C8D4] shrink-0" />
-                    <span className="text-[11px] font-semibold">Vigilancia 24/7</span>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2.5 text-xs text-slate-200">
-                    <Car className="w-4 h-4 text-[#FF0096] shrink-0" />
-                    <span className="text-[11px] font-semibold">Acceso Asfaltado</span>
-                  </div>
-                  <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-2.5 text-xs text-slate-200">
-                    <Compass className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span className="text-[11px] font-semibold">Ruta Directa</span>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Botones de Acción (Navegación GPS & WhatsApp Directo) */}
-              <div className="pt-6 border-t border-white/15 space-y-3 relative z-10">
-                <div className="grid grid-cols-2 gap-3">
-                  <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-3 px-4 rounded-2xl text-xs font-extrabold text-white bg-white/10 hover:bg-white/20 border border-white/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
-                  >
-                    <MapPin className="w-4 h-4 text-[#00C8D4]" />
-                    <span>Google Maps</span>
-                  </a>
-                  <a
-                    href={`https://www.waze.com/ul?ll=${coords.lat},${coords.lng}&navigate=yes`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-3 px-4 rounded-2xl text-xs font-extrabold text-white bg-white/10 hover:bg-white/20 border border-white/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95"
-                  >
-                    <Navigation className="w-4 h-4 text-cyan-400" />
-                    <span>Navegar en Waze</span>
-                  </a>
-                </div>
-
-                <a
-                  href={generalWaUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:from-[#e00084] hover:to-[#8800b5] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xl shadow-[#FF0096]/20 active:scale-98"
-                >
-                  <MessageCircle className="w-4 h-4 fill-current text-white" />
-                  <span>Solicitar Guía de Llegada por WhatsApp</span>
-                </a>
               </div>
 
             </div>
+          </section>
 
-            {/* ── TARJETA DERECHA: MARCO DEL MAPA SATELITAL DE ALTA DEFINICIÓN (COLOR OSCURO PREMIUM ALIANZA ESTRATÉGICA) ── */}
-            <div className="lg:col-span-6 rounded-3xl overflow-hidden border-2 border-white/15 shadow-2xl bg-gradient-to-br from-[#0e011f] via-[#1a0533] to-[#090114] flex flex-col justify-between hover:border-[#00C8D4]/50 transition-all duration-500 group">
-              
-              {/* Cabecera del Mapa */}
-              <div className="p-4 bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border-b border-white/15 flex items-center justify-between text-white shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-3 h-3 rounded-full bg-[#00C8D4] animate-ping" />
-                  <div>
-                    <span className="text-xs font-extrabold text-white font-serif uppercase tracking-wider block">
-                      MAPA INTERACTIVO & VISOR SATELITAL
-                    </span>
-                    <span className="text-[10px] text-[#00C8D4] font-mono block">
-                      FEED {destName.toUpperCase()}
-                    </span>
-                  </div>
-                </div>
+          {/* ── SECCIÓN DE CIERRE (BOTTOM CTA BANNER ANCHO COMPLETO EN COLORES SÓLIDOS OFICIALES) ── */}
+          <section id="contacto" className="w-full m-0 bg-[#FF0096] py-16 sm:py-20 px-4 sm:px-6 shadow-2xl">
+            <div className="max-w-4xl mx-auto text-center text-white space-y-6">
 
-                <div className="flex bg-slate-900/90 rounded-2xl p-1 border border-white/20 gap-1 shadow-inner">
-                  <button
-                    onClick={() => setMapViewMode("satelite")}
-                    className={`px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all cursor-pointer ${
-                      mapViewMode === "satelite" 
-                        ? "bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white shadow-md shadow-[#FF0096]/30" 
-                        : "text-slate-300 hover:text-white"
-                    }`}
-                  >
-                    🛰️ Satélite HD
-                  </button>
-                  <button
-                    onClick={() => setMapViewMode("estandar")}
-                    className={`px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all cursor-pointer ${
-                      mapViewMode === "estandar" 
-                        ? "bg-[#00C8D4] text-white shadow-md shadow-[#00C8D4]/30" 
-                        : "text-slate-300 hover:text-white"
-                    }`}
-                  >
-                    🗺️ Terrestre GPS
-                  </button>
-                </div>
-              </div>
+              <span className="text-xs sm:text-sm font-extrabold tracking-[0.25em] text-pink-100 uppercase block drop-shadow">
+                RESERVA DIRECTA Y GARANTIZADA
+              </span>
 
-              {/* Viewport del Mapa Iframe */}
-              <div className="relative h-[380px] sm:h-[420px] w-full overflow-hidden bg-slate-900 flex-1">
-                {mapViewMode === "satelite" ? (
-                  <div className="w-full h-full relative">
-                    <iframe
-                      title="Mapa Satelital del Establecimiento"
-                      width="100%"
-                      height="100%"
-                      frameBorder="0"
-                      scrolling="no"
-                      src={`https://maps.google.com/maps?q=${coords.lat},${coords.lng}&t=k&z=17&ie=UTF8&iwloc=&output=embed`}
-                      className="w-full h-full filter contrast-105 brightness-95"
-                    />
-                    
-                    {/* Insignia Flotante Superior Izquierda */}
-                    <div className="absolute top-4 left-4 bg-[#0e011f]/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 text-[10px] text-white font-black flex items-center gap-2 shadow-2xl">
-                      <span className="relative flex h-2.5 w-2.5 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
-                      </span>
-                      <span>VISTA AÉREA EN TIEMPO REAL: {destName}</span>
-                    </div>
+              <h2 className="text-3xl sm:text-5xl md:text-6xl font-black font-serif leading-tight !text-white drop-shadow-md">
+                Comience su Escapada Inolvidable
+              </h2>
 
-                    {/* Radar Pulse Overlay Indicator */}
-                    <div className="absolute bottom-4 right-4 bg-[#0e011f]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/20 text-[10px] font-mono text-[#00C8D4] flex items-center gap-2 shadow-xl">
-                      <Radio className="w-3.5 h-3.5 text-[#FF0096] animate-pulse" />
-                      <span>SAT-FEED 100% ONLINE</span>
-                    </div>
+              <p className="text-sm sm:text-base !text-white font-medium max-w-2xl mx-auto leading-relaxed drop-shadow">
+                Consulte disponibilidad en tiempo real directamente con el equipo de recepción de {config.name} y asegure su mejor tarifa sin comisiones.
+              </p>
+
+              <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
+                {isWaChannelPaused ? (
+                  <div className="max-w-xl px-6 py-4 rounded-2xl bg-white text-slate-900 shadow-2xl border-2 border-amber-300 text-xs sm:text-sm font-bold leading-snug">
+                    {apartoLang === "en"
+                      ? "Direct WhatsApp contact is temporarily paused for security. It will be active again once line recovery and verification are completed."
+                      : "Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea."}
                   </div>
                 ) : (
-                  <div className="w-full h-full relative">
-                    <iframe
-                      title="Mapa Terrestre del Establecimiento"
-                      width="100%"
-                      height="100%"
-                      frameBorder="0"
-                      scrolling="no"
-                      src={`https://maps.google.com/maps?q=${coords.lat},${coords.lng}&t=m&z=15&ie=UTF8&iwloc=&output=embed`}
-                      className="w-full h-full"
-                    />
-                    <div className="absolute top-4 left-4 bg-[#0e011f]/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20 text-[10px] text-white font-black flex items-center gap-2 shadow-2xl">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#00C8D4] animate-pulse" />
-                      <span>NAVEGACIÓN TERRESTRE Y ACCESOS</span>
-                    </div>
-                  </div>
+                  <a
+                    href={generalWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-8 py-4 rounded-full font-extrabold text-sm text-[#FF0096] bg-white hover:bg-slate-100 transition-all shadow-2xl hover:scale-105 active:scale-95 flex items-center gap-3 cursor-pointer"
+                  >
+                    <MessageCircle className="w-5 h-5 fill-[#25D366] text-[#25D366]" />
+                    <span>Contactar recepción por WhatsApp</span>
+                  </a>
                 )}
               </div>
 
-              {/* Pie de Página del Marco del Mapa */}
-              <div className="p-4 bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border-t border-white/15 flex items-center justify-between text-white shrink-0">
-                <div>
-                  <span className="text-[10px] text-[#00C8D4] uppercase font-extrabold block tracking-wider font-mono">
-                    SELLO DE CALIDAD & VERIFICACIÓN GPS
-                  </span>
-                  <span className="text-xs font-black text-white">
-                    {config.name} • Red Oficial Hoteles de Venezuela
-                  </span>
-                </div>
-                <div className="p-2 rounded-xl bg-[#FF0096]/20 border border-[#FF0096]/40 text-[#FF0096]">
-                  <Award className="w-5 h-5 text-[#FF0096]" />
-                </div>
-              </div>
-
             </div>
-
-          </div>
-
-        </div>
-      </section>
-
-      {/* ── SECCIÓN DE CIERRE (BOTTOM CTA BANNER ANCHO COMPLETO EN COLORES SÓLIDOS OFICIALES) ── */}
-      <section id="contacto" className="w-full m-0 bg-[#FF0096] py-16 sm:py-20 px-4 sm:px-6 shadow-2xl">
-        <div className="max-w-4xl mx-auto text-center text-white space-y-6">
-          
-          <span className="text-xs sm:text-sm font-extrabold tracking-[0.25em] text-pink-100 uppercase block drop-shadow">
-            RESERVA DIRECTA Y GARANTIZADA
-          </span>
-
-          <h2 className="text-3xl sm:text-5xl md:text-6xl font-black font-serif leading-tight !text-white drop-shadow-md">
-            Comience su Escapada Inolvidable
-          </h2>
-
-          <p className="text-sm sm:text-base !text-white font-medium max-w-2xl mx-auto leading-relaxed drop-shadow">
-            Consulte disponibilidad en tiempo real directamente con el equipo de recepción de {config.name} y asegure su mejor tarifa sin comisiones.
-          </p>
-
-          <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
-            {isWaChannelPaused ? (
-              <div className="max-w-xl px-6 py-4 rounded-2xl bg-white text-slate-900 shadow-2xl border-2 border-amber-300 text-xs sm:text-sm font-bold leading-snug">
-                {apartoLang === "en"
-                  ? "Direct WhatsApp contact is temporarily paused for security. It will be active again once line recovery and verification are completed."
-                  : "Contacto por WhatsApp temporalmente en pausa preventiva. Estará activo nuevamente tras la recuperación y verificación de la línea."}
-              </div>
-            ) : (
-              <a
-                href={generalWaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-8 py-4 rounded-full font-extrabold text-sm text-[#FF0096] bg-white hover:bg-slate-100 transition-all shadow-2xl hover:scale-105 active:scale-95 flex items-center gap-3 cursor-pointer"
-              >
-                <MessageCircle className="w-5 h-5 fill-[#25D366] text-[#25D366]" />
-                <span>Contactar recepción por WhatsApp</span>
-              </a>
-            )}
-          </div>
-
-        </div>
-      </section>
+          </section>
         </>
       )}
 
@@ -2305,7 +2288,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
           onLanguageChange={handleApartoLangChange}
         />
       ) : (
-        <footer 
+        <footer
           className="bg-[#080112] border-t border-white/10 py-12 px-4 sm:px-6 lg:px-8 text-xs text-slate-400"
         >
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left relative z-10">
@@ -2332,31 +2315,31 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
       )}
 
       {!isWaChannelPaused && (
-      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 group">
-        
-        <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-2xl border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-          <span className="w-2 h-2 rounded-full bg-[#25D366] animate-pulse" />
-          <span>¡Chatea con Recepción ahora!</span>
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 group">
+
+          <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-2xl border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+            <span className="w-2 h-2 rounded-full bg-[#25D366] animate-pulse" />
+            <span>¡Chatea con Recepción ahora!</span>
+          </div>
+
+          <a
+            href={generalWaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative flex items-center justify-center w-14 h-14 rounded-full bg-[#25D366] text-white shadow-2xl hover:scale-110 active:scale-95 transition-all duration-300 cursor-pointer"
+            title="Atención Directa vía WhatsApp"
+          >
+            <span className="absolute -inset-2 rounded-full bg-[#25D366]/40 animate-ping pointer-events-none" />
+
+            <MessageCircle className="w-7 h-7 fill-current relative z-10" />
+
+            <span className="absolute -top-1 -right-1 flex h-4 w-4">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white"></span>
+            </span>
+          </a>
+
         </div>
-
-        <a
-          href={generalWaUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="relative flex items-center justify-center w-14 h-14 rounded-full bg-[#25D366] text-white shadow-2xl hover:scale-110 active:scale-95 transition-all duration-300 cursor-pointer"
-          title="Atención Directa vía WhatsApp"
-        >
-          <span className="absolute -inset-2 rounded-full bg-[#25D366]/40 animate-ping pointer-events-none" />
-          
-          <MessageCircle className="w-7 h-7 fill-current relative z-10" />
-
-          <span className="absolute -top-1 -right-1 flex h-4 w-4">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white"></span>
-          </span>
-        </a>
-
-      </div>
       )}
 
       {/* ── BARRA FLOTANTE DE PEDIDO GASTRONÓMICO (RESTAURANTE) ── */}
@@ -2407,7 +2390,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
       {cartRooms.length > 0 && (
         <div className="fixed bottom-0 left-0 right-0 z-[99999] bg-slate-900/95 backdrop-blur-xl border-t border-[#00C8D4]/50 p-4 shadow-[0_-10px_40px_rgba(0,0,0,0.6)]">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-white">
-            
+
             <div className="flex items-center gap-3">
               <div className="p-3 bg-[#FF0096] rounded-2xl shrink-0 shadow-lg animate-bounce">
                 <ShoppingBag className="w-6 h-6 text-white" />
@@ -2444,11 +2427,11 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
                 href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
                   isApartoPosada
                     ? `Hola ${config.name}, deseo cotizar ahora mismo la siguiente combinación de ${cartRooms.length} habitaciones:\n\n` +
-                      cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers)`).join('\n') +
-                      `\n\nPor favor asesórenme sobre las fechas disponibles y cotización directa.`
+                    cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers)`).join('\n') +
+                    `\n\nPor favor asesórenme sobre las fechas disponibles y cotización directa.`
                     : `Hola ${config.name}, deseo consultar disponibilidad para la siguiente combinación de ${cartRooms.length} habitaciones:\n\n` +
-                      cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers) - $${r.price_per_night || r.price || 70}/noche`).join('\n') +
-                      `\n\nTotal estimado: $${cartRooms.reduce((sum, r) => sum + (r.price_per_night || r.tarifa_base || r.price || 70), 0)}/noche.\n\nPor favor asesórenme sobre las fechas disponibles.`
+                    cartRooms.map((r, idx) => `${idx + 1}. ${r.nombre || r.name} (Capacidad: ${r.capacity || 2} pers) - $${r.price_per_night || r.price || 70}/noche`).join('\n') +
+                    `\n\nTotal estimado: $${cartRooms.reduce((sum, r) => sum + (r.price_per_night || r.tarifa_base || r.price || 70), 0)}/noche.\n\nPor favor asesórenme sobre las fechas disponibles.`
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -2464,7 +2447,7 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
       )}
 
       {activeLightboxImg && (
-        <div 
+        <div
           className="fixed inset-0 z-[999999] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md animate-fade-in cursor-pointer"
           onClick={() => setActiveLightboxImg(null)}
         >
