@@ -84,6 +84,101 @@ function escapeXml(str) {
     .replace(/'/g, "&apos;");
 }
 
+const PRIVATE_OR_INTERNAL_PREFIXES = [
+  "/admin",
+  "/pre-registro",
+  "/registro-rapido",
+  "/registro-negocio",
+  "/verificar-registro",
+  "/login",
+  "/registro",
+  "/perfil",
+  "/panel-turista",
+  "/mis-negocios",
+  "/panel-propietario",
+  "/owner-dashboard",
+  "/hdv-acceso-llc2027",
+  "/andromeda",
+  "/crm",
+  "/centaurus",
+  "/legal/upload-resolution",
+  "/upload-resolution",
+  "/home-v1",
+  "/home-v2",
+];
+
+function isPrivateOrInternalPath(cleanPath) {
+  const lower = String(cleanPath || "").toLowerCase().trim();
+  return PRIVATE_OR_INTERNAL_PREFIXES.some(
+    (prefix) => lower === prefix || lower.startsWith(`${prefix}/`)
+  );
+}
+
+const GENERIC_ESTABLISHMENT_SLUG_TOKENS = new Set([
+  "hotel", "hoteles", "posada", "posadas", "resort", "resorts", "lodge", "campamento",
+  "campamentos", "beach", "club", "suites", "suite", "boutique", "spa", "inn", "casa",
+  "villa", "villas", "aparto", "apartamento", "del", "las", "los", "por", "para", "con",
+  "the", "and", "by", "venezuela", "caracas", "margarita", "isla", "morrocoy", "tucacas",
+  "chichiriviche", "canaima", "merida", "roques", "valencia", "maracaibo", "barquisimeto",
+  "lecheria", "puerto", "cruz", "cumana", "mochima", "choroni", "higuerote", "colonia",
+  "tovar", "chacao", "altamira", "castellana", "mercedes", "pampatar", "porlamar", "mar",
+]);
+
+function slugifyGeoText(value) {
+  if (!value) return "";
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[()[\],./_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function resolveConsistentEstablishmentSlug(storedSlug, establishmentTitle) {
+  const rawSlug = slugifyGeoText(storedSlug);
+  const titleSlug = slugifyGeoText(establishmentTitle);
+  if (!titleSlug) return rawSlug;
+  if (!rawSlug) return titleSlug;
+  if (rawSlug === titleSlug || rawSlug.startsWith(`${titleSlug}-`)) return rawSlug;
+
+  const allTitleTokens = titleSlug.split("-").filter((t) => t.length >= 2);
+  const rawSlugTokens = rawSlug.split("-").filter((t) => t.length >= 2);
+  const titleBrandTokens = allTitleTokens.filter(
+    (t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t)
+  );
+  const slugBrandTokens = rawSlugTokens.filter(
+    (t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t)
+  );
+
+  const hasForeignBrandToken = slugBrandTokens.some(
+    (tok) => !allTitleTokens.includes(tok)
+  );
+  if (hasForeignBrandToken) return titleSlug;
+
+  if (titleBrandTokens.length > 0) {
+    const allBrandTokensPresent = titleBrandTokens.every((tok) =>
+      rawSlugTokens.includes(tok)
+    );
+    return allBrandTokensPresent ? rawSlug : titleSlug;
+  }
+
+  const significantTitleTokens = allTitleTokens.filter((t) => t.length >= 3);
+  const allSignificantPresent =
+    significantTitleTokens.length > 0 &&
+    significantTitleTokens.every((tok) => rawSlugTokens.includes(tok));
+  return allSignificantPresent ? rawSlug : titleSlug;
+}
+
+function isReceiptPubliclyListed(r) {
+  if (!r || !r.establishmentSlug || !r.establishmentTitle) return false;
+  if (r.publishedDirectly === false) return false;
+  if (r.auditStatus === "PRE-REGISTRO AGENTE") return false;
+  return true;
+}
+
 async function generateSitemap() {
   console.log(
     "Iniciando generacion dinamica de Sitemap XML y Auditoria de Cluster SEO via Supabase API..."
@@ -105,14 +200,16 @@ async function generateSitemap() {
     ) => {
       if (!urlPath || typeof urlPath !== "string") return;
       const cleanPath = urlPath.startsWith("/") ? urlPath : `/${urlPath}`;
-      // Block any legacy demo/orphan slugs
+      // Block any legacy demo/orphan slugs or private/internal routes
       if (
         cleanPath.includes("aura-croce") ||
         cleanPath.includes("undefined") ||
-        cleanPath.includes("null")
+        cleanPath.includes("null") ||
+        isPrivateOrInternalPath(cleanPath)
       ) {
         return;
       }
+      const nextLastMod = lastmod || today;
       if (!urlMap.has(cleanPath)) {
         const slugForHash =
           cleanPath === "/" ? "root" : cleanPath.replace(/^\/+/, "");
@@ -121,11 +218,16 @@ async function generateSitemap() {
           url: cleanPath,
           priority,
           changefreq,
-          lastmod: lastmod || today,
+          lastmod: nextLastMod,
           clusterType,
           schemaType,
           anchorAudit,
         });
+      } else {
+        const existing = urlMap.get(cleanPath);
+        if (nextLastMod > existing.lastmod) {
+          existing.lastmod = nextLastMod;
+        }
       }
     };
 
@@ -172,7 +274,7 @@ async function generateSitemap() {
       );
     }
 
-    // 3. PÁGINAS TRANSACCIONALES / B2B / HERRAMIENTAS (Prioridad 0.8)
+    // 3. PÁGINAS TRANSACCIONALES / B2B / HERRAMIENTAS PÚBLICAS (Prioridad 0.8)
     const commercialRoutes = [
       { url: "/servicios-b2b", freq: "weekly" },
       { url: "/comparar", freq: "weekly" },
@@ -180,7 +282,6 @@ async function generateSitemap() {
       { url: "/membresias", freq: "weekly" },
       { url: "/50-fundadores", freq: "weekly" },
       { url: "/alianzas-para-agencias", freq: "weekly" },
-      { url: "/pre-registro", freq: "monthly" },
     ];
     for (const route of commercialRoutes) {
       addUrlEntry(
@@ -251,6 +352,56 @@ async function generateSitemap() {
           "LodgingBusiness + BreadcrumbList"
         );
       }
+    }
+
+    // 6b. FICHAS DE ESTABLECIMIENTOS PUBLICADOS DESDE PRE-REGISTRO (site_settings: hdv_sales_v13_state)
+    let publishedPreRegCount = 0;
+    try {
+      const { data: salesSetting } = await supabase
+        .from("site_settings")
+        .select("setting_value")
+        .eq("setting_key", "hdv_sales_v13_state")
+        .maybeSingle();
+
+      if (salesSetting?.setting_value) {
+        const parsed =
+          typeof salesSetting.setting_value === "string"
+            ? JSON.parse(salesSetting.setting_value)
+            : salesSetting.setting_value;
+        const receipts = Array.isArray(parsed?.receipts) ? parsed.receipts : [];
+        for (const r of receipts) {
+          if (!isReceiptPubliclyListed(r)) continue;
+          const safeSlug = resolveConsistentEstablishmentSlug(
+            r.establishmentSlug,
+            r.establishmentTitle
+          );
+          if (!safeSlug) continue;
+          publishedPreRegCount++;
+          const receiptLastMod = formatLastMod(
+            {
+              updated_at:
+                r.updatedAtIso ||
+                r.adminVerifiedAtIso ||
+                r.clientSubmittedAtIso ||
+                r.createdAtIso,
+            },
+            today
+          );
+          addUrlEntry(
+            `/establecimiento/${safeSlug}`,
+            "0.8",
+            "weekly",
+            receiptLastMod,
+            "FICHA_ESTABLECIMIENTO",
+            "LodgingBusiness + BreadcrumbList"
+          );
+        }
+      }
+    } catch (preRegErr) {
+      console.warn(
+        "Aviso leyendo pre-registros publicados para sitemap:",
+        preRegErr?.message || preRegErr
+      );
     }
 
     // 7. REPORTAJES DE BLOG PUBLICADOS (142 Reportajes -> Prioridad 0.8)
@@ -411,7 +562,7 @@ async function generateSitemap() {
     console.log(`   • Destinos Geográficos (Supabase)          : ${(destRows || []).length} URLs  | Priority: 0.9 | TouristDestination + BreadcrumbList`);
     console.log(`   • Reportajes de Blog (Supabase)            : ${(blogRows || []).length} URLs | Priority: 0.8 | BlogPosting + BreadcrumbList`);
     console.log(`   • Sitios Turísticos Emblemáticos (Supabase): ${(siteRows || []).length} URLs   | Priority: 0.8 | TouristAttraction + BreadcrumbList`);
-    console.log(`   • Fichas de Hoteles y Posadas (Supabase)   : ${(estRows || []).length} URLs  | Priority: 0.8 | LodgingBusiness + BreadcrumbList`);
+    console.log(`   • Fichas de Hoteles y Posadas (Supabase)   : ${(estRows || []).length} URLs + ${publishedPreRegCount} Pre-Registros Públicos | Priority: 0.8 | LodgingBusiness + BreadcrumbList`);
     console.log(`   • Parques Nacionales (Supabase)            : ${(parkRows || []).length} URLs  | Priority: 0.8 | TouristAttraction + BreadcrumbList`);
     console.log(`   • Landing Pages Satélite / Custom Pages    : ${(customRows || []).length} URLs  | Priority: 0.8 | Article + BreadcrumbList`);
     console.log(`   • Rutas Comerciales / B2B                  : ${commercialRoutes.length} URLs   | Priority: 0.8 | WebPage + BreadcrumbList`);

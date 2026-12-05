@@ -11,6 +11,101 @@ function escapeXml(str) {
     .replace(/'/g, "&apos;");
 }
 
+const PRIVATE_OR_INTERNAL_PREFIXES = [
+  "/admin",
+  "/pre-registro",
+  "/registro-rapido",
+  "/registro-negocio",
+  "/verificar-registro",
+  "/login",
+  "/registro",
+  "/perfil",
+  "/panel-turista",
+  "/mis-negocios",
+  "/panel-propietario",
+  "/owner-dashboard",
+  "/hdv-acceso-llc2027",
+  "/andromeda",
+  "/crm",
+  "/centaurus",
+  "/legal/upload-resolution",
+  "/upload-resolution",
+  "/home-v1",
+  "/home-v2",
+];
+
+function isPrivateOrInternalPath(cleanPath) {
+  const lower = String(cleanPath || "").toLowerCase().trim();
+  return PRIVATE_OR_INTERNAL_PREFIXES.some(
+    (prefix) => lower === prefix || lower.startsWith(`${prefix}/`)
+  );
+}
+
+const GENERIC_ESTABLISHMENT_SLUG_TOKENS = new Set([
+  "hotel", "hoteles", "posada", "posadas", "resort", "resorts", "lodge", "campamento",
+  "campamentos", "beach", "club", "suites", "suite", "boutique", "spa", "inn", "casa",
+  "villa", "villas", "aparto", "apartamento", "del", "las", "los", "por", "para", "con",
+  "the", "and", "by", "venezuela", "caracas", "margarita", "isla", "morrocoy", "tucacas",
+  "chichiriviche", "canaima", "merida", "roques", "valencia", "maracaibo", "barquisimeto",
+  "lecheria", "puerto", "cruz", "cumana", "mochima", "choroni", "higuerote", "colonia",
+  "tovar", "chacao", "altamira", "castellana", "mercedes", "pampatar", "porlamar", "mar",
+]);
+
+function slugifyGeoText(value) {
+  if (!value) return "";
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[()[\],./_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function resolveConsistentEstablishmentSlug(storedSlug, establishmentTitle) {
+  const rawSlug = slugifyGeoText(storedSlug);
+  const titleSlug = slugifyGeoText(establishmentTitle);
+  if (!titleSlug) return rawSlug;
+  if (!rawSlug) return titleSlug;
+  if (rawSlug === titleSlug || rawSlug.startsWith(`${titleSlug}-`)) return rawSlug;
+
+  const allTitleTokens = titleSlug.split("-").filter((t) => t.length >= 2);
+  const rawSlugTokens = rawSlug.split("-").filter((t) => t.length >= 2);
+  const titleBrandTokens = allTitleTokens.filter(
+    (t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t)
+  );
+  const slugBrandTokens = rawSlugTokens.filter(
+    (t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t)
+  );
+
+  const hasForeignBrandToken = slugBrandTokens.some(
+    (tok) => !allTitleTokens.includes(tok)
+  );
+  if (hasForeignBrandToken) return titleSlug;
+
+  if (titleBrandTokens.length > 0) {
+    const allBrandTokensPresent = titleBrandTokens.every((tok) =>
+      rawSlugTokens.includes(tok)
+    );
+    return allBrandTokensPresent ? rawSlug : titleSlug;
+  }
+
+  const significantTitleTokens = allTitleTokens.filter((t) => t.length >= 3);
+  const allSignificantPresent =
+    significantTitleTokens.length > 0 &&
+    significantTitleTokens.every((tok) => rawSlugTokens.includes(tok));
+  return allSignificantPresent ? rawSlug : titleSlug;
+}
+
+function isReceiptPubliclyListed(r) {
+  if (!r || !r.establishmentSlug || !r.establishmentTitle) return false;
+  if (r.publishedDirectly === false) return false;
+  if (r.auditStatus === "PRE-REGISTRO AGENTE") return false;
+  return true;
+}
+
 function formatLastMod(row, fallbackDate) {
   const raw =
     row?.updated_at ||
@@ -53,17 +148,24 @@ export async function buildDynamicSitemapXml(env) {
     if (
       cleanPath.includes("aura-croce") ||
       cleanPath.includes("undefined") ||
-      cleanPath.includes("null")
+      cleanPath.includes("null") ||
+      isPrivateOrInternalPath(cleanPath)
     ) {
       return;
     }
+    const nextLastMod = lastmod || today;
     if (!urlMap.has(cleanPath)) {
       urlMap.set(cleanPath, {
         url: cleanPath,
         priority,
         changefreq,
-        lastmod: lastmod || today,
+        lastmod: nextLastMod,
       });
+    } else {
+      const existing = urlMap.get(cleanPath);
+      if (nextLastMod > existing.lastmod) {
+        existing.lastmod = nextLastMod;
+      }
     }
   };
 
@@ -89,7 +191,7 @@ export async function buildDynamicSitemapXml(env) {
     addUrlEntry(dir.url, "0.9", dir.freq, today);
   }
 
-  // 3. PÁGINAS TRANSACCIONALES / B2B / HERRAMIENTAS (Prioridad 0.8)
+  // 3. PÁGINAS TRANSACCIONALES / B2B / HERRAMIENTAS PÚBLICAS (Prioridad 0.8)
   const commercialRoutes = [
     { url: "/servicios-b2b", freq: "weekly" },
     { url: "/comparar", freq: "weekly" },
@@ -97,7 +199,6 @@ export async function buildDynamicSitemapXml(env) {
     { url: "/membresias", freq: "weekly" },
     { url: "/50-fundadores", freq: "weekly" },
     { url: "/alianzas-para-agencias", freq: "weekly" },
-    { url: "/pre-registro", freq: "monthly" },
   ];
   for (const route of commercialRoutes) {
     addUrlEntry(route.url, "0.8", route.freq, today);
@@ -118,7 +219,7 @@ export async function buildDynamicSitemapXml(env) {
   }
 
   // 5-10. CONSULTAS EN TIEMPO REAL A SUPABASE
-  const [destRows, estRows, blogRows, siteRows, parkRows, customRows] =
+  const [destRows, estRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows] =
     await Promise.all([
       fetchSupabaseTable("destinations?select=slug,updated_at,created_at&order=id.asc", env),
       fetchSupabaseTable("establishments?select=slug,updated_at,created_at&status=eq.approved&order=id.asc", env),
@@ -126,6 +227,7 @@ export async function buildDynamicSitemapXml(env) {
       fetchSupabaseTable("tourist_sites?select=slug,updated_at,created_at&is_active=eq.true&order=id.asc", env),
       fetchSupabaseTable("national_parks?select=slug,updated_at,created_at&order=id.asc", env),
       fetchSupabaseTable("custom_pages?select=slug,updated_at,created_at&is_published=eq.true&order=id.asc", env),
+      fetchSupabaseTable("site_settings?select=setting_value&setting_key=eq.hdv_sales_v13_state", env).catch(() => []),
     ]);
 
   for (const row of destRows || []) {
@@ -138,6 +240,33 @@ export async function buildDynamicSitemapXml(env) {
     if (row.slug && !row.slug.includes("aura-croce")) {
       addUrlEntry(`/establecimiento/${row.slug}`, "0.8", "weekly", formatLastMod(row, today));
     }
+  }
+
+  // 6b. Establecimientos publicados desde Pre-Registro (vitrina pública en hdv_sales_v13_state)
+  try {
+    const rawSalesVal = salesSettingsRows?.[0]?.setting_value;
+    if (rawSalesVal) {
+      const parsed = typeof rawSalesVal === "string" ? JSON.parse(rawSalesVal) : rawSalesVal;
+      const receipts = Array.isArray(parsed?.receipts) ? parsed.receipts : [];
+      for (const r of receipts) {
+        if (!isReceiptPubliclyListed(r)) continue;
+        const safeSlug = resolveConsistentEstablishmentSlug(r.establishmentSlug, r.establishmentTitle);
+        if (!safeSlug) continue;
+        const receiptLastMod = formatLastMod(
+          {
+            updated_at:
+              r.updatedAtIso ||
+              r.adminVerifiedAtIso ||
+              r.clientSubmittedAtIso ||
+              r.createdAtIso,
+          },
+          today
+        );
+        addUrlEntry(`/establecimiento/${safeSlug}`, "0.8", "weekly", receiptLastMod);
+      }
+    }
+  } catch {
+    // Continuar con el resto del sitemap si site_settings no responde
   }
 
   for (const row of blogRows || []) {
