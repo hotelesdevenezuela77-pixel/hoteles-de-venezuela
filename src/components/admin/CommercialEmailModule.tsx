@@ -1,0 +1,784 @@
+import React, { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Eye,
+  FileText,
+  Filter,
+  Loader2,
+  Mail,
+  RefreshCw,
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  X,
+  XCircle,
+} from "lucide-react";
+import {
+  applyTemplateVariables,
+  buildExecutiveSignatureHtml,
+  buildExecutiveSignatureText,
+  COMMERCIAL_EMAIL_TEMPLATES,
+  DEFAULT_COMMERCIAL_FROM_EMAIL,
+  EXECUTIVE_SIGNATURE_ID,
+} from "@/lib/commercialEmailTemplates";
+import {
+  type EmailOutboundLog,
+  fetchEmailOutboundLogs,
+  sendCommercialEmail,
+} from "@/lib/commercialEmailService";
+
+type StatusFilter = "all" | "sent" | "failed";
+
+function formatDateTimeVE(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("es-VE", {
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+export function CommercialEmailModule() {
+  const qc = useQueryClient();
+
+  // Estado del compositor
+  const [toEmail, setToEmail] = useState("");
+  const [fromEmail, setFromEmail] = useState(DEFAULT_COMMERCIAL_FROM_EMAIL);
+  const [folio, setFolio] = useState("");
+  const [selectedTemplateKey, setSelectedTemplateKey] = useState("libre");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [includeSignature, setIncludeSignature] = useState(true);
+  const [signaturePreviewMode, setSignaturePreviewMode] = useState<"html" | "text">("html");
+  const [feedback, setFeedback] = useState<{
+    type: "success" | "error";
+    title: string;
+    detail: string;
+  } | null>(null);
+
+  // Estado del historial y filtros
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [selectedLog, setSelectedLog] = useState<EmailOutboundLog | null>(null);
+
+  const signatureHtml = useMemo(() => buildExecutiveSignatureHtml(), []);
+  const signatureText = useMemo(() => buildExecutiveSignatureText(), []);
+
+  const {
+    data: logs = [],
+    isLoading: loadingLogs,
+    isError: isLogsError,
+    error: logsError,
+    refetch: refetchLogs,
+    isFetching: fetchingLogs,
+  } = useQuery<EmailOutboundLog[], Error>({
+    queryKey: ["email-outbound-logs"],
+    queryFn: () => fetchEmailOutboundLogs(150),
+    retry: 1,
+  });
+
+  const handleTemplateChange = (nextKey: string) => {
+    setSelectedTemplateKey(nextKey);
+    const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === nextKey);
+    if (!tpl) return;
+    if (tpl.key === "libre") {
+      return;
+    }
+    setSubject(applyTemplateVariables(tpl.defaultSubject, folio));
+    setBody(applyTemplateVariables(tpl.defaultBody, folio));
+  };
+
+  const handleFolioChange = (nextFolio: string) => {
+    setFolio(nextFolio);
+    const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+    if (tpl && tpl.key === "validacion_ficha_preregistro") {
+      setSubject(applyTemplateVariables(tpl.defaultSubject, nextFolio));
+      setBody(applyTemplateVariables(tpl.defaultBody, nextFolio));
+    }
+  };
+
+  const sendMutation = useMutation({
+    mutationFn: async () => {
+      const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+      return sendCommercialEmail({
+        to_email: toEmail,
+        from_email: fromEmail,
+        subject,
+        body,
+        folio: folio.trim() || null,
+        include_signature: includeSignature,
+        template_key: selectedTemplateKey,
+        template_name: activeTemplate?.name || "Redacción libre",
+      });
+    },
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+      if (res.ok && res.status === "sent") {
+        setFeedback({
+          type: "success",
+          title: "Correo comercial enviado correctamente",
+          detail: `Despachado a ${toEmail.trim()}${
+            res.record?.payload?.provider_message_id
+              ? ` (ID proveedor: ${res.record.payload.provider_message_id})`
+              : ""
+          }. Registrado en el historial y log de auditoría.`,
+        });
+        setToEmail("");
+        setFolio("");
+        setSubject("");
+        setBody("");
+        setSelectedTemplateKey("libre");
+      } else {
+        setFeedback({
+          type: "error",
+          title: "No se pudo completar el envío",
+          detail:
+            res.error ||
+            "El intento fue registrado como fallido en el historial. Verifica las variables EMAIL_API_KEY y DEFAULT_FROM_EMAIL en Cloudflare Pages.",
+        });
+      }
+    },
+    onError: (err: Error) => {
+      setFeedback({
+        type: "error",
+        title: "Error al enviar el correo",
+        detail: err.message || "Ocurrió un error inesperado al contactar el endpoint de envío.",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(toEmail.trim())) {
+      setFeedback({
+        type: "error",
+        title: "Destinatario inválido",
+        detail: "Ingresa una dirección de correo electrónico válida (ej. Ventas@hotelcayena.com).",
+      });
+      return;
+    }
+    if (!subject.trim()) {
+      setFeedback({
+        type: "error",
+        title: "Asunto obligatorio",
+        detail: "Escribe el asunto del correo antes de enviarlo.",
+      });
+      return;
+    }
+    if (!body.trim()) {
+      setFeedback({
+        type: "error",
+        title: "Mensaje vacío",
+        detail: "Escribe el cuerpo del correo o selecciona una plantilla comercial.",
+      });
+      return;
+    }
+
+    sendMutation.mutate();
+  };
+
+  const stats = useMemo(() => {
+    const total = logs.length;
+    const sent = logs.filter((l) => l.status === "sent").length;
+    const failed = logs.filter((l) => l.status === "failed").length;
+    return { total, sent, failed };
+  }, [logs]);
+
+  const filteredLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return logs.filter((log) => {
+      if (statusFilter !== "all" && log.status !== statusFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        log.to_email,
+        log.from_email,
+        log.subject,
+        log.folio || "",
+        log.payload?.template_name || "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [logs, searchQuery, statusFilter]);
+
+  return (
+    <div className="space-y-6 text-[#1e293b]">
+      {/* BLOQUE A: COMPOSITOR DE ENVÍO PUNTUAL */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
+              style={{ backgroundColor: "#00C8D4" }}
+            >
+              <Send className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[#0e011f]">
+                Compositor de Envío Puntual
+              </h2>
+              <p className="text-xs text-slate-500">
+                Despacho directo vía Cloudflare Edge + API transaccional con firma ejecutiva HDV
+              </p>
+            </div>
+          </div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-600">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#00C8D4]" />
+            <span>Auditoría automática activa</span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {feedback && (
+            <div
+              className={`rounded-xl border p-4 flex items-start gap-3 ${
+                feedback.type === "success"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                  : "bg-rose-50 border-rose-200 text-rose-900"
+              }`}
+            >
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+                style={{
+                  backgroundColor: feedback.type === "success" ? "#10B981" : "#FF0096",
+                }}
+              >
+                {feedback.type === "success" ? (
+                  <CheckCircle2 className="w-4 h-4 text-white" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 text-white" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold">{feedback.title}</p>
+                <p className="text-xs mt-0.5 opacity-90 leading-relaxed">{feedback.detail}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFeedback(null)}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+                aria-label="Cerrar aviso"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-1">
+              <label
+                htmlFor="hdv-email-to"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Destinatario *
+              </label>
+              <input
+                id="hdv-email-to"
+                type="email"
+                required
+                value={toEmail}
+                onChange={(e) => setToEmail(e.target.value)}
+                placeholder="Ventas@hotelcayena.com"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+              />
+            </div>
+
+            <div className="md:col-span-1">
+              <label
+                htmlFor="hdv-email-folio"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Folio de referencia (opcional)
+              </label>
+              <input
+                id="hdv-email-folio"
+                type="text"
+                value={folio}
+                onChange={(e) => handleFolioChange(e.target.value)}
+                placeholder="HDV-PR-2026-0006"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+              />
+            </div>
+
+            <div className="md:col-span-1">
+              <label
+                htmlFor="hdv-email-template"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Plantilla comercial rápida
+              </label>
+              <select
+                id="hdv-email-template"
+                value={selectedTemplateKey}
+                onChange={(e) => handleTemplateChange(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+              >
+                {COMMERCIAL_EMAIL_TEMPLATES.map((tpl) => (
+                  <option key={tpl.key} value={tpl.key}>
+                    {tpl.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-2">
+              <label
+                htmlFor="hdv-email-subject"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Asunto *
+              </label>
+              <input
+                id="hdv-email-subject"
+                type="text"
+                required
+                maxLength={240}
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="Propuesta comercial de reservas directas sin intermediarios"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+              />
+            </div>
+
+            <div className="md:col-span-1">
+              <label
+                htmlFor="hdv-email-from"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Remitente (dominio verificado)
+              </label>
+              <input
+                id="hdv-email-from"
+                type="text"
+                value={fromEmail}
+                onChange={(e) => setFromEmail(e.target.value)}
+                placeholder={DEFAULT_COMMERCIAL_FROM_EMAIL}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="hdv-email-body"
+                className="block text-xs font-bold uppercase tracking-wider text-slate-600"
+              >
+                Cuerpo del mensaje *
+              </label>
+              <span className="text-[11px] text-slate-400">
+                {body.length.toLocaleString("es-VE")} caracteres
+              </span>
+            </div>
+            <textarea
+              id="hdv-email-body"
+              required
+              rows={7}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Redacta aquí el mensaje comercial para el hotel o cliente..."
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm leading-relaxed text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4] resize-y"
+            />
+          </div>
+
+          {/* Control y vista previa de la firma ejecutiva */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeSignature}
+                  onChange={(e) => setIncludeSignature(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-[#00C8D4] focus:ring-[#00C8D4]"
+                />
+                <span className="text-sm font-bold text-[#0e011f]">
+                  Incluir firma profesional ({EXECUTIVE_SIGNATURE_ID})
+                </span>
+              </label>
+
+              {includeSignature && (
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setSignaturePreviewMode("html")}
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      signaturePreviewMode === "html"
+                        ? "bg-[#0e011f] text-white"
+                        : "text-slate-600 hover:text-[#0e011f]"
+                    }`}
+                  >
+                    Vista HTML
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSignaturePreviewMode("text")}
+                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                      signaturePreviewMode === "text"
+                        ? "bg-[#0e011f] text-white"
+                        : "text-slate-600 hover:text-[#0e011f]"
+                    }`}
+                  >
+                    Texto plano
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {includeSignature && (
+              <div className="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Vista previa de la firma adjunta
+                </p>
+                {signaturePreviewMode === "html" ? (
+                  <div
+                    className="-mt-5"
+                    dangerouslySetInnerHTML={{ __html: signatureHtml }}
+                  />
+                ) : (
+                  <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap leading-relaxed">
+                    {signatureText}
+                  </pre>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-slate-500">
+              Se envía en formato dual <strong>HTML + texto plano</strong> sin adjuntos pesados y queda trazado en{" "}
+              <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">
+                email_outbound_logs
+              </code>
+              .
+            </p>
+            <button
+              type="submit"
+              disabled={sendMutation.isPending}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-95 disabled:opacity-60 cursor-pointer"
+              style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+            >
+              {sendMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Enviando correo...
+                </>
+              ) : (
+                <>
+                  <Send className="w-4 h-4" />
+                  Enviar Correo
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* BLOQUE B: HISTORIAL DE CORREOS ENVIADOS */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs"
+              style={{ backgroundColor: "#9B00CC" }}
+            >
+              <Mail className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[#0e011f]">
+                Historial de Correos Enviados
+              </h2>
+              <p className="text-xs text-slate-500">
+                Consulta ligera de envíos salientes registrados en Supabase PostgreSQL
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+              Total: {stats.total}
+            </span>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Enviados: {stats.sent}
+            </span>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+              Fallidos: {stats.failed}
+            </span>
+            <button
+              type="button"
+              onClick={() => refetchLogs()}
+              disabled={fetchingLogs}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${fetchingLogs ? "animate-spin" : ""}`} />
+              Actualizar
+            </button>
+          </div>
+        </div>
+
+        {/* Barra de búsqueda y filtro */}
+        <div className="px-6 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por destinatario, folio (HDV-PR-...) o asunto..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+            >
+              <option value="all">Todos los estados</option>
+              <option value="sent">Solo enviados (sent)</option>
+              <option value="failed">Solo fallidos (failed)</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Contenido de la tabla */}
+        {loadingLogs ? (
+          <div className="p-10 flex flex-col items-center justify-center gap-2 text-slate-500">
+            <Loader2 className="w-6 h-6 animate-spin text-[#00C8D4]" />
+            <span className="text-xs font-semibold">Cargando historial de correos...</span>
+          </div>
+        ) : isLogsError ? (
+          <div className="p-6">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-start gap-3 text-amber-900">
+              <div
+                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "#F59E0B" }}
+              >
+                <AlertCircle className="w-4 h-4 text-white" />
+              </div>
+              <div className="text-xs leading-relaxed">
+                <p className="font-bold text-sm">No se pudo leer la tabla email_outbound_logs</p>
+                <p className="mt-1">
+                  {logsError?.message || "Verifica que la migración SQL 20261205_email_outbound_logs.sql se haya ejecutado en Supabase."}
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : filteredLogs.length === 0 ? (
+          <div className="p-10 text-center">
+            <div
+              className="w-11 h-11 rounded-2xl mx-auto mb-3 flex items-center justify-center"
+              style={{ backgroundColor: "#00C8D4" }}
+            >
+              <Sparkles className="w-5 h-5 text-white" />
+            </div>
+            <p className="text-sm font-bold text-[#0e011f]">
+              {logs.length === 0
+                ? "Aún no hay correos comerciales registrados"
+                : "No hay coincidencias con el filtro actual"}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              {logs.length === 0
+                ? "Usa el compositor superior para despachar tu primer correo ejecutivo con firma HDV."
+                : "Prueba limpiando la búsqueda o cambiando el estado seleccionado."}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4">Destinatario y Asunto</th>
+                  <th className="py-3 px-4">Folio</th>
+                  <th className="py-3 px-4">Estado</th>
+                  <th className="py-3 px-4">Firma / Plantilla</th>
+                  <th className="py-3 px-4">Fecha</th>
+                  <th className="py-3 px-4 text-right">Detalle</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {filteredLogs.map((log) => {
+                  const isSent = log.status === "sent";
+                  return (
+                    <tr
+                      key={log.id}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
+                      <td className="py-3.5 px-4 max-w-[320px]">
+                        <p className="font-bold text-[#0e011f] truncate">{log.to_email}</p>
+                        <p className="text-xs text-slate-500 truncate mt-0.5">{log.subject}</p>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {log.folio ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-cyan-50 text-cyan-800 border border-cyan-200 font-mono text-xs font-bold">
+                            {log.folio}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {isSent ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Enviado
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                            <XCircle className="w-3.5 h-3.5" />
+                            Fallido
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="text-xs text-slate-700 font-medium">
+                          {log.payload?.template_name || "Redacción libre"}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          Firma: {log.payload?.signature_included ? "Incluida" : "No incluida"}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-600">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          {formatDateTimeVE(log.sent_at)}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedLog(log)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer transition-opacity hover:opacity-90"
+                          style={{ backgroundColor: "#00C8D4" }}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Consultar
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* MODAL DE DETALLE DEL CORREO ENVIADO */}
+      {selectedLog && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0e011f]/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSelectedLog(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{
+                    backgroundColor: selectedLog.status === "sent" ? "#10B981" : "#FF0096",
+                  }}
+                >
+                  <FileText className="w-4 h-4 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0e011f] truncate">
+                    {selectedLog.subject}
+                  </h3>
+                  <p className="text-xs text-slate-500 truncate">
+                    Para: {selectedLog.to_email} · {formatDateTimeVE(selectedLog.sent_at)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedLog(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 cursor-pointer"
+                aria-label="Cerrar detalle"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-5 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-400 font-bold uppercase block">Remitente</span>
+                  <span className="text-[#0f172a] font-semibold break-all">
+                    {selectedLog.from_email}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-400 font-bold uppercase block">Estado / Folio</span>
+                  <span className="text-[#0f172a] font-semibold">
+                    {selectedLog.status === "sent" ? "Enviado (sent)" : "Fallido (failed)"}
+                    {selectedLog.folio ? ` · ${selectedLog.folio}` : " · Sin folio"}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-400 font-bold uppercase block">Plantilla y Firma</span>
+                  <span className="text-[#0f172a] font-semibold">
+                    {selectedLog.payload?.template_name || "Redacción libre"} ·{" "}
+                    {selectedLog.payload?.signature_included
+                      ? `Firma (${selectedLog.payload?.signature_id || EXECUTIVE_SIGNATURE_ID})`
+                      : "Sin firma"}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-slate-400 font-bold uppercase block">Operador / IP</span>
+                  <span className="text-[#0f172a] font-semibold break-all">
+                    {selectedLog.payload?.sent_by_email || "Admin"}
+                    {selectedLog.payload?.ip_address ? ` · ${selectedLog.payload.ip_address}` : ""}
+                  </span>
+                </div>
+              </div>
+
+              {selectedLog.payload?.error && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
+                  <p className="font-bold uppercase tracking-wider mb-1">Error registrado</p>
+                  <p className="font-mono whitespace-pre-wrap">{selectedLog.payload.error}</p>
+                </div>
+              )}
+
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                  Cuerpo principal enviado
+                </p>
+                <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-[#1e293b] whitespace-pre-wrap leading-relaxed">
+                  {selectedLog.payload?.body || "(Sin cuerpo registrado)"}
+                </div>
+              </div>
+
+              {selectedLog.payload?.provider_response !== undefined &&
+                selectedLog.payload?.provider_response !== null && (
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      Respuesta del proveedor transaccional
+                    </p>
+                    <pre className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-[11px] font-mono text-slate-700 overflow-x-auto">
+                      {JSON.stringify(selectedLog.payload.provider_response, null, 2)}
+                    </pre>
+                  </div>
+                )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

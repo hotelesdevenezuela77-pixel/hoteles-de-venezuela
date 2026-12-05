@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
-import { Mail, Send, AlertCircle, Save, ToggleLeft, ToggleRight, Loader2 } from "lucide-react";
+import { Mail, Send, AlertCircle, ToggleLeft, ToggleRight, Loader2 } from "lucide-react";
+import { CommercialEmailModule } from "@/components/admin/CommercialEmailModule";
 
 const DEFAULT_TEMPLATES = [
   { key: "email_tpl_welcome",    name: "Bienvenida al registrarse",      trigger: "Al crear cuenta",                 defaultStatus: "activo"   },
@@ -21,11 +22,27 @@ const SMTP_VARS = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "FROM_EMA
 
 export function AdminCorreos() {
   const { user, profile, loading: authLoading } = useAuth();
-  const [, nav] = useLocation();
+  const [location, nav] = useLocation();
   const qc = useQueryClient();
+  const [activeTab, setActiveTab] = useState<"comercial" | "automaticos">("comercial");
 
   useEffect(() => {
-    if (!authLoading && (!user || (profile?.role !== "admin" && user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))) {
+    if (location === "/admin/correo-comercial") {
+      setActiveTab("comercial");
+    }
+  }, [location]);
+
+  useEffect(() => {
+    const email = (user?.email || "").toLowerCase().trim();
+    const role = (profile?.role || "").toLowerCase().trim();
+    const isAdmin =
+      role === "admin" ||
+      role === "superadmin" ||
+      role === "administrator" ||
+      email === "hotelesdevenezuela77@gmail.com" ||
+      email === "webmasterpro177@gmail.com" ||
+      email === "admin@hotelesdevenezuela.com";
+    if (!authLoading && (!user || !isAdmin)) {
       nav("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading]);
@@ -156,16 +173,53 @@ export function AdminCorreos() {
                 <Mail className="w-5 h-5" style={{ color: "#FF0096" }} />
               </div>
               <div>
-                <h1 className="text-2xl font-semibold text-white">Correos Automáticos</h1>
-                <p className="text-white/50 text-xs">Gestiona las plantillas de correo del sistema</p>
+                <h1 className="text-2xl font-semibold text-white">
+                  {activeTab === "comercial" ? "Correo Comercial" : "Correos Automáticos"}
+                </h1>
+                <p className="text-white/70 text-xs">
+                  {activeTab === "comercial"
+                    ? "Envío puntual con firma ejecutiva HDV y consulta ligera del historial"
+                    : "Gestiona las plantillas de correo transaccional del sistema"}
+                </p>
               </div>
+            </div>
+
+            <div className="mt-5 inline-flex rounded-xl p-1 bg-white/10 border border-white/15 gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab("comercial")}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === "comercial"
+                    ? "bg-[#00C8D4] text-white shadow-xs"
+                    : "text-white/80 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <Send className="w-3.5 h-3.5" />
+                Correo Comercial
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("automaticos")}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === "automaticos"
+                    ? "bg-[#FF0096] text-white shadow-xs"
+                    : "text-white/80 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                Correos Automáticos
+              </button>
             </div>
           </div>
         </div>
 
         <AdminTabBar />
 
-        <div className="container mx-auto px-4 py-6 max-w-5xl">
+        <div className="container mx-auto px-4 py-6 max-w-6xl">
+          {activeTab === "comercial" ? (
+            <CommercialEmailModule />
+          ) : (
+            <>
           {/* SMTP notice */}
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex items-start gap-3">
             <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
@@ -244,6 +298,8 @@ export function AdminCorreos() {
               ))}
             </div>
           </div>
+            </>
+          )}
         </div>
       </div>
     </>

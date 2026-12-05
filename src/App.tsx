@@ -332,6 +332,7 @@ function AdminShell() {
         <Route path="/admin/linkhub" component={AdminLinkHub} />
         <Route path="/admin/config" component={AdminConfig} />
         <Route path="/admin/correos" component={AdminCorreos} />
+        <Route path="/admin/correo-comercial" component={AdminCorreos} />
         <Route path="/admin/finanzas" component={AdminFinanzas} />
         <Route path="/admin/pagos" component={AdminPagos} />
         <Route path="/admin/solicitudes" component={AdminSolicitudes} />
