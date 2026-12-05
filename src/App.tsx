@@ -245,6 +245,7 @@ const AdminSeoHome = lazyNamed(() => import("./pages/admin/AdminSeoHome"), "Admi
 const AdminB2B = lazyNamed(() => import("./pages/admin/AdminB2B"), "AdminB2B");
 const AdminComercial = lazyNamed(() => import("./pages/admin/AdminComercial"), "AdminComercial");
 const AdminAnaliticas = lazyNamed(() => import("./pages/admin/AdminAnaliticas"), "AdminAnaliticas");
+const AdminLeadsCapturados = lazyNamed(() => import("./pages/admin/AdminLeadsCapturados"), "AdminLeadsCapturados");
 const AdminLinkHub = lazyNamed(() => import("./pages/admin/AdminLinkHub"), "AdminLinkHub");
 const AdminConfig = lazyNamed(() => import("./pages/admin/AdminConfig"), "AdminConfig");
 const AdminCorreos = lazyNamed(() => import("./pages/admin/AdminCorreos"), "AdminCorreos");
@@ -326,6 +327,8 @@ function AdminShell() {
         <Route path="/admin/ventas" component={AdminDepartamentoVentas} />
         <Route path="/admin/comercial" component={AdminComercial} />
         <Route path="/admin/analiticas" component={AdminAnaliticas} />
+        <Route path="/admin/leads-capturados" component={AdminLeadsCapturados} />
+        <Route path="/admin/leads" component={AdminLeadsCapturados} />
         <Route path="/admin/linkhub" component={AdminLinkHub} />
         <Route path="/admin/config" component={AdminConfig} />
         <Route path="/admin/correos" component={AdminCorreos} />

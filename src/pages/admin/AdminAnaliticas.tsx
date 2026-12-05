@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
 import { supabase } from "@/lib/supabase";
@@ -398,6 +398,13 @@ export function AdminAnaliticas() {
               <p className="text-white/50 text-xs font-semibold">Supervisa el crecimiento de la plataforma, leads de chat y métricas del sistema</p>
             </div>
           </div>
+          <Link
+            href="/admin/leads-capturados"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b2bd] text-[#0e011f] text-xs font-black uppercase tracking-wider shadow-md transition-all shrink-0"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>Leads Capturados</span>
+          </Link>
         </div>
       </div>
 
