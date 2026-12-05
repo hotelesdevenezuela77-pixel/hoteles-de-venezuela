@@ -415,6 +415,8 @@ export function EstablishmentV15DetailSections({
                   whatsappNumber={establishment.whatsapp || establishment.phone}
                   establishmentId={establishment.id}
                   establishmentName={establishment.name}
+                  establishmentSlug={establishment.slug}
+                  buttonLocation="whatsapp_establecimiento_detalle_lateral"
                   customMessage={`Hola! Quisiera consultar disponibilidad y reservar directamente en ${establishment.name}.`}
                 >
                   Consultar precio por WhatsApp
@@ -735,6 +737,8 @@ export function EstablishmentV15DetailSections({
                           whatsappNumber={establishment.whatsapp || establishment.phone}
                           establishmentId={establishment.id}
                           establishmentName={establishment.name}
+                          establishmentSlug={establishment.slug}
+                          buttonLocation="whatsapp_establecimiento_detalle_central"
                           customMessage={
                             hasVerifiedRoomPrice
                               ? `Hola! Quiero consultar y reservar la unidad "${room.name}" por ${nightsCount} noche(s) (${dualPrice.combinedLabel}) en ${establishment.name}.`
@@ -819,7 +823,8 @@ export function EstablishmentV15DetailSections({
                       whatsappNumber={establishment.whatsapp || establishment.phone}
                       establishmentId={establishment.id}
                       establishmentName={establishment.name}
-                      directOpen={true}
+                      establishmentSlug={establishment.slug}
+                      buttonLocation="whatsapp_establecimiento_detalle_central"
                       customMessage={buildDirectWhatsAppReservationMessage(v15ActiveOrder)}
                     >
                       2. Enviar Solicitud por WhatsApp

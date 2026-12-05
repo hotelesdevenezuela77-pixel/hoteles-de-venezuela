@@ -637,6 +637,8 @@ export function InteractiveMap() {
                           whatsappNumber={selectedEst.whatsapp || selectedEst.phone}
                           establishmentId={selectedEst.id}
                           establishmentName={selectedEst.name}
+                          establishmentSlug={selectedEst.slug}
+                          buttonLocation="whatsapp_establecimiento_catalogo"
                         />
                       </div>
                     ) : null}

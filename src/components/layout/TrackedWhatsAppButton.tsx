@@ -1,34 +1,178 @@
 import { useState, useCallback, useEffect } from "react";
-import { MessageCircle, Loader2, X, User, Phone, ShieldAlert } from "lucide-react";
+import { createPortal } from "react-dom";
+import { MessageCircle, X, User, Phone, ShieldAlert, ShieldCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import {
   isEstablishmentWhatsAppSuspended,
   OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
 } from "../../lib/securityAuditClient";
 
-interface TrackedWhatsAppButtonProps {
+export interface TrackedWhatsAppButtonProps {
   whatsappNumber: string;
   establishmentId: number;
   establishmentName?: string;
+  establishmentSlug?: string;
+  buttonLocation?: string;
   message?: string;
   customMessage?: string;
   className?: string;
   children?: React.ReactNode;
   iconOnly?: boolean;
   isPriority?: boolean;
+  /** @deprecated Todos los botones directos de establecimientos pasan por el modal unificado de captura rápida */
   directOpen?: boolean;
+  onBeforeOpen?: () => void;
 }
 
+const VISITOR_SESSION_STORAGE_KEY = "hdv_whatsapp_visitor_session";
+const CLIENT_IP_SESSION_STORAGE_KEY = "hdv_client_public_ip";
+
 let cachedIp = "";
-async function getClientIp(): Promise<string> {
-  if (cachedIp) return cachedIp;
+let pendingIpPromise: Promise<string> | null = null;
+
+function isValidResolvedIp(ip: string): boolean {
+  const clean = ip.trim();
+  return Boolean(clean && clean !== "127.0.0.1" && clean !== "No disponible");
+}
+
+/**
+ * Resuelve la IP pública del visitante usando los mismos servicios que auditoría/logs
+ * (ipify -> ipapi.co) con timeout corto para nunca bloquear la apertura de WhatsApp.
+ */
+export async function resolveFastClientIp(timeoutMs = 1500): Promise<string> {
+  if (isValidResolvedIp(cachedIp)) return cachedIp;
+
+  if (typeof window !== "undefined") {
+    try {
+      const stored = sessionStorage.getItem(CLIENT_IP_SESSION_STORAGE_KEY);
+      if (stored && isValidResolvedIp(stored)) {
+        cachedIp = stored.trim();
+        return cachedIp;
+      }
+    } catch {
+      // sessionStorage no disponible
+    }
+  }
+
+  if (pendingIpPromise) return pendingIpPromise;
+
+  pendingIpPromise = (async () => {
+    const fetchWithTimeout = async (url: string): Promise<string> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.ip && typeof json.ip === "string") {
+            return json.ip.trim();
+          }
+        }
+      } catch {
+        // Fallback silencioso
+      } finally {
+        clearTimeout(timer);
+      }
+      return "";
+    };
+
+    const primaryIp = await fetchWithTimeout("https://api.ipify.org?format=json");
+    if (primaryIp) {
+      cachedIp = primaryIp;
+      try {
+        sessionStorage.setItem(CLIENT_IP_SESSION_STORAGE_KEY, primaryIp);
+      } catch {
+        // ignore
+      }
+      return primaryIp;
+    }
+
+    const fallbackIp = await fetchWithTimeout("https://ipapi.co/json/");
+    if (fallbackIp) {
+      cachedIp = fallbackIp;
+      try {
+        sessionStorage.setItem(CLIENT_IP_SESSION_STORAGE_KEY, fallbackIp);
+      } catch {
+        // ignore
+      }
+      return fallbackIp;
+    }
+
+    return "No disponible";
+  })();
+
   try {
-    const res = await fetch("https://api.ipify.org?format=json");
-    const json = await res.json();
-    cachedIp = json.ip || "";
-    return cachedIp;
+    return await pendingIpPromise;
+  } finally {
+    pendingIpPromise = null;
+  }
+}
+
+export function getSavedWhatsAppVisitorSession(): { name: string; phone: string } {
+  if (typeof window === "undefined") return { name: "", phone: "" };
+  try {
+    const raw = sessionStorage.getItem(VISITOR_SESSION_STORAGE_KEY);
+    if (!raw) return { name: "", phone: "" };
+    const parsed = JSON.parse(raw);
+    return {
+      name: typeof parsed?.name === "string" ? parsed.name : "",
+      phone: typeof parsed?.phone === "string" ? parsed.phone : ""
+    };
   } catch {
-    return "127.0.0.1";
+    return { name: "", phone: "" };
+  }
+}
+
+export function saveWhatsAppVisitorSession(name: string, phone: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(
+      VISITOR_SESSION_STORAGE_KEY,
+      JSON.stringify({ name: name.trim(), phone: phone.trim() })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function deriveSlugFallback(name?: string): string {
+  if (typeof window !== "undefined") {
+    const match = window.location.pathname.match(/^\/establecimiento\/([^/?#]+)/i);
+    if (match?.[1]) return decodeURIComponent(match[1]);
+  }
+  if (!name) return "";
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function resolveDefaultButtonLocation(): string {
+  if (typeof window !== "undefined" && window.location.pathname.startsWith("/establecimiento/")) {
+    return "whatsapp_establecimiento_detalle";
+  }
+  return "whatsapp_establecimiento_catalogo";
+}
+
+function getDeviceInfo(): { deviceType: "mobile" | "desktop"; browser: string } {
+  if (typeof navigator === "undefined") {
+    return { deviceType: "desktop", browser: "unknown" };
+  }
+  const deviceType = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? "mobile" : "desktop";
+  const browser = navigator.userAgent.slice(0, 80);
+  return { deviceType, browser };
+}
+
+function appendLocalStorageFallback(key: string, record: Record<string, any>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const existing = JSON.parse(localStorage.getItem(key) || "[]");
+    const list = Array.isArray(existing) ? existing : [];
+    localStorage.setItem(key, JSON.stringify([record, ...list].slice(0, 500)));
+  } catch {
+    // ignore
   }
 }
 
@@ -39,100 +183,468 @@ export const trackEvent = async (
   extraData?: Record<string, any>
 ) => {
   try {
-    const clientIp = await getClientIp().catch(() => "127.0.0.1");
-    const deviceType = /Mobi|Android/i.test(navigator.userAgent) ? "mobile" : "desktop";
-    const browser = navigator.userAgent.slice(0, 80);
+    const clientIp = await resolveFastClientIp(1500);
+    const { deviceType, browser } = getDeviceInfo();
+    const capturedAt = new Date().toISOString();
+    const pageUrl = typeof window !== "undefined" ? window.location.href : "";
+    const referrerUrl = typeof document !== "undefined" ? document.referrer || null : null;
 
-    await supabase.from("analytics_events").insert([{
+    const payloadBase: Record<string, any> = {
       event_type: eventType,
-      establishment_id: establishmentId,
-      page_url: window.location.href,
-      referrer_url: document.referrer || null,
+      page_url: pageUrl,
+      referrer_url: referrerUrl,
       device_type: deviceType,
-      browser: browser,
+      browser,
       ip_address: clientIp,
       ip_hash: clientIp,
-      extra_data: extraData ? JSON.stringify(extraData) : null
-    }]);
+      extra_data: extraData ? JSON.stringify({ ...extraData, capturedAt }) : JSON.stringify({ capturedAt })
+    };
+
+    const validNumericEstId =
+      typeof establishmentId === "number" && Number.isFinite(establishmentId) && establishmentId > 0
+        ? establishmentId
+        : null;
+
+    const { error } = await supabase.from("analytics_events").insert([
+      {
+        ...payloadBase,
+        ...(validNumericEstId !== null ? { establishment_id: validNumericEstId } : {})
+      }
+    ]);
+
+    if (error && validNumericEstId !== null) {
+      // Si el establishment_id es sintético (pre-registro) y falla FK, reintentar sin establishment_id
+      const retry = await supabase.from("analytics_events").insert([payloadBase]);
+      if (retry.error) {
+        appendLocalStorageFallback("hdv_mock_lead_events", {
+          id: Date.now(),
+          ...payloadBase,
+          establishment_id: validNumericEstId,
+          created_at: capturedAt
+        });
+      }
+    } else if (error) {
+      appendLocalStorageFallback("hdv_mock_lead_events", {
+        id: Date.now(),
+        ...payloadBase,
+        establishment_id: validNumericEstId,
+        created_at: capturedAt
+      });
+    }
   } catch (e) {
     console.error("Analytics tracking error:", e);
   }
 };
 
-// Save WhatsApp lead in general lead list
-const createWhatsAppLead = async (data: {
-  visitor_name: string;
-  visitor_phone: string;
-  establishment_name?: string;
-}): Promise<boolean> => {
-  try {
-    const { error } = await supabase
-      .from("whatsapp_leads")
-      .insert([{
-        name: data.visitor_name,
-        phone: data.visitor_phone,
-        source: "whatsapp_establishment",
+export interface EstablishmentWhatsAppLeadInput {
+  visitorName: string;
+  visitorPhone: string;
+  establishmentId: number;
+  establishmentName?: string;
+  establishmentSlug?: string;
+  whatsappNumber: string;
+  buttonLocation?: string;
+  message?: string;
+}
+
+/**
+ * Registra en segundo plano el lead completo (Nombre, Teléfono, IP, Dispositivo, Establecimiento y Ubicación)
+ * en todas las tablas/stores que alimentan /admin/analiticas (Reporte de WhatsApp Leads + Log de Eventos de Captura)
+ * y el panel de propietarios.
+ */
+export async function recordEstablishmentWhatsAppLead(
+  input: EstablishmentWhatsAppLeadInput
+): Promise<void> {
+  const cleanName = input.visitorName.trim();
+  const cleanPhone = input.visitorPhone.trim();
+  const resolvedSlug = input.establishmentSlug || deriveSlugFallback(input.establishmentName);
+  const resolvedLocation = input.buttonLocation || resolveDefaultButtonLocation();
+  const capturedAt = new Date().toISOString();
+  const { deviceType, browser } = getDeviceInfo();
+  const pageUrl = typeof window !== "undefined" ? window.location.href : "";
+  const referrerUrl = typeof document !== "undefined" ? document.referrer || null : null;
+
+  const clientIp = await resolveFastClientIp(1500);
+
+  const extraDataObj = {
+    name: cleanName,
+    visitor_name: cleanName,
+    phone: cleanPhone,
+    visitor_phone: cleanPhone,
+    tipo: "turista",
+    leadType: "turista",
+    establishment_id: input.establishmentId || null,
+    establishment_name: input.establishmentName || "",
+    establishment_slug: resolvedSlug,
+    whatsapp_number: input.whatsappNumber,
+    button_location: resolvedLocation,
+    source: resolvedLocation,
+    ip_address: clientIp,
+    device_type: deviceType,
+    capturedAt
+  };
+  const extraDataStr = JSON.stringify(extraDataObj);
+
+  const interestLabel = input.establishmentName
+    ? `Establecimiento: ${input.establishmentName}${resolvedSlug ? ` (${resolvedSlug})` : ""}`
+    : `Establecimiento${resolvedSlug ? `: ${resolvedSlug}` : ""}`;
+
+  const notesLabel = `IP: ${clientIp} | Dispositivo: ${deviceType} | Ubicación: ${resolvedLocation}${
+    resolvedSlug ? ` | Slug: ${resolvedSlug}` : ""
+  }`;
+
+  const validNumericEstId =
+    typeof input.establishmentId === "number" &&
+    Number.isFinite(input.establishmentId) &&
+    input.establishmentId > 0
+      ? input.establishmentId
+      : null;
+
+  await Promise.allSettled([
+    // 1. Tabla principal `whatsapp_leads` (alimenta "Registro de WhatsApp Leads" en /admin/analiticas y CRM)
+    (async () => {
+      const leadRow = {
+        name: cleanName,
+        phone: cleanPhone,
+        source: resolvedLocation,
         status: "nuevo",
         lead_type: "turista",
-        interest: `Establecimiento: ${data.establishment_name || "Negocio"}`,
-        channel: "whatsapp"
-      }]);
+        interest: interestLabel,
+        channel: "whatsapp",
+        notes: notesLabel
+      };
 
-    if (error) throw error;
-    return true;
-  } catch (e) {
-    console.error("Error creating lead in whatsapp_leads:", e);
-    return false;
+      const { error } = await supabase.from("whatsapp_leads").insert([leadRow]);
+      if (error) {
+        console.warn("Supabase insert failed for whatsapp_leads, saving local fallback:", error);
+        appendLocalStorageFallback("hdv_mock_whatsapp_leads", {
+          id: Date.now(),
+          ...leadRow,
+          ip_address: clientIp,
+          created_at: capturedAt
+        });
+      }
+    })(),
+
+    // 2. Tabla `analytics_events` (alimenta "Log de Eventos de Captura (Leads Chat)" y contadores de /admin/analiticas)
+    (async () => {
+      const analyticsBase = {
+        event_type: "whatsapp_lead",
+        page_url: pageUrl,
+        referrer_url: referrerUrl,
+        device_type: deviceType,
+        browser,
+        ip_address: clientIp,
+        ip_hash: clientIp,
+        extra_data: extraDataStr
+      };
+
+      const { error } = await supabase.from("analytics_events").insert([
+        {
+          ...analyticsBase,
+          ...(validNumericEstId !== null ? { establishment_id: validNumericEstId } : {})
+        }
+      ]);
+
+      if (error && validNumericEstId !== null) {
+        const retry = await supabase.from("analytics_events").insert([analyticsBase]);
+        if (retry.error) {
+          console.warn("Supabase insert failed for analytics_events, saving local fallback:", retry.error);
+          appendLocalStorageFallback("hdv_mock_lead_events", {
+            id: Date.now(),
+            ...analyticsBase,
+            establishment_id: validNumericEstId,
+            created_at: capturedAt
+          });
+        }
+      } else if (error) {
+        console.warn("Supabase insert failed for analytics_events, saving local fallback:", error);
+        appendLocalStorageFallback("hdv_mock_lead_events", {
+          id: Date.now(),
+          ...analyticsBase,
+          establishment_id: validNumericEstId,
+          created_at: capturedAt
+        });
+      }
+    })(),
+
+    // 3. Tabla `lead_events` (espejo de eventos de captura al igual que ChatWidget)
+    (async () => {
+      await supabase.from("lead_events").insert([
+        {
+          event_type: "whatsapp_lead",
+          page_url: pageUrl,
+          device_type: deviceType,
+          browser,
+          ip_hash: clientIp,
+          extra_data: extraDataStr
+        }
+      ]);
+    })(),
+
+    // 4. Tabla `establishment_whatsapp_leads` (panel de propietarios)
+    (async () => {
+      if (validNumericEstId === null) return;
+      await supabase.from("establishment_whatsapp_leads").insert([
+        {
+          establishment_id: validNumericEstId,
+          establishment_name: input.establishmentName || "",
+          visitor_name: cleanName,
+          visitor_phone: cleanPhone,
+          message: input.message || "",
+          source_page: pageUrl
+        }
+      ]);
+    })()
+  ]);
+}
+
+export function buildEstablishmentWhatsAppUrl(params: {
+  whatsappNumber: string;
+  establishmentName?: string;
+  baseMessage?: string;
+  visitorName?: string;
+  visitorPhone?: string;
+}): string {
+  let formattedNumber = params.whatsappNumber.replace(/[^\d+]/g, "");
+  if (!formattedNumber.startsWith("+")) {
+    formattedNumber = `+${formattedNumber}`;
   }
-};
 
-// Save WhatsApp lead in Supabase for the specific establishment
-const saveWhatsAppLead = async (data: {
-  establishment_id: number;
-  establishment_name?: string;
-  visitor_name: string;
-  visitor_phone: string;
-  message?: string;
-}): Promise<boolean> => {
-  try {
-    const { error } = await supabase.from("establishment_whatsapp_leads").insert([{
-      establishment_id: data.establishment_id,
-      establishment_name: data.establishment_name,
-      visitor_name: data.visitor_name,
-      visitor_phone: data.visitor_phone,
-      message: data.message || "",
-      source_page: window.location.href
-    }]);
+  const defaultMessage =
+    params.baseMessage ||
+    `Hola, vi a ${
+      params.establishmentName || "su establecimiento"
+    } en la plataforma HOTELES DE VENEZUELA (hotelesdevenezuela.com) y me gustaría consultar precio y disponibilidad directa.`;
 
-    if (error) throw error;
-    return true;
-  } catch (e) {
-    console.error("Lead save error:", e);
-    return false;
-  }
-};
+  const cleanName = (params.visitorName || "").trim();
+  const cleanPhone = (params.visitorPhone || "").trim();
+
+  const finalMessage =
+    cleanName && cleanPhone
+      ? `¡Hola! Mi nombre es ${cleanName} y mi teléfono es ${cleanPhone}. ${defaultMessage}`
+      : defaultMessage;
+
+  return `https://wa.me/${formattedNumber.replace("+", "")}?text=${encodeURIComponent(finalMessage)}`;
+}
+
+export interface EstablishmentWhatsAppCaptureModalProps {
+  open: boolean;
+  onClose: () => void;
+  establishmentName?: string;
+  initialName?: string;
+  initialPhone?: string;
+  onConfirm: (data: { name: string; phone: string }) => void;
+}
+
+export function EstablishmentWhatsAppCaptureModal({
+  open,
+  onClose,
+  establishmentName,
+  initialName,
+  initialPhone,
+  onConfirm
+}: EstablishmentWhatsAppCaptureModalProps) {
+  const [visitorName, setVisitorName] = useState("");
+  const [visitorPhone, setVisitorPhone] = useState("");
+  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+
+  useEffect(() => {
+    if (!open) return;
+
+    // Prellenar automáticamente desde sessionStorage o valores iniciales
+    const saved = getSavedWhatsAppVisitorSession();
+    setVisitorName((initialName || "").trim() || saved.name || "");
+    setVisitorPhone((initialPhone || "").trim() || saved.phone || "");
+    setErrors({});
+
+    // Pre-resolver la IP pública en segundo plano mientras el usuario completa el modal
+    void resolveFastClientIp(1500);
+
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, initialName, initialPhone, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  const validateForm = () => {
+    const nextErrors: { name?: string; phone?: string } = {};
+    if (!visitorName.trim()) {
+      nextErrors.name = "Por favor, ingresa tu nombre.";
+    }
+    if (!visitorPhone.trim()) {
+      nextErrors.phone = "Por favor, ingresa tu teléfono.";
+    } else if (!/^[\d\s\-+()]{7,}$/.test(visitorPhone.trim())) {
+      nextErrors.phone = "Ingresa un número de teléfono válido.";
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!validateForm()) return;
+
+    const cleanName = visitorName.trim();
+    const cleanPhone = visitorPhone.trim();
+    saveWhatsAppVisitorSession(cleanName, cleanPhone);
+    onConfirm({ name: cleanName, phone: cleanPhone });
+  };
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100000] flex items-center justify-center p-4 bg-[#0e011f]/75 backdrop-blur-sm overflow-y-auto"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      <div
+        className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200/80 animate-in zoom-in-95 duration-200 my-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header Corporativo */}
+        <div
+          className="px-6 py-5 flex items-center justify-between text-white"
+          style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 bg-[#25D366] rounded-xl flex items-center justify-center shrink-0 shadow-md">
+              <MessageCircle className="w-5 h-5 text-white" />
+            </div>
+            <div className="text-left min-w-0">
+              <h3 className="font-extrabold text-sm tracking-wide text-white">
+                WhatsApp Directo con el Establecimiento
+              </h3>
+              {establishmentName && (
+                <p className="text-[#00C8D4] text-xs font-bold truncate max-w-[240px] mt-0.5">
+                  {establishmentName}
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            className="w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors cursor-pointer shrink-0"
+            aria-label="Cerrar ventana"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Form Rápido: Solo Nombre * y Teléfono * */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-left">
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Indícanos tu nombre y teléfono para conectarte de inmediato con la recepción oficial sin comisiones ni intermediarios.
+          </p>
+
+          <div>
+            <label
+              htmlFor="hdv-est-wa-name"
+              className="block text-[11px] uppercase font-extrabold text-slate-600 tracking-wider mb-1.5"
+            >
+              Nombre *
+            </label>
+            <div className="relative">
+              <User className="absolute left-3.5 top-3 w-4 h-4 text-slate-400 pointer-events-none" />
+              <input
+                id="hdv-est-wa-name"
+                type="text"
+                value={visitorName}
+                onChange={(e) => {
+                  setVisitorName(e.target.value);
+                  if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                }}
+                placeholder="Ej: María García"
+                className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 border rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/30 focus:border-[#00C8D4] transition-all ${
+                  errors.name ? "border-red-500" : "border-slate-200"
+                }`}
+                autoComplete="name"
+                required
+              />
+            </div>
+            {errors.name && (
+              <p className="text-red-500 text-[11px] font-semibold mt-1">{errors.name}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="hdv-est-wa-phone"
+              className="block text-[11px] uppercase font-extrabold text-slate-600 tracking-wider mb-1.5"
+            >
+              Teléfono *
+            </label>
+            <div className="relative">
+              <Phone className="absolute left-3.5 top-3 w-4 h-4 text-slate-400 pointer-events-none" />
+              <input
+                id="hdv-est-wa-phone"
+                type="tel"
+                value={visitorPhone}
+                onChange={(e) => {
+                  setVisitorPhone(e.target.value);
+                  if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+                }}
+                placeholder="Ej: +58 414 1234567"
+                className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 border rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/30 focus:border-[#00C8D4] transition-all ${
+                  errors.phone ? "border-red-500" : "border-slate-200"
+                }`}
+                autoComplete="tel"
+                required
+              />
+            </div>
+            {errors.phone && (
+              <p className="text-red-500 text-[11px] font-semibold mt-1">{errors.phone}</p>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className="w-full bg-[#25D366] hover:bg-[#1ebe57] text-white py-3.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-[#25D366]/25 active:scale-98"
+          >
+            <MessageCircle className="w-4 h-4 text-white" />
+            <span>Abrir WhatsApp</span>
+          </button>
+
+          <div className="flex items-center justify-center gap-1.5 text-[10px] font-semibold text-slate-500 pt-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
+            <span>Trato directo con el establecimiento • 0% comisiones</span>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body
+  );
+}
 
 export function TrackedWhatsAppButton({
   whatsappNumber,
   establishmentId,
   establishmentName,
+  establishmentSlug,
+  buttonLocation,
   message,
   customMessage,
   className = "",
   children,
   iconOnly = false,
   isPriority = false,
-  directOpen = false
+  onBeforeOpen
 }: TrackedWhatsAppButtonProps) {
   const activeMsg = customMessage || message;
   const [showModal, setShowModal] = useState(false);
-  const [visitorName, setVisitorName] = useState("");
-  const [visitorPhone, setVisitorPhone] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
   const [isChannelSuspended, setIsChannelSuspended] = useState(() =>
     isEstablishmentWhatsAppSuspended({
       id: establishmentId,
+      slug: establishmentSlug,
       name: establishmentName,
       whatsapp: whatsappNumber,
       phone: whatsappNumber
@@ -144,6 +656,7 @@ export function TrackedWhatsAppButton({
       setIsChannelSuspended(
         isEstablishmentWhatsAppSuspended({
           id: establishmentId,
+          slug: establishmentSlug,
           name: establishmentName,
           whatsapp: whatsappNumber,
           phone: whatsappNumber
@@ -157,7 +670,51 @@ export function TrackedWhatsAppButton({
       window.removeEventListener("hdv_security_control_updated", syncSuspension);
       window.removeEventListener("storage", syncSuspension);
     };
-  }, [establishmentId, establishmentName, whatsappNumber]);
+  }, [establishmentId, establishmentSlug, establishmentName, whatsappNumber]);
+
+  const handleConfirmCapture = useCallback(
+    ({ name, phone }: { name: string; phone: string }) => {
+      if (onBeforeOpen) onBeforeOpen();
+
+      // 1. Redirección inmediata a WhatsApp sin bloquear al usuario esperando red/IP
+      const whatsappUrl = buildEstablishmentWhatsAppUrl({
+        whatsappNumber,
+        establishmentName,
+        baseMessage: activeMsg,
+        visitorName: name,
+        visitorPhone: phone
+      });
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+      setShowModal(false);
+
+      // 2. Registro en segundo plano (IP + Dispositivo + Lead + Analítica)
+      void recordEstablishmentWhatsAppLead({
+        visitorName: name,
+        visitorPhone: phone,
+        establishmentId,
+        establishmentName,
+        establishmentSlug,
+        whatsappNumber,
+        buttonLocation,
+        message: activeMsg
+      });
+    },
+    [
+      whatsappNumber,
+      establishmentId,
+      establishmentName,
+      establishmentSlug,
+      buttonLocation,
+      activeMsg,
+      onBeforeOpen
+    ]
+  );
+
+  const handleButtonClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setShowModal(true);
+  };
 
   if (isChannelSuspended) {
     if (iconOnly) {
@@ -190,232 +747,14 @@ export function TrackedWhatsAppButton({
     );
   }
 
-  const validateForm = () => {
-    const newErrors: { name?: string; phone?: string } = {};
-
-    if (!visitorName.trim()) {
-      newErrors.name = "Por favor, ingresa tu nombre.";
-    }
-
-    if (!visitorPhone.trim()) {
-      newErrors.phone = "Por favor, ingresa tu teléfono.";
-    } else if (!/^[\d\s\-+()]{7,}$/.test(visitorPhone.trim())) {
-      newErrors.phone = "Número de teléfono inválido.";
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const openWhatsApp = useCallback((includeVisitorInfo: boolean = false) => {
-    let formattedNumber = whatsappNumber.replace(/[^\d+]/g, "");
-    if (!formattedNumber.startsWith("+")) {
-      formattedNumber = `+${formattedNumber}`;
-    }
-
-    const baseMessage = activeMsg || `Hola, vi a ${establishmentName || "su negocio"} en la plataforma HOTELES DE VENEZUELA (hotelesdevenezuela.com) y me gustaría más información.`;
-
-    let finalMessage: string;
-    if (includeVisitorInfo && visitorName && visitorPhone) {
-      finalMessage = `¡Hola! Mi nombre es ${visitorName.trim()} y mi teléfono es ${visitorPhone.trim()}. ${baseMessage}`;
-    } else {
-      finalMessage = baseMessage;
-    }
-
-    const whatsappUrl = `https://wa.me/${formattedNumber.replace("+", "")}?text=${encodeURIComponent(finalMessage)}`;
-    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-  }, [whatsappNumber, establishmentName, visitorName, visitorPhone, activeMsg]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!validateForm()) return;
-
-    setIsSubmitting(true);
-
-    const [leadSaved] = await Promise.all([
-      saveWhatsAppLead({
-        establishment_id: establishmentId,
-        establishment_name: establishmentName,
-        visitor_name: visitorName.trim(),
-        visitor_phone: visitorPhone.trim(),
-        message: activeMsg
-      }),
-      createWhatsAppLead({
-        visitor_name: visitorName.trim(),
-        visitor_phone: visitorPhone.trim(),
-        establishment_name: establishmentName
-      }),
-      trackEvent("whatsapp_lead", establishmentId, {
-        establishment_name: establishmentName,
-        whatsapp_number: whatsappNumber,
-        visitor_name: visitorName.trim(),
-        visitor_phone: visitorPhone.trim(),
-        source: "whatsapp_establishment"
-      })
-    ]);
-
-    if (!leadSaved) {
-      console.warn("No se pudo registrar el contacto en base de datos, procediendo a abrir chat.");
-    }
-
-    setIsSubmitting(false);
-    setShowModal(false);
-
-    openWhatsApp(true);
-
-    setVisitorName("");
-    setVisitorPhone("");
-  };
-
-  const handleButtonClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (directOpen) {
-      trackEvent("whatsapp_lead", establishmentId, {
-        establishment_name: establishmentName,
-        whatsapp_number: whatsappNumber,
-        source: "whatsapp_direct_card"
-      });
-      openWhatsApp(false);
-      return;
-    }
-    setShowModal(true);
-  };
-
-  const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setVisitorName(e.target.value);
-    if (errors.name) {
-      setErrors(prev => ({ ...prev, name: undefined }));
-    }
-  };
-
-  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setVisitorPhone(e.target.value);
-    if (errors.phone) {
-      setErrors(prev => ({ ...prev, phone: undefined }));
-    }
-  };
-
-  const closeModal = (e?: React.MouseEvent) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    setShowModal(false);
-  };
-
-  const modalContent = showModal ? (
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto"
-      onClick={() => closeModal()}
-    >
-      <div
-        className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="bg-gradient-to-r from-emerald-500 to-teal-600 px-6 py-5 flex items-center justify-between text-white">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
-              <MessageCircle className="w-5 h-5 text-white" />
-            </div>
-            <div className="text-left">
-              <h3 className="font-extrabold text-sm tracking-wide">WhatsApp Directo</h3>
-              <p className="text-white/80 text-xs truncate max-w-[200px] mt-0.5">{establishmentName}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => closeModal()}
-            className="w-8 h-8 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-left">
-          <p className="text-xs text-gray-500 leading-relaxed text-center">
-            Conectamos directamente con el propietario. Déjanos tus datos para iniciar el chat en WhatsApp:
-          </p>
-
-          {/* Name Field */}
-          <div>
-            <label htmlFor="visitor-name" className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider mb-1.5">
-              Tu nombre completo
-            </label>
-            <div className="relative">
-              <User className="absolute left-3.5 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                id="visitor-name"
-                type="text"
-                value={visitorName}
-                onChange={handleNameChange}
-                placeholder="Ej: María García"
-                className={`w-full pl-10 pr-4 py-2.5 bg-gray-50 border rounded-xl text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all ${
-                  errors.name ? "border-red-500" : "border-gray-100"
-                }`}
-                autoComplete="name"
-                required
-              />
-            </div>
-            {errors.name && (
-              <p className="text-red-500 text-[10px] font-semibold mt-1">{errors.name}</p>
-            )}
-          </div>
-
-          {/* Phone Field */}
-          <div>
-            <label htmlFor="visitor-phone" className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider mb-1.5">
-              Tu número de teléfono
-            </label>
-            <div className="relative">
-              <Phone className="absolute left-3.5 top-3 w-4 h-4 text-gray-400 pointer-events-none" />
-              <input
-                id="visitor-phone"
-                type="tel"
-                value={visitorPhone}
-                onChange={handlePhoneChange}
-                placeholder="Ej: +58 414 1234567"
-                className={`w-full pl-10 pr-4 py-2.5 bg-gray-50 border rounded-xl text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all ${
-                  errors.phone ? "border-red-500" : "border-gray-100"
-                }`}
-                autoComplete="tel"
-                required
-              />
-            </div>
-            {errors.phone && (
-              <p className="text-red-500 text-[10px] font-semibold mt-1">{errors.phone}</p>
-            )}
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white py-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md shadow-emerald-500/10 active:scale-98"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Conectando...</span>
-              </>
-            ) : (
-              <>
-                <MessageCircle className="w-4 h-4" />
-                <span>Abrir Chat de WhatsApp</span>
-              </>
-            )}
-          </button>
-
-          <p className="text-[10px] text-center text-gray-400 leading-normal">
-            Al hacer clic, aceptas compartir tu información de contacto directamente con el establecimiento.
-          </p>
-        </form>
-      </div>
-    </div>
-  ) : null;
+  const modalNode = (
+    <EstablishmentWhatsAppCaptureModal
+      open={showModal}
+      onClose={() => setShowModal(false)}
+      establishmentName={establishmentName}
+      onConfirm={handleConfirmCapture}
+    />
+  );
 
   if (iconOnly) {
     return (
@@ -428,7 +767,7 @@ export function TrackedWhatsAppButton({
         >
           <MessageCircle className="w-5 h-5" />
         </button>
-        {modalContent}
+        {modalNode}
       </>
     );
   }
@@ -445,7 +784,7 @@ export function TrackedWhatsAppButton({
         <MessageCircle className="w-4 h-4" />
         {children || "WhatsApp"}
       </button>
-      {modalContent}
+      {modalNode}
     </>
   );
 }

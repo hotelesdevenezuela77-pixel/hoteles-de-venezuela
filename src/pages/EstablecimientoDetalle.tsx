@@ -1118,8 +1118,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     whatsappNumber={establishment.whatsapp || establishment.phone}
                     establishmentId={establishment.id}
                     establishmentName={establishment.name}
+                    establishmentSlug={establishment.slug}
+                    buttonLocation="whatsapp_establecimiento_detalle_superior"
                     isPriority={true}
-                    directOpen={true}
                     customMessage={`Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad directa.`}
                     className="!py-3.5 !px-6 !rounded-xl !text-xs !font-black uppercase tracking-wider"
                   >
@@ -1762,6 +1763,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                             whatsappNumber={establishment.whatsapp || establishment.phone}
                             establishmentId={establishment.id}
                             establishmentName={establishment.name}
+                            establishmentSlug={establishment.slug}
+                            buttonLocation="whatsapp_establecimiento_detalle_central"
                             customMessage={`Hola ${establishment.name}! Quisiera consultar sobre el servicio: "${item.title}".`}
                           >
                             Consultar por WhatsApp
@@ -1868,6 +1871,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                             whatsappNumber={establishment.whatsapp || establishment.phone}
                             establishmentId={establishment.id}
                             establishmentName={establishment.name}
+                            establishmentSlug={establishment.slug}
+                            buttonLocation="whatsapp_establecimiento_detalle_central"
                             customMessage={`Hola! Me gustaría solicitar reserva de mesa para el área: "${area.title}" en ${establishment.name}.`}
                           >
                             Reservar en esta Área
@@ -1894,6 +1899,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                           whatsappNumber={establishment.whatsapp || establishment.phone}
                           establishmentId={establishment.id}
                           establishmentName={establishment.name}
+                          establishmentSlug={establishment.slug}
+                          buttonLocation="whatsapp_establecimiento_detalle_central"
                           customMessage={`Hola! Quisiera consultar la disponibilidad y tarifas de habitación en ${establishment.name}.`}
                         >
                           Consultar Disponibilidad por WhatsApp
@@ -2059,6 +2066,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                                 whatsappNumber={establishment.whatsapp || establishment.phone}
                                 establishmentId={establishment.id}
                                 establishmentName={establishment.name}
+                                establishmentSlug={establishment.slug}
+                                buttonLocation="whatsapp_establecimiento_detalle_central"
                                 customMessage={`Hola! Estoy viendo la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad para la unidad: "${room.name}".`}
                               >
                                 Consultar precio por WhatsApp
@@ -2377,8 +2386,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     whatsappNumber={establishment.whatsapp || establishment.phone}
                     establishmentId={establishment.id}
                     establishmentName={establishment.name}
+                    establishmentSlug={establishment.slug}
+                    buttonLocation="whatsapp_establecimiento_detalle_lateral"
                     isPriority={true}
-                    directOpen={true}
                   >
                     Consultar precio por WhatsApp
                   </TrackedWhatsAppButton>
@@ -2490,7 +2500,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                   whatsappNumber={establishment.whatsapp || establishment.phone}
                   establishmentId={establishment.id}
                   establishmentName={establishment.name}
-                  directOpen={true}
+                  establishmentSlug={establishment.slug}
+                  buttonLocation="whatsapp_establecimiento_detalle_banner"
                   customMessage={
                     isCreatorCategory
                       ? `Hola ${establishment.name}! Vi tu Web App en Hoteles de Venezuela y quisiera coordinar una cobertura o alianza.`
@@ -2623,6 +2634,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                   whatsappNumber={establishment.whatsapp || establishment.phone}
                   establishmentId={establishment.id}
                   establishmentName={establishment.name}
+                  establishmentSlug={establishment.slug}
+                  buttonLocation="whatsapp_establecimiento_detalle_central"
                   customMessage={activeDetailModal.whatsappCustomMsg}
                 >
                   Consultar precio por WhatsApp
@@ -2746,6 +2759,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                       whatsappNumber={establishment.whatsapp || establishment.phone}
                       establishmentId={establishment.id}
                       establishmentName={establishment.name}
+                      establishmentSlug={establishment.slug}
+                      buttonLocation="whatsapp_establecimiento_detalle_central"
                       customMessage={`Hola! Quisiera solicitar una reserva de mesa en *${establishment.name}* para *${tableReservationData.pax} comensales* el día *${tableReservationData.date}* a las *${tableReservationData.time}*. Preferencia de mesa: *${tableReservationData.tablePreference}*.${tableReservationData.notes ? ` Notas: ${tableReservationData.notes}` : ''}`}
                     >
                       Confirmar por WhatsApp
@@ -2881,8 +2896,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               whatsappNumber={establishment.whatsapp || establishment.phone}
               establishmentId={establishment.id}
               establishmentName={establishment.name}
+              establishmentSlug={establishment.slug}
+              buttonLocation="whatsapp_establecimiento_detalle_banner"
               isPriority={true}
-              directOpen={true}
               customMessage={`Hola! Quisiera consultar precio y disponibilidad directa en ${establishment.name}.`}
             >
               {isGastronomyCategory ? "Reservar Mesa por WhatsApp" : "Consultar precio por WhatsApp"}

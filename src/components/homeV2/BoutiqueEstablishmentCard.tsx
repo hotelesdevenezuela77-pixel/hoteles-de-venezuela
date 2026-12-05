@@ -256,9 +256,10 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
             whatsappNumber={establishment.whatsapp || establishment.phone || OFFICIAL_WHATSAPP_NUMBER}
             establishmentId={establishment.id}
             establishmentName={establishment.name}
+            establishmentSlug={establishment.slug}
+            buttonLocation="whatsapp_establecimiento_catalogo"
             customMessage={`Hola! Vi a ${establishment.name} en Hoteles de Venezuela (hotelesdevenezuela.com) y me gustaría consultar precio y disponibilidad directa.`}
             isPriority={true}
-            directOpen={true}
             className="w-full !bg-[#25D366] hover:!bg-[#1ebe57] text-white font-black text-xs py-3 px-3 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#25D366]/30 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer uppercase tracking-wider animate-whatsapp-priority"
           >
             <span>Consultar precio por WhatsApp</span>

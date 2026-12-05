@@ -49,6 +49,7 @@ interface WaLead {
   businessType: string | null;
   status: string;
   notes: string | null;
+  ipAddress?: string | null;
   createdAt: string;
 }
 
@@ -85,17 +86,16 @@ function BarRow({ label, value, max, color }: { label: string; value: number; ma
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; label: string }> = {
   approved: { bg: "bg-emerald-50 border border-emerald-100", text: "text-emerald-700", label: "Aprobado" },
-  pending:  { bg: "bg-amber-50 border border-amber-100",   text: "text-amber-700",   label: "Pendiente" },
-  rejected: { bg: "bg-red-50 border border-red-100",     text: "text-red-700",     label: "Rechazado" },
+  pending: { bg: "bg-amber-50 border border-amber-100", text: "text-amber-700", label: "Pendiente" },
+  rejected: { bg: "bg-red-50 border border-red-100", text: "text-red-700", label: "Rechazado" },
 };
 
 function LeadBadge({ type }: { type: string }) {
   const isWa = type === "whatsapp_lead";
   const isChat = type === "chat_lead";
   return (
-    <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-      isWa ? "bg-green-50 text-green-700 border-green-200" : isChat ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-gray-100 text-gray-500"
-    }`}>
+    <span className={`inline-flex items-center gap-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${isWa ? "bg-green-50 text-green-700 border-green-200" : isChat ? "bg-purple-50 text-purple-700 border-purple-200" : "bg-gray-100 text-gray-500"
+      }`}>
       {isWa ? "WhatsApp" : isChat ? "Web Chat" : type}
     </span>
   );
@@ -199,7 +199,7 @@ export function AdminAnaliticas() {
         const name = e.category_name ?? e.categoryName ?? "Otros";
         catGroupMap[name] = (catGroupMap[name] || 0) + 1;
       });
-      const byCategory = Object.entries(catGroupMap).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value);
+      const byCategory = Object.entries(catGroupMap).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
 
       // Group by Destination
       const destGroupMap: Record<string, number> = {};
@@ -207,7 +207,7 @@ export function AdminAnaliticas() {
         const name = e.destination_name ?? e.destinationName ?? "Otros";
         destGroupMap[name] = (destGroupMap[name] || 0) + 1;
       });
-      const byDestination = Object.entries(destGroupMap).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value);
+      const byDestination = Object.entries(destGroupMap).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
 
       return {
         counts: {
@@ -278,17 +278,19 @@ export function AdminAnaliticas() {
       const localEvents = JSON.parse(localStorage.getItem(localKey) || "[]");
       const combined = [...(data || []), ...localEvents];
 
-      return combined.map((l: any) => ({
-        id: l.id,
-        eventType: l.event_type ?? l.eventType ?? "whatsapp_lead",
-        pageUrl: l.page_url ?? l.pageUrl ?? "",
-        deviceType: l.device_type ?? l.deviceType ?? "desktop",
-        browser: l.browser ?? "",
-        ipHash: l.ip_hash ?? l.ipHash ?? "",
-        ipAddress: l.ip_address ?? l.ipAddress ?? "",
-        extraData: l.extra_data ?? l.extraData ?? "{}",
-        createdAt: l.created_at ?? l.createdAt ?? new Date().toISOString()
-      }));
+      return combined
+        .map((l: any) => ({
+          id: l.id,
+          eventType: l.event_type ?? l.eventType ?? "whatsapp_lead",
+          pageUrl: l.page_url ?? l.pageUrl ?? "",
+          deviceType: l.device_type ?? l.deviceType ?? "desktop",
+          browser: l.browser ?? "",
+          ipHash: l.ip_hash ?? l.ipHash ?? "",
+          ipAddress: l.ip_address ?? l.ipAddress ?? "",
+          extraData: l.extra_data ?? l.extraData ?? "{}",
+          createdAt: l.created_at ?? l.createdAt ?? new Date().toISOString()
+        }))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }
   });
 
@@ -309,19 +311,22 @@ export function AdminAnaliticas() {
       const localLeads = JSON.parse(localStorage.getItem(localLeadsKey) || "[]");
       const combined = [...(data || []), ...localLeads];
 
-      return combined.map((l: any) => ({
-        id: l.id,
-        name: l.name || null,
-        phone: l.phone || "",
-        email: l.email || null,
-        source: l.source || null,
-        leadType: l.lead_type ?? l.leadType ?? null,
-        interest: l.interest || null,
-        businessType: l.business_type ?? l.businessType ?? null,
-        status: l.status || "nuevo",
-        notes: l.notes || null,
-        createdAt: l.created_at ?? l.createdAt ?? new Date().toISOString()
-      }));
+      return combined
+        .map((l: any) => ({
+          id: l.id,
+          name: l.name || null,
+          phone: l.phone || "",
+          email: l.email || null,
+          source: l.source || null,
+          leadType: l.lead_type ?? l.leadType ?? null,
+          interest: l.interest || null,
+          businessType: l.business_type ?? l.businessType ?? null,
+          status: l.status || "nuevo",
+          notes: l.notes || null,
+          ipAddress: l.ip_address ?? l.ipAddress ?? null,
+          createdAt: l.created_at ?? l.createdAt ?? new Date().toISOString()
+        }))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }
   });
 
@@ -333,15 +338,15 @@ export function AdminAnaliticas() {
   const monthlyUsers = stats?.monthlyUsers ?? [];
   const recent = stats?.recentActivity ?? [];
 
-  const maxCat   = Math.max(1, ...byCategory.map(e => e.value));
-  const maxDest  = Math.max(1, ...byDestination.map(e => e.value));
+  const maxCat = Math.max(1, ...byCategory.map(e => e.value));
+  const maxDest = Math.max(1, ...byDestination.map(e => e.value));
   const maxMonth = Math.max(1, ...monthlyEsts.map(e => e.establishments), ...monthlyUsers.map(e => e.users));
 
-  const waLeads   = leads.filter(l => l.eventType === "whatsapp_lead").length;
+  const waLeads = leads.filter(l => l.eventType === "whatsapp_lead").length;
   const chatLeads = leads.filter(l => l.eventType === "chat_lead").length;
-  const waClicks  = leads.filter(l => l.eventType === "whatsapp_click").length;
-  
-  const turistas  = leads.filter(l => {
+  const waClicks = leads.filter(l => l.eventType === "whatsapp_click").length;
+
+  const turistas = leads.filter(l => {
     try {
       const d = JSON.parse(l.extraData ?? "{}");
       return d.tipo === "turista" || d.leadType === "turista";
@@ -355,13 +360,14 @@ export function AdminAnaliticas() {
     } catch { return false; }
   }).length;
 
-  function parseExtra(raw?: string): { name?: string; phone?: string; tipo?: string } {
+  function parseExtra(raw?: string): { name?: string; phone?: string; tipo?: string; ip?: string } {
     try {
       const parsed = JSON.parse(raw ?? "{}");
       return {
         name: parsed.name || parsed.visitor_name || parsed.visitorName || "",
         phone: parsed.phone || parsed.visitor_phone || parsed.visitorPhone || "",
-        tipo: parsed.tipo || parsed.leadType || parsed.lead_type || ""
+        tipo: parsed.tipo || parsed.leadType || parsed.lead_type || "",
+        ip: parsed.ip_address || parsed.ip || ""
       };
     } catch {
       return {};
@@ -537,7 +543,7 @@ export function AdminAnaliticas() {
                                 {l.deviceType || "desktop"}
                               </div>
                             </td>
-                            <td className="px-4 py-3 font-mono text-gray-500 text-[10px]">{(l.ipHash || l.ipAddress) || "—"}</td>
+                            <td className="px-4 py-3 font-mono text-gray-500 text-[10px]">{(l.ipAddress || l.ipHash || extra.ip) || "—"}</td>
                             <td className="px-4 py-3 text-right text-gray-400 font-bold">
                               <div>{date.toLocaleDateString("es-VE")}</div>
                               <div className="text-[9px] text-gray-300 mt-0.5">{date.toLocaleTimeString("es-VE")}</div>
@@ -590,14 +596,16 @@ export function AdminAnaliticas() {
                         const sc = statusColors[wl.status] ?? "bg-gray-55 text-gray-500 border-gray-200";
 
                         const cleanPhone = (p: string) => p.replace(/\D/g, "");
+                        const ipFromNotesMatch = (wl.notes || "").match(/IP:\s*([^|\n]+)/i);
+                        const ipFromNotes = ipFromNotesMatch?.[1]?.trim() || "";
                         const leadEvent = leads.find(l => {
                           try {
                             const extra = JSON.parse(l.extraData ?? "{}");
-                            const extraPhone = cleanPhone(extra.phone || extra.phone_number || "");
+                            const extraPhone = cleanPhone(extra.phone || extra.visitor_phone || extra.phone_number || "");
                             const leadPhone = cleanPhone(wl.phone || "");
                             if (extraPhone && leadPhone && (extraPhone.includes(leadPhone) || leadPhone.includes(extraPhone))) return true;
 
-                            const extraName = (extra.name || "").toLowerCase().trim();
+                            const extraName = (extra.name || extra.visitor_name || "").toLowerCase().trim();
                             const leadName = (wl.name || "").toLowerCase().trim();
                             if (extraName && leadName && extraName === leadName) return true;
 
@@ -606,7 +614,12 @@ export function AdminAnaliticas() {
                             return false;
                           }
                         });
-                        const matchedIp = leadEvent?.ipAddress || leadEvent?.ipHash || "—";
+                        const matchedIp =
+                          wl.ipAddress ||
+                          ipFromNotes ||
+                          leadEvent?.ipAddress ||
+                          leadEvent?.ipHash ||
+                          "—";
 
                         return (
                           <tr key={wl.id} className="border-b hover:bg-slate-50/50 transition-colors font-semibold text-gray-700">

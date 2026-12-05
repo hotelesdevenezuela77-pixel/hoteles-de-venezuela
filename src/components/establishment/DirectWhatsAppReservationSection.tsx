@@ -35,7 +35,11 @@ import {
   handleProtectedChannelAttempt,
   OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
 } from "@/lib/securityAuditClient";
-import { trackEvent } from "@/components/layout/TrackedWhatsAppButton";
+import {
+  trackEvent,
+  EstablishmentWhatsAppCaptureModal,
+  recordEstablishmentWhatsAppLead
+} from "@/components/layout/TrackedWhatsAppButton";
 
 export interface DirectWhatsAppReservationSectionProps {
   establishment: {
@@ -96,6 +100,7 @@ export function DirectWhatsAppReservationSection({
   const [activeOrder, setActiveOrder] = useState<DirectWhatsAppReservationOrder | null>(null);
   const [validationNotice, setValidationNotice] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
+  const [showCaptureModal, setShowCaptureModal] = useState<boolean>(false);
 
   // Estado de suspensión preventiva de canal WhatsApp (tenant_security_controls)
   const [isWaSuspended, setIsWaSuspended] = useState<boolean>(() =>
@@ -241,7 +246,7 @@ export function DirectWhatsAppReservationSection({
     });
   };
 
-  // Paso 2: Botón "WhatsApp" -> Envía la solicitud precargada con el código único al WhatsApp real del establecimiento
+  // Paso 2: Botón "WhatsApp" -> Abre el modal unificado de captura rápida (prellenado con sesión o formulario)
   const handleSendPreloadedWhatsApp = (e: React.MouseEvent) => {
     if (!activeOrder) return;
 
@@ -271,19 +276,41 @@ export function DirectWhatsAppReservationSection({
       return;
     }
 
-    void syncDirectOrderToOwnerModuleAsRequest(activeOrder);
+    setShowCaptureModal(true);
+  };
 
-    trackEvent("whatsapp_lead", establishment.id, {
-      reservation_code: activeOrder.reservationCode,
-      order_status: "solicitud_recibida",
-      establishment_name: establishment.name,
-      whatsapp_number: activeOrder.whatsappNormalized,
-      total_rooms: activeOrder.totalRoomsCount,
-      total_guests: activeOrder.guests.totalGuests,
-      source: "direct_preloaded_whatsapp_reservation"
-    });
+  const handleConfirmPreloadedWhatsApp = ({ name, phone }: { name: string; phone: string }) => {
+    if (!activeOrder) return;
 
+    const updatedOrder: DirectWhatsAppReservationOrder = {
+      ...activeOrder,
+      touristName: name,
+      touristPhone: phone
+    };
+
+    const waUrl = buildDirectWhatsAppReservationUrl(updatedOrder);
+    if (!waUrl) return;
+
+    setTouristName(name);
+    setTouristPhone(phone);
+    setActiveOrder(updatedOrder);
+    setShowCaptureModal(false);
+
+    // 1. Redirección inmediata a WhatsApp
     window.open(waUrl, "_blank", "noopener,noreferrer");
+
+    // 2. Sincronización y analítica + IP en segundo plano
+    void syncDirectOrderToOwnerModuleAsRequest(updatedOrder);
+    void recordEstablishmentWhatsAppLead({
+      visitorName: name,
+      visitorPhone: phone,
+      establishmentId: establishment.id,
+      establishmentName: establishment.name,
+      establishmentSlug: establishment.slug,
+      whatsappNumber: updatedOrder.whatsappNormalized,
+      buttonLocation: "whatsapp_establecimiento_detalle_central",
+      message: buildDirectWhatsAppReservationMessage(updatedOrder)
+    });
   };
 
   const preloadedMessagePreview = useMemo(() => {
@@ -902,6 +929,15 @@ export function DirectWhatsAppReservationSection({
           </div>
         </div>
       )}
+
+      <EstablishmentWhatsAppCaptureModal
+        open={showCaptureModal}
+        onClose={() => setShowCaptureModal(false)}
+        establishmentName={establishment.name}
+        initialName={touristName}
+        initialPhone={touristPhone}
+        onConfirm={handleConfirmPreloadedWhatsApp}
+      />
     </section>
   );
 }

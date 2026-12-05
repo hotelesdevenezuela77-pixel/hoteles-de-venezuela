@@ -333,6 +333,8 @@ export function ExcelenciaLanding() {
                         whatsappNumber={hotel ? (hotel.whatsapp || hotel.phone || OFFICIAL_WHATSAPP_NUMBER) : OFFICIAL_WHATSAPP_NUMBER}
                         establishmentId={hotel ? hotel.id : 9999}
                         establishmentName={hotel ? hotel.name : "Hoteles de Venezuela"}
+                        establishmentSlug={hotel?.slug || undefined}
+                        buttonLocation="whatsapp_establecimiento_catalogo"
                         isPriority={true}
                       />
                     </div>
