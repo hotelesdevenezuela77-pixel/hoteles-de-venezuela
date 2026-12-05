@@ -24,6 +24,8 @@ import {
   COMMERCIAL_EMAIL_TEMPLATES,
   DEFAULT_COMMERCIAL_FROM_EMAIL,
   EXECUTIVE_SIGNATURE_ID,
+  isValidCommercialFolio,
+  normalizeCommercialFolio,
 } from "@/lib/commercialEmailTemplates";
 import {
   type EmailOutboundLog,
@@ -51,6 +53,7 @@ export function CommercialEmailModule() {
   const [toEmail, setToEmail] = useState("");
   const [fromEmail, setFromEmail] = useState(DEFAULT_COMMERCIAL_FROM_EMAIL);
   const [folio, setFolio] = useState("");
+  const [folioWarning, setFolioWarning] = useState<string | null>(null);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState("libre");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -90,28 +93,58 @@ export function CommercialEmailModule() {
     if (tpl.key === "libre") {
       return;
     }
-    setSubject(applyTemplateVariables(tpl.defaultSubject, folio));
-    setBody(applyTemplateVariables(tpl.defaultBody, folio));
+    const safeFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : "";
+    setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio));
+    setBody(applyTemplateVariables(tpl.defaultBody, safeFolio));
   };
 
-  const handleFolioChange = (nextFolio: string) => {
-    setFolio(nextFolio);
+  const handleFolioChange = (rawValue: string) => {
+    if (rawValue.includes("@")) {
+      setFolioWarning(
+        "No ingreses correos electrónicos en Folio: solo acepta códigos tipo HDV-PR-2026-0006 o puede quedar vacío."
+      );
+      return;
+    }
+
+    const sanitized = rawValue.replace(/[^a-zA-Z0-9-]/g, "").toUpperCase().slice(0, 40);
+    setFolio(sanitized);
+
+    if (!sanitized) {
+      setFolioWarning(null);
+    } else if (!isValidCommercialFolio(sanitized)) {
+      setFolioWarning("Formato esperado: HDV-PR-2026-0006 (o déjalo vacío si no aplica).");
+    } else {
+      setFolioWarning(null);
+    }
+
     const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
     if (tpl && tpl.key === "validacion_ficha_preregistro") {
-      setSubject(applyTemplateVariables(tpl.defaultSubject, nextFolio));
-      setBody(applyTemplateVariables(tpl.defaultBody, nextFolio));
+      const safeFolio = isValidCommercialFolio(sanitized) ? sanitized : "";
+      setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio));
+      setBody(applyTemplateVariables(tpl.defaultBody, safeFolio));
+    }
+  };
+
+  const handleFolioPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData("text") || "";
+    if (pasted.includes("@")) {
+      e.preventDefault();
+      setFolioWarning(
+        "Se bloqueó el pegado de un correo en Folio. Usa el campo Destinatario para correos y deja Folio solo para códigos HDV-..."
+      );
     }
   };
 
   const sendMutation = useMutation({
     mutationFn: async () => {
       const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+      const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
       return sendCommercialEmail({
         to_email: toEmail,
         from_email: fromEmail,
         subject,
         body,
-        folio: folio.trim() || null,
+        folio: validFolio,
         include_signature: includeSignature,
         template_key: selectedTemplateKey,
         template_name: activeTemplate?.name || "Redacción libre",
@@ -131,6 +164,7 @@ export function CommercialEmailModule() {
         });
         setToEmail("");
         setFolio("");
+        setFolioWarning(null);
         setSubject("");
         setBody("");
         setSelectedTemplateKey("libre");
@@ -162,6 +196,16 @@ export function CommercialEmailModule() {
         type: "error",
         title: "Destinatario inválido",
         detail: "Ingresa una dirección de correo electrónico válida (ej. Ventas@hotelcayena.com).",
+      });
+      return;
+    }
+    if (folio.trim() && !isValidCommercialFolio(folio)) {
+      setFolioWarning("Formato esperado: HDV-PR-2026-0006 (o déjalo vacío si no aplica).");
+      setFeedback({
+        type: "error",
+        title: "Folio de referencia inválido",
+        detail:
+          "El campo Folio solo acepta códigos tipo HDV-PR-2026-0006 (sin correos electrónicos). Corrígelo o déjalo vacío si no aplica.",
       });
       return;
     }
@@ -238,6 +282,37 @@ export function CommercialEmailModule() {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {/* Requisitos de infraestructura Cloudflare Pages + Supabase (sin SMTP) */}
+          <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 px-4 py-3 flex flex-wrap items-start gap-3 text-xs text-slate-700">
+            <div
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+              style={{ backgroundColor: "#00C8D4" }}
+            >
+              <ShieldCheck className="w-4 h-4 text-white" />
+            </div>
+            <div className="flex-1 min-w-0 leading-relaxed">
+              <p className="font-bold text-[#0e011f]">
+                Configuración requerida para envío real y registro
+              </p>
+              <p className="mt-0.5 text-slate-600">
+                <strong>Cloudflare Pages:</strong> configura{" "}
+                <code className="px-1.5 py-0.5 rounded bg-white border border-cyan-200 font-mono text-[11px] text-[#0e011f]">
+                  EMAIL_API_KEY
+                </code>{" "}
+                y{" "}
+                <code className="px-1.5 py-0.5 rounded bg-white border border-cyan-200 font-mono text-[11px] text-[#0e011f]">
+                  DEFAULT_FROM_EMAIL
+                </code>{" "}
+                (dominio autenticado SPF/DKIM/DMARC).{" "}
+                <strong>Supabase:</strong> la tabla{" "}
+                <code className="px-1.5 py-0.5 rounded bg-white border border-cyan-200 font-mono text-[11px] text-[#0e011f]">
+                  public.email_outbound_logs
+                </code>{" "}
+                debe estar creada con su migración SQL.
+              </p>
+            </div>
+          </div>
+
           {feedback && (
             <div
               className={`rounded-xl border p-4 flex items-start gap-3 ${
@@ -301,12 +376,29 @@ export function CommercialEmailModule() {
               </label>
               <input
                 id="hdv-email-folio"
+                name="hdv_reference_folio_code"
                 type="text"
+                autoComplete="off"
+                spellCheck={false}
                 value={folio}
                 onChange={(e) => handleFolioChange(e.target.value)}
+                onPaste={handleFolioPaste}
                 placeholder="HDV-PR-2026-0006"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-sm font-mono text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+                  folioWarning
+                    ? "border-rose-300 focus:ring-rose-300/40 focus:border-rose-400"
+                    : "border-slate-200 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                }`}
               />
+              {folioWarning ? (
+                <p className="text-[11px] font-semibold text-rose-600 mt-1 leading-snug">
+                  {folioWarning}
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Solo códigos HDV-... (déjalo vacío si no aplica)
+                </p>
+              )}
             </div>
 
             <div className="md:col-span-1">

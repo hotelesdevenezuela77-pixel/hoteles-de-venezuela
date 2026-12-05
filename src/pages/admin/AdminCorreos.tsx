@@ -18,7 +18,11 @@ const DEFAULT_TEMPLATES = [
   { key: "email_tpl_payment",    name: "Confirmación de pago",             trigger: "Al procesar pago exitoso",        defaultStatus: "pendiente"},
 ];
 
-const SMTP_VARS = ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "FROM_EMAIL", "FROM_NAME"];
+const CLOUDFLARE_EMAIL_REQUIREMENTS = [
+  { key: "EMAIL_API_KEY", detail: "Cloudflare Pages · Secret API transaccional (SPF/DKIM/DMARC)" },
+  { key: "DEFAULT_FROM_EMAIL", detail: "Cloudflare Pages · Remitente verificado del dominio HDV" },
+  { key: "public.email_outbound_logs", detail: "Supabase PostgreSQL · Tabla de historial + RLS + auditoría" },
+];
 
 export function AdminCorreos() {
   const { user, profile, loading: authLoading } = useAuth();
@@ -220,18 +224,25 @@ export function AdminCorreos() {
             <CommercialEmailModule />
           ) : (
             <>
-          {/* SMTP notice */}
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+          {/* Requisitos Cloudflare Pages + Supabase (API transaccional sin SMTP) */}
+          <div className="bg-cyan-50/70 border border-cyan-200 rounded-xl p-4 mb-6 flex items-start gap-3">
+            <div
+              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+              style={{ backgroundColor: "#00C8D4" }}
+            >
+              <AlertCircle className="w-4 h-4 text-white" />
+            </div>
             <div>
-              <p className="text-sm text-amber-700 font-medium">Servidor SMTP requerido para envío real</p>
-              <p className="text-xs text-amber-600 mt-1">
-                Para activar el envío real de correos, configura en Secrets:{" "}
-                <code className="bg-amber-100 px-1 rounded">SMTP_HOST</code>,{" "}
-                <code className="bg-amber-100 px-1 rounded">SMTP_USER</code>,{" "}
-                <code className="bg-amber-100 px-1 rounded">SMTP_PASS</code> y{" "}
-                <code className="bg-amber-100 px-1 rounded">FROM_EMAIL</code>.
-                Los estados de las plantillas se guardan en la base de datos.
+              <p className="text-sm text-[#0e011f] font-bold">
+                Envío transaccional vía Cloudflare Pages + Supabase
+              </p>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Los correos se despachan por API transaccional desde Cloudflare Pages (sin depender de buzones de hosting compartido). Configura en{" "}
+                <strong>Cloudflare Pages → Environment variables</strong>{" "}
+                <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">EMAIL_API_KEY</code> y{" "}
+                <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">DEFAULT_FROM_EMAIL</code>, y asegúrate de tener creada la tabla{" "}
+                <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">public.email_outbound_logs</code>{" "}
+                en Supabase (migración <code className="bg-white border border-cyan-200 px-1 rounded font-mono">20261205_email_outbound_logs.sql</code>).
               </p>
             </div>
           </div>
@@ -283,17 +294,27 @@ export function AdminCorreos() {
             )}
           </div>
 
-          {/* SMTP env var status */}
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">Variables de entorno SMTP</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Configura estas variables en Secrets para activar el envío real</p>
+          {/* Variables de entorno Cloudflare Pages y tabla Supabase */}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100">
+              <h2 className="font-bold text-[#0e011f]">Requisitos de Despliegue (Cloudflare Pages + Supabase)</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Variables requeridas en Cloudflare Pages y tabla en Supabase para habilitar el envío real y su historial auditable
+              </p>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 p-6">
-              {SMTP_VARS.map(v => (
-                <div key={v} className="flex items-center gap-2 bg-gray-50 rounded-lg px-3 py-2.5 border border-gray-100">
-                  <span className="w-2 h-2 rounded-full bg-red-400 flex-shrink-0" />
-                  <code className="text-sm text-gray-700 font-mono font-semibold">{v}</code>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-6">
+              {CLOUDFLARE_EMAIL_REQUIREMENTS.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex flex-col gap-1 bg-slate-50 rounded-xl px-4 py-3 border border-slate-200"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#00C8D4] shrink-0" />
+                    <code className="text-xs text-[#0e011f] font-mono font-bold break-all">
+                      {item.key}
+                    </code>
+                  </div>
+                  <span className="text-[11px] text-slate-500">{item.detail}</span>
                 </div>
               ))}
             </div>

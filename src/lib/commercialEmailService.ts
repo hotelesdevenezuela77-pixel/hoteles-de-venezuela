@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { isValidCommercialFolio, normalizeCommercialFolio } from "./commercialEmailTemplates";
 
 export type EmailOutboundStatus = "sent" | "failed";
 
@@ -74,6 +75,14 @@ export async function sendCommercialEmail(
     throw new Error("Tu sesión administrativa expiró. Vuelve a iniciar sesión para enviar correos.");
   }
 
+  const rawFolio = (input.folio || "").trim();
+  if (rawFolio && !isValidCommercialFolio(rawFolio)) {
+    throw new Error(
+      "El folio de referencia debe tener un formato válido tipo HDV-PR-2026-0006 (no ingreses correos electrónicos en este campo) o dejarse vacío."
+    );
+  }
+  const safeFolio = rawFolio ? normalizeCommercialFolio(rawFolio) : null;
+
   const response = await fetch("/api/send-commercial-email", {
     method: "POST",
     headers: {
@@ -85,7 +94,7 @@ export async function sendCommercialEmail(
       from_email: input.from_email?.trim() || undefined,
       subject: input.subject.trim(),
       body: input.body.trim(),
-      folio: input.folio?.trim() || null,
+      folio: safeFolio,
       include_signature: input.include_signature,
       template_key: input.template_key || null,
       template_name: input.template_name || null,

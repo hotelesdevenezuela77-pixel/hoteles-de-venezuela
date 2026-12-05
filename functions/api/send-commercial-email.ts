@@ -64,8 +64,16 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
+const COMMERCIAL_FOLIO_REGEX = /^HDV-[A-Z0-9]{2,12}(?:-[A-Z0-9]{1,12})+$/;
+
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+}
+
+function isValidCommercialFolio(raw: string): boolean {
+  const cleaned = raw.trim().toUpperCase();
+  if (!cleaned || cleaned.includes("@")) return false;
+  return COMMERCIAL_FOLIO_REGEX.test(cleaned);
 }
 
 function extractAddressEmail(fromValue: string): string {
@@ -265,7 +273,19 @@ export async function onRequestPost(context: any): Promise<Response> {
     const fromEmail = String(input.from_email || defaultFrom).trim() || defaultFrom;
     const subject = String(input.subject || "").trim();
     const bodyText = String(input.body || "").trim();
-    const folio = input.folio ? String(input.folio).trim().slice(0, 80) : null;
+    const rawFolio = input.folio ? String(input.folio).trim().slice(0, 80) : "";
+    if (rawFolio && !isValidCommercialFolio(rawFolio)) {
+      return jsonResponse(
+        {
+          ok: false,
+          status: "failed",
+          error:
+            "El campo folio solo acepta códigos válidos tipo HDV-PR-2026-0006 (no direcciones de correo) o debe quedar vacío.",
+        },
+        400
+      );
+    }
+    const folio = rawFolio ? rawFolio.toUpperCase() : null;
     const includeSignature = input.include_signature !== false;
     const templateKey = input.template_key ? String(input.template_key).trim().slice(0, 80) : null;
     const templateName = input.template_name ? String(input.template_name).trim().slice(0, 120) : null;
@@ -327,7 +347,7 @@ export async function onRequestPost(context: any): Promise<Response> {
       missingEnv.push("EMAIL_API_KEY");
       if (!env?.DEFAULT_FROM_EMAIL) missingEnv.push("DEFAULT_FROM_EMAIL");
       errorMessage =
-        "Falta configurar la variable secreta EMAIL_API_KEY en Cloudflare Pages (y opcionalmente DEFAULT_FROM_EMAIL del dominio autenticado con SPF/DKIM/DMARC).";
+        "Falta configurar EMAIL_API_KEY (y DEFAULT_FROM_EMAIL con dominio autenticado SPF/DKIM/DMARC) en Cloudflare Pages → Environment variables.";
     } else {
       try {
         const providerRes = await fetch(emailApiUrl, {

@@ -72,14 +72,28 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
   },
 ];
 
+export const COMMERCIAL_FOLIO_REGEX = /^HDV-[A-Z0-9]{2,12}(?:-[A-Z0-9]{1,12})+$/;
+
+export function normalizeCommercialFolio(raw?: string | null): string {
+  const cleaned = String(raw || "").trim().toUpperCase();
+  if (!cleaned || cleaned.includes("@")) return "";
+  return cleaned;
+}
+
+export function isValidCommercialFolio(raw?: string | null): boolean {
+  const normalized = normalizeCommercialFolio(raw);
+  if (!normalized) return false;
+  return COMMERCIAL_FOLIO_REGEX.test(normalized);
+}
+
 export function applyTemplateVariables(text: string, folio?: string): string {
-  const cleanFolio = (folio || "").trim();
-  if (!cleanFolio) {
+  const normalized = normalizeCommercialFolio(folio);
+  if (!normalized || !COMMERCIAL_FOLIO_REGEX.test(normalized)) {
     return text
       .replace(/\s*\(\{\{FOLIO\}\}\)/g, "")
       .replace(/\{\{FOLIO\}\}/g, "asignado");
   }
-  return text.replace(/\{\{FOLIO\}\}/g, cleanFolio);
+  return text.replace(/\{\{FOLIO\}\}/g, normalized);
 }
 
 /**
