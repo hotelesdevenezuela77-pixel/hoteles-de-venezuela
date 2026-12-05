@@ -573,10 +573,10 @@ export function resolveConsistentEstablishmentSlug(
 }
 
 const DESTINATION_ALIAS_MAP: Record<string, string[]> = {
-  caracas: ["caracas", "chacao", "altamira", "las mercedes", "el rosal", "baruta", "el hatillo", "distrito capital", "gran caracas"],
+  caracas: ["caracas", "chacao", "altamira", "las mercedes", "el rosal", "baruta", "el hatillo", "la castellana", "chuao", "distrito capital", "gran caracas"],
   "isla-de-margarita": ["margarita", "isla de margarita", "pampatar", "porlamar", "playa el agua", "playa parguito", "nueva esparta", "juan griego"],
   margarita: ["margarita", "isla de margarita", "pampatar", "porlamar", "playa el agua", "playa parguito", "nueva esparta"],
-  "los-roques": ["los roques", "gran roque", "archipielago los roques"],
+  "los-roques": ["los roques", "gran roque", "el gran roque", "archipielago los roques", "dependencias federales"],
   canaima: ["canaima", "laguna de canaima", "salto angel", "gran sabana"],
   morrocoy: ["morrocoy", "tucacas", "chichiriviche", "cayo sombrero", "parque nacional morrocoy"],
   merida: ["merida", "mucuchies", "sierra nevada", "santo domingo merida", "apartaderos"],
@@ -592,9 +592,38 @@ const DESTINATION_ALIAS_MAP: Record<string, string[]> = {
   mochima: ["mochima", "santa fe sucre", "playa colorada"]
 };
 
+const CANONICAL_DESTINATION_EQUIVALENTS: Record<string, string> = {
+  margarita: "isla-de-margarita",
+  "isla-de-margarita": "isla-de-margarita",
+  "distrito-capital": "caracas",
+  "gran-caracas": "caracas",
+  "el-gran-roque": "los-roques",
+  "gran-roque": "los-roques",
+  tucacas: "morrocoy",
+  chichiriviche: "morrocoy"
+};
+
+function canonicalizeDestinationSlug(slug?: string | null): string {
+  const clean = slugifyGeoText(slug);
+  if (!clean) return "";
+  return CANONICAL_DESTINATION_EQUIVALENTS[clean] || clean;
+}
+
+/**
+ * Coincidencia por frase completa (límites de palabra) sobre texto geográfico normalizado,
+ * evitando falsos positivos por subcadenas incidentales.
+ */
+function hasWholeGeoPhrase(normalizedText: string, phrase: string): boolean {
+  const cleanPhrase = normalizeDestinationText(phrase);
+  if (!normalizedText || !cleanPhrase) return false;
+  if (normalizedText === cleanPhrase) return true;
+  return ` ${normalizedText} `.includes(` ${cleanPhrase} `);
+}
+
 /**
  * Resuelve el slug canónico de destino compatible con el catálogo principal de `/establecimientos`
- * a partir de variantes como "Caracas (Chacao)", ciudad, estado o dirección.
+ * exclusivamente a partir de los campos geográficos estructurados (destino, ciudad, estado)
+ * — evitando que texto libre de descripciones o direcciones genere falsos positivos entre destinos.
  */
 export function resolveCanonicalDestinationSlug(
   input: {
@@ -606,18 +635,21 @@ export function resolveCanonicalDestinationSlug(
   },
   catalogDestinations: Array<{ id?: number; slug: string; name: string; state?: string }> = []
 ): { slug: string; name: string; id?: number } {
-  const rawSlug = slugifyGeoText(input.destinationSlug);
+  const rawSlug = canonicalizeDestinationSlug(input.destinationSlug);
   const fullDestNorm = normalizeDestinationText(input.destinationName);
   const baseDestNorm = extractBaseDestinationText(input.destinationName);
-  const combinedHaystack = normalizeDestinationText(
-    [input.destinationName, input.city, input.state, input.address].filter(Boolean).join(" ")
-  );
+  const cityNorm = normalizeDestinationText(input.city);
+  const stateNorm = normalizeDestinationText(input.state);
+  const structuredGeoText = [fullDestNorm, cityNorm, stateNorm].filter(Boolean).join(" ");
+  // Solo usar `address` como último recurso si no existe ningún campo geográfico estructurado
+  const fallbackGeoText = structuredGeoText || normalizeDestinationText(input.address);
 
   // 1. Coincidencia contra el catálogo real de destinos de Supabase
   if (catalogDestinations.length > 0) {
-    // 1a. Exacta por slug o nombre base
+    // 1a. Exacta por slug canónico o nombre base del destino (ej. "Caracas (Chacao)" -> base "caracas",
+    // "Los Roques — Caribe y Archipiélagos" -> base "los roques")
     for (const d of catalogDestinations) {
-      const dSlug = slugifyGeoText(d.slug);
+      const dSlug = canonicalizeDestinationSlug(d.slug);
       const dNameNorm = normalizeDestinationText(d.name);
       if (
         (rawSlug && rawSlug === dSlug) ||
@@ -628,18 +660,18 @@ export function resolveCanonicalDestinationSlug(
       }
     }
 
-    // 1b. Coincidencia flexible por prefijo / inclusión / alias (ej. "Caracas (Chacao)" -> "caracas")
+    // 1b. Coincidencia exacta por frase completa en campos geográficos estructurados (destino / ciudad / estado)
     for (const d of catalogDestinations) {
-      const dSlug = slugifyGeoText(d.slug);
+      const dSlug = canonicalizeDestinationSlug(d.slug);
       const dNameNorm = normalizeDestinationText(d.name);
-      const aliases = DESTINATION_ALIAS_MAP[dSlug] || [];
+      const aliases = DESTINATION_ALIAS_MAP[dSlug] || DESTINATION_ALIAS_MAP[slugifyGeoText(d.slug)] || [];
 
       const slugStartsMatch = Boolean(rawSlug && dSlug && (rawSlug.startsWith(`${dSlug}-`) || dSlug.startsWith(`${rawSlug}-`)));
-      const nameIncluded = Boolean(dNameNorm && dNameNorm.length >= 4 && (fullDestNorm.includes(dNameNorm) || combinedHaystack.includes(dNameNorm)));
-      const baseIncludedInCatalog = Boolean(baseDestNorm && baseDestNorm.length >= 4 && dNameNorm.includes(baseDestNorm));
-      const aliasMatched = aliases.some((al) => fullDestNorm.includes(al) || combinedHaystack.includes(al));
+      const destContainsName = Boolean(dNameNorm && dNameNorm.length >= 4 && hasWholeGeoPhrase(fullDestNorm, dNameNorm));
+      const structuredContainsName = Boolean(dNameNorm && dNameNorm.length >= 4 && hasWholeGeoPhrase(structuredGeoText, dNameNorm));
+      const aliasMatched = aliases.some((al) => hasWholeGeoPhrase(fallbackGeoText, al));
 
-      if (slugStartsMatch || nameIncluded || baseIncludedInCatalog || aliasMatched) {
+      if (slugStartsMatch || destContainsName || structuredContainsName || aliasMatched) {
         return { slug: d.slug, name: input.destinationName?.trim() || d.name, id: d.id };
       }
     }
@@ -647,20 +679,23 @@ export function resolveCanonicalDestinationSlug(
 
   // 2. Fallback por mapa de alias cuando aún no se cargó el catálogo de destinos
   for (const [canonicalSlug, aliases] of Object.entries(DESTINATION_ALIAS_MAP)) {
+    const normCanon = canonicalizeDestinationSlug(canonicalSlug);
     if (
-      rawSlug === canonicalSlug ||
-      (rawSlug && rawSlug.startsWith(`${canonicalSlug}-`)) ||
-      aliases.some((al) => fullDestNorm.includes(al) || combinedHaystack.includes(al))
+      rawSlug === normCanon ||
+      (rawSlug && rawSlug.startsWith(`${normCanon}-`)) ||
+      aliases.some((al) => hasWholeGeoPhrase(fallbackGeoText, al))
     ) {
       return {
-        slug: canonicalSlug,
-        name: input.destinationName?.trim() || canonicalSlug
+        slug: normCanon,
+        name: input.destinationName?.trim() || normCanon
       };
     }
   }
 
   const fallbackSlug =
-    slugifyGeoText(baseDestNorm) || rawSlug || slugifyGeoText(input.city || input.state);
+    canonicalizeDestinationSlug(baseDestNorm) ||
+    rawSlug ||
+    canonicalizeDestinationSlug(cityNorm || stateNorm);
   return {
     slug: fallbackSlug,
     name: input.destinationName?.trim() || input.city?.trim() || input.state?.trim() || "Venezuela"
@@ -668,8 +703,10 @@ export function resolveCanonicalDestinationSlug(
 }
 
 /**
- * Coincidencia flexible y normalizada para filtros de destino en `/establecimientos`:
- * permite que "Caracas (Chacao)" o variantes con sector coincidan al filtrar por "Caracas".
+ * Filtro estricto por destino normalizado para `/establecimientos`:
+ * - Compara estrictamente el destino canónico/ciudad/estado normalizado del establecimiento contra el destino seleccionado.
+ * - Soporta variantes válidas del mismo destino (ej. "Caracas (Chacao)" -> "caracas").
+ * - Evita que propiedades de otros destinos (ej. "Los Roques") se cuelen por coincidencias en texto libre, sinopsis o etiquetas.
  */
 export function matchesDestinationFilter(
   est: {
@@ -684,42 +721,60 @@ export function matchesDestinationFilter(
 ): boolean {
   if (!selectedDestinationSlug) return true;
 
-  const targetSlug = slugifyGeoText(selectedDestinationSlug);
+  const targetResolved = resolveCanonicalDestinationSlug(
+    { destinationSlug: selectedDestinationSlug, destinationName: selectedDestinationSlug },
+    catalogDestinations
+  );
+  const targetSlug = canonicalizeDestinationSlug(targetResolved.slug || selectedDestinationSlug);
+  if (!targetSlug) return true;
+
+  const estResolved = resolveCanonicalDestinationSlug(
+    {
+      destinationSlug: est.destination_slug,
+      destinationName: est.destination_name,
+      city: est.city,
+      state: est.state,
+      // No pasar `address` si ya existe algún dato estructurado de destino/ciudad/estado
+      address:
+        est.destination_slug || est.destination_name || est.city || est.state
+          ? undefined
+          : est.address
+    },
+    catalogDestinations
+  );
+  const estCanonicalSlug = canonicalizeDestinationSlug(estResolved.slug);
+
+  // Regla estricta: si el establecimiento tiene un destino canónico resuelto y específico
+  // (distinto de genéricos como "venezuela" o "multiestado"), debe coincidir EXACTAMENTE con el destino seleccionado.
+  if (
+    estCanonicalSlug &&
+    estCanonicalSlug !== "venezuela" &&
+    estCanonicalSlug !== "multiestado"
+  ) {
+    return estCanonicalSlug === targetSlug;
+  }
+
+  // Fallback estricto por campos estructurados (ciudad/estado/destino) cuando el establecimiento aún no tiene slug canónico
   const targetDestObj = catalogDestinations.find(
-    (d) => slugifyGeoText(d.slug) === targetSlug
+    (d) => canonicalizeDestinationSlug(d.slug) === targetSlug
   );
   const targetNameNorm = normalizeDestinationText(targetDestObj?.name || selectedDestinationSlug);
-  const targetBaseNorm = extractBaseDestinationText(targetDestObj?.name || selectedDestinationSlug);
-
-  const estSlug = slugifyGeoText(est.destination_slug);
-  const estNameNorm = normalizeDestinationText(est.destination_name);
-  const estBaseNorm = extractBaseDestinationText(est.destination_name);
-  const estGeoHaystack = normalizeDestinationText(
-    [est.destination_name, est.city, est.state, est.address].filter(Boolean).join(" ")
+  const targetStateNorm = normalizeDestinationText(targetDestObj?.state);
+  const structuredText = normalizeDestinationText(
+    [est.destination_name, est.city, est.state].filter(Boolean).join(" ")
   );
 
-  if (estSlug && (estSlug === targetSlug || estSlug.startsWith(`${targetSlug}-`))) {
+  if (!structuredText) return false;
+
+  if (targetNameNorm && hasWholeGeoPhrase(structuredText, targetNameNorm)) {
     return true;
   }
-  if (estBaseNorm && targetBaseNorm && estBaseNorm === targetBaseNorm) {
-    return true;
-  }
-  if (targetBaseNorm && targetBaseNorm.length >= 4 && estNameNorm.includes(targetBaseNorm)) {
-    return true;
-  }
-  if (targetNameNorm && targetNameNorm.length >= 4 && estGeoHaystack.includes(targetNameNorm)) {
-    return true;
-  }
-  if (targetBaseNorm && targetBaseNorm.length >= 4 && estGeoHaystack.includes(targetBaseNorm)) {
+  if (targetStateNorm && hasWholeGeoPhrase(structuredText, targetStateNorm)) {
     return true;
   }
 
   const aliases = DESTINATION_ALIAS_MAP[targetSlug] || [];
-  if (aliases.some((al) => estNameNorm.includes(al) || estGeoHaystack.includes(al))) {
-    return true;
-  }
-
-  return false;
+  return aliases.some((al) => hasWholeGeoPhrase(structuredText, al));
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   matchesDestinationFilter,
+  normalizeDestinationText,
   resolveCanonicalDestinationSlug,
   syncSalesStateFromSupabase
 } from "../lib/salesDepartmentStore";
@@ -98,6 +99,7 @@ export function Establecimientos() {
     setSelectedCategory("");
     setSelectedDestination("");
     setSelectedZone("");
+    setSearchQuery("");
     setMinPrice(0);
     setMaxPrice(1000);
     setMinRating(0);
@@ -116,6 +118,7 @@ export function Establecimientos() {
     setSelectedAccessibility([]);
     setSelectedLocationDistances([]);
     setSmartQuery("");
+    updateURLParams("", "", "");
   };
 
   // Helper que extrae únicamente los tokens de servicios y atributos REALES del establecimiento (sin simulación id % 2)
@@ -284,7 +287,9 @@ export function Establecimientos() {
   // Read URL search params on mount
   const searchParams = new URLSearchParams(window.location.search);
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get("category") || "");
-  const [selectedDestination, setSelectedDestination] = useState(searchParams.get("destination") || "");
+  const [selectedDestination, setSelectedDestination] = useState(
+    searchParams.get("destination") || searchParams.get("destino") || ""
+  );
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
 
   // Update URL search params
@@ -307,6 +312,12 @@ export function Establecimientos() {
 
   const handleDestinationChange = (slug: string) => {
     setSelectedDestination(slug);
+    if (slug && selectedZone) {
+      const activeZoneObj = TOURIST_ZONES.find(z => z.id === selectedZone);
+      if (activeZoneObj && !activeZoneObj.destinations.includes(slug)) {
+        setSelectedZone("");
+      }
+    }
     updateURLParams(selectedCategory, slug, searchQuery);
     setActiveDropdown(null);
   };
@@ -598,21 +609,30 @@ export function Establecimientos() {
   }, []);
 
   // Filter in-memory with 12-block logic
+  const normalizedKeywordQuery = normalizeDestinationText(searchQuery);
   const filtered = establishments.filter(est => {
     const matchesCategory = !selectedCategory || est.category_slug === selectedCategory;
+
+    // 1. Filtro estricto por destino/ciudad/estado normalizado (independiente de la búsqueda por palabra clave)
     const matchesDestination = matchesDestinationFilter(est, selectedDestination, destinations);
     
-    // Filtro por Zona Turística Estratégica
+    // 2. Filtro por Zona Turística Estratégica (usando el mismo criterio estricto de destino)
     const activeZoneObj = TOURIST_ZONES.find(z => z.id === selectedZone);
-    const matchesZone = !selectedZone || (activeZoneObj && (
-      activeZoneObj.destinations.some(d => matchesDestinationFilter(est, d, destinations)) ||
-      activeZoneObj.destinations.some(d => (est.address || "").toLowerCase().includes(d))
-    ));
+    const matchesZone = !selectedZone || Boolean(
+      activeZoneObj &&
+      activeZoneObj.destinations.some(d => matchesDestinationFilter(est, d, destinations))
+    );
 
-    const matchesQuery = !searchQuery || 
-      est.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      est.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      est.address.toLowerCase().includes(searchQuery.toLowerCase());
+    // 3. Búsqueda por palabra clave (separada del filtro estricto de destino)
+    const matchesQuery = !normalizedKeywordQuery || [
+      est.name,
+      est.description,
+      est.destination_name,
+      (est as any).city,
+      (est as any).state,
+      est.address,
+      est.category_name
+    ].some(field => normalizeDestinationText(field).includes(normalizedKeywordQuery));
 
     // Advanced filters logic
     const price = getRealEstablishmentPrice(est);
@@ -659,6 +679,7 @@ export function Establecimientos() {
     (selectedCategory ? 1 : 0) + 
     (selectedDestination ? 1 : 0) + 
     (selectedZone ? 1 : 0) +
+    (searchQuery.trim() ? 1 : 0) +
     (minPrice > 0 ? 1 : 0) + 
     (maxPrice < 1000 ? 1 : 0) + 
     (minRating > 0 ? 1 : 0) + 

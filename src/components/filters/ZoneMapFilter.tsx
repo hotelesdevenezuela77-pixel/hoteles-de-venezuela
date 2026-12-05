@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import type { Establishment } from "../layout/EstablishmentCard";
 import { getRealEstablishmentPrice } from "../layout/EstablishmentCard";
+import { matchesDestinationFilter } from "../../lib/salesDepartmentStore";
 
 export interface ZoneRegion {
   id: string;
@@ -94,11 +95,10 @@ export function ZoneMapFilter({
   onSelectDestination,
   onOpenMapView
 }: ZoneMapFilterProps) {
-  // Helper para saber cuántas propiedades hay en una zona
+  // Helper para saber cuántas propiedades hay en una zona (criterio estricto de destino)
   const getZoneCount = (zone: ZoneRegion) => {
-    return establishments.filter(est => 
-      zone.destinations.includes(est.destination_slug || "") ||
-      zone.destinations.some(d => (est.address || "").toLowerCase().includes(d))
+    return establishments.filter(est =>
+      zone.destinations.some(d => matchesDestinationFilter(est, d, []))
     ).length;
   };
 
