@@ -8,9 +8,18 @@ import {
   Search, Bell, ChevronLeft, ChevronRight, X, ShieldAlert, Menu,
   ArrowUpDown, Receipt, MessageSquare, Star, Mail, Link2, LogOut, ChevronDown,
   Calendar, TrendingUp, Activity, Edit3, Briefcase, HelpCircle, BookOpen, Cpu, LifeBuoy, Scale, Layers,
-  ArrowRight
+  ArrowRight, Pin, PinOff
 } from "lucide-react";
 import { useBcvExchangeRate } from "@/hooks/useBcvExchangeRate";
+import {
+  fetchRemotePinnedHrefs,
+  getPinnedStorageKey,
+  normalizePinnedUserKey,
+  readLocalPinnedHrefs,
+  sanitizePinnedHrefs,
+  saveRemotePinnedHrefs,
+  writeLocalPinnedHrefs,
+} from "@/lib/adminPinnedModules";
 
 // Colores Oficiales (Sistemas de Contraste)
 const FUCSIA = "#FF0096"; // Botones premium y llamados de atención
@@ -274,10 +283,104 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     }
   ];
 
-  // Aplanar todos los subenlaces para el buscador global Ctrl+K
+  // Aplanar todos los subenlaces para el buscador global Ctrl+K y resolución de módulos anclados
   const flatMenuItems = menuCategories.flatMap(cat =>
     cat.items.map(item => ({ ...item, category: cat.name }))
   );
+
+  // Mapa único por href (evita duplicados si un módulo aparece en 2 categorías)
+  const allowedHrefKey = flatMenuItems.map((i) => i.href).join("|");
+  const uniqueMenuItemsMap = React.useMemo(() => {
+    const map = new Map<string, MenuItem & { category: string }>();
+    for (const item of flatMenuItems) {
+      if (!map.has(item.href)) {
+        map.set(item.href, item);
+      }
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowedHrefKey]);
+
+  const allowedMenuHrefs = React.useMemo(
+    () => new Set(uniqueMenuItemsMap.keys()),
+    [uniqueMenuItemsMap]
+  );
+
+  // Persistencia de módulos anclados: caché instantánea en localStorage por usuario + respaldo asíncrono en site_settings
+  const pinnedUserKey = React.useMemo(
+    () => normalizePinnedUserKey(user?.id, user?.email || profile?.email),
+    [user?.id, user?.email, profile?.email]
+  );
+
+  const [pinnedHrefs, setPinnedHrefs] = useState<string[]>(() =>
+    readLocalPinnedHrefs(pinnedUserKey)
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const localPins = readLocalPinnedHrefs(pinnedUserKey, allowedMenuHrefs);
+    setPinnedHrefs(localPins);
+
+    // Sincronizar cambios entre pestañas del mismo navegador
+    const storageKey = getPinnedStorageKey(pinnedUserKey);
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key !== storageKey) return;
+      setPinnedHrefs(readLocalPinnedHrefs(pinnedUserKey, allowedMenuHrefs));
+    };
+    window.addEventListener("storage", handleStorageSync);
+
+    // Respaldo y sincronización entre dispositivos vía Supabase site_settings (solo si hay sesión)
+    if (user?.id || user?.email) {
+      fetchRemotePinnedHrefs(pinnedUserKey, allowedMenuHrefs).then((remotePins) => {
+        if (cancelled || remotePins === null) return;
+        setPinnedHrefs(remotePins);
+        writeLocalPinnedHrefs(pinnedUserKey, remotePins);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("storage", handleStorageSync);
+    };
+  }, [pinnedUserKey, allowedMenuHrefs, user?.id, user?.email]);
+
+  const pinnedHrefSet = React.useMemo(() => new Set(pinnedHrefs), [pinnedHrefs]);
+
+  const pinnedMenuItems = React.useMemo(
+    () =>
+      pinnedHrefs
+        .map((href) => uniqueMenuItemsMap.get(href))
+        .filter((item): item is MenuItem & { category: string } => Boolean(item)),
+    [pinnedHrefs, uniqueMenuItemsMap]
+  );
+
+  const togglePinModule = (href: string) => {
+    setPinnedHrefs((prev) => {
+      const exists = prev.includes(href);
+      const next = exists
+        ? prev.filter((itemHref) => itemHref !== href)
+        : sanitizePinnedHrefs([...prev, href], allowedMenuHrefs);
+      writeLocalPinnedHrefs(pinnedUserKey, next);
+      void saveRemotePinnedHrefs(pinnedUserKey, next);
+      return next;
+    });
+  };
+
+  const clearPinnedModules = () => {
+    setPinnedHrefs([]);
+    writeLocalPinnedHrefs(pinnedUserKey, []);
+    void saveRemotePinnedHrefs(pinnedUserKey, []);
+  };
+
+  const isMenuItemActive = (href: string): boolean => {
+    if (href.includes("?")) {
+      return fullPath === href;
+    }
+    if (href === "/admin") {
+      return currentPath === "/admin" && !fullPath.includes("tab=");
+    }
+    return currentPath === href || (href !== "/admin" && currentPath.startsWith(href));
+  };
 
   // Mantener document.title sincronizado con el módulo administrativo activo (nunca heredar un 404 previo)
   useEffect(() => {
@@ -482,6 +585,111 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
         {/* Elementos de Navegación (ÁREA DE SCROLL INDEPENDIENTE DEL MENÚ LATERAL) */}
         <div className="flex-1 overflow-y-auto px-3 py-2 space-y-4 custom-admin-scrollbar overscroll-contain">
+          {/* Sección destacada de Módulos Anclados (solo visible cuando hay al menos 1 anclado) */}
+          {pinnedMenuItems.length > 0 && (
+            <div className="space-y-1">
+              {(sidebarOpen || mobileMenuOpen) && (
+                <div className="flex items-center justify-between px-2 mb-1.5">
+                  <h4
+                    className="text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5"
+                    style={{ color: CIAN }}
+                  >
+                    <Pin className="w-3 h-3" />
+                    <span>Anclados</span>
+                    <span className="px-1.5 py-0.2 rounded-full text-[8px] font-black bg-[#00C8D4]/15 text-[#00C8D4] border border-[#00C8D4]/30">
+                      {pinnedMenuItems.length}
+                    </span>
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={clearPinnedModules}
+                    className="text-[9px] font-bold text-slate-400 hover:text-white transition-colors cursor-pointer"
+                    title="Quitar todos los módulos anclados"
+                  >
+                    Limpiar
+                  </button>
+                </div>
+              )}
+              {pinnedMenuItems.map((item) => {
+                const active = isMenuItemActive(item.href);
+                const isExpanded = sidebarOpen || mobileMenuOpen;
+                return (
+                  <div
+                    key={`pinned-${item.href}`}
+                    className={`w-full flex items-center rounded-xl transition-all group relative ${
+                      active
+                        ? "text-white"
+                        : "text-slate-200 hover:text-white hover:bg-white/5"
+                    }`}
+                    style={{
+                      background: active
+                        ? `linear-gradient(90deg, rgba(255,0,150,0.18), rgba(155,0,204,0.18))`
+                        : "rgba(0, 200, 212, 0.06)",
+                      border: active
+                        ? `1px solid rgba(255,0,150,0.28)`
+                        : "1px solid rgba(0, 200, 212, 0.16)",
+                    }}
+                  >
+                    <Link
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      title={!isExpanded ? `${item.label} (Anclado)` : undefined}
+                      className={`flex-1 min-w-0 flex items-center gap-3 py-2 text-xs font-bold text-left cursor-pointer ${
+                        isExpanded ? "pl-3 pr-1.5" : "justify-center px-2"
+                      }`}
+                    >
+                      <div
+                        className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all border relative"
+                        style={{
+                          backgroundColor: active ? FUCSIA : "rgba(0, 200, 212, 0.16)",
+                          borderColor: active ? FUCSIA : "rgba(0, 200, 212, 0.35)",
+                          color: "white",
+                        }}
+                      >
+                        <item.icon className="w-3.5 h-3.5" />
+                        {!isExpanded && (
+                          <span
+                            className="absolute -top-1 -right-1 w-2 h-2 rounded-full border border-[#1a0533]"
+                            style={{ backgroundColor: CIAN }}
+                          />
+                        )}
+                      </div>
+                      {isExpanded && <span className="truncate">{item.label}</span>}
+                    </Link>
+
+                    {isExpanded && (
+                      <div className="flex items-center gap-1 pr-2 shrink-0">
+                        {active && (
+                          <div
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: FUCSIA }}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            togglePinModule(item.href);
+                          }}
+                          className="p-1 rounded-md text-[#00C8D4] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                          title="Desanclar módulo"
+                          aria-label={`Desanclar ${item.label}`}
+                        >
+                          <PinOff className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <div
+                className="h-px my-3 mx-2"
+                style={{ backgroundColor: "rgba(0, 200, 212, 0.22)" }}
+              />
+            </div>
+          )}
+
           {menuCategories.map((category, idx) => (
             <div key={idx} className="space-y-1">
               {(sidebarOpen || mobileMenuOpen) && (
@@ -490,40 +698,77 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                 </h4>
               )}
               {category.items.map((item, itemIdx) => {
-                // Validación flexible de ruta activa (incluyendo query params)
-                const active = (() => {
-                  if (item.href.includes("?")) {
-                    return fullPath === item.href;
-                  }
-                  if (item.href === "/admin") {
-                    return currentPath === "/admin" && !fullPath.includes("tab=");
-                  }
-                  return currentPath === item.href || (item.href !== "/admin" && currentPath.startsWith(item.href));
-                })();
+                const active = isMenuItemActive(item.href);
+                const isPinned = pinnedHrefSet.has(item.href);
+                const isExpanded = sidebarOpen || mobileMenuOpen;
                 return (
-                  <Link key={itemIdx} href={item.href} onClick={() => setMobileMenuOpen(false)}>
-                    <button
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left cursor-pointer group relative ${active
-                          ? "text-white"
-                          : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
-                        }`}
-                      style={{
-                        background: active ? `linear-gradient(90deg, rgba(255,0,150,0.15), rgba(155,0,204,0.15))` : "transparent",
-                        border: active ? `1px solid rgba(255,0,150,0.2)` : "1px solid transparent",
-                      }}
+                  <div
+                    key={itemIdx}
+                    className={`w-full flex items-center rounded-xl transition-all group relative ${
+                      active
+                        ? "text-white"
+                        : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
+                    }`}
+                    style={{
+                      background: active
+                        ? `linear-gradient(90deg, rgba(255,0,150,0.15), rgba(155,0,204,0.15))`
+                        : "transparent",
+                      border: active
+                        ? `1px solid rgba(255,0,150,0.2)`
+                        : "1px solid transparent",
+                    }}
+                  >
+                    <Link
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      title={!isExpanded ? item.label : undefined}
+                      className={`flex-1 min-w-0 flex items-center gap-3 py-2 text-xs font-bold text-left cursor-pointer ${
+                        isExpanded ? "pl-3 pr-1.5" : "justify-center px-2"
+                      }`}
                     >
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all border"
+                      <div
+                        className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all border"
                         style={{
                           backgroundColor: active ? FUCSIA : "rgba(255, 255, 255, 0.05)",
                           borderColor: active ? FUCSIA : "rgba(255, 255, 255, 0.08)",
-                          color: "white"
-                        }}>
+                          color: "white",
+                        }}
+                      >
                         <item.icon className="w-3.5 h-3.5" />
                       </div>
-                      {(sidebarOpen || mobileMenuOpen) && <span className="truncate">{item.label}</span>}
-                      {active && <div className="absolute right-2.5 w-1.5 h-1.5 rounded-full" style={{ backgroundColor: FUCSIA }} />}
-                    </button>
-                  </Link>
+                      {isExpanded && <span className="truncate">{item.label}</span>}
+                    </Link>
+
+                    {isExpanded && (
+                      <div className="flex items-center gap-1 pr-2 shrink-0">
+                        {active && (
+                          <div
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{ backgroundColor: FUCSIA }}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            togglePinModule(item.href);
+                          }}
+                          className={`p-1 rounded-md transition-all cursor-pointer ${
+                            isPinned
+                              ? "text-[#00C8D4] opacity-100 hover:bg-white/10"
+                              : "text-slate-500 opacity-70 md:opacity-0 md:group-hover:opacity-100 hover:text-[#00C8D4] hover:bg-white/10"
+                          }`}
+                          title={isPinned ? "Desanclar módulo" : "Anclar módulo arriba"}
+                          aria-label={
+                            isPinned ? `Desanclar ${item.label}` : `Anclar ${item.label}`
+                          }
+                        >
+                          <Pin className={`w-3.5 h-3.5 ${isPinned ? "fill-current" : ""}`} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
               {(sidebarOpen || mobileMenuOpen) && idx < menuCategories.length - 1 && <div className="h-px bg-white/5 my-3 mx-2" />}
@@ -718,16 +963,20 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
               ) : (
                 filteredMenuItems.map((item, idx) => {
                   const selected = idx === selectedIndex;
+                  const isPinned = pinnedHrefSet.has(item.href);
                   return (
-                    <button
-                      key={idx}
-                      onClick={() => handleNavigate(item.href)}
-                      className={`w-full flex items-center justify-between p-2.5 rounded-xl border transition-all text-left cursor-pointer text-xs ${selected
+                    <div
+                      key={`${item.href}-${idx}`}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition-all text-xs ${selected
                           ? "bg-white/10 border-white/20 text-white"
-                          : "bg-transparent border-transparent text-slate-400"
+                          : "bg-transparent border-transparent text-slate-400 hover:bg-white/5"
                         }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleNavigate(item.href)}
+                        className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer"
+                      >
                         <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border border-white/10"
                           style={{
                             backgroundColor: selected ? FUCSIA : "rgba(255,255,255,0.05)",
@@ -735,13 +984,38 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                           }}>
                           <item.icon className="w-3.5 h-3.5" />
                         </div>
-                        <div>
-                          <span className={`font-bold block ${selected ? "text-white" : "text-slate-300"}`}>{item.label}</span>
+                        <div className="min-w-0">
+                          <span className={`font-bold block truncate ${selected ? "text-white" : "text-slate-300"}`}>{item.label}</span>
                           <span className="text-[8px] text-slate-500 font-bold uppercase tracking-wider">{item.category}</span>
                         </div>
+                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            togglePinModule(item.href);
+                          }}
+                          className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                            isPinned
+                              ? "text-[#00C8D4] bg-[#00C8D4]/15 hover:bg-[#00C8D4]/25"
+                              : "text-slate-400 hover:text-[#00C8D4] hover:bg-white/10"
+                          }`}
+                          title={isPinned ? "Desanclar módulo" : "Anclar módulo arriba"}
+                          aria-label={
+                            isPinned ? `Desanclar ${item.label}` : `Anclar ${item.label}`
+                          }
+                        >
+                          {isPinned ? (
+                            <PinOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Pin className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
                       </div>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
-                    </button>
+                    </div>
                   );
                 })
               )}
