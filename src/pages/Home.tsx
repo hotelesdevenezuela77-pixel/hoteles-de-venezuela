@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { supabase } from "../lib/supabase";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
+import { trackB2BNavigationClick } from "../components/layout/B2BWhatsAppLeadButton";
 import {
   consolidateAndDeduplicateEstablishments,
   isReceiptPubliclyListed,
@@ -1418,12 +1419,14 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
             <div className="flex flex-col sm:flex-row justify-center gap-4">
               <Link 
                 href={ctaSection.buttonUrl || "/mis-negocios"}
+                onClick={() => trackB2BNavigationClick("Home B2B · Registrar mi Negocio")}
                 className="btn-magenta-gradient font-bold px-8 py-3.5 rounded-full hover:scale-105 active:scale-95 transition-all text-xs shadow-md shadow-brand-magenta/10 cursor-pointer"
               >
                 {ctaSection.buttonText || "Registrar mi negocio"}
               </Link>
               <Link 
                 href="/membresias"
+                onClick={() => trackB2BNavigationClick("Home B2B · Ver Membresías")}
                 className="border border-gray-200 hover:border-brand-magenta hover:bg-magenta-50/5 text-gray-600 font-bold px-8 py-3.5 rounded-full hover:scale-105 active:scale-95 transition-all text-xs cursor-pointer"
               >
                 Ver Membresías

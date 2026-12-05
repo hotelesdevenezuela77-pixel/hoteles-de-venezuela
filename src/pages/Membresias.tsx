@@ -6,7 +6,11 @@ import {
   Smartphone, ChevronRight, Users, TrendingUp, Award,
 } from "lucide-react";
 
-import { OFFICIAL_WHATSAPP_DISPLAY } from "@/config/whatsapp";
+import { OFFICIAL_WHATSAPP_DISPLAY, OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
+import {
+  B2BWhatsAppLeadButton,
+  trackB2BNavigationClick
+} from "@/components/layout/B2BWhatsAppLeadButton";
 
 const F = "#FF0096";
 const T = "#00C8D4";
@@ -243,9 +247,14 @@ export function Membresias() {
       {/* ── BANNER URGENCIA ────────────────────────────────── */}
       <div className="py-2.5 text-center text-white text-xs font-semibold" style={{ background: "linear-gradient(90deg,#e53e3e,#F59E0B)" }}>
         ⚡ ¡CUPO LIMITADO! — Lleva el límite de clientes sin el precio de una membresía tradicional.{" "}
-        <a href={`https://wa.me/${PHONE.replace(/\D/g,"")}`} target="_blank" rel="noreferrer" className="underline ml-1">
+        <B2BWhatsAppLeadButton
+          originClick="Planes B2B · Banner Cupo Limitado"
+          whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+          message="Hola, vi el aviso de cupo limitado en la página de Membresías de Hoteles de Venezuela y quiero recibir información de los planes para mi negocio."
+          className="underline ml-1 bg-transparent border-0 text-white font-semibold inline"
+        >
           Contáctanos ahora →
-        </a>
+        </B2BWhatsAppLeadButton>
       </div>
 
       {/* ── HERO ──────────────────────────────────────────── */}
@@ -289,11 +298,15 @@ export function Membresias() {
             </div>
           </div>
 
-          <a href={`https://wa.me/${PHONE.replace(/\D/g,"")}`} target="_blank" rel="noreferrer"
+          <B2BWhatsAppLeadButton
+            originClick="Planes B2B · Hero Asesoría Directa"
+            whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+            message="Hola, quiero destacar mi hotel o posada en Google y conocer los planes de membresía + aplicación web de Hoteles de Venezuela."
             className="inline-flex items-center gap-2 px-8 py-4 rounded-full font-bold text-white text-base mb-4 transition-all hover:opacity-90 shadow-md"
-            style={{ background: `linear-gradient(90deg,${F},${P})` }}>
+            style={{ background: `linear-gradient(90deg,${F},${P})` }}
+          >
             <Phone className="w-4 h-4" /> {PHONE}
-          </a>
+          </B2BWhatsAppLeadButton>
         </div>
       </section>
 
@@ -385,14 +398,16 @@ export function Membresias() {
                     ))}
                   </ul>
 
-                  <a
-                    href={`https://wa.me/${PHONE.replace(/\D/g,"")}?text=Hola, estoy interesado en el servicio de ${encodeURIComponent(s.name)} para mi establecimiento.`}
-                    target="_blank" rel="noreferrer"
+                  <B2BWhatsAppLeadButton
+                    originClick={`Planes B2B · ${s.name}`}
+                    subtitle={`${s.price}${s.period}`}
+                    whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+                    message={`Hola, estoy interesado en el servicio de ${s.name} para mi establecimiento.`}
                     className="w-full py-3.5 rounded-xl font-bold text-xs text-white flex items-center justify-center gap-2 transition-all hover:opacity-95 shadow-md active:scale-98"
                     style={{ background: isPopular ? `linear-gradient(90deg, ${F}, ${P})` : `linear-gradient(90deg, ${s.color}, ${P})` }}
                   >
                     {s.cta} <ChevronRight className="w-4 h-4" />
-                  </a>
+                  </B2BWhatsAppLeadButton>
                 </div>
               );
             })}
@@ -438,11 +453,15 @@ export function Membresias() {
             })}
           </div>
           <div className="text-center mt-10">
-            <a href={`https://wa.me/${PHONE.replace(/\D/g,"")}`} target="_blank" rel="noreferrer"
+            <B2BWhatsAppLeadButton
+              originClick="Planes B2B · Comenzar Ahora"
+              whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+              message="Hola, deseo comenzar hoy con los planes y herramientas comerciales de Hoteles de Venezuela para mi establecimiento."
               className="inline-flex items-center justify-center px-8 py-3.5 rounded-full font-bold text-white text-sm transition-all hover:opacity-90 shadow-md"
-              style={{ background: `linear-gradient(90deg,${F},${P})` }}>
+              style={{ background: `linear-gradient(90deg,${F},${P})` }}
+            >
               COMENZAR AHORA →
-            </a>
+            </B2BWhatsAppLeadButton>
           </div>
         </div>
       </section>
@@ -511,15 +530,23 @@ export function Membresias() {
               Registra tu hotel, posada o negocio turístico y empieza a recibir clientes desde el primer día.
             </p>
             <div className="flex flex-col gap-3">
-              <Link href="/registro-negocio" className="w-full px-6 py-3 rounded-xl font-semibold text-white text-sm transition-all hover:opacity-90 flex items-center justify-center shadow-md"
-                style={{ background: `linear-gradient(90deg,${F},${P})` }}>
+              <Link
+                href="/registro-negocio"
+                onClick={() => trackB2BNavigationClick("Planes B2B · Registrar mi Negocio")}
+                className="w-full px-6 py-3 rounded-xl font-semibold text-white text-sm transition-all hover:opacity-90 flex items-center justify-center shadow-md"
+                style={{ background: `linear-gradient(90deg,${F},${P})` }}
+              >
                 Registrar mi negocio →
               </Link>
-              <a href={`https://wa.me/${PHONE.replace(/\D/g,"")}`} target="_blank" rel="noreferrer"
-                className="w-full px-6 py-3 rounded-xl font-semibold text-sm border-2 transition-all hover:opacity-90 flex items-center justify-center"
-                style={{ borderColor: F, color: F }}>
-                📱 {PHONE}
-              </a>
+              <B2BWhatsAppLeadButton
+                originClick="Planes B2B · Contacto Directo Propietario"
+                whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+                message="Hola, soy propietario/gerente y deseo registrar mi hotel o posada en Hoteles de Venezuela."
+                className="w-full px-6 py-3 rounded-xl font-semibold text-sm border-2 transition-all hover:opacity-90 flex items-center justify-center gap-2 bg-transparent"
+                style={{ borderColor: F, color: F }}
+              >
+                <Phone className="w-4 h-4" /> {PHONE}
+              </B2BWhatsAppLeadButton>
             </div>
           </div>
         </div>
@@ -535,11 +562,15 @@ export function Membresias() {
           <p className="text-white/80 mb-8 max-w-xl mx-auto">
             Cada día que pasa sin estar en HDV es un cliente más para tu competencia. Comienza hoy.
           </p>
-          <a href={`https://wa.me/${PHONE.replace(/\D/g,"")}`} target="_blank" rel="noreferrer"
+          <B2BWhatsAppLeadButton
+            originClick="Planes B2B · Hablar con un Asesor"
+            whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+            message="Hola, deseo hablar con un asesor comercial de Hoteles de Venezuela para afiliar mi establecimiento."
             className="inline-flex items-center justify-center px-10 py-4 bg-white rounded-full font-bold text-sm hover:shadow-xl transition-all"
-            style={{ color: F }}>
+            style={{ color: F }}
+          >
             Hablar con un asesor ahora →
-          </a>
+          </B2BWhatsAppLeadButton>
         </div>
       </section>
     </>

@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 
-export type LeadOriginCategory = "catalogo" | "detalle_ficha" | "chat_general";
+export type LeadOriginCategory = "catalogo" | "detalle_ficha" | "chat_general" | "b2b_comercial";
 
 export interface CapturedLeadRecord {
   id: string;
@@ -122,6 +122,11 @@ function extractSlugFromNotes(notes?: string | null): string {
   return match?.[1]?.trim() || "";
 }
 
+function extractUrlFromNotes(notes?: string | null): string {
+  const match = String(notes || "").match(/URL:\s*(https?:\/\/[^\s|]+)/i);
+  return match?.[1]?.trim() || "";
+}
+
 function extractSlugFromUrl(url?: string | null): string {
   const raw = String(url || "");
   const match = raw.match(/\/establecimiento\/([^/?#]+)/i);
@@ -176,19 +181,44 @@ function classifyOriginAndChannel(candidate: {
   pageUrl: string;
   establishmentName: string;
   establishmentSlug: string;
+  visitorType?: string;
 }): {
   isGeneralChat: boolean;
   originCategory: LeadOriginCategory;
   originLabel: string;
   channelLabel: string;
 } {
-  const src = String(candidate.rawSource || "").toLowerCase().trim();
+  const srcRaw = String(candidate.rawSource || "").trim();
+  const src = srcRaw.toLowerCase();
   const evt = String(candidate.eventType || "").toLowerCase().trim();
   const url = String(candidate.pageUrl || "").toLowerCase().trim();
   const hasEst = Boolean(
-    (candidate.establishmentName && candidate.establishmentName.toLowerCase() !== "chat general") ||
+    (candidate.establishmentName &&
+      candidate.establishmentName.toLowerCase() !== "chat general" &&
+      candidate.establishmentName.toLowerCase() !== "planes b2b / empresas") ||
       candidate.establishmentSlug
   );
+
+  // 0. Detección explícita de Leads Comerciales B2B (Membresías, Planes, Prestigio, Afiliación, Propietarios)
+  if (
+    src.includes("planes b2b") ||
+    src.includes("b2b") ||
+    src.includes("prestigio 2026") ||
+    src.includes("herramientas b2b") ||
+    src.includes("servicios b2b") ||
+    src.includes("home b2b") ||
+    src.includes("seo b2b") ||
+    src.includes("afiliacion") ||
+    src.includes("afiliación") ||
+    evt === "b2b_cta_click"
+  ) {
+    return {
+      isGeneralChat: false,
+      originCategory: "b2b_comercial",
+      originLabel: srcRaw || "Planes B2B · Comercial",
+      channelLabel: "Planes B2B / Empresas"
+    };
+  }
 
   // 1. Detección explícita de Chat General (ChatWidget flotante)
   if (
@@ -258,6 +288,9 @@ function isLeadDuplicate(existing: CapturedLeadRecord, incoming: CapturedLeadRec
 
   // Mismo teléfono dentro de 90s y mismo destino (o uno de los dos sin destino específico)
   if (samePhone) {
+    if (existing.originCategory === "b2b_comercial" && incoming.originCategory === "b2b_comercial") {
+      return normalizeText(existing.originLabel) === normalizeText(incoming.originLabel);
+    }
     if (sameTarget || existing.isGeneralChat === incoming.isGeneralChat) return true;
     if (!existing.establishmentSlug || !incoming.establishmentSlug) return true;
   }
@@ -422,14 +455,14 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       establishmentName: fromInterest.name || lookup?.name || "",
       establishmentSlug: resolvedSlug || lookup?.slug || "",
       eventType: row.channel === "chat" ? "chat_lead" : "whatsapp_lead",
-      rawSource: rawSource || (row.channel === "chat" ? "chat_widget" : "whatsapp_leads"),
+      rawSource: String(row.source || "").trim() || (row.channel === "chat" ? "chat_widget" : "whatsapp_leads"),
       ipAddress: isRealIp(row.ip_address ?? row.ipAddress)
         ? String(row.ip_address ?? row.ipAddress).trim()
         : extractIpFromNotes(row.notes),
       deviceType: normalizeDeviceType(row.device_type ?? row.deviceType, "", row.notes),
       createdAt: iso,
       timestampMs: ms,
-      pageUrl: "",
+      pageUrl: String(row.page_url ?? row.pageUrl ?? "").trim() || extractUrlFromNotes(row.notes),
       visitorType: String(row.lead_type ?? row.leadType ?? "").trim(),
       notes: row.notes || ""
     });
@@ -510,13 +543,19 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       establishmentName: estName,
       establishmentSlug: slug,
       eventType: evt,
-      rawSource: String(extra.button_location || extra.source || (evt === "chat_lead" ? "chat_widget" : "")).trim(),
+      rawSource: String(
+        extra.origen_clic ||
+          extra.origin_click ||
+          extra.button_location ||
+          extra.source ||
+          (evt === "chat_lead" ? "chat_widget" : "")
+      ).trim(),
       ipAddress: isRealIp(ipCandidate) ? ipCandidate : "",
       deviceType: normalizeDeviceType(row.device_type ?? extra.device_type, row.browser),
       createdAt: iso,
       timestampMs: ms,
-      pageUrl,
-      visitorType: String(extra.tipo || extra.leadType || extra.lead_type || "").trim()
+      pageUrl: pageUrl || String(extra.page_url || "").trim(),
+      visitorType: String(extra.tipo_visitante || extra.tipo || extra.leadType || extra.lead_type || "").trim()
     });
   }
 
@@ -563,13 +602,19 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       establishmentName: estName,
       establishmentSlug: slug,
       eventType: evt,
-      rawSource: String(extra.button_location || extra.source || (evt === "chat_lead" ? "chat_widget" : "")).trim(),
+      rawSource: String(
+        extra.origen_clic ||
+          extra.origin_click ||
+          extra.button_location ||
+          extra.source ||
+          (evt === "chat_lead" ? "chat_widget" : "")
+      ).trim(),
       ipAddress: isRealIp(ipCandidate) ? ipCandidate : "",
       deviceType: normalizeDeviceType(row.device_type ?? row.deviceType ?? extra.device_type, row.browser),
       createdAt: iso,
       timestampMs: ms,
-      pageUrl,
-      visitorType: String(extra.tipo || extra.leadType || extra.lead_type || "").trim()
+      pageUrl: pageUrl || String(extra.page_url || "").trim(),
+      visitorType: String(extra.tipo_visitante || extra.tipo || extra.leadType || extra.lead_type || "").trim()
     });
   }
 
@@ -580,8 +625,11 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       eventType: c.eventType,
       pageUrl: c.pageUrl,
       establishmentName: c.establishmentName,
-      establishmentSlug: c.establishmentSlug
+      establishmentSlug: c.establishmentSlug,
+      visitorType: c.visitorType
     });
+
+    const isB2B = classification.originCategory === "b2b_comercial";
 
     return {
       id: c.id,
@@ -589,8 +637,10 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       phone: c.phone || "—",
       establishmentName: classification.isGeneralChat
         ? "Chat General"
+        : isB2B
+        ? "Planes B2B / Empresas"
         : c.establishmentName || c.establishmentSlug || "Establecimiento",
-      establishmentSlug: classification.isGeneralChat ? "" : c.establishmentSlug,
+      establishmentSlug: classification.isGeneralChat || isB2B ? "" : c.establishmentSlug,
       isGeneralChat: classification.isGeneralChat,
       channelLabel: classification.channelLabel,
       originCategory: classification.originCategory,
@@ -601,7 +651,7 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       createdAt: c.createdAt,
       timestampMs: c.timestampMs,
       pageUrl: c.pageUrl,
-      visitorType: c.visitorType,
+      visitorType: c.visitorType || (isB2B ? "propietario" : ""),
       sourcesMerged: [c.sourceTable]
     };
   });

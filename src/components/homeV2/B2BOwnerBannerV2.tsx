@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
-import { Building2, ArrowRight, CheckCircle2, Sparkles } from "lucide-react";
+import { Building2, ArrowRight, CheckCircle2 } from "lucide-react";
+import { trackB2BNavigationClick } from "../layout/B2BWhatsAppLeadButton";
 
 export function B2BOwnerBannerV2() {
   return (
@@ -59,6 +60,7 @@ export function B2BOwnerBannerV2() {
           <div className="relative z-10 shrink-0 w-full lg:w-auto">
             <Link
               href="/membresias"
+              onClick={() => trackB2BNavigationClick("Home B2B · Publica tu Propiedad / Ver Planes")}
               className="w-full lg:w-auto px-8 py-4 bg-white hover:bg-slate-100 text-[#FF0096] font-black text-sm uppercase tracking-wider rounded-2xl flex items-center justify-center gap-2.5 shadow-2xl shadow-black/20 hover:scale-105 transition-all cursor-pointer text-center"
             >
               <span>Publica tu Propiedad / Ver Planes</span>

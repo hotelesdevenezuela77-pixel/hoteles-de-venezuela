@@ -15,6 +15,13 @@ import {
 import { ConstellationBackground } from "../components/ConstellationBackground";
 import { SeoHead } from "@/components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
+import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
+import {
+  B2BWhatsAppLeadButton,
+  B2BLeadCaptureModal,
+  buildB2BWhatsAppUrl,
+  recordB2BCommercialLead
+} from "@/components/layout/B2BWhatsAppLeadButton";
 
 interface CustomPage {
   id: number;
@@ -62,6 +69,50 @@ export function CustomPageViewer() {
   const [loading, setLoading] = useState(true);
   const [relatedEsts, setRelatedEsts] = useState<Establishment[]>([]);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [interceptedWaModal, setInterceptedWaModal] = useState<{
+    open: boolean;
+    phone: string;
+    message: string;
+    originClick: string;
+  }>({ open: false, phone: OFFICIAL_WHATSAPP_NUMBER, message: "", originClick: "" });
+
+  const handleCustomHtmlClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    const anchor = target?.closest?.('a[href*="wa.me"], a[href*="api.whatsapp.com"]') as HTMLAnchorElement | null;
+    if (!anchor) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const href = anchor.getAttribute("href") || "";
+    let phone = OFFICIAL_WHATSAPP_NUMBER;
+    let message = `Hola, deseo más información comercial sobre ${page?.title || slug || "Hoteles de Venezuela"}.`;
+
+    try {
+      const parsed = new URL(href);
+      const pathDigits = parsed.pathname.replace(/\D/g, "");
+      const queryPhone = (parsed.searchParams.get("phone") || "").replace(/\D/g, "");
+      if (pathDigits.length >= 7) phone = pathDigits;
+      else if (queryPhone.length >= 7) phone = queryPhone;
+      const textParam = parsed.searchParams.get("text");
+      if (textParam && textParam.trim()) message = textParam.trim();
+    } catch {
+      // mantener defaults
+    }
+
+    const ctaLabel = (anchor.textContent || "").trim().slice(0, 60);
+    const pageLabel = page?.title || slug || "Página Comercial";
+    const originClick = ctaLabel
+      ? `Planes B2B · ${pageLabel} (${ctaLabel})`
+      : `Planes B2B · ${pageLabel}`;
+
+    setInterceptedWaModal({
+      open: true,
+      phone,
+      message,
+      originClick
+    });
+  };
 
   useEffect(() => {
     async function loadPageData() {
@@ -1192,15 +1243,15 @@ export function CustomPageViewer() {
               </div>
 
               <div className="pt-2 flex justify-center relative z-10">
-                <a
-                  href="https://wa.me/584145007744?text=Hola%2C%20me%20gustar%C3%ADa%20m%C3%A1s%20informaci%C3%B3n%20para%20afiliar%20mi%20establecimiento%20al%20Directorio%20Tecnol%C3%B3gico%20Hoteles%20de%20Venezuela."
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <B2BWhatsAppLeadButton
+                  originClick="Planes B2B · Afiliación Directorio HDV"
+                  whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+                  message="Hola, me gustaría más información para afiliar mi establecimiento al Directorio Tecnológico Hoteles de Venezuela."
                   className="bg-white hover:bg-slate-100 text-[#FF0096] font-extrabold text-sm px-8 py-4 rounded-2xl shadow-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-3 cursor-pointer group"
                 >
                   <MessageSquare className="w-5 h-5 text-[#FF0096] fill-[#FF0096]/20 group-hover:scale-110 transition-transform" />
                   <span>Contactar Asesoría por WhatsApp</span>
-                </a>
+                </B2BWhatsAppLeadButton>
               </div>
             </div>
           </div>
@@ -1218,6 +1269,7 @@ export function CustomPageViewer() {
           <div className="bg-white border border-gray-100 rounded-3xl p-8 md:p-12 shadow-lg shadow-gray-250/20 text-left">
             {isHtmlContent ? (
               <div 
+                onClick={handleCustomHtmlClick}
                 className="prose max-w-none text-gray-700 text-sm leading-relaxed whitespace-pre-wrap" 
                 dangerouslySetInnerHTML={{ __html: page.content || "" }} 
               />
@@ -1341,6 +1393,28 @@ export function CustomPageViewer() {
           </div>
         </div>
       )}
+      <B2BLeadCaptureModal
+        open={interceptedWaModal.open}
+        onClose={() => setInterceptedWaModal((prev) => ({ ...prev, open: false }))}
+        originClick={interceptedWaModal.originClick}
+        onConfirm={({ name, phone }) => {
+          const waUrl = buildB2BWhatsAppUrl({
+            whatsappNumber: interceptedWaModal.phone,
+            baseMessage: interceptedWaModal.message,
+            contactName: name,
+            contactPhone: phone
+          });
+          window.open(waUrl, "_blank", "noopener,noreferrer");
+          setInterceptedWaModal((prev) => ({ ...prev, open: false }));
+          void recordB2BCommercialLead({
+            contactName: name,
+            contactPhone: phone,
+            originClick: interceptedWaModal.originClick,
+            whatsappNumber: interceptedWaModal.phone,
+            message: interceptedWaModal.message
+          });
+        }}
+      />
     </div>
   );
 }

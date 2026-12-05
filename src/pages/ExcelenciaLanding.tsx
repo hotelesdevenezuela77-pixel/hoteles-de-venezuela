@@ -7,6 +7,7 @@ import {
   CheckCircle2, Compass, Phone, Users, Landmark, Globe, CheckCircle
 } from "lucide-react";
 import { TrackedWhatsAppButton } from "../components/layout/TrackedWhatsAppButton";
+import { B2BWhatsAppLeadButton } from "../components/layout/B2BWhatsAppLeadButton";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 
 // Paleta de colores oficial
@@ -223,14 +224,14 @@ export function ExcelenciaLanding() {
                   Buscar mi Hotel Nominado
                 </button>
               )}
-              <a
-                href={getWhatsAppLink("Hola, deseo más información sobre el Índice de Prestigio 2026.")}
-                target="_blank"
-                rel="noreferrer"
+              <B2BWhatsAppLeadButton
+                originClick="Prestigio 2026 · Información Índice"
+                whatsappNumber={WHATSAPP_NUMBER}
+                message="Hola, deseo más información sobre el Índice de Prestigio 2026."
                 className="px-6 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-2xl border border-white/20 transition-all text-sm flex items-center gap-2"
               >
                 Hablar con Asesor
-              </a>
+              </B2BWhatsAppLeadButton>
             </div>
           </div>
 
@@ -519,14 +520,14 @@ export function ExcelenciaLanding() {
                   <p className="text-emerald-800 text-sm max-w-lg mx-auto mb-6">
                     Su estado ha sido actualizado a <strong className="font-bold">pendiente de validación</strong>. El equipo técnico de Hoteles de Venezuela activará su redireccionamiento web y su enlace de WhatsApp directo.
                   </p>
-                  <a
-                    href={getWhatsAppLink(`Hola, acabo de sincronizar mi hotel "${hotel.name}" (ID: ${hotel.id}) para el Índice de Prestigio 2026. Quisiera configurar los enlaces de reserva directos.`)}
-                    target="_blank"
-                    rel="noreferrer"
+                  <B2BWhatsAppLeadButton
+                    originClick="Prestigio 2026 · Soporte Técnico"
+                    whatsappNumber={WHATSAPP_NUMBER}
+                    message={`Hola, acabo de sincronizar mi hotel "${hotel.name}" (ID: ${hotel.id}) para el Índice de Prestigio 2026. Quisiera configurar los enlaces de reserva directos.`}
                     className="inline-flex items-center gap-2 px-6 py-3 bg-[#25D366] hover:bg-[#20ba56] text-white font-bold rounded-2xl shadow-md transition-all text-sm"
                   >
                     Contactar Soporte Técnico por WhatsApp
-                  </a>
+                  </B2BWhatsAppLeadButton>
                 </div>
               ) : hotel.status === "pending_validation" ? (
                 <div className="bg-amber-50 rounded-3xl p-8 border border-amber-100 text-center shadow-md">
@@ -539,14 +540,14 @@ export function ExcelenciaLanding() {
                   <p className="text-amber-800 text-sm max-w-lg mx-auto mb-6">
                     Esta propiedad se encuentra actualmente en estatus <strong className="font-bold">pendiente de validación</strong>. El equipo está auditando las imágenes y el direccionamiento de reservas.
                   </p>
-                  <a
-                    href={getWhatsAppLink(`Hola, solicito activar prioritariamente la Ficha de Distinción de mi hotel "${hotel.name}" (ID: ${hotel.id}).`)}
-                    target="_blank"
-                    rel="noreferrer"
+                  <B2BWhatsAppLeadButton
+                    originClick="Prestigio 2026 · Activación Prioritaria"
+                    whatsappNumber={WHATSAPP_NUMBER}
+                    message={`Hola, solicito activar prioritariamente la Ficha de Distinción de mi hotel "${hotel.name}" (ID: ${hotel.id}).`}
                     className="inline-flex items-center gap-2 px-6 py-3 bg-[#25D366] hover:bg-[#20ba56] text-white font-bold rounded-2xl shadow-md transition-all text-sm"
                   >
                     Acelerar Activación
-                  </a>
+                  </B2BWhatsAppLeadButton>
                 </div>
               ) : null}
 
@@ -1014,14 +1015,14 @@ export function ExcelenciaLanding() {
               </div>
 
               <div className="pt-6">
-                <a 
-                  href={getWhatsAppLink("Hola, me interesa activar el plan 'Ficha de Distinción' para mi hotel.")}
-                  target="_blank"
-                  rel="noreferrer"
+                <B2BWhatsAppLeadButton
+                  originClick="Planes B2B · Ficha de Distinción"
+                  whatsappNumber={WHATSAPP_NUMBER}
+                  message="Hola, me interesa activar el plan 'Ficha de Distinción' para mi hotel."
                   className="block w-full py-3 bg-white text-[#00C8D4] hover:bg-gray-50 rounded-2xl text-xs font-bold text-center shadow-md transition-all"
                 >
                   Contactar Asesor
-                </a>
+                </B2BWhatsAppLeadButton>
               </div>
             </div>
 
@@ -1053,14 +1054,14 @@ export function ExcelenciaLanding() {
               </div>
 
               <div className="pt-6">
-                <a 
-                  href={getWhatsAppLink("Hola, deseo solicitar una demo de la solución corporativa 'Ecosistema SaaS' para mi hotel.")}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block w-full py-3 bg-[#FF0096] hover:bg-[#ff0096]/95 rounded-2xl text-xs font-bold text-center transition-all"
+                <B2BWhatsAppLeadButton
+                  originClick="Planes B2B · Ecosistema SaaS"
+                  whatsappNumber={WHATSAPP_NUMBER}
+                  message="Hola, deseo solicitar una demo de la solución corporativa 'Ecosistema SaaS' para mi hotel."
+                  className="block w-full py-3 bg-[#FF0096] hover:bg-[#ff0096]/95 rounded-2xl text-xs font-bold text-center transition-all text-white"
                 >
                   Solicitar Demostración
-                </a>
+                </B2BWhatsAppLeadButton>
               </div>
             </div>
 
@@ -1092,10 +1093,10 @@ export function ExcelenciaLanding() {
             </p>
 
             <div className="pt-4">
-              <a
-                href={getWhatsAppLink(`Hola, deseo contactar con un analista técnico para sincronizar y optimizar la Ficha de Distinción de mi hotel.`)}
-                target="_blank"
-                rel="noreferrer"
+              <B2BWhatsAppLeadButton
+                originClick="Planes B2B · Sincronizar por WhatsApp"
+                whatsappNumber={WHATSAPP_NUMBER}
+                message="Hola, deseo contactar con un analista técnico para sincronizar y optimizar la Ficha de Distinción de mi hotel."
                 className="inline-flex items-center gap-2 px-8 py-4 bg-white hover:bg-gray-50 text-[#FF0096] font-bold rounded-2xl shadow-xl transition-all text-sm md:text-base group"
               >
                 {/* Icono de WhatsApp */}
@@ -1103,7 +1104,7 @@ export function ExcelenciaLanding() {
                   <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.457L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.625 1.451 5.436.002 9.858-4.405 9.86-9.83.001-2.628-1.02-5.1-2.871-6.955C16.398 1.959 13.93 1.905 12.01 1.905c-5.438 0-9.86 4.405-9.864 9.83-.001 1.798.485 3.5 1.408 4.949l-1.02 3.735 3.834-1.009z" />
                 </svg>
                 Sincronizar por WhatsApp
-              </a>
+              </B2BWhatsAppLeadButton>
             </div>
           </div>
         </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
+import { recordB2BCommercialLead } from "../components/layout/B2BWhatsAppLeadButton";
 import { 
   Search, Filter, MapPin, Clock, Users, Star, 
   ChevronRight, Sparkles, CreditCard, Loader2, X, Phone, CheckCircle 
@@ -248,6 +249,14 @@ export function B2BMarketplace() {
 
       if (data) {
         setCreatedBookingId(data.id);
+      }
+      if (bookingForm.user_name || bookingForm.user_phone) {
+        void recordB2BCommercialLead({
+          contactName: bookingForm.user_name || user.email || "Cliente B2B",
+          contactPhone: bookingForm.user_phone || "",
+          originClick: `Servicios B2B · ${selectedService.name}`,
+          message: bookingForm.message
+        });
       }
       setBookingSuccess(true);
     } catch (err) {

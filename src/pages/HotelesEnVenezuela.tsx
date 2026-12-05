@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
+import { trackB2BNavigationClick } from "../components/layout/B2BWhatsAppLeadButton";
 import { getRealEstablishmentPrice } from "../components/layout/EstablishmentCard";
 import {
   consolidateAndDeduplicateEstablishments,
@@ -1964,6 +1965,7 @@ export function HotelesEnVenezuela() {
 
             <Link
               href="/mis-negocios"
+              onClick={() => trackB2BNavigationClick("SEO B2B · Afiliar mi Hotel o Posada")}
               className="px-6 py-4 rounded-2xl bg-[#0e011f]/40 hover:bg-[#0e011f]/60 border border-white/30 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-colors"
             >
               Afiliar mi Hotel o Posada

@@ -54,6 +54,13 @@ function formatExactDateTime(iso: string): { date: string; time: string } {
 }
 
 function OriginBadge({ category, label }: { category: LeadOriginCategory; label: string }) {
+  if (category === "b2b_comercial") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FF0096]/12 text-[#c40072] border border-[#FF0096]/30 whitespace-nowrap">
+        {label}
+      </span>
+    );
+  }
   if (category === "catalogo") {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#00C8D4]/12 text-[#007d85] border border-[#00C8D4]/30 whitespace-nowrap">
@@ -179,6 +186,7 @@ export function AdminLeadsCapturados() {
     const estCatalogo = leads.filter((l) => l.originCategory === "catalogo").length;
     const estDetalle = leads.filter((l) => l.originCategory === "detalle_ficha").length;
     const chatGeneral = leads.filter((l) => l.originCategory === "chat_general").length;
+    const b2bComercial = leads.filter((l) => l.originCategory === "b2b_comercial").length;
     const withIp = leads.filter(
       (l) => l.ipAddress && l.ipAddress !== "No registrada" && l.ipAddress !== "—"
     ).length;
@@ -188,6 +196,7 @@ export function AdminLeadsCapturados() {
       estCatalogo,
       estDetalle,
       chatGeneral,
+      b2bComercial,
       withIp
     };
   }, [leads]);
@@ -391,6 +400,7 @@ export function AdminLeadsCapturados() {
                 <option value="catalogo">Catálogo</option>
                 <option value="detalle_ficha">Detalle de Ficha</option>
                 <option value="chat_general">Chat General</option>
+                <option value="b2b_comercial">Planes B2B / Empresas</option>
               </select>
             </div>
           </div>
@@ -403,7 +413,8 @@ export function AdminLeadsCapturados() {
                   { id: "todos", label: "Todos", count: stats.total },
                   { id: "catalogo", label: "Catálogo", count: stats.estCatalogo },
                   { id: "detalle_ficha", label: "Detalle de Ficha", count: stats.estDetalle },
-                  { id: "chat_general", label: "Chat General", count: stats.chatGeneral }
+                  { id: "chat_general", label: "Chat General", count: stats.chatGeneral },
+                  { id: "b2b_comercial", label: "Planes B2B", count: stats.b2bComercial }
                 ] as const
               ).map((pill) => {
                 const active = selectedOrigin === pill.id;
@@ -563,6 +574,20 @@ export function AdminLeadsCapturados() {
                                   </span>
                                   <span className="text-[10px] font-semibold text-slate-400">
                                     {lead.channelLabel}
+                                  </span>
+                                </div>
+                              </div>
+                            ) : lead.originCategory === "b2b_comercial" ? (
+                              <div className="flex items-center gap-2">
+                                <span className="w-6 h-6 rounded-lg bg-[#FF0096] flex items-center justify-center shrink-0">
+                                  <Building2 className="w-3.5 h-3.5 text-white" />
+                                </span>
+                                <div>
+                                  <span className="font-extrabold text-[#c40072] block">
+                                    Planes B2B / Empresas
+                                  </span>
+                                  <span className="text-[10px] font-semibold text-slate-400">
+                                    Atención Comercial Propietarios
                                   </span>
                                 </div>
                               </div>

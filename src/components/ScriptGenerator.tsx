@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
+import { B2BWhatsAppLeadButton } from "./layout/B2BWhatsAppLeadButton";
 import { 
   Sparkles, Copy, Check, MessageSquare, Mail, 
   RefreshCw, AlertTriangle, ArrowRight, CheckCircle, 
@@ -571,10 +572,10 @@ export function ScriptGenerator({ establishments }: ScriptGeneratorProps) {
             </p>
           </div>
           
-          <a 
-            href={`https://wa.me/${OFFICIAL_WHATSAPP_NUMBER}?text=Hola,%20quisiera%20recibir%20asesoria%20para%20mejorar%20las%20ventas%20de%20mi%20hotel%20miembro`}
-            target="_blank"
-            rel="noopener noreferrer"
+          <B2BWhatsAppLeadButton
+            originClick="Herramientas B2B · Asesoría Ventas Hotel"
+            whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+            message="Hola, quisiera recibir asesoría para mejorar las ventas de mi hotel miembro."
             className="w-full md:w-auto bg-white hover:bg-slate-100 text-[#FF0096] hover:scale-102 transition-all px-6 py-3.5 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-black/10 cursor-pointer"
           >
             {/* SVG de WhatsApp oficial unicolor magenta */}
@@ -582,7 +583,7 @@ export function ScriptGenerator({ establishments }: ScriptGeneratorProps) {
               <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.513 2.262 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.625 1.451 5.403.002 9.803-4.381 9.805-9.768.002-2.612-1.012-5.066-2.856-6.912C16.378 2.079 13.927.95 11.312.95c-5.41 0-9.811 4.382-9.815 9.771-.002 1.799.487 3.553 1.42 5.12L1.886 20.89l5.35-1.4c1.55.882 3.11 1.322 4.411 1.324zM16.967 13.8c-.287-.143-1.696-.837-1.958-.933-.263-.096-.454-.143-.646.143-.191.286-.74.933-.907 1.12-.168.19-.335.213-.622.072-.287-.143-1.21-.447-2.306-1.427-.852-.76-1.427-1.7-1.594-1.986-.168-.287-.018-.442.126-.583.13-.127.287-.335.43-.502.143-.167.191-.287.287-.478.096-.19.048-.358-.024-.502-.072-.143-.646-1.555-.885-2.127-.233-.562-.47-.486-.646-.496-.167-.008-.359-.01-.55-.01s-.502.072-.765.307c-.263.234-1.004.981-1.004 2.392 0 1.41 1.028 2.77 1.171 2.962.143.192 2.024 3.09 4.903 4.33.685.295 1.219.471 1.636.6.688.22 1.313.19 1.808.116.55-.082 1.696-.693 1.936-1.361.24-.668.24-1.242.168-1.36-.072-.12-.263-.19-.55-.333z" />
             </svg>
             <span>Consultar por WhatsApp</span>
-          </a>
+          </B2BWhatsAppLeadButton>
         </div>
       </div>
 
