@@ -4,7 +4,7 @@
 // verificación administrativa por JWT de Supabase y registro en email_outbound_logs.
 // Variables de entorno esperadas en Cloudflare Pages Secrets:
 //   - EMAIL_API_KEY       (API key transaccional, compatible con Resend por defecto)
-//   - DEFAULT_FROM_EMAIL  (ej. "Israel de Jesus <direccion@hotelesdevenezuela.com>")
+//   - DEFAULT_FROM_EMAIL  (ej. "Hoteles de Venezuela (Dpto. Ventas) <ventas@hotelesdevenezuela.com>")
 //   - REPLY_TO_EMAIL      (opcional; buzón real para recibir respuestas)
 //   - EMAIL_API_URL       (opcional; por defecto "https://api.resend.com/emails")
 //   - SUPABASE_SERVICE_ROLE_KEY (opcional; si falta usa el JWT verificado del admin)
@@ -13,8 +13,10 @@
 const DEFAULT_SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const DEFAULT_EMAIL_API_URL = "https://api.resend.com/emails";
-const FALLBACK_FROM_EMAIL = "Israel de Jesus <direccion@hotelesdevenezuela.com>";
-const SIGNATURE_ID = "hdv_director_v1";
+const FALLBACK_FROM_EMAIL = "Hoteles de Venezuela (Dpto. Ventas) <ventas@hotelesdevenezuela.com>";
+const SIGNATURE_ID = "hdv_ventas_v2";
+const OFFICIAL_LOGO_URL = "https://hotelesdevenezuela.com/images/logo-hdv-transparent.png";
+const OFFICIAL_HV_PIN_URL = "https://hotelesdevenezuela.com/images/favicon-hdv-192.png";
 const OFFICIAL_WA_NUMBER = "584145069774";
 const OFFICIAL_WA_DISPLAY = "+58 414-5069774";
 
@@ -95,6 +97,7 @@ function sanitizeFromHeader(rawFrom: string): string {
   const rawName = match[1].trim().replace(/^["']|["']$/g, "");
   const addr = match[2].trim().replace(/[\r\n]/g, "");
   const asciiName = rawName
+    .replace(/[©®™]/g, "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\x20-\x7E]/g, "")
@@ -106,28 +109,29 @@ function sanitizeFromHeader(rawFrom: string): string {
 
 function buildSignatureHtml(): string {
   const waHref = `https://wa.me/${OFFICIAL_WA_NUMBER}?text=${encodeURIComponent(
-    "Hola Israel, respondo a su correo comercial de Hoteles de Venezuela."
+    "Hola equipo de Ventas de Hoteles de Venezuela, respondo a su correo comercial."
   )}`;
 
   return [
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;margin-top:24px;border-collapse:collapse;font-family:Montserrat,Arial,Helvetica,sans-serif;color:#1e293b;">',
     '  <tr>',
-    '    <td style="padding:0 0 12px 0;border-bottom:2px solid #00C8D4;">',
+    '    <td style="padding:16px 0 14px 0;border-top:1px solid #e2e8f0;border-bottom:2px solid #00C8D4;">',
     '      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">',
     '        <tr>',
-    '          <td style="vertical-align:middle;padding-right:14px;width:44px;">',
-    '            <div style="width:40px;height:40px;border-radius:10px;background-color:#0e011f;color:#00C8D4;font-family:Georgia,serif;font-size:16px;font-weight:700;line-height:40px;text-align:center;letter-spacing:0.5px;">HDV</div>',
+    '          <td style="vertical-align:middle;padding-right:14px;width:56px;">',
+    `            <img src="${OFFICIAL_HV_PIN_URL}" alt="Hoteles de Venezuela HV" width="48" height="48" style="display:block;width:48px;height:48px;border:0;border-radius:10px;" />`,
     '          </td>',
     '          <td style="vertical-align:middle;">',
-    '            <div style="font-size:16px;font-weight:700;color:#0e011f;line-height:1.25;">Israel de Jes&uacute;s</div>',
-    '            <div style="font-size:12px;font-weight:600;color:#9B00CC;line-height:1.35;margin-top:2px;">Director &mdash; Hoteles de Venezuela</div>',
+    '            <div style="font-size:15px;font-weight:800;color:#0e011f;line-height:1.25;">Hoteles de Venezuela &mdash; Dpto. de Ventas</div>',
+    '            <div style="font-size:12px;font-weight:600;color:#9B00CC;line-height:1.35;margin-top:2px;">Departamento de Ventas &amp; Alianzas &middot; Su Gu&iacute;a Tur&iacute;stica</div>',
+    '            <div style="font-size:11px;font-weight:600;color:#475569;line-height:1.35;margin-top:3px;">ventas@hotelesdevenezuela.com &middot; hotelesdevenezuela.com</div>',
     '          </td>',
     '        </tr>',
     '      </table>',
     '    </td>',
     '  </tr>',
     '  <tr>',
-    '    <td style="padding:10px 0 12px 0;">',
+    '    <td style="padding:12px 0 12px 0;">',
     '      <div style="font-size:12px;font-weight:700;color:#0f172a;letter-spacing:0.2px;">Reservas directas sin intermediarios &middot; <span style="color:#FF0096;">0% comisiones</span></div>',
     '    </td>',
     '  </tr>',
@@ -136,10 +140,10 @@ function buildSignatureHtml(): string {
     '      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">',
     '        <tr>',
     '          <td style="padding-right:10px;padding-bottom:6px;">',
-    '            <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:7px 13px;background-color:#00C8D4;color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;border-radius:6px;letter-spacing:0.3px;">hotelesdevenezuela.com</a>',
+    '            <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 15px;background-color:#00C8D4;color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;border-radius:7px;letter-spacing:0.3px;">Visitar hotelesdevenezuela.com</a>',
     '          </td>',
     '          <td style="padding-bottom:6px;">',
-    `            <a href="${waHref}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:7px 13px;background-color:#FF0096;color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;border-radius:6px;letter-spacing:0.3px;">WhatsApp Directo: ${OFFICIAL_WA_DISPLAY}</a>`,
+    `            <a href="${waHref}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 15px;background-color:#FF0096;color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;border-radius:7px;letter-spacing:0.3px;">WhatsApp Directo: ${OFFICIAL_WA_DISPLAY}</a>`,
     '          </td>',
     '        </tr>',
     '      </table>',
@@ -152,10 +156,12 @@ function buildSignatureHtml(): string {
 function buildSignatureText(): string {
   return [
     "--------------------------------------------------",
-    "Israel de Jesús | Director — Hoteles de Venezuela",
-    "Reservas directas sin intermediarios · 0% comisiones",
+    "Hoteles de Venezuela — Departamento de Ventas & Alianzas",
+    "0% Comisiones · Trato Directo · Posicionamiento Orgánico",
+    "Correo: ventas@hotelesdevenezuela.com",
     "Web: https://hotelesdevenezuela.com",
     `WhatsApp Directo: https://wa.me/${OFFICIAL_WA_NUMBER} (${OFFICIAL_WA_DISPLAY})`,
+    "© 2026 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",
   ].join("\n");
 }
 
@@ -167,24 +173,82 @@ function buildFinalEmailDocument(
   const normalizedBody = bodyText.replace(/\r\n/g, "\n").trim();
   const paragraphs = normalizedBody
     .split(/\n{2,}/)
-    .map((block) => `<p style="margin:0 0 14px 0;font-size:14px;line-height:1.65;color:#1e293b;">${escapeHtml(block).replace(/\n/g, "<br />")}</p>`)
+    .map(
+      (block) =>
+        `<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#1e293b;">${escapeHtml(block).replace(/\n/g, "<br />")}</p>`
+    )
     .join("\n");
 
   const folioRibbon = folio
-    ? `<div style="margin:0 0 18px 0;padding:8px 12px;background-color:#f0fdfa;border-left:3px solid #00C8D4;border-radius:4px;font-size:12px;color:#0f172a;"><strong>Referencia:</strong> ${escapeHtml(folio)}</div>`
+    ? [
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 18px 0;border-collapse:collapse;">',
+        '  <tr>',
+        '    <td style="padding:9px 14px;background-color:#f0fdfa;border-left:4px solid #00C8D4;border-radius:6px;font-size:12px;color:#0f172a;font-family:Montserrat,Arial,Helvetica,sans-serif;">',
+        `      <strong style="color:#0e011f;">Folio de Referencia:</strong> <span style="font-family:monospace;font-weight:700;color:#0f766e;">${escapeHtml(folio)}</span>`,
+        '    </td>',
+        '  </tr>',
+        '</table>',
+      ].join("\n")
     : "";
+
+  const benefitsCallout = [
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:18px 0 8px 0;border-collapse:collapse;">',
+    '  <tr>',
+    '    <td style="padding:14px 16px;background-color:#fdf2f8;border-left:4px solid #FF0096;border-top:1px solid #f1f5f9;border-right:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;border-radius:8px;">',
+    '      <div style="font-size:10px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#9B00CC;margin-bottom:4px;">Propuesta de Valor Oficial</div>',
+    '      <div style="font-size:13px;font-weight:800;color:#0e011f;line-height:1.45;">0% Comisiones &middot; Trato Directo &middot; Posicionamiento Org&aacute;nico</div>',
+    '      <div style="font-size:12px;color:#475569;line-height:1.5;margin-top:4px;">Conectamos viajeros verificados directamente con su central de reservas y WhatsApp oficial, sin intermediarios.</div>',
+    '    </td>',
+    '  </tr>',
+    '</table>',
+  ].join("\n");
 
   const html = [
     '<!doctype html>',
     '<html lang="es">',
-    '<head><meta charset="UTF-8" /></head>',
-    '<body style="margin:0;padding:24px 16px;background-color:#f8fafc;font-family:Montserrat,Arial,Helvetica,sans-serif;color:#1e293b;">',
-    '  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;border-collapse:separate;">',
+    '<head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /></head>',
+    '<body style="margin:0;padding:24px 14px;background-color:#f1f5f9;font-family:Montserrat,Arial,Helvetica,sans-serif;color:#1e293b;">',
+    '  <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;margin:0 auto;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;border-collapse:collapse;">',
     '    <tr>',
-    '      <td style="padding:28px 28px 24px 28px;">',
+    '      <td style="background-color:#0e011f;background-image:linear-gradient(135deg,#0e011f 0%,#1a0533 100%);padding:22px 26px 20px 26px;">',
+    '        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">',
+    '          <tr>',
+    '            <td style="vertical-align:middle;width:136px;padding-right:16px;">',
+    '              <div style="background-color:#ffffff;border-radius:10px;padding:8px 12px;display:inline-block;">',
+    `                <img src="${OFFICIAL_LOGO_URL}" alt="Hoteles de Venezuela - Su Guía Turística" width="112" style="display:block;width:112px;height:auto;border:0;" />`,
+    '              </div>',
+    '            </td>',
+    '            <td style="vertical-align:middle;text-align:right;">',
+    '              <div style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#FF0096;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:0.9px;text-transform:uppercase;">Departamento de Ventas &amp; Alianzas</div>',
+    '              <div style="font-size:15px;font-weight:700;color:#ffffff;margin-top:8px;letter-spacing:0.2px;">Hoteles de Venezuela</div>',
+    '              <div style="font-size:11px;font-weight:600;color:#00C8D4;margin-top:2px;">Su Gu&iacute;a Tur&iacute;stica &middot; Directorio Oficial</div>',
+    '            </td>',
+    '          </tr>',
+    '        </table>',
+    '      </td>',
+    '    </tr>',
+    '    <tr>',
+    '      <td style="padding:0;font-size:0;line-height:0;">',
+    '        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">',
+    '          <tr>',
+    '            <td style="width:50%;height:4px;background-color:#FF0096;font-size:0;line-height:0;">&nbsp;</td>',
+    '            <td style="width:50%;height:4px;background-color:#00C8D4;font-size:0;line-height:0;">&nbsp;</td>',
+    '          </tr>',
+    '        </table>',
+    '      </td>',
+    '    </tr>',
+    '    <tr>',
+    '      <td style="padding:26px 28px 24px 28px;background-color:#ffffff;">',
     folioRibbon,
     paragraphs,
+    benefitsCallout,
     includeSignature ? buildSignatureHtml() : "",
+    '      </td>',
+    '    </tr>',
+    '    <tr>',
+    '      <td style="background-color:#0e011f;padding:16px 24px;text-align:center;border-top:2px solid #9B00CC;">',
+    '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">&copy; 2026 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
+    '        <div style="font-size:10px;color:#cbd5e1;margin-top:4px;">Comunicaci&oacute;n comercial directa &middot; <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="color:#00C8D4;text-decoration:none;font-weight:700;">https://hotelesdevenezuela.com</a></div>',
     '      </td>',
     '    </tr>',
     '  </table>',
@@ -194,13 +258,26 @@ function buildFinalEmailDocument(
     .filter(Boolean)
     .join("\n");
 
-  const textParts: string[] = [];
+  const textParts: string[] = [
+    "HOTELES DE VENEZUELA — Su Guía Turística",
+    "Departamento de Ventas & Alianzas",
+    "",
+  ];
   if (folio) {
-    textParts.push(`Referencia: ${folio}`, "");
+    textParts.push(`Folio de Referencia: ${folio}`, "");
   }
-  textParts.push(normalizedBody);
+  textParts.push(
+    normalizedBody,
+    "",
+    "0% Comisiones · Trato Directo · Posicionamiento Orgánico"
+  );
   if (includeSignature) {
     textParts.push("", buildSignatureText());
+  } else {
+    textParts.push(
+      "",
+      "© 2026 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela"
+    );
   }
 
   return {

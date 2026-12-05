@@ -19,9 +19,11 @@ import {
 } from "lucide-react";
 import {
   applyTemplateVariables,
+  buildCorporateEmailPreviewHtml,
   buildExecutiveSignatureHtml,
   buildExecutiveSignatureText,
   COMMERCIAL_EMAIL_TEMPLATES,
+  DEFAULT_COMMERCIAL_FROM_EMAIL,
   EXECUTIVE_SIGNATURE_ID,
   isValidCommercialFolio,
   normalizeCommercialFolio,
@@ -59,7 +61,7 @@ export function CommercialEmailModule() {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [includeSignature, setIncludeSignature] = useState(true);
-  const [signaturePreviewMode, setSignaturePreviewMode] = useState<"html" | "text">("html");
+  const [signaturePreviewMode, setSignaturePreviewMode] = useState<"full" | "signature" | "text">("full");
   const [feedback, setFeedback] = useState<{
     type: "success" | "warning" | "error";
     title: string;
@@ -78,6 +80,15 @@ export function CommercialEmailModule() {
 
   const signatureHtml = useMemo(() => buildExecutiveSignatureHtml(), []);
   const signatureText = useMemo(() => buildExecutiveSignatureText(), []);
+  const fullEmailPreviewHtml = useMemo(
+    () =>
+      buildCorporateEmailPreviewHtml({
+        bodyText: body,
+        includeSignature,
+        folio,
+      }),
+    [body, includeSignature, folio]
+  );
 
   const {
     data: logs = [],
@@ -532,11 +543,11 @@ export function CommercialEmailModule() {
                 autoComplete="off"
                 value={fromEmail}
                 onChange={(e) => setFromEmail(e.target.value)}
-                placeholder="Usará DEFAULT_FROM_EMAIL de Cloudflare"
+                placeholder={DEFAULT_COMMERCIAL_FROM_EMAIL}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
               />
               <p className="text-[11px] text-slate-400 mt-1">
-                Déjalo vacío para usar el DEFAULT_FROM_EMAIL oficial configurado en Cloudflare Pages.
+                Vacío = usa DEFAULT_FROM_EMAIL de Cloudflare (respaldo: Hoteles de Venezuela — Dpto. Ventas).
               </p>
             </div>
           </div>
@@ -564,7 +575,7 @@ export function CommercialEmailModule() {
             />
           </div>
 
-          {/* Control y vista previa de la firma ejecutiva */}
+          {/* Control y vista previa corporativa del correo y firma */}
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="inline-flex items-center gap-3 cursor-pointer select-none">
@@ -575,55 +586,81 @@ export function CommercialEmailModule() {
                   className="w-4 h-4 rounded border-slate-300 text-[#00C8D4] focus:ring-[#00C8D4]"
                 />
                 <span className="text-sm font-bold text-[#0e011f]">
-                  Incluir firma profesional ({EXECUTIVE_SIGNATURE_ID})
+                  Incluir firma corporativa Hoteles de Venezuela — Dpto. de Ventas ({EXECUTIVE_SIGNATURE_ID})
                 </span>
               </label>
 
-              {includeSignature && (
-                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setSignaturePreviewMode("html")}
-                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                      signaturePreviewMode === "html"
-                        ? "bg-[#0e011f] text-white"
-                        : "text-slate-600 hover:text-[#0e011f]"
-                    }`}
-                  >
-                    Vista HTML
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSignaturePreviewMode("text")}
-                    className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
-                      signaturePreviewMode === "text"
-                        ? "bg-[#0e011f] text-white"
-                        : "text-slate-600 hover:text-[#0e011f]"
-                    }`}
-                  >
-                    Texto plano
-                  </button>
-                </div>
-              )}
+              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setSignaturePreviewMode("full")}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    signaturePreviewMode === "full"
+                      ? "bg-[#0e011f] text-white"
+                      : "text-slate-600 hover:text-[#0e011f]"
+                  }`}
+                >
+                  Correo completo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSignaturePreviewMode("signature")}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    signaturePreviewMode === "signature"
+                      ? "bg-[#0e011f] text-white"
+                      : "text-slate-600 hover:text-[#0e011f]"
+                  }`}
+                >
+                  Solo firma
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSignaturePreviewMode("text")}
+                  className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    signaturePreviewMode === "text"
+                      ? "bg-[#0e011f] text-white"
+                      : "text-slate-600 hover:text-[#0e011f]"
+                  }`}
+                >
+                  Texto plano
+                </button>
+              </div>
             </div>
 
-            {includeSignature && (
-              <div className="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Vista previa de la firma adjunta
-                </p>
-                {signaturePreviewMode === "html" ? (
-                  <div
-                    className="-mt-5"
-                    dangerouslySetInnerHTML={{ __html: signatureHtml }}
-                  />
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>
+                  <strong className="text-[#0e011f]">De:</strong>{" "}
+                  <span className="font-mono">{fromEmail.trim() || DEFAULT_COMMERCIAL_FROM_EMAIL}</span>
+                </span>
+                <span>
+                  <strong className="text-[#0e011f]">Para:</strong>{" "}
+                  <span className="font-mono">{toEmail.trim() || "Ventas@hotelcayena.com"}</span>
+                </span>
+                <span className="truncate max-w-full">
+                  <strong className="text-[#0e011f]">Asunto:</strong>{" "}
+                  {subject.trim() || "(Sin asunto todavía)"}
+                </span>
+              </div>
+
+              <div className="p-3 overflow-x-auto">
+                {signaturePreviewMode === "full" ? (
+                  <div dangerouslySetInnerHTML={{ __html: fullEmailPreviewHtml }} />
+                ) : signaturePreviewMode === "signature" ? (
+                  includeSignature ? (
+                    <div className="p-2" dangerouslySetInnerHTML={{ __html: signatureHtml }} />
+                  ) : (
+                    <p className="text-xs text-slate-500 p-2">
+                      La firma corporativa está desactivada para este envío.
+                    </p>
+                  )
                 ) : (
-                  <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap leading-relaxed">
+                  <pre className="text-xs font-mono text-slate-700 whitespace-pre-wrap leading-relaxed p-2">
                     {signatureText}
                   </pre>
                 )}
               </div>
-            )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
