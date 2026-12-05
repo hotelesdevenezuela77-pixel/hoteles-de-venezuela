@@ -32,8 +32,9 @@ export function ReportarPago() {
     payment_pagomovil_rif: "J-123456789",
     payment_zelle_email: "payments@hotelesdevenezuela.com",
     payment_zelle_holder: "Hoteles de Venezuela LLC",
-    payment_usdt_binance_id: "774892102",
-    payment_usdt_email: "binance@hotelesdevenezuela.com",
+    payment_usdt_binance_id: "1107765280",
+    payment_usdt_holder: "Israel de Jesús Escalona",
+    payment_usdt_email: "",
     payment_paypal_email: "paypal@hotelesdevenezuela.com",
     payment_paypal_note: "Sumar la comisión correspondiente",
     payment_stripe_info: ""
@@ -52,6 +53,7 @@ export function ReportarPago() {
             "payment_zelle_email",
             "payment_zelle_holder",
             "payment_usdt_binance_id",
+            "payment_usdt_holder",
             "payment_usdt_email",
             "payment_paypal_email",
             "payment_paypal_note",
@@ -562,7 +564,8 @@ export function ReportarPago() {
                   </div>
                   <div className="font-semibold text-slate-400 mt-1 font-mono text-[10px]">
                     <p>Binance ID: {settings.payment_usdt_binance_id}</p>
-                    <p>Email: {settings.payment_usdt_email}</p>
+                    {settings.payment_usdt_holder && <p>Titular: {settings.payment_usdt_holder}</p>}
+                    {settings.payment_usdt_email && <p>Email: {settings.payment_usdt_email}</p>}
                   </div>
                 </div>
 
