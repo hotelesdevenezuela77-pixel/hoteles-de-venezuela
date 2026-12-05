@@ -91,6 +91,47 @@ function clampDescription(text) {
   return clean.slice(0, 177).trimEnd() + "...";
 }
 
+const GENERIC_ESTABLISHMENT_SLUG_TOKENS = new Set([
+  "hotel", "hoteles", "posada", "posadas", "resort", "resorts", "lodge", "campamento",
+  "campamentos", "beach", "club", "suites", "suite", "boutique", "spa", "inn", "casa",
+  "villa", "villas", "aparto", "apartamento", "del", "las", "los", "por", "para", "con",
+  "the", "and", "by", "venezuela", "caracas", "margarita", "isla", "morrocoy", "tucacas",
+  "chichiriviche", "canaima", "merida", "roques", "valencia", "maracaibo", "barquisimeto",
+  "lecheria", "puerto", "cruz", "cumana", "mochima", "choroni", "higuerote", "colonia",
+  "tovar", "chacao", "altamira", "castellana", "mercedes", "pampatar", "porlamar", "mar"
+]);
+
+function slugifyGeoText(value) {
+  if (!value) return "";
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[()[\],./_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function resolveConsistentEstablishmentSlug(storedSlug, establishmentTitle) {
+  const rawSlug = slugifyGeoText(storedSlug);
+  const titleSlug = slugifyGeoText(establishmentTitle);
+  if (!titleSlug) return rawSlug;
+  if (!rawSlug) return titleSlug;
+  if (rawSlug === titleSlug || rawSlug.startsWith(`${titleSlug}-`)) return rawSlug;
+  const allTitleTokens = titleSlug.split("-").filter((t) => t.length >= 2);
+  const rawSlugTokens = rawSlug.split("-").filter((t) => t.length >= 2);
+  const titleBrandTokens = allTitleTokens.filter((t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t));
+  const slugBrandTokens = rawSlugTokens.filter((t) => t.length >= 3 && !GENERIC_ESTABLISHMENT_SLUG_TOKENS.has(t));
+  if (slugBrandTokens.some((tok) => !allTitleTokens.includes(tok))) return titleSlug;
+  if (titleBrandTokens.length > 0) {
+    return titleBrandTokens.every((tok) => rawSlugTokens.includes(tok)) ? rawSlug : titleSlug;
+  }
+  const significantTitleTokens = allTitleTokens.filter((t) => t.length >= 3);
+  return significantTitleTokens.length > 0 && significantTitleTokens.every((tok) => rawSlugTokens.includes(tok)) ? rawSlug : titleSlug;
+}
+
 function escapeAttr(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -149,6 +190,74 @@ async function resolveRouteSeo(pathname, env) {
   const estMatch = cleanPath.match(/^\/(?:establecimiento|app|hotel|posada|restaurante)\/([^/]+)$/);
   if (estMatch) {
     const slug = decodeURIComponent(estMatch[1]);
+    const slugNorm = slugifyGeoText(slug);
+
+    // 1. Prioridad a Pre-Registros públicos activos (hdv_sales_v13_state) para garantizar 200 OK y SEO exacto
+    const salesRows = await querySupabase(
+      "site_settings?select=setting_value&setting_key=eq.hdv_sales_v13_state&limit=1",
+      env
+    );
+    if (salesRows && salesRows.length > 0 && salesRows[0]?.setting_value) {
+      try {
+        const parsed = typeof salesRows[0].setting_value === "string"
+          ? JSON.parse(salesRows[0].setting_value)
+          : salesRows[0].setting_value;
+        const receipts = Array.isArray(parsed?.receipts) ? parsed.receipts : [];
+        const matchedReceipt = receipts.find((r) => {
+          if (!r || !r.establishmentSlug || !r.establishmentTitle) return false;
+          if (r.publishedDirectly === false || r.auditStatus === "PRE-REGISTRO AGENTE") return false;
+          const canon = resolveConsistentEstablishmentSlug(r.establishmentSlug, r.establishmentTitle);
+          const stored = slugifyGeoText(r.establishmentSlug);
+          return canon === slugNorm || stored === slugNorm;
+        });
+        if (matchedReceipt) {
+          const canonSlug = resolveConsistentEstablishmentSlug(matchedReceipt.establishmentSlug, matchedReceipt.establishmentTitle) || slugNorm;
+          const locLabel = matchedReceipt.destination || matchedReceipt.state || "Venezuela";
+          const rawImg = matchedReceipt.coverPhotoDataUrl || matchedReceipt.photoUrl || "";
+          const imgUrl = typeof rawImg === "string" && /^https?:\/\//i.test(rawImg) ? rawImg : DEFAULT_OG_IMAGE;
+          const title = `${matchedReceipt.establishmentTitle} en ${locLabel} | Hoteles de Venezuela`;
+          const desc = clampDescription(
+            matchedReceipt.shortDescription || matchedReceipt.description || `${matchedReceipt.establishmentTitle} en ${locLabel}. Reserva directa sin comisiones con Hoteles de Venezuela.`
+          );
+          const canonical = `${BASE_URL}/establecimiento/${canonSlug}`;
+          return {
+            exists: true,
+            title,
+            description: desc,
+            canonical,
+            ogImage: imgUrl,
+            ogType: "hotel",
+            schemas: [
+              {
+                "@context": "https://schema.org",
+                "@type": "LodgingBusiness",
+                name: matchedReceipt.establishmentTitle,
+                url: canonical,
+                image: imgUrl,
+                address: {
+                  "@type": "PostalAddress",
+                  addressLocality: matchedReceipt.destination || "",
+                  addressRegion: matchedReceipt.state || "",
+                  addressCountry: "VE"
+                }
+              },
+              {
+                "@context": "https://schema.org",
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+                  { "@type": "ListItem", position: 2, name: "Hoteles en Venezuela", item: `${BASE_URL}/hoteles-en-venezuela` },
+                  { "@type": "ListItem", position: 3, name: matchedReceipt.establishmentTitle, item: canonical }
+                ]
+              }
+            ]
+          };
+        }
+      } catch {
+        // Continuar con consulta estándar a establishments
+      }
+    }
+
     const rows = await querySupabase(
       `establishments?select=*&slug=eq.${encodeURIComponent(slug)}&status=eq.approved&limit=1`,
       env
@@ -412,7 +521,9 @@ export async function onRequest(context) {
       : await next();
 
     const statusCode = seoData.exists ? 200 : 404;
-    const canonicalHref = `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
+    const canonicalHref = (seoData.exists && seoData.canonical)
+      ? seoData.canonical
+      : `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
     const titleText = seoData.exists ? seoData.title : "404 — Página no encontrada | Hoteles de Venezuela";
     const descText = seoData.exists
       ? seoData.description

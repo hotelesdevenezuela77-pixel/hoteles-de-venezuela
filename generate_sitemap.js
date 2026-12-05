@@ -69,7 +69,9 @@ function formatLastMod(row, fallbackDate) {
   try {
     const d = new Date(raw);
     if (isNaN(d.getTime())) return fallbackDate;
-    return d.toISOString().split("T")[0];
+    const isoDate = d.toISOString().split("T")[0];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return fallbackDate;
+    return isoDate > fallbackDate ? fallbackDate : isoDate;
   } catch {
     return fallbackDate;
   }
@@ -107,8 +109,33 @@ const PRIVATE_OR_INTERNAL_PREFIXES = [
   "/home-v2",
 ];
 
-function isPrivateOrInternalPath(cleanPath) {
+// Rutas alias, duplicadas o de redirección cliente que NO son canónicas
+const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
+  "/sitemap",
+  "/explorar",
+  "/top-10-hoteles",
+  "/mejores-hoteles-venezuela",
+  "/sobre-nosotros",
+  "/nosotros",
+  "/fundadores",
+  "/agencias",
+  "/hoteles-en-venezuela-2",
+  "/terminos-y-condiciones",
+  "/condiciones",
+  "/asistente-ia",
+  "/soporte-tecnico",
+  "/contacto",
+  "/hoteles",
+  "/directorio",
+  "/posadas",
+  "/resorts",
+  "/campamentos",
+]);
+
+function isExcludedPath(cleanPath) {
   const lower = String(cleanPath || "").toLowerCase().trim();
+  if (!lower) return true;
+  if (NON_CANONICAL_OR_REDIRECT_PATHS.has(lower)) return true;
   return PRIVATE_OR_INTERNAL_PREFIXES.some(
     (prefix) => lower === prefix || lower.startsWith(`${prefix}/`)
   );
@@ -210,13 +237,20 @@ async function generateSitemap() {
       schemaType
     ) => {
       if (!urlPath || typeof urlPath !== "string") return;
-      const cleanPath = urlPath.startsWith("/") ? urlPath : `/${urlPath}`;
-      // Block any legacy demo/orphan slugs or private/internal routes
+      let cleanPath = urlPath.trim();
+      if (!cleanPath) return;
+      if (!cleanPath.startsWith("/")) cleanPath = `/${cleanPath}`;
+      cleanPath = cleanPath.replace(/\/{2,}/g, "/");
+      if (cleanPath.length > 1 && cleanPath.endsWith("/")) {
+        cleanPath = cleanPath.replace(/\/+$/, "");
+      }
+      // Block any legacy demo/orphan/test slugs, private/internal routes or non-canonical aliases
       if (
         cleanPath.includes("aura-croce") ||
         cleanPath.includes("undefined") ||
         cleanPath.includes("null") ||
-        isPrivateOrInternalPath(cleanPath)
+        /\s/.test(cleanPath) ||
+        isExcludedPath(cleanPath)
       ) {
         return;
       }
@@ -260,10 +294,9 @@ async function generateSitemap() {
       "WebPage + ItemList + FAQPage"
     );
 
-    // 2. DIRECTORIOS Y SECCIONES PRINCIPALES (Prioridad 0.9)
+    // 2. DIRECTORIOS Y SECCIONES PRINCIPALES CANÓNICAS (Prioridad 0.9)
     const highPriorityDirectories = [
       { url: "/establecimientos", freq: "daily" },
-      { url: "/explorar", freq: "daily" },
       { url: "/destinos", freq: "daily" },
       { url: "/blog", freq: "daily" },
       { url: "/sitios-turisticos", freq: "weekly" },
@@ -272,7 +305,6 @@ async function generateSitemap() {
       { url: "/paquetes", freq: "weekly" },
       { url: "/prestigio-2026", freq: "weekly" },
       { url: "/los-10-mejores-hoteles", freq: "weekly" },
-      { url: "/top-10-hoteles", freq: "weekly" },
     ];
     for (const dir of highPriorityDirectories) {
       addUrlEntry(
@@ -305,14 +337,13 @@ async function generateSitemap() {
       );
     }
 
-    // 4. PÁGINAS LEGALES Y ESTÁTICAS (Prioridad 0.5)
+    // 4. PÁGINAS LEGALES Y ESTÁTICAS CANÓNICAS (Prioridad 0.5)
     const legalAndStaticRoutes = [
-      { url: "/sobre-nosotros", freq: "monthly" },
+      { url: "/quienes-somos", freq: "monthly" },
       { url: "/soporte", freq: "monthly" },
       { url: "/reportar-pago", freq: "monthly" },
       { url: "/privacidad", freq: "monthly" },
       { url: "/terminos", freq: "monthly" },
-      { url: "/sitemap", freq: "weekly" },
       { url: "/links", freq: "monthly" },
     ];
     for (const route of legalAndStaticRoutes) {
@@ -551,7 +582,8 @@ async function generateSitemap() {
     }
 
     const outputPath = path.join(publicDir, "sitemap.xml");
-    fs.writeFileSync(outputPath, xml, "utf8");
+    // Guardar explícitamente en UTF-8 sin BOM
+    fs.writeFileSync(outputPath, xml.replace(/^\uFEFF/, ""), { encoding: "utf8" });
 
     // Calcular métricas de Auditoría de Enlazado Interno y Anchor Text
     const satelliteEntries = allEntries.filter((e) => e.url !== "/");
@@ -620,6 +652,7 @@ async function generateSitemap() {
     console.log("================================================================================\n");
   } catch (err) {
     console.error("Error generando el sitemap:", err.message);
+    process.exitCode = 1;
   }
 }
 

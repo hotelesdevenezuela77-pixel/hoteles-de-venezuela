@@ -34,8 +34,33 @@ const PRIVATE_OR_INTERNAL_PREFIXES = [
   "/home-v2",
 ];
 
-function isPrivateOrInternalPath(cleanPath) {
+// Rutas alias, duplicadas o de redirección cliente que NO son canónicas
+const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
+  "/sitemap",
+  "/explorar",
+  "/top-10-hoteles",
+  "/mejores-hoteles-venezuela",
+  "/sobre-nosotros",
+  "/nosotros",
+  "/fundadores",
+  "/agencias",
+  "/hoteles-en-venezuela-2",
+  "/terminos-y-condiciones",
+  "/condiciones",
+  "/asistente-ia",
+  "/soporte-tecnico",
+  "/contacto",
+  "/hoteles",
+  "/directorio",
+  "/posadas",
+  "/resorts",
+  "/campamentos",
+]);
+
+function isExcludedPath(cleanPath) {
   const lower = String(cleanPath || "").toLowerCase().trim();
+  if (!lower) return true;
+  if (NON_CANONICAL_OR_REDIRECT_PATHS.has(lower)) return true;
   return PRIVATE_OR_INTERNAL_PREFIXES.some(
     (prefix) => lower === prefix || lower.startsWith(`${prefix}/`)
   );
@@ -127,7 +152,9 @@ function formatLastMod(row, fallbackDate) {
   try {
     const d = new Date(raw);
     if (isNaN(d.getTime())) return fallbackDate;
-    return d.toISOString().split("T")[0];
+    const isoDate = d.toISOString().split("T")[0];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return fallbackDate;
+    return isoDate > fallbackDate ? fallbackDate : isoDate;
   } catch {
     return fallbackDate;
   }
@@ -155,12 +182,19 @@ export async function buildDynamicSitemapXml(env) {
 
   const addUrlEntry = (urlPath, priority, changefreq, lastmod) => {
     if (!urlPath || typeof urlPath !== "string") return;
-    const cleanPath = urlPath.startsWith("/") ? urlPath : `/${urlPath}`;
+    let cleanPath = urlPath.trim();
+    if (!cleanPath) return;
+    if (!cleanPath.startsWith("/")) cleanPath = `/${cleanPath}`;
+    cleanPath = cleanPath.replace(/\/{2,}/g, "/");
+    if (cleanPath.length > 1 && cleanPath.endsWith("/")) {
+      cleanPath = cleanPath.replace(/\/+$/, "");
+    }
     if (
       cleanPath.includes("aura-croce") ||
       cleanPath.includes("undefined") ||
       cleanPath.includes("null") ||
-      isPrivateOrInternalPath(cleanPath)
+      /\s/.test(cleanPath) ||
+      isExcludedPath(cleanPath)
     ) {
       return;
     }
@@ -184,10 +218,9 @@ export async function buildDynamicSitemapXml(env) {
   addUrlEntry("/", "1.0", "daily", today);
   addUrlEntry("/hoteles-en-venezuela", "1.0", "daily", today);
 
-  // 2. DIRECTORIOS Y SECCIONES PRINCIPALES (Prioridad 0.9)
+  // 2. DIRECTORIOS Y SECCIONES PRINCIPALES CANÓNICAS (Prioridad 0.9)
   const highPriorityDirectories = [
     { url: "/establecimientos", freq: "daily" },
-    { url: "/explorar", freq: "daily" },
     { url: "/destinos", freq: "daily" },
     { url: "/blog", freq: "daily" },
     { url: "/sitios-turisticos", freq: "weekly" },
@@ -196,7 +229,6 @@ export async function buildDynamicSitemapXml(env) {
     { url: "/paquetes", freq: "weekly" },
     { url: "/prestigio-2026", freq: "weekly" },
     { url: "/los-10-mejores-hoteles", freq: "weekly" },
-    { url: "/top-10-hoteles", freq: "weekly" },
   ];
   for (const dir of highPriorityDirectories) {
     addUrlEntry(dir.url, "0.9", dir.freq, today);
@@ -215,14 +247,13 @@ export async function buildDynamicSitemapXml(env) {
     addUrlEntry(route.url, "0.8", route.freq, today);
   }
 
-  // 4. PÁGINAS LEGALES Y ESTÁTICAS (Prioridad 0.5)
+  // 4. PÁGINAS LEGALES Y ESTÁTICAS CANÓNICAS (Prioridad 0.5)
   const legalAndStaticRoutes = [
-    { url: "/sobre-nosotros", freq: "monthly" },
+    { url: "/quienes-somos", freq: "monthly" },
     { url: "/soporte", freq: "monthly" },
     { url: "/reportar-pago", freq: "monthly" },
     { url: "/privacidad", freq: "monthly" },
     { url: "/terminos", freq: "monthly" },
-    { url: "/sitemap", freq: "weekly" },
     { url: "/links", freq: "monthly" },
   ];
   for (const route of legalAndStaticRoutes) {
