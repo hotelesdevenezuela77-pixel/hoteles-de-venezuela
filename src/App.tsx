@@ -503,6 +503,7 @@ function App() {
             <Route path="/hoteles-en-venezuela" component={HotelesEnVenezuela} />
             <Route path="/establecimientos" component={Establecimientos} />
             <Route path="/explorar" component={Establecimientos} />
+            <Route path="/buscar" component={Establecimientos} />
             <Route path="/establecimiento/:slug" component={EstablecimientoDetalle} />
             <Route path="/app/:slug" component={EstablecimientoDetalle} />
             <Route path="/hotel/:slug" component={EstablecimientoDetalle} />
@@ -513,6 +514,7 @@ function App() {
             <Route path="/destino/:slug" component={DestinoDetalle} />
             <Route path="/mapa" component={InteractiveMap} />
             <Route path="/parques" component={NationalParks} />
+            <Route path="/parques-nacionales" component={NationalParks} />
             <Route path="/parque/:slug" component={NationalParkDetail} />
             <Route path="/servicios-b2b" component={B2BMarketplace} />
             <Route path="/comparar" component={Comparar} />

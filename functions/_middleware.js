@@ -212,6 +212,9 @@ async function resolveRouteSeo(pathname, env) {
         });
         if (matchedReceipt) {
           const canonSlug = resolveConsistentEstablishmentSlug(matchedReceipt.establishmentSlug, matchedReceipt.establishmentTitle) || slugNorm;
+          if (canonSlug && slugNorm && canonSlug !== slugNorm) {
+            return { redirectTo: `${BASE_URL}/establecimiento/${canonSlug}` };
+          }
           const locLabel = matchedReceipt.destination || matchedReceipt.state || "Venezuela";
           const rawImg = matchedReceipt.coverPhotoDataUrl || matchedReceipt.photoUrl || "";
           const imgUrl = typeof rawImg === "string" && /^https?:\/\//i.test(rawImg) ? rawImg : DEFAULT_OG_IMAGE;
@@ -307,11 +310,22 @@ async function resolveRouteSeo(pathname, env) {
 
   const destMatch = cleanPath.match(/^\/destinos?\/([^/]+)$/);
   if (destMatch) {
-    const slug = decodeURIComponent(destMatch[1]);
-    const rows = await querySupabase(
+    const slug = decodeURIComponent(destMatch[1]).replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+    let rows = await querySupabase(
       `destinations?select=*&slug=eq.${encodeURIComponent(slug)}&limit=1`,
       env
     );
+    if (!rows || rows.length === 0) {
+      const fuzzyRows = await querySupabase(
+        `destinations?select=*&slug=like.${encodeURIComponent(slug)}*&limit=5`,
+        env
+      );
+      if (fuzzyRows && fuzzyRows.length > 0) {
+        rows = fuzzyRows.filter(
+          (d) => String(d.slug || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim() === slug
+        );
+      }
+    }
     if (!rows || rows.length === 0) return { exists: false };
     const dest = rows[0];
     const destImg = dest.image_url || dest.main_image || DEFAULT_OG_IMAGE;
@@ -482,23 +496,24 @@ export async function onRequest(context) {
       return next();
     }
 
-    if (pathname === "/establecimiento/apartoposada-del-mar") {
-      url.pathname = "/establecimiento/aparto-posada-del-mar";
+    // Limpiar caracteres Unicode invisibles en URL (ej. /destinos/maturin%E2%80%8B -> /destinos/maturin)
+    let decodedPath = pathname;
+    try { decodedPath = decodeURIComponent(pathname); } catch {}
+    if (/[\u200B-\u200D\uFEFF]/.test(decodedPath)) {
+      const sanitized = decodedPath.replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\/+$/, "") || "/";
+      url.pathname = sanitized;
       return Response.redirect(url.toString(), 301);
     }
 
-    const legacyDestMatch = cleanPathname.match(/^\/destino\/([^/]+)$/);
-    if (legacyDestMatch) {
-      url.pathname = `/destinos/${legacyDestMatch[1]}`;
-      return Response.redirect(url.toString(), 301);
-    }
-
-    if (pathname.length > 1 && pathname.endsWith("/")) {
-      url.pathname = pathname.replace(/\/+$/, "");
-      return Response.redirect(url.toString(), 301);
-    }
-
+    // Redirecciones 301 de un solo salto (evaluadas antes del recorte de barra final para evitar cadenas 301 -> 301)
     const LEGACY_REDIRECTS = {
+      "/buscar": "/establecimientos",
+      "/parques-nacionales": "/parques",
+      "/destinos/margarita": "/destinos/isla-de-margarita",
+      "/destino/margarita": "/destinos/isla-de-margarita",
+      "/establecimiento/hoteles-de-venezuela": "/establecimiento/hoteles-de-venezuela-mms6ywba",
+      "/establecimiento/apartoposada-del-mar": "/establecimiento/aparto-posada-del-mar",
+      "/establecimiento/hotel-la-pedregosa": "/establecimiento/sabbia-by-ld-hoteles",
       "/hoteles": "/hoteles-en-venezuela",
       "/directorio": "/hoteles-en-venezuela",
       "/posadas": "/hoteles-en-venezuela",
@@ -510,7 +525,25 @@ export async function onRequest(context) {
       return Response.redirect(url.toString(), 301);
     }
 
-    const seoData = await resolveRouteSeo(pathname, env);
+    const legacyDestMatch = cleanPathname.match(/^\/destino\/([^/]+)$/);
+    if (legacyDestMatch) {
+      const destSlug = legacyDestMatch[1] === "margarita" ? "isla-de-margarita" : legacyDestMatch[1];
+      url.pathname = `/destinos/${destSlug}`;
+      return Response.redirect(url.toString(), 301);
+    }
+
+    if (pathname.length > 1 && pathname.endsWith("/")) {
+      url.pathname = cleanPathname;
+      return Response.redirect(url.toString(), 301);
+    }
+
+    const seoData = await resolveRouteSeo(cleanPathname, env);
+    if (seoData?.redirectTo) {
+      const targetUrl = new URL(seoData.redirectTo);
+      if (url.search) targetUrl.search = url.search;
+      return Response.redirect(targetUrl.toString(), 301);
+    }
+
     const assetRequest = new Request(new URL("/index.html", url.origin).toString(), {
       method: "GET",
       headers: request.headers
@@ -520,10 +553,18 @@ export async function onRequest(context) {
       ? await env.ASSETS.fetch(assetRequest)
       : await next();
 
+    const SEARCH_PARAM_KEYS = ["category", "categoria", "destination", "destino", "q", "search", "tipo", "zone", "zona"];
+    const isParameterizedCatalogSearch =
+      (cleanPathname === "/establecimientos" || cleanPathname === "/explorar") &&
+      SEARCH_PARAM_KEYS.some((k) => url.searchParams.has(k));
+    const shouldNoindex = !seoData.exists || isParameterizedCatalogSearch;
+
     const statusCode = seoData.exists ? 200 : 404;
-    const canonicalHref = (seoData.exists && seoData.canonical)
-      ? seoData.canonical
-      : `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
+    const canonicalHref = isParameterizedCatalogSearch
+      ? `${BASE_URL}/establecimientos`
+      : (seoData.exists && seoData.canonical)
+        ? seoData.canonical
+        : `${BASE_URL}${cleanPathname}`;
     const titleText = seoData.exists ? seoData.title : "404 — Página no encontrada | Hoteles de Venezuela";
     const descText = seoData.exists
       ? seoData.description
@@ -537,6 +578,7 @@ export async function onRequest(context) {
     const ogTypeVal = seoData.ogType || "website";
 
     const seen = {
+      robots: false,
       ogType: false,
       ogTitle: false,
       ogDescription: false,
@@ -562,6 +604,14 @@ export async function onRequest(context) {
       .on('link[rel="canonical"]', {
         element(el) {
           el.setAttribute("href", canonicalHref);
+        }
+      })
+      .on('meta[name="robots"]', {
+        element(el) {
+          seen.robots = true;
+          if (shouldNoindex) {
+            el.setAttribute("content", "noindex, follow");
+          }
         }
       })
       .on('meta[property="og:type"]', {
@@ -632,7 +682,7 @@ export async function onRequest(context) {
         element(el) {
           el.onEndTag((endTag) => {
             const extra = [];
-            if (!seoData.exists) {
+            if (shouldNoindex && !seen.robots) {
               extra.push('<meta name="robots" content="noindex, follow" />');
             }
             if (!seen.ogType) {
@@ -674,6 +724,9 @@ export async function onRequest(context) {
 
     const headers = new Headers(baseResponse.headers);
     headers.set("Content-Type", "text/html; charset=utf-8");
+    if (isParameterizedCatalogSearch) {
+      headers.set("X-Robots-Tag", "noindex, follow");
+    }
 
     return new Response(rewriter.transform(baseResponse).body, {
       status: statusCode,

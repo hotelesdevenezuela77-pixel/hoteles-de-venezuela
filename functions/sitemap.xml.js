@@ -38,6 +38,13 @@ const PRIVATE_OR_INTERNAL_PREFIXES = [
 const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
   "/sitemap",
   "/explorar",
+  "/buscar",
+  "/parques-nacionales",
+  "/destinos/margarita",
+  "/destino/margarita",
+  "/establecimiento/hoteles-de-venezuela",
+  "/establecimiento/hotel-la-pedregosa",
+  "/establecimiento/i-e-m-q-f-emergencias-medicas-24-horas-mniccc52",
   "/top-10-hoteles",
   "/mejores-hoteles-venezuela",
   "/sobre-nosotros",
@@ -182,7 +189,7 @@ export async function buildDynamicSitemapXml(env) {
 
   const addUrlEntry = (urlPath, priority, changefreq, lastmod) => {
     if (!urlPath || typeof urlPath !== "string") return;
-    let cleanPath = urlPath.trim();
+    let cleanPath = urlPath.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
     if (!cleanPath) return;
     if (!cleanPath.startsWith("/")) cleanPath = `/${cleanPath}`;
     cleanPath = cleanPath.replace(/\/{2,}/g, "/");
