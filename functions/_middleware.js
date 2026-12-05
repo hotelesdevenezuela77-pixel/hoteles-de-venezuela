@@ -2,7 +2,7 @@ const SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const BASE_URL = "https://hotelesdevenezuela.com";
 const HOME_TITLE = "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
-const DEFAULT_DESC = "GuÃ­a turÃ­stica y directorio oficial de hoteles, posadas boutique, resorts y campamentos en Venezuela. Reserva directo sin intermediarios.";
+const DEFAULT_DESC = "Guía turística y directorio oficial de hoteles, posadas boutique, resorts y campamentos en Venezuela. Reserva directo con los anfitriones por WhatsApp sin intermediarios.";
 const DEFAULT_OG_IMAGE = "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/destinos/salto-angel-hero-v2.jpg";
 
 const STATIC_PUBLIC_ROUTES = new Set([
@@ -87,8 +87,8 @@ function isPrivateAppOrAdminRoute(cleanPath) {
 
 function clampDescription(text) {
   const clean = String(text || DEFAULT_DESC).replace(/\s+/g, " ").trim();
-  if (clean.length <= 160) return clean;
-  return clean.slice(0, 157).trimEnd() + "...";
+  if (clean.length <= 180) return clean;
+  return clean.slice(0, 177).trimEnd() + "...";
 }
 
 function escapeAttr(str) {
@@ -244,7 +244,7 @@ async function resolveRouteSeo(pathname, env) {
     const postImg = post.cover_image || post.image_url || DEFAULT_OG_IMAGE;
     const title = `${post.title} | Blog Hoteles de Venezuela`;
     const desc = clampDescription(
-      post.meta_description || post.excerpt || `${post.title} â€” GuÃ­a y turismo en Venezuela con Hoteles de Venezuela.`
+      post.meta_description || post.excerpt || `${post.title} — Guía y turismo en Venezuela con Hoteles de Venezuela.`
     );
     return {
       exists: true,
@@ -269,7 +269,7 @@ async function resolveRouteSeo(pathname, env) {
     const siteImg = site.image_url || site.main_image || DEFAULT_OG_IMAGE;
     return {
       exists: true,
-      title: `${site.name} | Sitios TurÃ­sticos de Venezuela`,
+      title: `${site.name} | Sitios Turísticos de Venezuela`,
       description: clampDescription(site.description || `Conoce ${site.name} y alojamientos cercanos sin comisiones en Hoteles de Venezuela.`),
       canonical: `${BASE_URL}${cleanPath}`,
       ogImage: siteImg,
@@ -291,7 +291,7 @@ async function resolveRouteSeo(pathname, env) {
     return {
       exists: true,
       title: `${park.name} | Parques Nacionales de Venezuela`,
-      description: clampDescription(park.description || `GuÃ­a del Parque Nacional ${park.name} y hospedajes cercanos en Hoteles de Venezuela.`),
+      description: clampDescription(park.description || `Guía del Parque Nacional ${park.name} y hospedajes cercanos en Hoteles de Venezuela.`),
       canonical: `${BASE_URL}${cleanPath}`,
       ogImage: parkImg,
       ogType: "website",
@@ -413,10 +413,29 @@ export async function onRequest(context) {
 
     const statusCode = seoData.exists ? 200 : 404;
     const canonicalHref = `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
-    const titleText = seoData.exists ? seoData.title : "404 â€” PÃ¡gina no encontrada | Hoteles de Venezuela";
+    const titleText = seoData.exists ? seoData.title : "404 — Página no encontrada | Hoteles de Venezuela";
     const descText = seoData.exists
       ? seoData.description
-      : clampDescription("La pÃ¡gina solicitada no existe. Explora hoteles en Venezuela sin intermediarios.");
+      : clampDescription("La página solicitada no existe. Explora hoteles en Venezuela sin intermediarios.");
+    const ogImageUrl = seoData.ogImage || DEFAULT_OG_IMAGE;
+    const ogImageType = ogImageUrl.toLowerCase().includes(".png")
+      ? "image/png"
+      : ogImageUrl.toLowerCase().includes(".webp")
+        ? "image/webp"
+        : "image/jpeg";
+    const ogTypeVal = seoData.ogType || "website";
+
+    const seen = {
+      ogType: false,
+      ogTitle: false,
+      ogDescription: false,
+      ogUrl: false,
+      ogImage: false,
+      twitterTitle: false,
+      twitterDescription: false,
+      twitterUrl: false,
+      twitterImage: false
+    };
 
     const rewriter = new HTMLRewriter()
       .on("title", {
@@ -434,21 +453,111 @@ export async function onRequest(context) {
           el.setAttribute("href", canonicalHref);
         }
       })
+      .on('meta[property="og:type"]', {
+        element(el) {
+          seen.ogType = true;
+          el.setAttribute("content", ogTypeVal);
+        }
+      })
+      .on('meta[property="og:title"]', {
+        element(el) {
+          seen.ogTitle = true;
+          el.setAttribute("content", titleText);
+        }
+      })
+      .on('meta[property="og:description"]', {
+        element(el) {
+          seen.ogDescription = true;
+          el.setAttribute("content", descText);
+        }
+      })
+      .on('meta[property="og:url"]', {
+        element(el) {
+          seen.ogUrl = true;
+          el.setAttribute("content", canonicalHref);
+        }
+      })
+      .on('meta[property="og:image"]', {
+        element(el) {
+          seen.ogImage = true;
+          el.setAttribute("content", ogImageUrl);
+        }
+      })
+      .on('meta[property="og:image:secure_url"]', {
+        element(el) {
+          el.setAttribute("content", ogImageUrl);
+        }
+      })
+      .on('meta[property="og:image:type"]', {
+        element(el) {
+          el.setAttribute("content", ogImageType);
+        }
+      })
+      .on('meta[name="twitter:title"]', {
+        element(el) {
+          seen.twitterTitle = true;
+          el.setAttribute("content", titleText);
+        }
+      })
+      .on('meta[name="twitter:description"]', {
+        element(el) {
+          seen.twitterDescription = true;
+          el.setAttribute("content", descText);
+        }
+      })
+      .on('meta[name="twitter:url"]', {
+        element(el) {
+          seen.twitterUrl = true;
+          el.setAttribute("content", canonicalHref);
+        }
+      })
+      .on('meta[name="twitter:image"]', {
+        element(el) {
+          seen.twitterImage = true;
+          el.setAttribute("content", ogImageUrl);
+        }
+      })
       .on("head", {
         element(el) {
-          if (!seoData.exists) {
-            el.append('<meta name="robots" content="noindex, follow" />', { html: true });
-          }
-          el.append(`<meta property="og:title" content="${escapeAttr(titleText)}" />`, { html: true });
-          el.append(`<meta property="og:description" content="${escapeAttr(descText)}" />`, { html: true });
-          el.append(`<meta property="og:url" content="${escapeAttr(canonicalHref)}" />`, { html: true });
-          el.append(`<meta property="og:image" content="${escapeAttr(seoData.ogImage || DEFAULT_OG_IMAGE)}" />`, { html: true });
-          if (seoData.exists && Array.isArray(seoData.schemas) && seoData.schemas.length > 0) {
-            el.append(
-              `<script type="application/ld+json">${JSON.stringify(seoData.schemas)}</script>`,
-              { html: true }
-            );
-          }
+          el.onEndTag((endTag) => {
+            const extra = [];
+            if (!seoData.exists) {
+              extra.push('<meta name="robots" content="noindex, follow" />');
+            }
+            if (!seen.ogType) {
+              extra.push(`<meta property="og:type" content="${escapeAttr(ogTypeVal)}" />`);
+            }
+            if (!seen.ogTitle) {
+              extra.push(`<meta property="og:title" content="${escapeAttr(titleText)}" />`);
+            }
+            if (!seen.ogDescription) {
+              extra.push(`<meta property="og:description" content="${escapeAttr(descText)}" />`);
+            }
+            if (!seen.ogUrl) {
+              extra.push(`<meta property="og:url" content="${escapeAttr(canonicalHref)}" />`);
+            }
+            if (!seen.ogImage) {
+              extra.push(`<meta property="og:image" content="${escapeAttr(ogImageUrl)}" />`);
+            }
+            if (!seen.twitterTitle) {
+              extra.push(`<meta name="twitter:title" content="${escapeAttr(titleText)}" />`);
+            }
+            if (!seen.twitterDescription) {
+              extra.push(`<meta name="twitter:description" content="${escapeAttr(descText)}" />`);
+            }
+            if (!seen.twitterUrl) {
+              extra.push(`<meta name="twitter:url" content="${escapeAttr(canonicalHref)}" />`);
+            }
+            if (!seen.twitterImage) {
+              extra.push(`<meta name="twitter:image" content="${escapeAttr(ogImageUrl)}" />`);
+            }
+            if (seoData.exists && Array.isArray(seoData.schemas) && seoData.schemas.length > 0) {
+              extra.push(`<script type="application/ld+json">${JSON.stringify(seoData.schemas)}</script>`);
+            }
+            if (extra.length > 0) {
+              endTag.before(extra.join("\n    ") + "\n  ", { html: true });
+            }
+          });
         }
       });
 
