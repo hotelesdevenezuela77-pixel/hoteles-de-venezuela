@@ -4,7 +4,8 @@
 // verificación administrativa por JWT de Supabase y registro en email_outbound_logs.
 // Variables de entorno esperadas en Cloudflare Pages Secrets:
 //   - EMAIL_API_KEY       (API key transaccional, compatible con Resend por defecto)
-//   - DEFAULT_FROM_EMAIL  (ej. "Israel de Jesús <direccion@hotelesdevenezuela.com>")
+//   - DEFAULT_FROM_EMAIL  (ej. "Israel de Jesus <direccion@hotelesdevenezuela.com>")
+//   - REPLY_TO_EMAIL      (opcional; buzón real para recibir respuestas)
 //   - EMAIL_API_URL       (opcional; por defecto "https://api.resend.com/emails")
 //   - SUPABASE_SERVICE_ROLE_KEY (opcional; si falta usa el JWT verificado del admin)
 // =============================================================================
@@ -12,7 +13,7 @@
 const DEFAULT_SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const DEFAULT_EMAIL_API_URL = "https://api.resend.com/emails";
-const FALLBACK_FROM_EMAIL = "Israel de Jesús <direccion@hotelesdevenezuela.com>";
+const FALLBACK_FROM_EMAIL = "Israel de Jesus <direccion@hotelesdevenezuela.com>";
 const SIGNATURE_ID = "hdv_director_v1";
 const OFFICIAL_WA_NUMBER = "584145069774";
 const OFFICIAL_WA_DISPLAY = "+58 414-5069774";
@@ -25,7 +26,7 @@ const MASTER_ADMIN_EMAILS = new Set([
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
@@ -79,6 +80,28 @@ function isValidCommercialFolio(raw: string): boolean {
 function extractAddressEmail(fromValue: string): string {
   const match = fromValue.match(/<([^>]+)>/);
   return (match ? match[1] : fromValue).trim();
+}
+
+/**
+ * Sanea el Display Name del header From a ASCII limpio para máxima entregabilidad
+ * en Gmail/Outlook sin alterar la dirección de correo entre <...>.
+ */
+function sanitizeFromHeader(rawFrom: string): string {
+  const trimmed = String(rawFrom || "").trim();
+  const match = trimmed.match(/^(.*?)<([^>]+)>$/);
+  if (!match) {
+    return trimmed.replace(/[\r\n]/g, "").trim();
+  }
+  const rawName = match[1].trim().replace(/^["']|["']$/g, "");
+  const addr = match[2].trim().replace(/[\r\n]/g, "");
+  const asciiName = rawName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/[<>"]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return asciiName ? `${asciiName} <${addr}>` : addr;
 }
 
 function buildSignatureHtml(): string {
@@ -248,6 +271,89 @@ export async function onRequestOptions(): Promise<Response> {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
+export async function onRequestGet(context: any): Promise<Response> {
+  const { request, env } = context;
+
+  try {
+    const supabaseUrl = env?.VITE_SUPABASE_URL || env?.SUPABASE_URL || DEFAULT_SUPABASE_URL;
+    const anonKey = env?.VITE_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
+    const serviceRoleKey = env?.SUPABASE_SERVICE_ROLE_KEY as string | undefined;
+    const authHeader = request.headers.get("Authorization");
+
+    const authCheck = await verifyAdminFromJwt(authHeader, supabaseUrl, anonKey, serviceRoleKey);
+    if (!authCheck.admin) {
+      return jsonResponse(
+        { ok: false, error: authCheck.error || "No autorizado." },
+        authCheck.status || 401
+      );
+    }
+
+    const url = new URL(request.url);
+    const providerId = String(url.searchParams.get("provider_id") || "").trim();
+    if (!providerId || !/^[a-zA-Z0-9_-]{6,120}$/.test(providerId)) {
+      return jsonResponse(
+        { ok: false, error: "Parámetro provider_id inválido o faltante." },
+        400
+      );
+    }
+
+    const emailApiKey = String(env?.EMAIL_API_KEY || "").trim();
+    if (!emailApiKey) {
+      return jsonResponse(
+        { ok: false, error: "Falta configurar EMAIL_API_KEY en Cloudflare Pages para consultar Resend." },
+        400
+      );
+    }
+
+    const emailApiUrl = String(env?.EMAIL_API_URL || DEFAULT_EMAIL_API_URL)
+      .trim()
+      .replace(/\/+$/, "");
+
+    const statusRes = await fetch(`${emailApiUrl}/${encodeURIComponent(providerId)}`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${emailApiKey}`,
+        Accept: "application/json",
+      },
+    });
+
+    const rawText = await statusRes.text();
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      parsed = { raw: rawText.slice(0, 500) };
+    }
+
+    if (!statusRes.ok) {
+      const errMsg =
+        typeof parsed?.message === "string"
+          ? parsed.message
+          : `Error consultando estado en Resend (HTTP ${statusRes.status}).`;
+      return jsonResponse({ ok: false, provider_id: providerId, error: errMsg, raw: parsed }, 200);
+    }
+
+    return jsonResponse(
+      {
+        ok: true,
+        provider_id: providerId,
+        last_event: typeof parsed?.last_event === "string" ? parsed.last_event : null,
+        from: typeof parsed?.from === "string" ? parsed.from : null,
+        to: Array.isArray(parsed?.to) ? parsed.to : [],
+        subject: typeof parsed?.subject === "string" ? parsed.subject : null,
+        created_at: typeof parsed?.created_at === "string" ? parsed.created_at : null,
+        raw: parsed,
+      },
+      200
+    );
+  } catch (err: any) {
+    return jsonResponse(
+      { ok: false, error: String(err?.message || "Error consultando estado en Resend.") },
+      500
+    );
+  }
+}
+
 export async function onRequestPost(context: any): Promise<Response> {
   const { request, env } = context;
 
@@ -270,7 +376,13 @@ export async function onRequestPost(context: any): Promise<Response> {
     const input = (await request.json().catch(() => ({}))) as SendEmailBody;
     const toEmail = String(input.to_email || "").trim();
     const defaultFrom = String(env?.DEFAULT_FROM_EMAIL || FALLBACK_FROM_EMAIL).trim();
-    const fromEmail = String(input.from_email || defaultFrom).trim() || defaultFrom;
+    const requestedFrom = String(input.from_email || "").trim();
+    const fromEmail = sanitizeFromHeader(requestedFrom || defaultFrom);
+    const configuredReplyTo = String(env?.REPLY_TO_EMAIL || "").trim();
+    const replyToEmail =
+      configuredReplyTo && isValidEmail(extractAddressEmail(configuredReplyTo))
+        ? extractAddressEmail(configuredReplyTo)
+        : extractAddressEmail(fromEmail);
     const subject = String(input.subject || "").trim();
     const bodyText = String(input.body || "").trim();
     const rawFolio = input.folio ? String(input.folio).trim().slice(0, 80) : "";
@@ -362,7 +474,7 @@ export async function onRequestPost(context: any): Promise<Response> {
             subject,
             html,
             text,
-            reply_to: extractAddressEmail(fromEmail),
+            reply_to: replyToEmail,
           }),
         });
 
@@ -409,6 +521,7 @@ export async function onRequestPost(context: any): Promise<Response> {
       signature_id: includeSignature ? SIGNATURE_ID : null,
       provider: emailApiUrl.includes("resend.com") ? "resend" : "transactional_api",
       provider_message_id: providerMessageId,
+      reply_to: replyToEmail,
       provider_response: providerResponse,
       error: errorMessage,
       sent_by_email: authCheck.admin.email,
@@ -456,6 +569,9 @@ export async function onRequestPost(context: any): Promise<Response> {
         ok: sendStatus === "sent",
         status: sendStatus,
         id: recordId,
+        from_email: fromEmail,
+        reply_to: replyToEmail,
+        provider_message_id: providerMessageId,
         sent_at: sentAtIso,
         persisted,
         persist_error: persistError,
@@ -463,7 +579,7 @@ export async function onRequestPost(context: any): Promise<Response> {
         error: errorMessage || undefined,
         missing_env: missingEnv.length > 0 ? missingEnv : undefined,
       },
-      sendStatus === "sent" ? 200 : 200
+      200
     );
   } catch (err: any) {
     return jsonResponse(

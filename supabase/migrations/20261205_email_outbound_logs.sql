@@ -37,6 +37,8 @@ CREATE INDEX IF NOT EXISTS idx_email_outbound_folio
     ON public.email_outbound_logs (folio, sent_at DESC)
     WHERE folio IS NOT NULL;
 
+GRANT SELECT, INSERT ON public.email_outbound_logs TO authenticated;
+
 -- -----------------------------------------------------------------------------
 -- 2. POLÍTICAS RLS ESTRICTAS (SOLO ADMINISTRADORES AUTORIZADOS)
 --    Sin políticas UPDATE ni DELETE para preservar integridad histórica.
@@ -159,3 +161,5 @@ CREATE TRIGGER trg_audit_email_outbound_insert
     AFTER INSERT ON public.email_outbound_logs
     FOR EACH ROW
     EXECUTE FUNCTION public.audit_email_outbound_insert();
+
+NOTIFY pgrst, 'reload schema';

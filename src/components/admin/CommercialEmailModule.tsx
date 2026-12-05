@@ -22,14 +22,15 @@ import {
   buildExecutiveSignatureHtml,
   buildExecutiveSignatureText,
   COMMERCIAL_EMAIL_TEMPLATES,
-  DEFAULT_COMMERCIAL_FROM_EMAIL,
   EXECUTIVE_SIGNATURE_ID,
   isValidCommercialFolio,
   normalizeCommercialFolio,
 } from "@/lib/commercialEmailTemplates";
 import {
+  checkResendEmailStatus,
   type EmailOutboundLog,
   fetchEmailOutboundLogs,
+  type ResendEmailStatusResult,
   sendCommercialEmail,
 } from "@/lib/commercialEmailService";
 
@@ -51,7 +52,7 @@ export function CommercialEmailModule() {
 
   // Estado del compositor
   const [toEmail, setToEmail] = useState("");
-  const [fromEmail, setFromEmail] = useState(DEFAULT_COMMERCIAL_FROM_EMAIL);
+  const [fromEmail, setFromEmail] = useState("");
   const [folio, setFolio] = useState("");
   const [folioWarning, setFolioWarning] = useState<string | null>(null);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState("libre");
@@ -60,10 +61,15 @@ export function CommercialEmailModule() {
   const [includeSignature, setIncludeSignature] = useState(true);
   const [signaturePreviewMode, setSignaturePreviewMode] = useState<"html" | "text">("html");
   const [feedback, setFeedback] = useState<{
-    type: "success" | "error";
+    type: "success" | "warning" | "error";
     title: string;
     detail: string;
+    providerId?: string | null;
+    fromUsed?: string | null;
+    persistError?: string | null;
   } | null>(null);
+  const [resendStatusLookup, setResendStatusLookup] = useState<ResendEmailStatusResult | null>(null);
+  const [checkingResendId, setCheckingResendId] = useState<string | null>(null);
 
   // Estado del historial y filtros
   const [searchQuery, setSearchQuery] = useState("");
@@ -135,13 +141,30 @@ export function CommercialEmailModule() {
     }
   };
 
+  const handleCheckResendStatus = async (providerId: string) => {
+    setCheckingResendId(providerId);
+    setResendStatusLookup(null);
+    try {
+      const statusData = await checkResendEmailStatus(providerId);
+      setResendStatusLookup(statusData);
+    } catch (err: any) {
+      setResendStatusLookup({
+        ok: false,
+        provider_id: providerId,
+        error: err?.message || "No se pudo consultar el estado en Resend.",
+      });
+    } finally {
+      setCheckingResendId(null);
+    }
+  };
+
   const sendMutation = useMutation({
     mutationFn: async () => {
       const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
       const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
       return sendCommercialEmail({
         to_email: toEmail,
-        from_email: fromEmail,
+        from_email: fromEmail.trim() || undefined,
         subject,
         body,
         folio: validFolio,
@@ -152,15 +175,26 @@ export function CommercialEmailModule() {
     },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+      setResendStatusLookup(null);
+      const providerId = res.provider_message_id || res.record?.payload?.provider_message_id || null;
+      const fromUsed = res.from_email || res.record?.from_email || null;
       if (res.ok && res.status === "sent") {
+        const persistedOk = res.persisted === true;
         setFeedback({
-          type: "success",
-          title: "Correo comercial enviado correctamente",
-          detail: `Despachado a ${toEmail.trim()}${
-            res.record?.payload?.provider_message_id
-              ? ` (ID proveedor: ${res.record.payload.provider_message_id})`
-              : ""
-          }. Registrado en el historial y log de auditoría.`,
+          type: persistedOk ? "success" : "warning",
+          title: persistedOk
+            ? "Correo encolado en Resend y registrado en historial"
+            : "Correo enviado por Resend, pero NO se guardó en Supabase",
+          detail: persistedOk
+            ? `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
+                providerId ? ` (ID: ${providerId})` : ""
+              }. Si no aparece en Recibidos, revisa Spam / Promociones o consulta el estado real del ID en Resend.`
+            : `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
+                providerId ? ` (ID: ${providerId})` : ""
+              }, pero falló el guardado en public.email_outbound_logs. Revisa que la migración SQL 20261205_email_outbound_logs.sql esté ejecutada en Supabase (y revisa Spam / Promociones en el buzón destino).`,
+          providerId,
+          fromUsed,
+          persistError: persistedOk ? null : res.persist_error || "No se pudo insertar en public.email_outbound_logs.",
         });
         setToEmail("");
         setFolio("");
@@ -174,7 +208,10 @@ export function CommercialEmailModule() {
           title: "No se pudo completar el envío",
           detail:
             res.error ||
-            "El intento fue registrado como fallido en el historial. Verifica las variables EMAIL_API_KEY y DEFAULT_FROM_EMAIL en Cloudflare Pages.",
+            "El envío falló. Verifica EMAIL_API_KEY y DEFAULT_FROM_EMAIL en Cloudflare Pages.",
+          providerId,
+          fromUsed,
+          persistError: res.persisted === false ? res.persist_error || "Tampoco se pudo guardar en public.email_outbound_logs." : null,
         });
       }
     },
@@ -318,13 +355,20 @@ export function CommercialEmailModule() {
               className={`rounded-xl border p-4 flex items-start gap-3 ${
                 feedback.type === "success"
                   ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                  : "bg-rose-50 border-rose-200 text-rose-900"
+                  : feedback.type === "warning"
+                    ? "bg-amber-50 border-amber-200 text-amber-900"
+                    : "bg-rose-50 border-rose-200 text-rose-900"
               }`}
             >
               <div
                 className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
                 style={{
-                  backgroundColor: feedback.type === "success" ? "#10B981" : "#FF0096",
+                  backgroundColor:
+                    feedback.type === "success"
+                      ? "#10B981"
+                      : feedback.type === "warning"
+                        ? "#F59E0B"
+                        : "#FF0096",
                 }}
               >
                 {feedback.type === "success" ? (
@@ -333,9 +377,41 @@ export function CommercialEmailModule() {
                   <AlertCircle className="w-4 h-4 text-white" />
                 )}
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold">{feedback.title}</p>
-                <p className="text-xs mt-0.5 opacity-90 leading-relaxed">{feedback.detail}</p>
+              <div className="flex-1 min-w-0 space-y-2">
+                <div>
+                  <p className="text-sm font-bold">{feedback.title}</p>
+                  <p className="text-xs mt-0.5 opacity-90 leading-relaxed">{feedback.detail}</p>
+                </div>
+                {feedback.persistError && (
+                  <p className="text-[11px] font-mono bg-white/80 border border-amber-200 rounded-lg px-2.5 py-1.5 text-amber-900 break-all">
+                    Error Supabase: {feedback.persistError}
+                  </p>
+                )}
+                {feedback.providerId && (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCheckResendStatus(feedback.providerId!)}
+                      disabled={checkingResendId === feedback.providerId}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                      style={{ backgroundColor: "#0e011f" }}
+                    >
+                      {checkingResendId === feedback.providerId ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      )}
+                      Consultar estado en Resend
+                    </button>
+                    {resendStatusLookup && resendStatusLookup.provider_id === feedback.providerId && (
+                      <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[#0e011f]">
+                        {resendStatusLookup.ok
+                          ? `Estado Resend: ${resendStatusLookup.last_event || "procesando"} · From: ${resendStatusLookup.from || feedback.fromUsed || "-"}`
+                          : `Error Resend: ${resendStatusLookup.error}`}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
               <button
                 type="button"
@@ -448,16 +524,20 @@ export function CommercialEmailModule() {
                 htmlFor="hdv-email-from"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
-                Remitente (dominio verificado)
+                Remitente (opcional)
               </label>
               <input
                 id="hdv-email-from"
                 type="text"
+                autoComplete="off"
                 value={fromEmail}
                 onChange={(e) => setFromEmail(e.target.value)}
-                placeholder={DEFAULT_COMMERCIAL_FROM_EMAIL}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                placeholder="Usará DEFAULT_FROM_EMAIL de Cloudflare"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
               />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Déjalo vacío para usar el DEFAULT_FROM_EMAIL oficial configurado en Cloudflare Pages.
+              </p>
             </div>
           </div>
 
@@ -855,6 +935,66 @@ export function CommercialEmailModule() {
                   {selectedLog.payload?.body || "(Sin cuerpo registrado)"}
                 </div>
               </div>
+
+              {selectedLog.payload?.provider_message_id && (
+                <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="font-bold uppercase tracking-wider text-slate-500 block">
+                        ID del proveedor (Resend)
+                      </span>
+                      <span className="font-mono font-bold text-[#0e011f]">
+                        {selectedLog.payload.provider_message_id}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCheckResendStatus(selectedLog.payload.provider_message_id!)}
+                      disabled={checkingResendId === selectedLog.payload.provider_message_id}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+                      style={{ backgroundColor: "#00C8D4" }}
+                    >
+                      {checkingResendId === selectedLog.payload.provider_message_id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" />
+                      )}
+                      Consultar estado en Resend
+                    </button>
+                  </div>
+
+                  {resendStatusLookup &&
+                    resendStatusLookup.provider_id === selectedLog.payload.provider_message_id && (
+                      <div className="rounded-lg bg-white border border-slate-200 p-3 text-xs space-y-1">
+                        {resendStatusLookup.ok ? (
+                          <>
+                            <p className="font-bold text-[#0e011f]">
+                              Último evento:{" "}
+                              <span className="font-mono text-[#9B00CC]">
+                                {resendStatusLookup.last_event || "sin evento aún"}
+                              </span>
+                            </p>
+                            {resendStatusLookup.from && (
+                              <p className="text-slate-600">
+                                From real en Resend:{" "}
+                                <span className="font-mono">{resendStatusLookup.from}</span>
+                              </p>
+                            )}
+                            {resendStatusLookup.created_at && (
+                              <p className="text-slate-500">
+                                Creado: {formatDateTimeVE(resendStatusLookup.created_at)}
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="text-rose-700 font-semibold">
+                            {resendStatusLookup.error || "No se pudo consultar Resend."}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                </div>
+              )}
 
               {selectedLog.payload?.provider_response !== undefined &&
                 selectedLog.payload?.provider_response !== null && (
