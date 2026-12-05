@@ -51,6 +51,17 @@ const GENERIC_ESTABLISHMENT_SLUG_TOKENS = new Set([
   "tovar", "chacao", "altamira", "castellana", "mercedes", "pampatar", "porlamar", "mar",
 ]);
 
+function normalizeEstablishmentName(value) {
+  if (!value) return "";
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function slugifyGeoText(value) {
   if (!value) return "";
   return String(value)
@@ -222,7 +233,7 @@ export async function buildDynamicSitemapXml(env) {
   const [destRows, estRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows] =
     await Promise.all([
       fetchSupabaseTable("destinations?select=slug,updated_at,created_at&order=id.asc", env),
-      fetchSupabaseTable("establishments?select=slug,updated_at,created_at&status=eq.approved&order=id.asc", env),
+      fetchSupabaseTable("establishments?select=slug,name,updated_at,created_at&status=eq.approved&order=id.asc", env),
       fetchSupabaseTable("blog_posts?select=slug,updated_at,published_at,created_at&status=eq.published&order=id.asc", env),
       fetchSupabaseTable("tourist_sites?select=slug,updated_at,created_at&is_active=eq.true&order=id.asc", env),
       fetchSupabaseTable("national_parks?select=slug,updated_at,created_at&order=id.asc", env),
@@ -236,13 +247,9 @@ export async function buildDynamicSitemapXml(env) {
     }
   }
 
-  for (const row of estRows || []) {
-    if (row.slug && !row.slug.includes("aura-croce")) {
-      addUrlEntry(`/establecimiento/${row.slug}`, "0.8", "weekly", formatLastMod(row, today));
-    }
-  }
-
-  // 6b. Establecimientos publicados desde Pre-Registro (vitrina pública en hdv_sales_v13_state)
+  // 6. Prioridad estricta a establecimientos publicados desde Pre-Registro (vitrina pública en hdv_sales_v13_state)
+  const preRegSlugs = new Set();
+  const preRegNames = new Set();
   try {
     const rawSalesVal = salesSettingsRows?.[0]?.setting_value;
     if (rawSalesVal) {
@@ -252,6 +259,15 @@ export async function buildDynamicSitemapXml(env) {
         if (!isReceiptPubliclyListed(r)) continue;
         const safeSlug = resolveConsistentEstablishmentSlug(r.establishmentSlug, r.establishmentTitle);
         if (!safeSlug) continue;
+        const normTitle = normalizeEstablishmentName(r.establishmentTitle);
+        const rawStoredSlug = slugifyGeoText(r.establishmentSlug);
+        if (preRegSlugs.has(safeSlug) || (normTitle && preRegNames.has(normTitle))) {
+          continue;
+        }
+        preRegSlugs.add(safeSlug);
+        if (rawStoredSlug) preRegSlugs.add(rawStoredSlug);
+        if (normTitle) preRegNames.add(normTitle);
+
         const receiptLastMod = formatLastMod(
           {
             updated_at:
@@ -267,6 +283,26 @@ export async function buildDynamicSitemapXml(env) {
     }
   } catch {
     // Continuar con el resto del sitemap si site_settings no responde
+  }
+
+  // 6b. Fichas de `establishments` aprobadas (descartando copias duplicadas/colisionadas con Pre-Registro)
+  const seenEstNames = new Set(preRegNames);
+  for (const row of estRows || []) {
+    if (!row.slug || row.slug.includes("aura-croce")) continue;
+    const rowRawSlug = slugifyGeoText(row.slug);
+    const rowCanonSlug = resolveConsistentEstablishmentSlug(row.slug, row.name);
+    const rowNormName = normalizeEstablishmentName(row.name);
+
+    if (
+      (rowRawSlug && preRegSlugs.has(rowRawSlug)) ||
+      (rowCanonSlug && preRegSlugs.has(rowCanonSlug)) ||
+      (rowNormName && seenEstNames.has(rowNormName))
+    ) {
+      continue;
+    }
+    if (rowNormName) seenEstNames.add(rowNormName);
+
+    addUrlEntry(`/establecimiento/${row.slug}`, "0.8", "weekly", formatLastMod(row, today));
   }
 
   for (const row of blogRows || []) {

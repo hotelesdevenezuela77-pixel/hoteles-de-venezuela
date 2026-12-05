@@ -211,9 +211,40 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
         // 0. Sincronizar comprobantes auditados de Pre-Registro (Gatekeeper HDV-PR-2026-...)
         await syncSalesStateFromSupabase();
 
-        // 1. Try Supabase DB lookup by exact slug or alias
+        // 0b. Regla de prioridad estricta: si existe un Pre-Registro público activo cuyo slug canónico
+        // coincide con el `:slug` solicitado (ej. "sabbia-by-ld-hoteles"), prevalece sobre cualquier copia
+        // antigua o colisionada en la tabla `establishments`.
         let dbData: any = null;
-        try {
+        if (slug) {
+          const cleanDetailSlug = slug.toLowerCase().trim();
+          const matchedPriorityReceipt = getSalesReceipts().find((r) => {
+            if (!isReceiptPubliclyListed(r)) return false;
+            const mappedCandidate = mapPublishedReceiptToPublicEstablishment(r);
+            const canonicalSlug = (mappedCandidate.slug || "").toLowerCase().trim();
+            const rTitleSlug = (r.establishmentTitle || "")
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-+|-+$/g, "");
+            return canonicalSlug === cleanDetailSlug || rTitleSlug === cleanDetailSlug;
+          });
+          if (matchedPriorityReceipt) {
+            const mappedPub = mapPublishedReceiptToPublicEstablishment(matchedPriorityReceipt);
+            dbData = {
+              ...mappedPub,
+              email: matchedPriorityReceipt.officialEmail || "",
+              website: matchedPriorityReceipt.officialWebsite || "",
+              latitude: matchedPriorityReceipt.latitude ? parseFloat(matchedPriorityReceipt.latitude) : null,
+              longitude: matchedPriorityReceipt.longitude ? parseFloat(matchedPriorityReceipt.longitude) : null,
+              categories: { name: mappedPub.category_name, slug: mappedPub.category_slug },
+              destinations: { name: mappedPub.destination_name, slug: mappedPub.destination_slug }
+            };
+          }
+        }
+
+        // 1. Try Supabase DB lookup by exact slug or alias (solo si no prevaleció un Pre-Registro activo)
+        if (!dbData) try {
           const { data, error: dbErr } = await supabase
             .from("establishments")
             .select(`

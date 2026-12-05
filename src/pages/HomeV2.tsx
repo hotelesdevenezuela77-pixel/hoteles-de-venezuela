@@ -5,7 +5,12 @@ import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import { optimizeImageUrl } from "../lib/utils";
 import { DESTINOS_MOCK } from "../lib/destinosMock";
 import type { Establishment } from "../components/layout/EstablishmentCard";
-import { consolidateAndDeduplicateEstablishments, syncSalesStateFromSupabase } from "../lib/salesDepartmentStore";
+import {
+  consolidateAndDeduplicateEstablishments,
+  isReceiptPubliclyListed,
+  mapPublishedReceiptToPublicEstablishment,
+  syncSalesStateFromSupabase
+} from "../lib/salesDepartmentStore";
 
 import { HeroSectionV2 } from "../components/homeV2/HeroSectionV2";
 import { BoutiqueEstablishmentCard } from "../components/homeV2/BoutiqueEstablishmentCard";
@@ -155,7 +160,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
     async function loadHomeV2Data() {
       try {
         setLoading(true);
-        await syncSalesStateFromSupabase();
+        const salesSyncRes = await syncSalesStateFromSupabase();
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
         const [estRes, destRes, sectionRes, blogRes, siteRes, seoRes] = await Promise.all([
           supabase.from("establishments").select(`
             *,
@@ -169,6 +175,11 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           supabase.from("tourist_sites").select("id, name, slug, short_description, image_url, category, highlights").order("sort_order").limit(6),
           supabase.from("seo_settings").select("*").in("page_key", ["home-v2", "home"])
         ]);
+
+        const catalogDestinations = (destRes.data || []) as Array<{ id: number; slug: string; name: string; state: string }>;
+        const mappedPublishedReceipts: Establishment[] = syncedReceipts
+          .filter(isReceiptPubliclyListed)
+          .map((r) => mapPublishedReceiptToPublicEstablishment(r, catalogDestinations) as Establishment);
 
         if (estRes.data && estRes.data.length > 0) {
           const mapped: Establishment[] = estRes.data.map((item: any) => {
@@ -190,8 +201,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
               destination_name: item.destinations?.name || "",
               destination_slug: item.destinations?.slug || "",
               primary_image: primaryImg,
-              rating_avg: item.rating_avg || 4.8,
-              review_count: item.review_count || 12,
+              rating_avg: item.rating_avg || 0,
+              review_count: item.review_count && item.review_count !== 12 ? item.review_count : 0,
               price_level: item.price_level || "",
               price_min: item.price_min,
               base_price: item.base_price,
@@ -205,10 +216,22 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
             };
           });
           const localEsts = JSON.parse(localStorage.getItem("hdv_mock_establishments") || "[]");
-          setEstablishments(consolidateAndDeduplicateEstablishments([...mapped, ...localEsts]));
+          setEstablishments(
+            consolidateAndDeduplicateEstablishments([
+              ...mapped,
+              ...localEsts,
+              ...mappedPublishedReceipts
+            ])
+          );
         } else {
           const localEsts = JSON.parse(localStorage.getItem("hdv_mock_establishments") || "[]");
-          setEstablishments(consolidateAndDeduplicateEstablishments([...ESTABLISHMENTS_MOCK, ...localEsts]));
+          setEstablishments(
+            consolidateAndDeduplicateEstablishments([
+              ...ESTABLISHMENTS_MOCK,
+              ...localEsts,
+              ...mappedPublishedReceipts
+            ])
+          );
         }
 
         if (destRes.data && destRes.data.length > 0) {

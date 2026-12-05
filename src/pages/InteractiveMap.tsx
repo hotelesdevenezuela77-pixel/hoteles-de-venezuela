@@ -10,6 +10,12 @@ import {
 } from "lucide-react";
 import { TrackedWhatsAppButton } from "../components/layout/TrackedWhatsAppButton";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
+import {
+  consolidateAndDeduplicateEstablishments,
+  isReceiptPubliclyListed,
+  mapPublishedReceiptToPublicEstablishment,
+  syncSalesStateFromSupabase
+} from "../lib/salesDepartmentStore";
 
 interface Establishment {
   id: number;
@@ -154,8 +160,9 @@ export function InteractiveMap() {
     async function fetchMapData() {
       try {
         setLoading(true);
-        // 1. Fetch Categories & Destinations
-        const [catsRes, destsRes, estsRes] = await Promise.all([
+        // 1. Fetch Categories, Destinations, Establishments & Published Pre-Registros
+        const [salesSyncRes, catsRes, destsRes, estsRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
           supabase.from("categories").select("slug, name").order("name"),
           supabase.from("destinations").select("slug, name, state").order("name"),
           supabase.from("establishments")
@@ -170,6 +177,17 @@ export function InteractiveMap() {
 
         if (catsRes.data && catsRes.data.length > 0) setCategories(catsRes.data);
         if (destsRes.data && destsRes.data.length > 0) setDestinations(destsRes.data);
+
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+        const mappedPublishedReceipts: Establishment[] = syncedReceipts
+          .filter(isReceiptPubliclyListed)
+          .map((r) =>
+            mapPublishedReceiptToPublicEstablishment(
+              r,
+              (destsRes.data || []) as Array<{ slug: string; name: string; state?: string }>,
+              (catsRes.data || []) as Array<{ slug: string; name: string }>
+            ) as unknown as Establishment
+          );
 
         if (estsRes.data) {
           const mapped: Establishment[] = estsRes.data.map((item: any) => {
@@ -192,7 +210,7 @@ export function InteractiveMap() {
               destination_slug: item.destinations?.slug || "",
               primary_image: primaryImg,
               rating_avg: item.rating_avg || 0,
-              review_count: item.review_count || 0,
+              review_count: item.review_count && item.review_count !== 12 ? item.review_count : 0,
               price_level: item.price_level || "",
               is_featured: item.is_featured || false,
               services: item.services || "[]",
@@ -204,7 +222,12 @@ export function InteractiveMap() {
               dest_longitude: item.destinations?.longitude
             };
           });
-          setEstablishments(mapped);
+          setEstablishments(
+            consolidateAndDeduplicateEstablishments([
+              ...mapped,
+              ...mappedPublishedReceipts
+            ])
+          );
         }
       } catch (err) {
         console.error("Error loading map data from Supabase in background:", err);

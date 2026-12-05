@@ -124,6 +124,17 @@ const GENERIC_ESTABLISHMENT_SLUG_TOKENS = new Set([
   "tovar", "chacao", "altamira", "castellana", "mercedes", "pampatar", "porlamar", "mar",
 ]);
 
+function normalizeEstablishmentName(value) {
+  if (!value) return "";
+  return String(value)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function slugifyGeoText(value) {
   if (!value) return "";
   return String(value)
@@ -334,28 +345,14 @@ async function generateSitemap() {
       }
     }
 
-    // 6. FICHAS DE ESTABLECIMIENTOS / HOTELES Y POSADAS APROBADOS (Prioridad 0.8)
-    const { data: estRows = [] } = await supabase
-      .from("establishments")
-      .select("*")
-      .eq("status", "approved")
-      .order("id", { ascending: true });
-
-    for (const row of estRows || []) {
-      if (row.slug && !row.slug.includes("aura-croce")) {
-        addUrlEntry(
-          `/establecimiento/${row.slug}`,
-          "0.8",
-          "weekly",
-          formatLastMod(row, today),
-          "FICHA_ESTABLECIMIENTO",
-          "LodgingBusiness + BreadcrumbList"
-        );
-      }
-    }
-
-    // 6b. FICHAS DE ESTABLECIMIENTOS PUBLICADOS DESDE PRE-REGISTRO (site_settings: hdv_sales_v13_state)
+    // 6. FICHAS DE ESTABLECIMIENTOS: PRIORIDAD ESTRICTA A PRE-REGISTROS PÚBLICOS ACTIVOS
+    // Si existe un pre-registro público activo en `hdv_sales_v13_state` y un registro previo en `establishments`
+    // para el mismo establecimiento (por slug canónico o nombre comercial normalizado), se conserva ÚNICAMENTE
+    // la versión canónica del Pre-Registro para evitar URLs duplicadas en sitemap.xml.
     let publishedPreRegCount = 0;
+    const preRegSlugs = new Set();
+    const preRegNames = new Set();
+
     try {
       const { data: salesSetting } = await supabase
         .from("site_settings")
@@ -376,7 +373,16 @@ async function generateSitemap() {
             r.establishmentTitle
           );
           if (!safeSlug) continue;
+          const normTitle = normalizeEstablishmentName(r.establishmentTitle);
+          const rawStoredSlug = slugifyGeoText(r.establishmentSlug);
+          if (preRegSlugs.has(safeSlug) || (normTitle && preRegNames.has(normTitle))) {
+            continue;
+          }
+          preRegSlugs.add(safeSlug);
+          if (rawStoredSlug) preRegSlugs.add(rawStoredSlug);
+          if (normTitle) preRegNames.add(normTitle);
           publishedPreRegCount++;
+
           const receiptLastMod = formatLastMod(
             {
               updated_at:
@@ -401,6 +407,39 @@ async function generateSitemap() {
       console.warn(
         "Aviso leyendo pre-registros publicados para sitemap:",
         preRegErr?.message || preRegErr
+      );
+    }
+
+    // 6b. FICHAS DE ESTABLECIMIENTOS APROBADOS EN `establishments` (descartando copias colisionadas con Pre-Registro)
+    const { data: estRows = [] } = await supabase
+      .from("establishments")
+      .select("*")
+      .eq("status", "approved")
+      .order("id", { ascending: true });
+
+    const seenEstNames = new Set(preRegNames);
+    for (const row of estRows || []) {
+      if (!row.slug || row.slug.includes("aura-croce")) continue;
+      const rowRawSlug = slugifyGeoText(row.slug);
+      const rowCanonSlug = resolveConsistentEstablishmentSlug(row.slug, row.name);
+      const rowNormName = normalizeEstablishmentName(row.name);
+
+      if (
+        (rowRawSlug && preRegSlugs.has(rowRawSlug)) ||
+        (rowCanonSlug && preRegSlugs.has(rowCanonSlug)) ||
+        (rowNormName && seenEstNames.has(rowNormName))
+      ) {
+        continue;
+      }
+      if (rowNormName) seenEstNames.add(rowNormName);
+
+      addUrlEntry(
+        `/establecimiento/${row.slug}`,
+        "0.8",
+        "weekly",
+        formatLastMod(row, today),
+        "FICHA_ESTABLECIMIENTO",
+        "LodgingBusiness + BreadcrumbList"
       );
     }
 

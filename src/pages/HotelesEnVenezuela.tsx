@@ -34,7 +34,12 @@ import {
 import { supabase } from "../lib/supabase";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import { getRealEstablishmentPrice } from "../components/layout/EstablishmentCard";
-import { consolidateAndDeduplicateEstablishments } from "../lib/salesDepartmentStore";
+import {
+  consolidateAndDeduplicateEstablishments,
+  isReceiptPubliclyListed,
+  mapPublishedReceiptToPublicEstablishment,
+  syncSalesStateFromSupabase
+} from "../lib/salesDepartmentStore";
 import { SeoHead } from "../components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock } from "../components/seo/ClusterAuthorityCtaBlock";
 
@@ -697,19 +702,28 @@ export function HotelesEnVenezuela() {
     queryKey: ["hoteles-en-venezuela-seo-landing-v2"],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase
-          .from("establishments")
-          .select(`
-            *,
-            categories (name, slug),
-            destinations (name, slug),
-            establishment_images (image_url, is_primary)
-          `)
-          .eq("status", "approved")
-          .order("homepage_priority", { ascending: true, nullsFirst: false })
-          .order("is_featured", { ascending: false });
+        const [salesSyncRes, estsRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select(`
+              *,
+              categories (name, slug),
+              destinations (name, slug),
+              establishment_images (image_url, is_primary)
+            `)
+            .eq("status", "approved")
+            .order("homepage_priority", { ascending: true, nullsFirst: false })
+            .order("is_featured", { ascending: false })
+        ]);
 
+        const { data, error } = estsRes;
         if (error) throw error;
+
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+        const mappedPublishedReceipts = syncedReceipts
+          .filter(isReceiptPubliclyListed)
+          .map((r) => mapPublishedReceiptToPublicEstablishment(r));
 
         const dbList = Array.isArray(data) ? data : [];
         const seenSlugs = new Set<string>();
@@ -731,7 +745,8 @@ export function HotelesEnVenezuela() {
 
         const combinedSource = consolidateAndDeduplicateEstablishments([
           ...sortedDbList,
-          ...localEsts
+          ...localEsts,
+          ...mappedPublishedReceipts
         ]);
 
         for (const item of combinedSource) {

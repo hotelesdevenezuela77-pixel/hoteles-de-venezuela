@@ -2,6 +2,12 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { supabase } from "../lib/supabase";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
+import {
+  consolidateAndDeduplicateEstablishments,
+  isReceiptPubliclyListed,
+  mapPublishedReceiptToPublicEstablishment,
+  syncSalesStateFromSupabase
+} from "../lib/salesDepartmentStore";
 import { optimizeImageUrl } from "../lib/utils";
 import { DESTINOS_MOCK } from "../lib/destinosMock";
 import { EstablishmentCard } from "../components/layout/EstablishmentCard";
@@ -287,7 +293,8 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
       try {
         setLoading(true);
         // Consultas concurrentes en paralelo para velocidad óptima (UX instantánea)
-        const [estRes, destRes, sectionRes, blogRes, siteRes, catsRes] = await Promise.all([
+        const [salesSyncRes, estRes, destRes, sectionRes, blogRes, siteRes, catsRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
           supabase.from("establishments").select(`
             *,
             categories (name, slug),
@@ -300,6 +307,15 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
           supabase.from("tourist_sites").select("id, name, slug, short_description, image_url, category, highlights").order("sort_order").limit(3),
           supabase.from("categories").select("id, name, slug").order("name")
         ]);
+
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+        const catalogDestinations = (destRes.data || []) as Array<{ id: number; slug: string; name: string; state: string }>;
+        const catalogCategories = (catsRes.data || []) as Array<{ id: number; slug: string; name: string }>;
+        const mappedPublishedReceipts: Establishment[] = syncedReceipts
+          .filter(isReceiptPubliclyListed)
+          .map((r) =>
+            mapPublishedReceiptToPublicEstablishment(r, catalogDestinations, catalogCategories) as Establishment
+          );
 
         if (estRes.data) {
           const mapped: Establishment[] = estRes.data.map((item: any) => {
@@ -322,7 +338,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               destination_slug: item.destinations?.slug || "",
               primary_image: primaryImg,
               rating_avg: item.rating_avg || 0,
-              review_count: item.review_count || 0,
+              review_count: item.review_count && item.review_count !== 12 ? item.review_count : 0,
               price_level: item.price_level || "",
               is_featured: item.is_featured || false,
               services: item.services || "[]",
@@ -331,7 +347,12 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               homepage_priority: item.homepage_priority
             };
           });
-          setEstablishments(mapped);
+          setEstablishments(
+            consolidateAndDeduplicateEstablishments([
+              ...mapped,
+              ...mappedPublishedReceipts
+            ])
+          );
         }
 
         if (destRes.data && destRes.data.length > 0) {

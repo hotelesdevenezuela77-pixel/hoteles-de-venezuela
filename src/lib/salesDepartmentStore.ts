@@ -259,10 +259,26 @@ export async function findExistingEstablishmentMatch(params: {
   return null;
 }
 
+function isPreRegistrationPublicItem(item: any): boolean {
+  if (!item || typeof item !== "object") return false;
+  return Boolean(
+    item._source_priority === "pre_registration" ||
+      item.features?.pre_registration?.folio
+  );
+}
+
+function getCanonicalSlugKey(item: { slug?: string | null; name?: string | null }): string {
+  return resolveConsistentEstablishmentSlug(item.slug, item.name) || slugifyGeoText(item.slug) || slugifyGeoText(item.name);
+}
+
 /**
- * Consolida y deduplica una lista de establecimientos (de Supabase + localStorage + mocks)
- * priorizando los registros actualizados desde /pre-registro y evitando tarjetas repetidas
- * por slug, nombre normalizado o número de WhatsApp.
+ * Consolida y deduplica una lista de establecimientos (Supabase `establishments` + `localStorage` + mocks + Pre-Registros públicos).
+ *
+ * Regla de prioridad estricta:
+ * 1. Detecta colisiones tanto por `slug` canónico como por nombre comercial normalizado (sin tildes, mayúsculas ni espacios extra).
+ * 2. Cuando existe un Pre-Registro público activo (`hdv_sales_v13_state`) y un registro previo en `establishments` (o local/mock)
+ *    para el mismo establecimiento, conserva ÚNICAMENTE la versión del Pre-Registro y descarta por completo la copia antigua.
+ * 3. Entre el resto de registros (sin Pre-Registro activo), deduplica por slug canónico y nombre comercial normalizado sin dejar duplicados.
  */
 export function consolidateAndDeduplicateEstablishments<T extends {
   id?: number | string;
@@ -276,62 +292,149 @@ export function consolidateAndDeduplicateEstablishments<T extends {
   category_name?: string;
   category_slug?: string;
 }>(items: T[]): T[] {
-  const result: T[] = [];
-  for (const candidate of items) {
-    if (!candidate) continue;
-    const existingIdx = result.findIndex((existing) =>
-      isSameEstablishmentOrClient(existing, candidate)
-    );
-    if (existingIdx === -1) {
-      result.push(candidate);
+  const validItems = items.filter(Boolean);
+
+  // Fase 1: Extraer y deduplicar Pre-Registros públicos activos (máxima prioridad absoluta)
+  const rawPreRegItems: T[] = [];
+  const rawOtherItems: T[] = [];
+  for (const item of validItems) {
+    if (isPreRegistrationPublicItem(item)) {
+      rawPreRegItems.push(item);
     } else {
-      const existing = result[existingIdx];
-      // Consolidar preservando campos no vacíos (imagen, destino y categoría) para no perder datos al fusionar fuentes
-      result[existingIdx] = {
+      rawOtherItems.push(item);
+    }
+  }
+
+  const dedupedPreRegs: T[] = [];
+  const preRegSlugKeys = new Set<string>();
+  const preRegNameKeys = new Set<string>();
+
+  for (const pr of rawPreRegItems) {
+    const canonSlug = getCanonicalSlugKey(pr);
+    const rawSlug = slugifyGeoText(pr.slug);
+    const nameKey = normalizeEstablishmentName(pr.name);
+
+    const existingIdx = dedupedPreRegs.findIndex((ex) => {
+      const exCanon = getCanonicalSlugKey(ex);
+      const exRaw = slugifyGeoText(ex.slug);
+      const exName = normalizeEstablishmentName(ex.name);
+      return Boolean(
+        (canonSlug && (canonSlug === exCanon || canonSlug === exRaw)) ||
+          (rawSlug && (rawSlug === exCanon || rawSlug === exRaw)) ||
+          (nameKey && exName && nameKey === exName)
+      );
+    });
+
+    if (existingIdx === -1) {
+      dedupedPreRegs.push(pr);
+    } else {
+      dedupedPreRegs[existingIdx] = pr;
+    }
+
+    if (canonSlug) preRegSlugKeys.add(canonSlug);
+    if (rawSlug) preRegSlugKeys.add(rawSlug);
+    if (nameKey) preRegNameKeys.add(nameKey);
+  }
+
+  // Fase 2: Filtrar TODOS los registros previos de `establishments` / local / mock que colisionen
+  // por slug canónico, slug guardado o nombre comercial normalizado con cualquier Pre-Registro activo.
+  // Se conserva ÚNICAMENTE la versión del Pre-Registro (descartando por completo la copia antigua).
+  const remainingOthers: T[] = [];
+  for (const item of rawOtherItems) {
+    const itemRawSlug = slugifyGeoText(item.slug);
+    const itemCanonSlug = getCanonicalSlugKey(item);
+    const itemNameKey = normalizeEstablishmentName(item.name);
+
+    const collidesWithPreReg = Boolean(
+      (itemRawSlug && preRegSlugKeys.has(itemRawSlug)) ||
+        (itemCanonSlug && preRegSlugKeys.has(itemCanonSlug)) ||
+        (itemNameKey && preRegNameKeys.has(itemNameKey))
+    );
+
+    if (collidesWithPreReg) {
+      // Descartar copia antigua de `establishments` / caché local.
+      // Solo heredar coordenadas GPS si el Pre-Registro carece de ellas (para visibilidad en mapa).
+      const matchingPreReg = dedupedPreRegs.find((pr) => {
+        const prName = normalizeEstablishmentName(pr.name);
+        const prCanon = getCanonicalSlugKey(pr);
+        const prRaw = slugifyGeoText(pr.slug);
+        return Boolean(
+          (itemNameKey && prName && itemNameKey === prName) ||
+            (itemRawSlug && (itemRawSlug === prCanon || itemRawSlug === prRaw)) ||
+            (itemCanonSlug && (itemCanonSlug === prCanon || itemCanonSlug === prRaw))
+        );
+      });
+      if (matchingPreReg) {
+        const prAny = matchingPreReg as any;
+        const itemAny = item as any;
+        if (!prAny.latitude && itemAny.latitude) prAny.latitude = itemAny.latitude;
+        if (!prAny.longitude && itemAny.longitude) prAny.longitude = itemAny.longitude;
+      }
+      continue;
+    }
+
+    // Deduplicar entre sí los registros restantes por slug canónico, slug guardado o nombre normalizado
+    const dupIdx = remainingOthers.findIndex((existing) => {
+      const exRawSlug = slugifyGeoText(existing.slug);
+      const exCanonSlug = getCanonicalSlugKey(existing);
+      const exNameKey = normalizeEstablishmentName(existing.name);
+      return Boolean(
+        (itemRawSlug && exRawSlug && itemRawSlug === exRawSlug) ||
+          (itemCanonSlug && exCanonSlug && itemCanonSlug === exCanonSlug) ||
+          (itemNameKey && exNameKey && itemNameKey === exNameKey) ||
+          isSameEstablishmentOrClient(existing, item)
+      );
+    });
+
+    if (dupIdx === -1) {
+      remainingOthers.push(item);
+    } else {
+      const existing = remainingOthers[dupIdx];
+      remainingOthers[dupIdx] = {
         ...existing,
-        ...candidate,
-        slug: existing.slug || candidate.slug,
+        ...item,
+        slug: existing.slug || item.slug,
         primary_image:
-          (candidate.primary_image && candidate.primary_image.trim()) ||
+          (item.primary_image && item.primary_image.trim()) ||
           existing.primary_image ||
           "",
         destination_name:
-          (candidate.destination_name && candidate.destination_name.trim() && candidate.destination_name !== "Venezuela")
-            ? candidate.destination_name
-            : existing.destination_name || candidate.destination_name || "",
+          item.destination_name && item.destination_name.trim() && item.destination_name !== "Venezuela"
+            ? item.destination_name
+            : existing.destination_name || item.destination_name || "",
         destination_slug:
-          (candidate.destination_slug && candidate.destination_slug.trim() && candidate.destination_slug !== "venezuela")
-            ? candidate.destination_slug
-            : existing.destination_slug || candidate.destination_slug || "",
+          item.destination_slug && item.destination_slug.trim() && item.destination_slug !== "venezuela"
+            ? item.destination_slug
+            : existing.destination_slug || item.destination_slug || "",
         category_name:
-          (candidate.category_name && candidate.category_name.trim() && candidate.category_name !== "Establecimiento")
-            ? candidate.category_name
-            : existing.category_name || candidate.category_name || "",
+          item.category_name && item.category_name.trim() && item.category_name !== "Establecimiento"
+            ? item.category_name
+            : existing.category_name || item.category_name || "",
         category_slug:
-          (candidate.category_slug && candidate.category_slug.trim()) ||
+          (item.category_slug && item.category_slug.trim()) ||
           existing.category_slug ||
           "",
         rating_avg:
-          typeof (candidate as any).rating_avg === "number" &&
-          Number.isFinite((candidate as any).rating_avg) &&
-          (candidate as any).rating_avg > 0
-            ? (candidate as any).rating_avg
+          typeof (item as any).rating_avg === "number" &&
+          Number.isFinite((item as any).rating_avg) &&
+          (item as any).rating_avg > 0
+            ? (item as any).rating_avg
             : typeof (existing as any).rating_avg === "number" &&
                 Number.isFinite((existing as any).rating_avg)
               ? (existing as any).rating_avg
               : 0,
         review_count:
-          typeof (candidate as any).review_count === "number" &&
-          (candidate as any).review_count > 0 &&
-          (candidate as any).review_count !== 12
-            ? (candidate as any).review_count
+          typeof (item as any).review_count === "number" &&
+          (item as any).review_count > 0 &&
+          (item as any).review_count !== 12
+            ? (item as any).review_count
             : typeof (existing as any).review_count === "number" &&
                 (existing as any).review_count > 0 &&
                 (existing as any).review_count !== 12
               ? (existing as any).review_count
               : 0,
         services: (() => {
-          const candRaw = (candidate as any).services;
+          const candRaw = (item as any).services;
           const existRaw = (existing as any).services;
           const hasNonEmpty = (v: any) =>
             typeof v === "string"
@@ -342,36 +445,37 @@ export function consolidateAndDeduplicateEstablishments<T extends {
           return candRaw ?? existRaw ?? "[]";
         })(),
         key_service_pills:
-          Array.isArray((candidate as any).key_service_pills) &&
-          (candidate as any).key_service_pills.length > 0
-            ? (candidate as any).key_service_pills
+          Array.isArray((item as any).key_service_pills) &&
+          (item as any).key_service_pills.length > 0
+            ? (item as any).key_service_pills
             : Array.isArray((existing as any).key_service_pills) &&
                 (existing as any).key_service_pills.length > 0
               ? (existing as any).key_service_pills
-              : (candidate as any).key_service_pills,
-        badges:
-          (candidate as any).badges || (existing as any).badges || undefined,
+              : (item as any).key_service_pills,
+        badges: (item as any).badges || (existing as any).badges || undefined,
         has_power_plant:
-          typeof (candidate as any).has_power_plant === "boolean"
-            ? (candidate as any).has_power_plant
+          typeof (item as any).has_power_plant === "boolean"
+            ? (item as any).has_power_plant
             : (existing as any).has_power_plant,
         has_water_247:
-          typeof (candidate as any).has_water_247 === "boolean"
-            ? (candidate as any).has_water_247
+          typeof (item as any).has_water_247 === "boolean"
+            ? (item as any).has_water_247
             : (existing as any).has_water_247,
         has_starlink:
-          typeof (candidate as any).has_starlink === "boolean"
-            ? (candidate as any).has_starlink
+          typeof (item as any).has_starlink === "boolean"
+            ? (item as any).has_starlink
             : (existing as any).has_starlink,
         is_pet_friendly:
-          typeof (candidate as any).is_pet_friendly === "boolean"
-            ? (candidate as any).is_pet_friendly
+          typeof (item as any).is_pet_friendly === "boolean"
+            ? (item as any).is_pet_friendly
             : (existing as any).is_pet_friendly,
-        features: (candidate as any).features || (existing as any).features
+        features: (item as any).features || (existing as any).features
       };
     }
   }
-  return result;
+
+  // Retornar Pre-Registros activos primero (versión oficial única) seguidos del resto del directorio sin colisiones
+  return [...dedupedPreRegs, ...remainingOthers];
 }
 
 /**
@@ -753,6 +857,9 @@ export function mapPublishedReceiptToPublicEstablishment(
         client_workflow_status: workflowStatus
       }
     },
+    _source_priority: "pre_registration",
+    latitude: r.latitude ? parseFloat(r.latitude) : null,
+    longitude: r.longitude ? parseFloat(r.longitude) : null,
     has_reservations_enabled: false,
     is_ads_enabled: false
   };

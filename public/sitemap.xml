@@ -309,26 +309,38 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/aparto-posada-del-mar</loc>
-    <lastmod>2026-11-24</lastmod>
+    <loc>https://hotelesdevenezuela.com/establecimiento/hotel-tamanaco-caracas</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/cala-margarita-boutique-hotel-spa</loc>
-    <lastmod>2026-03-08</lastmod>
+    <loc>https://hotelesdevenezuela.com/establecimiento/eurobuilding-hotel-suites-caracas</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/waku-lodge</loc>
-    <lastmod>2026-11-27</lastmod>
+    <loc>https://hotelesdevenezuela.com/establecimiento/jw-marriott-hotel-caracas</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/hotel-la-pedregosa</loc>
-    <lastmod>2026-03-09</lastmod>
+    <loc>https://hotelesdevenezuela.com/establecimiento/hotel-humboldt</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://hotelesdevenezuela.com/establecimiento/renaissance-caracas-la-castellana</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://hotelesdevenezuela.com/establecimiento/hotel-cayena-caracas</loc>
+    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -339,13 +351,31 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/posada-la-ardilena</loc>
-    <lastmod>2026-03-08</lastmod>
+    <loc>https://hotelesdevenezuela.com/establecimiento/waku-lodge</loc>
+    <lastmod>2026-11-27</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/hotel-jirahara</loc>
+    <loc>https://hotelesdevenezuela.com/establecimiento/aparto-posada-del-mar</loc>
+    <lastmod>2026-11-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://hotelesdevenezuela.com/establecimiento/posada-perla-negra</loc>
+    <lastmod>2026-11-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://hotelesdevenezuela.com/establecimiento/oleaje-tucacas</loc>
+    <lastmod>2026-11-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://hotelesdevenezuela.com/establecimiento/cala-margarita-boutique-hotel-spa</loc>
     <lastmod>2026-03-08</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -411,18 +441,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/oleaje-tucacas</loc>
-    <lastmod>2026-11-24</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/posada-perla-negra</loc>
-    <lastmod>2026-11-24</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://hotelesdevenezuela.com/establecimiento/melia-caracas</loc>
     <lastmod>2026-05-17</lastmod>
     <changefreq>weekly</changefreq>
@@ -443,36 +461,6 @@
   <url>
     <loc>https://hotelesdevenezuela.com/establecimiento/hotel-boutique-valle-del-turbio</loc>
     <lastmod>2026-08-03</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/eurobuilding-hotel-suites-caracas</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/jw-marriott-hotel-caracas</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/hotel-humboldt</loc>
-    <lastmod>2026-12-04</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/renaissance-caracas-la-castellana</loc>
-    <lastmod>2026-12-04</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://hotelesdevenezuela.com/establecimiento/hotel-cayena-caracas</loc>
-    <lastmod>2026-12-04</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
