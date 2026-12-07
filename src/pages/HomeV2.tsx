@@ -318,15 +318,22 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
     };
   }, []);
 
+  // 3 Bloques Prioritarios del Home Público (hasta 9 fichas 3x3 por bloque, sin tarjetas vacías)
+  const homePriorityBlocks = React.useMemo(
+    () => resolveHomeBlocksForPublic(establishments, homePriorityConfig),
+    [establishments, homePriorityConfig]
+  );
+
   // Lista base ordenada estrictamente según los puestos configurados en /admin/prioridades
   const prioritizedEstablishments = React.useMemo(
     () => orderEstablishmentsByHomePriorities(establishments, homePriorityConfig),
     [establishments, homePriorityConfig]
   );
 
-  // Filter establishments for Tab section (respetando el orden prioritario de /admin/prioridades)
+  // Bloque 1 superior (Hoteles y Resorts en orden #1..#9) con soporte a filtros rápidos
   const filteredEstablishments = React.useMemo(() => {
-    if (activeTab === "all") return prioritizedEstablishments;
+    const block1Hotels = homePriorityBlocks.hoteles;
+    if (activeTab === "all") return block1Hotels;
     if (activeTab === "playa") {
       return prioritizedEstablishments.filter(est =>
         ["los-roques", "morrocoy", "mochima", "margarita", "coche"].includes(est.destination_slug || "") ||
@@ -348,14 +355,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
     if (activeTab === "boutique") {
       return prioritizedEstablishments.filter(est => est.has_hdv_seal || est.membership_tier === "diamante" || est.rating_avg >= 4.7);
     }
-    return prioritizedEstablishments;
-  }, [prioritizedEstablishments, activeTab]);
-
-  // 3 Bloques Prioritarios del Home Público (hasta 9 fichas 3x3 por bloque, sin tarjetas vacías)
-  const homePriorityBlocks = React.useMemo(
-    () => resolveHomeBlocksForPublic(establishments, homePriorityConfig),
-    [establishments, homePriorityConfig]
-  );
+    return block1Hotels;
+  }, [homePriorityBlocks.hoteles, prioritizedEstablishments, activeTab]);
 
   // Prestigio section content from DB or default fallback
   const prestigioSection = React.useMemo(() => {
@@ -576,21 +577,27 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       {/* 1. Hero Section & Buscador Modular (Sección A) */}
       <HeroSectionV2 />
 
-      {/* 2. Sección de Tarjetas Rediseñadas / Listing Cards (Sección B) */}
+      {/* 2. BLOQUE 1 — HOTELES Y RESORTS (UNA SOLA VEZ ARRIBA, DEBAJO DEL BUSCADOR PRINCIPAL) */}
+      {(loading || filteredEstablishments.length > 0 || activeTab !== "all") && (
       <section className="relative z-10 py-20 max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
 
         {/* Encabezado y Categorías de Filtro */}
         <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
           <div className="space-y-2 text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#00C8D4]/10 text-[#00C8D4] border border-[#00C8D4]/20 text-xs font-black uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>DIRECTORIO OFICIAL · 0% COMISIONES</span>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-xs font-black uppercase tracking-wider text-slate-700 shadow-2xs">
+              <span
+                className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "#FF0096" }}
+              >
+                <Building2 className="w-3 h-3 text-white" />
+              </span>
+              <span>BLOQUE 1 · HOTELES Y RESORTS · 0% COMISIONES</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-display font-black text-slate-900 tracking-tight">
-              Hoteles en Venezuela y Posadas <span className="text-gradient-brand">con Trato Directo</span>
+              Hoteles y Resorts en Venezuela <span className="text-gradient-brand">con Trato Directo</span>
             </h2>
             <p className="text-slate-600 text-xs sm:text-sm max-w-2xl font-medium leading-relaxed">
-              Explora nuestro catálogo verificado de <strong>hoteles en Venezuela</strong>, posadas boutique, resorts de playa y campamentos en Los Roques, Morrocoy, Mérida, Margarita y Canaima. Realiza tus reservas directas por WhatsApp con los anfitriones sin intermediarios (0% comisiones).
+              Explora nuestro catálogo verificado de <strong>hoteles en Venezuela</strong>, resorts de playa, posadas boutique y campamentos en Los Roques, Morrocoy, Mérida, Margarita y Canaima. Realiza tus reservas directas por WhatsApp con los anfitriones sin intermediarios (0% comisiones).
             </p>
           </div>
 
@@ -651,26 +658,28 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
         {/* CTA Ver Catálogo Completo */}
         <div className="pt-6 text-center">
           <Link
-            href="/establecimientos"
+            href="/establecimientos?category=hoteles"
             className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider shadow-xl hover:scale-105 transition-all cursor-pointer"
           >
-            <span>Ver Todos los Alojamientos (+500)</span>
+            <span>Ver Todos los Hoteles y Resorts</span>
             <ArrowRight className="w-4 h-4 text-[#00C8D4]" />
           </Link>
         </div>
 
       </section>
+      )}
 
       {/* 3. Sección de Experiencias Reales de Viajeros (Lo que Dicen Nuestros Turistas) */}
       <AnimatedReviewsSection />
 
-      {/* 4. Sección de Destinos / Exploración Interactiva ("Explora los Destinos más Emblemáticos") */}
+      {/* 4. Sección de Destinos / Exploración Interactiva ("Explora Venezuela en Imágenes") */}
       <InteractiveDestinationsGallery />
 
       {/* ========================================================================= */}
-      {/* ARQUITECTURA DE 3 BLOQUES PRIORITARIOS DEL HOME (HASTA 9 FICHAS 3×3 C/U) */}
+      {/* BLOQUE 2 (POSADAS BOUTIQUE) Y BLOQUE 3 (COMPLEJOS, GASTRONOMÍA & OTROS)  */}
+      {/* Sin repetir el Bloque 1 de Hoteles y Resorts que ya aparece arriba        */}
       {/* ========================================================================= */}
-      {HOME_PRIORITY_BLOCKS_META.map((blockMeta) => {
+      {HOME_PRIORITY_BLOCKS_META.filter((blockMeta) => blockMeta.key !== "hoteles").map((blockMeta) => {
         const blockItems = homePriorityBlocks[blockMeta.key];
         // Regla estricta: si ya cargó y hay 0 fichas, no renderizar sección vacía ni rota
         if (!loading && blockItems.length === 0) {

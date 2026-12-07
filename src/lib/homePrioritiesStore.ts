@@ -58,9 +58,9 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
   {
     key: "posadas",
     number: 2,
-    title: "Posadas Boutique & Encanto",
-    shortTitle: "Posadas",
-    eyebrow: "Bloque 2 · Posadas",
+    title: "Posadas Boutique",
+    shortTitle: "Posadas Boutique",
+    eyebrow: "Bloque 2 · Posadas Boutique",
     description:
       "Posadas boutique, hostales y refugios con identidad local verificados en los mejores destinos del país.",
     accentHex: "#00C8D4",
@@ -72,13 +72,13 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
   {
     key: "complejos_servicios",
     number: 3,
-    title: "Complejos, Gastronomía y Servicios",
-    shortTitle: "Complejos, Gastronomía y Servicios",
-    eyebrow: "Bloque 3 · Experiencias & Servicios",
+    title: "Complejos Turísticos, Gastronomía & Otros",
+    shortTitle: "Complejos, Gastronomía & Otros",
+    eyebrow: "Bloque 3 · Complejos, Gastronomía & Otros",
     description:
       "Complejos turísticos, restaurantes, parques acuáticos, agencias de viajes, alquiler de yates, carros, marinas y más.",
     accentHex: "#9B00CC",
-    ctaLabel: "Explorar servicios y complejos",
+    ctaLabel: "Explorar complejos y servicios",
     ctaHref: "/establecimientos",
     allowedDescription:
       "Complejos turísticos, restaurantes, parques acuáticos, agencias, yates, carros, marinas y demás categorías (excepto hoteles, resorts y posadas) en inventario de pre-registro",
