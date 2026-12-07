@@ -11,6 +11,13 @@ import {
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
 } from "../lib/salesDepartmentStore";
+import {
+  fetchHomePriorityConfig,
+  HOME_PRIORITY_BLOCKS_META,
+  type HomePrioritySeatsConfig,
+  readLocalHomePriorityConfig,
+  resolveHomeBlocksForPublic
+} from "../lib/homePrioritiesStore";
 
 import { HeroSectionV2 } from "../components/homeV2/HeroSectionV2";
 import { BoutiqueEstablishmentCard } from "../components/homeV2/BoutiqueEstablishmentCard";
@@ -22,7 +29,7 @@ import { SeoHead } from "../components/seo/SeoHead";
 
 import {
   Sparkles, ArrowRight, Compass, ShieldCheck, Waves, Mountain, Trees, Building2, Flame,
-  ChevronRight, BookOpen, Award
+  ChevronRight, BookOpen, Award, Home as HomeIcon
 } from "lucide-react";
 
 interface BlogPost {
@@ -144,6 +151,9 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
   const [blogs, setBlogs] = useState<BlogPost[]>(DEFAULT_BLOGS_MOCK);
   const [sites, setSites] = useState<TouristSite[]>(DEFAULT_SITES_MOCK);
   const [sections, setSections] = useState<any[]>([]);
+  const [homePriorityConfig, setHomePriorityConfig] = useState<HomePrioritySeatsConfig | null>(() =>
+    readLocalHomePriorityConfig()
+  );
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>("all");
   const [editorialTab, setEditorialTab] = useState<"destinos" | "tips">("destinos");
@@ -162,7 +172,7 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
         setLoading(true);
         const salesSyncRes = await syncSalesStateFromSupabase();
         const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
-        const [estRes, destRes, sectionRes, blogRes, siteRes, seoRes] = await Promise.all([
+        const [estRes, destRes, catRes, sectionRes, blogRes, siteRes, seoRes, priorityCfg] = await Promise.all([
           supabase.from("establishments").select(`
             *,
             categories (name, slug),
@@ -170,16 +180,23 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
             establishment_images (image_url, is_primary)
           `).eq("status", "approved"),
           supabase.from("destinations").select("id, name, slug, state, image_url, description, is_featured, status"),
+          supabase.from("categories").select("id, name, slug"),
           supabase.from("site_sections").select("*").order("id"),
           supabase.from("blog_posts").select("id, title, slug, excerpt, featured_image, published_at, reading_time").order("id", { ascending: false }).limit(9),
           supabase.from("tourist_sites").select("id, name, slug, short_description, image_url, category, highlights").order("sort_order").limit(6),
-          supabase.from("seo_settings").select("*").in("page_key", ["home-v2", "home"])
+          supabase.from("seo_settings").select("*").in("page_key", ["home-v2", "home"]),
+          fetchHomePriorityConfig()
         ]);
 
+        if (priorityCfg) {
+          setHomePriorityConfig(priorityCfg);
+        }
+
         const catalogDestinations = (destRes.data || []) as Array<{ id: number; slug: string; name: string; state: string }>;
+        const catalogCategories = (catRes.data || []) as Array<{ id: number; slug: string; name: string }>;
         const mappedPublishedReceipts: Establishment[] = syncedReceipts
           .filter(isReceiptPubliclyListed)
-          .map((r) => mapPublishedReceiptToPublicEstablishment(r, catalogDestinations) as Establishment);
+          .map((r) => mapPublishedReceiptToPublicEstablishment(r, catalogDestinations, catalogCategories) as Establishment);
 
         if (estRes.data && estRes.data.length > 0) {
           const mapped: Establishment[] = estRes.data.map((item: any) => {
@@ -208,6 +225,7 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
               base_price: item.base_price,
               price: item.price,
               is_featured: item.is_featured || false,
+              homepage_priority: item.homepage_priority ?? null,
               services: item.services || "[]",
               membership_tier: item.membership_tier || "basic",
               has_hdv_seal: item.has_hdv_seal || false,
@@ -266,6 +284,13 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       }
     }
     loadHomeV2Data();
+
+    const handlePrioritySync = () => {
+      const updated = readLocalHomePriorityConfig();
+      if (updated) setHomePriorityConfig(updated);
+    };
+    window.addEventListener("hdv_home_priorities_updated", handlePrioritySync);
+    return () => window.removeEventListener("hdv_home_priorities_updated", handlePrioritySync);
   }, []);
 
   // Filter establishments for Tab section
@@ -295,38 +320,11 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
     return establishments;
   }, [establishments, activeTab]);
 
-  // Filter Complexes for Section 1 (Resorts & Multiactividad: El Mundo de los Niños, Wakü Lodge, Oleaje Restaurante)
-  const complexes = React.useMemo(() => {
-    const mundo = establishments.find(e => e.slug?.includes("mundo-de-los-ninos") || e.name?.toLowerCase().includes("mundo de los niños")) ||
-      ESTABLISHMENTS_MOCK.find(e => e.slug === "el-mundo-de-los-ninos-barquisimeto");
-
-    const waku = establishments.find(e => e.slug?.includes("waku") || e.name?.toLowerCase().includes("waku")) ||
-      ESTABLISHMENTS_MOCK.find(e => e.slug === "waku-lodge-canaima");
-
-    const oleaje = establishments.find(e => e.slug?.includes("oleaje") || e.name?.toLowerCase().includes("oleaje")) ||
-      ESTABLISHMENTS_MOCK.find(e => e.slug === "oleaje-beach-club");
-
-    const curatedList = [mundo, waku, oleaje].filter(Boolean) as Establishment[];
-
-    if (curatedList.length === 3) {
-      return curatedList;
-    }
-
-    const fallbackList = establishments.filter(e =>
-      e.category_slug === "complejos" ||
-      e.category_name?.toLowerCase().includes("complejo") ||
-      e.category_name?.toLowerCase().includes("resort") ||
-      e.name.toLowerCase().includes("resort")
-    );
-
-    const combined = [...curatedList];
-    for (const item of fallbackList) {
-      if (!combined.some(c => c.id === item.id || c.slug === item.slug)) {
-        combined.push(item);
-      }
-    }
-    return combined.length > 0 ? combined : ESTABLISHMENTS_MOCK;
-  }, [establishments]);
+  // 3 Bloques Prioritarios del Home Público (hasta 9 fichas 3x3 por bloque, sin tarjetas vacías)
+  const homePriorityBlocks = React.useMemo(
+    () => resolveHomeBlocksForPublic(establishments, homePriorityConfig),
+    [establishments, homePriorityConfig]
+  );
 
   // Prestigio section content from DB or default fallback
   const prestigioSection = React.useMemo(() => {
@@ -635,46 +633,89 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       {/* 3. Sección de Experiencias Reales de Viajeros (Lo que Dicen Nuestros Turistas) */}
       <AnimatedReviewsSection />
 
-      {/* 4. Sección de Destinos / Exploración Interactiva (Sección C) */}
+      {/* 4. Sección de Destinos / Exploración Interactiva ("Explora los Destinos más Emblemáticos") */}
       <InteractiveDestinationsGallery />
+
+      {/* ========================================================================= */}
+      {/* ARQUITECTURA DE 3 BLOQUES PRIORITARIOS DEL HOME (HASTA 9 FICHAS 3×3 C/U) */}
+      {/* ========================================================================= */}
+      {HOME_PRIORITY_BLOCKS_META.map((blockMeta) => {
+        const blockItems = homePriorityBlocks[blockMeta.key];
+        // Regla estricta: si ya cargó y hay 0 fichas, no renderizar sección vacía ni rota
+        if (!loading && blockItems.length === 0) {
+          return null;
+        }
+        const BlockIcon =
+          blockMeta.key === "hoteles"
+            ? Building2
+            : blockMeta.key === "posadas"
+              ? HomeIcon
+              : Compass;
+
+        return (
+          <section
+            key={blockMeta.key}
+            className={`py-16 sm:py-20 ${
+              blockMeta.number === 2 ? "bg-white border-y border-slate-200/70" : "bg-slate-50"
+            }`}
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-9">
+              <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-4">
+                <div className="space-y-2 text-left">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs font-black uppercase tracking-wider text-slate-700 shadow-2xs">
+                    <span
+                      className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: blockMeta.accentHex }}
+                    >
+                      <BlockIcon className="w-3 h-3 text-white" />
+                    </span>
+                    <span>{blockMeta.eyebrow}</span>
+                  </div>
+                  <h2 className="text-3xl sm:text-4xl font-display font-black text-slate-900 tracking-tight">
+                    {blockMeta.title}
+                  </h2>
+                  <p className="text-slate-600 text-xs sm:text-sm max-w-2xl font-medium">
+                    {blockMeta.description}
+                  </p>
+                </div>
+
+                <Link
+                  href={blockMeta.ctaHref}
+                  className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer hover:opacity-80"
+                  style={{ color: blockMeta.accentHex }}
+                >
+                  <span>{blockMeta.ctaLabel}</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
+
+              {loading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white rounded-3xl h-[400px] animate-pulse border border-slate-200 p-4 space-y-4"
+                    >
+                      <div className="w-full h-48 bg-slate-200 rounded-2xl" />
+                      <div className="h-4 bg-slate-200 rounded w-3/4" />
+                      <div className="h-3 bg-slate-100 rounded w-1/2" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {blockItems.slice(0, 9).map((est) => (
+                    <BoutiqueEstablishmentCard key={`${blockMeta.key}-${est.slug}`} establishment={est} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })}
 
       {/* 5. Banner de Autoridad y Trato Directo (Sección E) */}
       <DirectBookingAuthorityBanner />
-
-      {/* ========================================================================= */}
-      {/* SECCIONES ADICIONALES SOLICITADAS DE HOME 1 INSERTADAS A CONTINUACIÓN   */}
-      {/* ========================================================================= */}
-
-      {/* 6. RESORTS & MULTIACTIVIDAD: COMPLEJOS TURÍSTICOS */}
-      <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-        <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-4">
-          <div className="space-y-2 text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FF0096]/10 text-[#FF0096] border border-[#FF0096]/20 text-xs font-black uppercase tracking-wider">
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Resorts & Multiactividad</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-display font-black text-slate-900 tracking-tight">
-              Complejos <span className="text-gradient-brand">Turísticos</span>
-            </h2>
-            <p className="text-slate-600 text-xs sm:text-sm max-w-xl font-medium">
-              Instalaciones integrales con parque acuático, marina, múltiples restaurantes y actividades recreativas en un solo lugar.
-            </p>
-          </div>
-          <Link
-            href="/establecimientos?category=complejos"
-            className="text-xs font-black uppercase tracking-wider text-[#FF0096] hover:text-[#9B00CC] flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
-          >
-            <span>Ver todos los complejos</span>
-            <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {complexes.slice(0, 3).map(complex => (
-            <BoutiqueEstablishmentCard key={complex.id} establishment={complex} />
-          ))}
-        </div>
-      </section>
 
       {/* 7. CAMPAÑA PRESTIGIO 2026: EL PARAÍSO TE ESPERA (Wakü Lodge & Ara Merú) */}
       <section className="relative w-full h-[520px] flex items-center justify-center overflow-hidden my-6">

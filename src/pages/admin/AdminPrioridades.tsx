@@ -1,436 +1,1033 @@
-import { useAuth } from "@/lib/auth";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
-import { AdminTabBar } from "@/components/admin/AdminTabBar";
-import { 
-  ArrowUpDown, 
-  Star, 
-  Building2, 
-  Loader2, 
-  Check, 
-  Plus, 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpDown,
+  Building2,
+  CheckCircle2,
+  Compass,
+  Home as HomeIcon,
+  Loader2,
+  MapPin,
+  Plus,
+  RefreshCw,
   Search,
   Sparkles,
-  ChevronDown,
-  MapPin
+  Trash2,
+  X,
 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/lib/supabase";
+import { AdminTabBar } from "@/components/admin/AdminTabBar";
+import type { Establishment } from "@/components/layout/EstablishmentCard";
+import {
+  consolidateAndDeduplicateEstablishments,
+  isReceiptPubliclyListed,
+  mapPublishedReceiptToPublicEstablishment,
+  syncSalesStateFromSupabase,
+} from "@/lib/salesDepartmentStore";
+import {
+  buildInitialConfigFromLegacyEstablishments,
+  classifyEstablishmentBlock,
+  fetchHomePriorityConfig,
+  HOME_PRIORITY_BLOCKS_META,
+  HOME_PRIORITY_SEATS_PER_BLOCK,
+  HOME_PRIORITY_TOTAL_SEATS,
+  type HomeBlockMeta,
+  type HomePriorityBlockKey,
+  type HomePrioritySeatEntry,
+  type HomePrioritySeatsConfig,
+  saveHomePriorityConfig,
+} from "@/lib/homePrioritiesStore";
 
-interface Establishment {
+interface AdminCatalogEntry {
   id: number;
-  name: string;
   slug: string;
+  name: string;
   categoryName: string;
   categorySlug: string;
   destinationName: string;
   state: string;
+  primaryImage: string;
   status: string;
-  isFeatured: boolean;
   homepagePriority: number | null;
+  blockKey: HomePriorityBlockKey;
+  source: "catalogo" | "pre_registro";
+}
+
+interface SelectorModalState {
+  blockKey: HomePriorityBlockKey;
+  seatIndex: number; // 0..8
+}
+
+function getBlockIcon(blockKey: HomePriorityBlockKey) {
+  if (blockKey === "hoteles") return Building2;
+  if (blockKey === "posadas") return HomeIcon;
+  return Compass;
 }
 
 export function AdminPrioridades() {
   const { user, profile, loading: authLoading } = useAuth();
   const [, nav] = useLocation();
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
+
+  const [activeBlockTab, setActiveBlockTab] = useState<"all" | HomePriorityBlockKey>("all");
+  const [selectorModal, setSelectorModal] = useState<SelectorModalState | null>(null);
+  const [modalSearch, setModalSearch] = useState("");
+  const [confirmClearBlock, setConfirmClearBlock] = useState<HomePriorityBlockKey | null>(null);
+  const [saveToast, setSaveToast] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (!authLoading && (!user || (profile?.role !== "admin" && user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))) {
+    const email = (user?.email || "").toLowerCase().trim();
+    const role = (profile?.role || "").toLowerCase().trim();
+    const isAdmin =
+      role === "admin" ||
+      role === "superadmin" ||
+      role === "administrator" ||
+      email === "hotelesdevenezuela77@gmail.com" ||
+      email === "webmasterpro177@gmail.com" ||
+      email === "admin@hotelesdevenezuela.com";
+
+    if (!authLoading && (!user || !isAdmin)) {
       nav("/hdv-acceso-llc2027");
     }
-  }, [user, profile, authLoading]);
+  }, [user, profile, authLoading, nav]);
 
-  // Query to fetch all establishments with their destinations and categories
-  const { data: ests = [], isLoading: loading } = useQuery<Establishment[]>({
-    queryKey: ["admin-establishments-all"],
+  // 1. Cargar catálogo consolidado (establishments aprobados + Pre-Registros públicos deduplicados)
+  const { data: catalogData, isLoading: loadingCatalog } = useQuery<{
+    entries: AdminCatalogEntry[];
+    dbRows: Array<{ id: number; slug: string; homepagePriority: number | null }>;
+  }>({
+    queryKey: ["admin-priorities-catalog-v2"],
     queryFn: async () => {
-      const { data: estData, error: estErr } = await supabase
-        .from("establishments")
-        .select(`
-          id, name, slug, status, is_featured, homepage_priority,
-          categories (name, slug),
-          destinations (name, state)
-        `)
-        .order("name", { ascending: true });
+      const [salesState, estRes, destRes, catRes] = await Promise.all([
+        syncSalesStateFromSupabase().catch(() => null),
+        supabase
+          .from("establishments")
+          .select(
+            `
+            id, name, slug, status, is_featured, homepage_priority, city, state,
+            categories (id, name, slug),
+            destinations (id, name, slug, state),
+            establishment_images (image_url, is_primary)
+          `
+          )
+          .eq("status", "approved")
+          .order("name", { ascending: true }),
+        supabase.from("destinations").select("id, slug, name, state"),
+        supabase.from("categories").select("id, slug, name"),
+      ]);
 
-      if (estErr) throw estErr;
+      if (estRes.error) throw estRes.error;
 
-      return (estData || []).map(est => {
-        const catName = est.categories ? (est.categories as any).name : "Otros";
-        const catSlug = est.categories ? (est.categories as any).slug : "";
-        const dest = est.destinations ? (est.destinations as any) : null;
-        
+      const destRows = (destRes.data || []) as Array<{
+        id: number;
+        slug: string;
+        name: string;
+        state: string;
+      }>;
+      const catRows = (catRes.data || []) as Array<{
+        id: number;
+        slug: string;
+        name: string;
+      }>;
+
+      const dbRows: Array<{ id: number; slug: string; homepagePriority: number | null }> = [];
+      const mappedDb: Establishment[] = (estRes.data || []).map((item: any) => {
+        const primaryImg =
+          item.establishment_images?.find((img: any) => img.is_primary)?.image_url ||
+          item.establishment_images?.[0]?.image_url ||
+          "";
+        dbRows.push({
+          id: item.id,
+          slug: item.slug,
+          homepagePriority: item.homepage_priority ?? null,
+        });
         return {
-          id: est.id,
-          name: est.name,
-          slug: est.slug,
-          categoryName: catName,
-          categorySlug: catSlug,
-          destinationName: dest?.name || "Otros",
-          state: dest?.state || dest?.name || "Otros",
-          status: est.status,
-          isFeatured: !!est.is_featured,
-          homepagePriority: est.homepage_priority
-        };
+          id: item.id,
+          slug: item.slug,
+          name: item.name,
+          description: "",
+          address: "",
+          phone: "",
+          whatsapp: "",
+          website: "",
+          category_name: item.categories?.name || "Otros",
+          category_slug: item.categories?.slug || "",
+          destination_name: item.destinations?.name || item.city || item.state || "Venezuela",
+          destination_slug: item.destinations?.slug || "",
+          primary_image: primaryImg,
+          rating_avg: 0,
+          review_count: 0,
+          price_level: "",
+          is_featured: Boolean(item.is_featured),
+          homepage_priority: item.homepage_priority ?? null,
+          services: "[]",
+        } as Establishment;
       });
-    }
+
+      const syncedReceipts = Array.isArray(salesState?.receipts) ? salesState.receipts : [];
+      const mappedPreRegs: Establishment[] = syncedReceipts
+        .filter(isReceiptPubliclyListed)
+        .map((r) => mapPublishedReceiptToPublicEstablishment(r, destRows, catRows) as Establishment);
+
+      const preRegSlugSet = new Set(mappedPreRegs.map((p) => p.slug));
+      const consolidated = consolidateAndDeduplicateEstablishments([
+        ...mappedDb,
+        ...mappedPreRegs,
+      ]);
+
+      const entries: AdminCatalogEntry[] = consolidated
+        .map((est) => {
+          const matchedDest = destRows.find(
+            (d) =>
+              d.slug === est.destination_slug ||
+              d.name.toLowerCase() === (est.destination_name || "").toLowerCase()
+          );
+          const blockKey = classifyEstablishmentBlock(est);
+          return {
+            id: est.id,
+            slug: est.slug,
+            name: est.name,
+            categoryName: est.category_name || "Establecimiento",
+            categorySlug: est.category_slug || "",
+            destinationName: est.destination_name || matchedDest?.name || "Venezuela",
+            state: matchedDest?.state || est.destination_name || "Venezuela",
+            primaryImage: est.primary_image || "",
+            status: "approved",
+            homepagePriority: est.homepage_priority ?? null,
+            blockKey,
+            source: preRegSlugSet.has(est.slug) ? "pre_registro" : "catalogo",
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name, "es"));
+
+      return { entries, dbRows };
+    },
   });
 
-  // Mutation to patch homepage position and featured status
-  const patchPosition = useMutation({
-    mutationFn: async ({ 
-      id, 
-      homepagePriority, 
-      isFeatured,
-      categorySlug
-    }: { 
-      id: number; 
-      homepagePriority: number | null; 
-      isFeatured: boolean; 
-      categorySlug: string;
-    }) => {
-      // Clear any other establishment in the same category group that has the same position
-      if (homepagePriority !== null) {
-        const isHotel = categorySlug === "hoteles";
-        const isPosada = categorySlug === "posadas";
-        
-        const conflictingEst = ests.find(e => 
-          e.id !== id && 
-          e.homepagePriority === homepagePriority && 
-          (
-            (isHotel && e.categorySlug === "hoteles") ||
-            (isPosada && e.categorySlug === "posadas") ||
-            (!isHotel && !isPosada && e.categorySlug !== "hoteles" && e.categorySlug !== "posadas")
-          )
-        );
+  // 2. Cargar configuración 3×9 desde site_settings (con migración automática desde legacy)
+  const { data: remoteSeatConfig, isLoading: loadingSeats } = useQuery<HomePrioritySeatsConfig>({
+    queryKey: ["admin-home-priority-seats-v1", catalogData?.entries.length ?? 0],
+    enabled: Boolean(catalogData),
+    queryFn: async () => {
+      const existing = await fetchHomePriorityConfig();
+      if (existing) return existing;
+      return buildInitialConfigFromLegacyEstablishments(catalogData?.entries || []);
+    },
+  });
 
-        if (conflictingEst) {
-          const { error: clearError } = await supabase
-            .from("establishments")
-            .update({ homepage_priority: null, is_featured: false })
-            .eq("id", conflictingEst.id);
-          if (clearError) throw clearError;
-        }
+  const [seatConfig, setSeatConfig] = useState<HomePrioritySeatsConfig | null>(null);
+
+  useEffect(() => {
+    if (remoteSeatConfig) {
+      setSeatConfig(remoteSeatConfig);
+    }
+  }, [remoteSeatConfig]);
+
+  const entriesBySlug = useMemo(() => {
+    const map = new Map<string, AdminCatalogEntry>();
+    for (const entry of catalogData?.entries || []) {
+      map.set(entry.slug, entry);
+    }
+    return map;
+  }, [catalogData?.entries]);
+
+  const entriesById = useMemo(() => {
+    const map = new Map<number, AdminCatalogEntry>();
+    for (const entry of catalogData?.entries || []) {
+      map.set(entry.id, entry);
+    }
+    return map;
+  }, [catalogData?.entries]);
+
+  const persistMutation = useMutation({
+    mutationFn: async (nextConfig: HomePrioritySeatsConfig) => {
+      const res = await saveHomePriorityConfig(nextConfig, catalogData?.dbRows);
+      if (!res.ok) {
+        throw new Error(res.error || "No se pudo guardar el mapa de puestos.");
       }
-
-      const { error } = await supabase
-        .from("establishments")
-        .update({ 
-          homepage_priority: homepagePriority,
-          is_featured: isFeatured
-        })
-        .eq("id", id);
-
-      if (error) throw error;
-      return { success: true };
+      return nextConfig;
     },
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-home-priority-seats-v1"] });
       qc.invalidateQueries({ queryKey: ["admin-establishments-all"] });
+      setSaveToast({
+        type: "success",
+        text: "Mapa de puestos actualizado en el Home público.",
+      });
+      setTimeout(() => setSaveToast(null), 3200);
+    },
+    onError: (err: Error) => {
+      setSaveToast({
+        type: "error",
+        text: err.message || "Error guardando los puestos en Supabase.",
+      });
+    },
+  });
+
+  const commitConfigChange = (updater: (prev: HomePrioritySeatsConfig) => HomePrioritySeatsConfig) => {
+    if (!seatConfig) return;
+    const next = updater(seatConfig);
+    setSeatConfig(next);
+    persistMutation.mutate(next);
+  };
+
+  const handleAssignSeat = (
+    blockKey: HomePriorityBlockKey,
+    seatIndex: number,
+    entry: AdminCatalogEntry
+  ) => {
+    commitConfigChange((prev) => {
+      const nextBlock = [...prev.blocks[blockKey]];
+      // Garantizar sin duplicados dentro del mismo bloque
+      const existingIdx = nextBlock.findIndex((s) => s?.slug === entry.slug);
+      if (existingIdx !== -1 && existingIdx !== seatIndex) {
+        return prev;
+      }
+      const seatEntry: HomePrioritySeatEntry = {
+        slug: entry.slug,
+        id: entry.id,
+        name: entry.name,
+        categorySlug: entry.categorySlug,
+        categoryName: entry.categoryName,
+      };
+      nextBlock[seatIndex] = seatEntry;
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        blockConfigured: {
+          ...prev.blockConfigured,
+          [blockKey]: true,
+        },
+        blocks: {
+          ...prev.blocks,
+          [blockKey]: nextBlock,
+        },
+      };
+    });
+    setSelectorModal(null);
+    setModalSearch("");
+  };
+
+  const handleReleaseSeat = (blockKey: HomePriorityBlockKey, seatIndex: number) => {
+    commitConfigChange((prev) => {
+      const nextBlock = [...prev.blocks[blockKey]];
+      nextBlock[seatIndex] = null;
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        blockConfigured: {
+          ...prev.blockConfigured,
+          [blockKey]: true,
+        },
+        blocks: {
+          ...prev.blocks,
+          [blockKey]: nextBlock,
+        },
+      };
+    });
+  };
+
+  const handleSwapSeat = (
+    blockKey: HomePriorityBlockKey,
+    seatIndex: number,
+    direction: -1 | 1
+  ) => {
+    const targetIndex = seatIndex + direction;
+    if (targetIndex < 0 || targetIndex >= HOME_PRIORITY_SEATS_PER_BLOCK) return;
+    commitConfigChange((prev) => {
+      const nextBlock = [...prev.blocks[blockKey]];
+      const temp = nextBlock[seatIndex];
+      nextBlock[seatIndex] = nextBlock[targetIndex];
+      nextBlock[targetIndex] = temp;
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        blockConfigured: {
+          ...prev.blockConfigured,
+          [blockKey]: true,
+        },
+        blocks: {
+          ...prev.blocks,
+          [blockKey]: nextBlock,
+        },
+      };
+    });
+  };
+
+  const handleClearBlock = (blockKey: HomePriorityBlockKey) => {
+    commitConfigChange((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      blockConfigured: {
+        ...prev.blockConfigured,
+        [blockKey]: true,
+      },
+      blocks: {
+        ...prev.blocks,
+        [blockKey]: Array.from({ length: HOME_PRIORITY_SEATS_PER_BLOCK }, () => null),
+      },
+    }));
+    setConfirmClearBlock(null);
+  };
+
+  // Estadísticas de ocupación (X / 27 puestos ocupados)
+  const occupancyStats = useMemo(() => {
+    const countValidInBlock = (blockKey: HomePriorityBlockKey) => {
+      const seats = seatConfig?.blocks[blockKey] || [];
+      return seats.filter((s) => Boolean(s && (entriesBySlug.has(s.slug) || (s.id && entriesById.has(s.id))))).length;
+    };
+    const hoteles = countValidInBlock("hoteles");
+    const posadas = countValidInBlock("posadas");
+    const complejos_servicios = countValidInBlock("complejos_servicios");
+    return {
+      hoteles,
+      posadas,
+      complejos_servicios,
+      total: hoteles + posadas + complejos_servicios,
+    };
+  }, [seatConfig, entriesBySlug, entriesById]);
+
+  const availablePoolCounts = useMemo(() => {
+    const counts: Record<HomePriorityBlockKey, number> = {
+      hoteles: 0,
+      posadas: 0,
+      complejos_servicios: 0,
+    };
+    for (const e of catalogData?.entries || []) {
+      counts[e.blockKey]++;
     }
-  });
+    return counts;
+  }, [catalogData?.entries]);
 
-  // Filter establishments based on search term
-  const filtered = ests.filter(e => {
-    const q = search.toLowerCase();
-    return e.name.toLowerCase().includes(q) || 
-           e.categoryName.toLowerCase().includes(q) || 
-           e.destinationName.toLowerCase().includes(q) ||
-           e.state.toLowerCase().includes(q);
-  });
+  const modalBlockMeta = useMemo(
+    () =>
+      selectorModal
+        ? HOME_PRIORITY_BLOCKS_META.find((b) => b.key === selectorModal.blockKey) || null
+        : null,
+    [selectorModal]
+  );
 
-  // Sort: active homepage_priority first, then by name
-  const sorted = [...filtered].sort((a, b) => {
-    if (a.homepagePriority !== null && b.homepagePriority === null) return -1;
-    if (a.homepagePriority === null && b.homepagePriority !== null) return 1;
-    if (a.homepagePriority !== null && b.homepagePriority !== null) {
-      return a.homepagePriority - b.homepagePriority;
-    }
-    return a.name.localeCompare(b.name);
-  });
+  const modalCandidates = useMemo(() => {
+    if (!selectorModal) return [];
+    const q = modalSearch.trim().toLowerCase();
+    return (catalogData?.entries || []).filter((entry) => {
+      if (entry.blockKey !== selectorModal.blockKey) return false;
+      if (!q) return true;
+      return (
+        entry.name.toLowerCase().includes(q) ||
+        entry.destinationName.toLowerCase().includes(q) ||
+        entry.state.toLowerCase().includes(q) ||
+        entry.categoryName.toLowerCase().includes(q)
+      );
+    });
+  }, [selectorModal, modalSearch, catalogData?.entries]);
 
-  const totalFeatured = ests.filter(e => e.isFeatured).length;
-  const totalWithPriority = ests.filter(e => e.homepagePriority !== null).length;
+  const visibleBlocks = useMemo(
+    () =>
+      activeBlockTab === "all"
+        ? HOME_PRIORITY_BLOCKS_META
+        : HOME_PRIORITY_BLOCKS_META.filter((b) => b.key === activeBlockTab),
+    [activeBlockTab]
+  );
+
+  const loading = loadingCatalog || loadingSeats || !seatConfig;
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-3">
-        <Loader2 className="w-10 h-10 text-brand-magenta animate-spin" />
-        <p className="text-gray-500 text-xs font-bold">Verificando credenciales de seguridad...</p>
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3">
+        <Loader2 className="w-10 h-10 text-[#FF0096] animate-spin" />
+        <p className="text-slate-500 text-xs font-bold">Verificando credenciales de seguridad...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-gray-800 pb-24">
-      {/* Header */}
-      <div className="relative overflow-hidden py-8" style={{ background: "linear-gradient(135deg, #0e0120, #1a0533)" }}>
-        <div className="absolute top-0 right-0 w-64 h-64 rounded-full blur-3xl opacity-10" style={{ background: "#FF0096" }} />
-        <div className="max-w-7xl mx-auto px-6 relative z-10 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-brand-magenta/20">
-              <ArrowUpDown className="w-4 h-4 text-brand-magenta" />
+    <div className="min-h-screen bg-slate-50 text-[#1e293b] pb-24">
+      {/* Cabecera Corporativa HDV */}
+      <div
+        className="relative overflow-hidden py-8"
+        style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}
+      >
+        <div
+          className="absolute top-0 right-0 w-72 h-72 rounded-full blur-3xl opacity-15 pointer-events-none"
+          style={{ background: "#FF0096" }}
+        />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div
+              className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-lg"
+              style={{ backgroundColor: "#FF0096" }}
+            >
+              <ArrowUpDown className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-white tracking-tight font-sans uppercase">Prioridades en Home</h1>
-              <p className="text-white/50 text-xs font-semibold">Controla la visualización directa de tus clientes en la página principal</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#00C8D4]">
+                Mapa de Puestos del Home · 3 Bloques × 9 Puestos
+              </p>
+              <h1 className="text-2xl font-extrabold text-white tracking-tight">
+                Prioridades de Carga en Portada
+              </h1>
+              <p className="text-slate-300 text-xs mt-0.5">
+                Selecciona, ordena o libera los puestos exactos (#1 al #9) de cada bloque del Home público.
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-              style={{ background: "rgba(255,0,150,0.2)", color: "#FF0096" }}>
-              <Sparkles className="w-3.5 h-3.5 fill-current" /> {totalWithPriority} en home
-            </span>
+
+          {/* Resumen Superior de Ocupación (X / 27 puestos ocupados) */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="px-4 py-2.5 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm flex items-center gap-3">
+              <div
+                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                style={{ backgroundColor: "#00C8D4" }}
+              >
+                <Sparkles className="w-4 h-4 text-white" />
+              </div>
+              <div>
+                <p className="text-base font-black text-white leading-none">
+                  {occupancyStats.total} / {HOME_PRIORITY_TOTAL_SEATS}
+                </p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300 mt-0.5">
+                  Puestos ocupados
+                </p>
+              </div>
+            </div>
+
+            {persistMutation.isPending && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00C8D4]/20 border border-[#00C8D4]/40 text-xs font-bold text-[#00C8D4]">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Guardando...
+              </span>
+            )}
           </div>
         </div>
       </div>
 
       <AdminTabBar />
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        
-        {/* Table Title and Instructions */}
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-5 mb-6 backdrop-blur-md">
-          <h2 className="text-white font-black text-xs uppercase tracking-widest mb-1">Mostrar en Homepage</h2>
-          <p className="text-white/60 text-[11px] font-bold uppercase tracking-wider">Activa o desactiva la prioridad para destacar establecimientos en la página principal.</p>
-        </div>
-
-        {/* Search input */}
-        <div className="bg-white rounded-2xl shadow-xs p-4 mb-6 border border-gray-200">
-          <div className="relative w-full">
-            <Search className="absolute left-4 top-3 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Buscar por nombre, categoría, estado..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-11 pr-4 py-2.5 text-xs text-gray-700 placeholder-gray-400 outline-none focus:border-brand-magenta focus:bg-white font-semibold transition-all"
-            />
-          </div>
-        </div>
-
-        {/* Table of Establishments */}
-        {loading ? (
-          <div className="bg-white border border-gray-200 rounded-2xl py-20 text-center shadow-xs">
-            <Loader2 className="w-10 h-10 animate-spin text-brand-magenta mx-auto mb-3" />
-            <p className="text-gray-400 text-xs font-bold uppercase tracking-wider">Cargando establecimientos...</p>
-          </div>
-        ) : sorted.length === 0 ? (
-          <div className="bg-white border border-gray-200 rounded-2xl py-20 text-center shadow-xs">
-            <Building2 className="w-10 h-10 text-gray-200 mx-auto mb-3" />
-            <p className="text-gray-400 text-xs font-bold uppercase tracking-wider">No se encontraron establecimientos</p>
-          </div>
-        ) : (
-          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-xs mb-8">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-left border-collapse">
-                <thead className="bg-slate-50 border-b border-slate-100">
-                  <tr>
-                    <th className="text-center px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-wider w-24">Élite</th>
-                    <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-wider">Establecimiento</th>
-                    <th className="px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-wider">Categoría</th>
-                    <th className="text-center px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-wider w-28">Boutique</th>
-                    <th className="text-center px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-wider w-28">Resort</th>
-                    <th className="text-center px-6 py-4 text-xs font-black text-gray-400 uppercase tracking-wider w-36">Ficha Destacada</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sorted.map(item => (
-                    <tr 
-                      key={item.id} 
-                      className={`hover:bg-slate-50/50 transition-colors ${item.homepagePriority !== null ? "bg-emerald-50/20" : ""}`}
-                    >
-                      <td className="px-6 py-4 text-center">
-                        {item.categorySlug === 'hoteles' ? (
-                          <div className="flex justify-center gap-1">
-                            {[2, 4, 6].map(num => {
-                              const active = item.homepagePriority === num && !item.isFeatured;
-                              const isUnapproved = item.status !== "approved";
-                              return (
-                                <button
-                                  key={num}
-                                  disabled={isUnapproved && !active}
-                                  onClick={() => patchPosition.mutate({
-                                    id: item.id,
-                                    homepagePriority: active ? null : num,
-                                    isFeatured: false,
-                                    categorySlug: item.categorySlug
-                                  })}
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black transition-all cursor-pointer ${
-                                    active 
-                                      ? "bg-emerald-500 text-white shadow-md shadow-emerald-100 hover:bg-emerald-600" 
-                                      : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                                  } disabled:opacity-30 disabled:cursor-not-allowed`}
-                                  title={isUnapproved ? (active ? "Haga clic para quitar de Home" : "Aprobar establecimiento para priorizar") : `Posición ${num} (Normal)`}
-                                >
-                                  {num}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <span className="text-slate-300 text-xs font-semibold">-</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3.5">
-                          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-100 to-pink-100 flex items-center justify-center shrink-0">
-                            <Building2 className="w-4 h-4 text-[#9B00CC]" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-gray-800 text-xs block leading-snug">{item.name}</span>
-                              {item.status !== "approved" && (
-                                <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider ${
-                                  item.status === "pending" ? "bg-amber-100 text-amber-800 border border-amber-200" : "bg-red-100 text-red-800 border border-red-200"
-                                }`}>
-                                  {item.status === "pending" ? "Pendiente" : "Rechazado"}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[10px] text-slate-400 font-bold block mt-0.5 uppercase tracking-wide flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-[#00C8D4]" />
-                              {item.state}
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{item.categoryName || "-"}</td>
-                      <td className="px-6 py-4 text-center">
-                        {item.categorySlug === 'posadas' ? (
-                          <div className="flex justify-center gap-1">
-                            {[2, 4, 6].map(num => {
-                              const active = item.homepagePriority === num && !item.isFeatured;
-                              const isUnapproved = item.status !== "approved";
-                              return (
-                                <button
-                                  key={num}
-                                  disabled={isUnapproved && !active}
-                                  onClick={() => patchPosition.mutate({
-                                    id: item.id,
-                                    homepagePriority: active ? null : num,
-                                    isFeatured: false,
-                                    categorySlug: item.categorySlug
-                                  })}
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black transition-all cursor-pointer ${
-                                    active 
-                                      ? "bg-emerald-500 text-white shadow-md shadow-emerald-100 hover:bg-emerald-600" 
-                                      : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                                  } disabled:opacity-30 disabled:cursor-not-allowed`}
-                                  title={isUnapproved ? (active ? "Haga clic para quitar de Home" : "Aprobar establecimiento para priorizar") : `Posición ${num} (Normal)`}
-                                >
-                                  {num}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <span className="text-slate-300 text-xs font-semibold">-</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {(item.categorySlug !== 'hoteles' && item.categorySlug !== 'posadas') ? (
-                          <div className="flex justify-center gap-1">
-                            {[2, 4, 6].map(num => {
-                              const active = item.homepagePriority === num && !item.isFeatured;
-                              const isUnapproved = item.status !== "approved";
-                              return (
-                                <button
-                                  key={num}
-                                  disabled={isUnapproved && !active}
-                                  onClick={() => patchPosition.mutate({
-                                    id: item.id,
-                                    homepagePriority: active ? null : num,
-                                    isFeatured: false,
-                                    categorySlug: item.categorySlug
-                                  })}
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black transition-all cursor-pointer ${
-                                    active 
-                                      ? "bg-emerald-500 text-white shadow-md shadow-emerald-100 hover:bg-emerald-600" 
-                                      : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                                  } disabled:opacity-30 disabled:cursor-not-allowed`}
-                                  title={isUnapproved ? (active ? "Haga clic para quitar de Home" : "Aprobar establecimiento para priorizar") : `Posición ${num} (Normal)`}
-                                >
-                                  {num}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <span className="text-slate-300 text-xs font-semibold">-</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <div className="flex justify-center gap-1">
-                          {[1, 3, 5].map(num => {
-                            const active = item.homepagePriority === num && item.isFeatured;
-                            const isUnapproved = item.status !== "approved";
-                            return (
-                              <button
-                                key={num}
-                                disabled={isUnapproved && !active}
-                                onClick={() => patchPosition.mutate({
-                                  id: item.id,
-                                  homepagePriority: active ? null : num,
-                                  isFeatured: !active,
-                                  categorySlug: item.categorySlug
-                                })}
-                                className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black transition-all cursor-pointer ${
-                                  active 
-                                    ? "bg-[#FF0096] text-white shadow-md shadow-pink-100 hover:bg-[#e00084]" 
-                                    : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                                } disabled:opacity-30 disabled:cursor-not-allowed`}
-                                title={isUnapproved ? (active ? "Haga clic para quitar de Home" : "Aprobar establecimiento para priorizar") : `Posición ${num} (Destacada)`}
-                              >
-                                {num}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 space-y-6">
+        {/* Toast de confirmación / error */}
+        {saveToast && (
+          <div
+            className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 text-xs font-bold shadow-xs ${
+              saveToast.type === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                : "bg-rose-50 border-rose-200 text-rose-900"
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: saveToast.type === "success" ? "#10B981" : "#FF0096",
+                }}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+              </div>
+              <span>{saveToast.text}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setSaveToast(null)}
+              className="text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         )}
 
-        {/* Quick Stats Cards Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-amber-100/50 flex items-center justify-center shrink-0">
-              <Star className="w-5 h-5 text-amber-500 fill-amber-500" />
-            </div>
+        {/* Resumen interactivo de los 3 bloques y filtro de vista */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveBlockTab("all")}
+            className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+              activeBlockTab === "all"
+                ? "bg-[#0e011f] text-white border-[#0e011f] shadow-md"
+                : "bg-white text-[#1e293b] border-slate-200 hover:border-slate-300"
+            }`}
+          >
             <div>
-              <p className="text-2xl font-black text-gray-800">{totalFeatured}</p>
-              <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider">Destacados</p>
+              <p
+                className={`text-[10px] font-black uppercase tracking-wider ${
+                  activeBlockTab === "all" ? "text-[#00C8D4]" : "text-slate-400"
+                }`}
+              >
+                Vista Completa
+              </p>
+              <p className="text-sm font-black mt-0.5">Los 3 Bloques</p>
+              <p
+                className={`text-[11px] font-semibold mt-1 ${
+                  activeBlockTab === "all" ? "text-slate-300" : "text-slate-500"
+                }`}
+              >
+                {occupancyStats.total} de {HOME_PRIORITY_TOTAL_SEATS} ocupados
+              </p>
             </div>
-          </div>
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+              style={{ backgroundColor: "#00C8D4" }}
+            >
+              <Sparkles className="w-4 h-4 text-white" />
+            </div>
+          </button>
 
-          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-emerald-100/50 flex items-center justify-center shrink-0">
-              <ArrowUpDown className="w-5 h-5 text-emerald-500" />
-            </div>
-            <div>
-              <p className="text-2xl font-black text-gray-800">{totalWithPriority}</p>
-              <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider">En Homepage</p>
-            </div>
-          </div>
+          {HOME_PRIORITY_BLOCKS_META.map((block) => {
+            const IconComp = getBlockIcon(block.key);
+            const occupied = occupancyStats[block.key];
+            const isSelected = activeBlockTab === block.key;
+            return (
+              <button
+                key={block.key}
+                type="button"
+                onClick={() => setActiveBlockTab(block.key)}
+                className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
+                  isSelected
+                    ? "bg-[#0e011f] text-white border-[#0e011f] shadow-md"
+                    : "bg-white text-[#1e293b] border-slate-200 hover:border-slate-300"
+                }`}
+              >
+                <div className="min-w-0 pr-2">
+                  <p
+                    className={`text-[10px] font-black uppercase tracking-wider ${
+                      isSelected ? "text-[#00C8D4]" : "text-slate-400"
+                    }`}
+                  >
+                    Bloque {block.number}
+                  </p>
+                  <p className="text-sm font-black truncate mt-0.5">{block.shortTitle}</p>
+                  <p
+                    className={`text-[11px] font-semibold mt-1 ${
+                      isSelected ? "text-slate-300" : "text-slate-500"
+                    }`}
+                  >
+                    {occupied} / 9 puestos · {availablePoolCounts[block.key]} disp.
+                  </p>
+                </div>
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: block.accentHex }}
+                >
+                  <IconComp className="w-4 h-4 text-white" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-xs flex items-center gap-4">
-            <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
-              <Building2 className="w-5 h-5 text-slate-500" />
+        {/* Mapa Visual de los 3 Bloques × 9 Puestos */}
+        {loading ? (
+          <div className="bg-white border border-slate-200 rounded-3xl py-24 text-center shadow-xs">
+            <Loader2 className="w-10 h-10 animate-spin text-[#FF0096] mx-auto mb-3" />
+            <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">
+              Cargando mapa de puestos y establecimientos...
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {visibleBlocks.map((block: HomeBlockMeta) => {
+              const IconComp = getBlockIcon(block.key);
+              const seats = seatConfig.blocks[block.key];
+              const occupiedCount = occupancyStats[block.key];
+
+              return (
+                <section
+                  key={block.key}
+                  className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden"
+                >
+                  {/* Barra superior del Bloque */}
+                  <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/70">
+                    <div className="flex items-start sm:items-center gap-3.5">
+                      <div
+                        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
+                        style={{ backgroundColor: block.accentHex }}
+                      >
+                        <IconComp className="w-5 h-5 text-white" />
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full text-white"
+                            style={{ backgroundColor: block.accentHex }}
+                          >
+                            Bloque {block.number}
+                          </span>
+                          <span className="text-[11px] font-bold text-slate-600 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">
+                            {occupiedCount} / {HOME_PRIORITY_SEATS_PER_BLOCK} puestos ocupados
+                          </span>
+                        </div>
+                        <h2 className="text-lg font-black text-[#0e011f] mt-1">
+                          {block.title}
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {block.allowedDescription}. En el Home se renderizan únicamente los puestos ocupados (sin tarjetas vacías).
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Botón discreto para vaciar el bloque */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {confirmClearBlock === block.key ? (
+                        <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl">
+                          <span className="text-[11px] font-bold text-rose-800">
+                            ¿Vaciar los 9 puestos?
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleClearBlock(block.key)}
+                            className="px-2.5 py-1 rounded-lg bg-[#FF0096] text-white text-[11px] font-black cursor-pointer hover:opacity-90"
+                          >
+                            Sí, vaciar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearBlock(null)}
+                            className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer hover:bg-slate-50"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={occupiedCount === 0 || persistMutation.isPending}
+                          onClick={() => setConfirmClearBlock(block.key)}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-xs font-bold text-slate-500 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Vaciar bloque
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Grilla 3×3 estilo Mapa de Puestos de Avión (#1 al #9) */}
+                  <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {seats.map((seat, idx) => {
+                      const seatNumber = idx + 1;
+                      const resolved = seat
+                        ? entriesBySlug.get(seat.slug) ||
+                          (typeof seat.id === "number" ? entriesById.get(seat.id) : undefined)
+                        : undefined;
+
+                      if (!seat || !resolved) {
+                        return (
+                          <button
+                            key={`${block.key}-seat-${seatNumber}`}
+                            type="button"
+                            onClick={() => {
+                              setModalSearch("");
+                              setSelectorModal({ blockKey: block.key, seatIndex: idx });
+                            }}
+                            className="group min-h-[168px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 hover:bg-cyan-50/40 hover:border-[#00C8D4] p-4 flex flex-col justify-between text-left transition-all cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between w-full">
+                              <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-black text-[#0e011f] font-mono">
+                                Puesto #{seatNumber}
+                              </span>
+                              <span className="px-2.5 py-0.5 rounded-full bg-slate-200/70 text-slate-600 text-[10px] font-black uppercase tracking-wider">
+                                Disponible
+                              </span>
+                            </div>
+
+                            <div className="my-3 flex flex-col items-center justify-center text-center">
+                              <div
+                                className="w-10 h-10 rounded-xl flex items-center justify-center mb-2 transition-transform group-hover:scale-105"
+                                style={{ backgroundColor: "#00C8D4" }}
+                              >
+                                <Plus className="w-5 h-5 text-white" />
+                              </div>
+                              <p className="text-xs font-bold text-[#0e011f]">
+                                Asignar establecimiento
+                              </p>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                Clic para elegir en Bloque {block.number}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={`${block.key}-seat-${seatNumber}`}
+                          className="min-h-[168px] rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
+                        >
+                          {/* Franja superior de color del bloque */}
+                          <div
+                            className="h-1.5 w-full"
+                            style={{ backgroundColor: block.accentHex }}
+                          />
+
+                          <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                            {/* Cabecera del puesto */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="px-2.5 py-1 rounded-lg text-xs font-black text-white font-mono shadow-xs"
+                                style={{ backgroundColor: "#0e011f" }}
+                              >
+                                Puesto #{seatNumber}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold truncate max-w-[140px]">
+                                {resolved.categoryName}
+                              </span>
+                            </div>
+
+                            {/* Contenido: Miniatura + Nombre + Ciudad */}
+                            <div className="flex items-center gap-3">
+                              <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
+                                {resolved.primaryImage ? (
+                                  <img
+                                    src={resolved.primaryImage}
+                                    alt={resolved.name}
+                                    className="w-full h-full object-cover"
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <div
+                                    className="w-full h-full flex items-center justify-center"
+                                    style={{ backgroundColor: block.accentHex }}
+                                  >
+                                    <IconComp className="w-5 h-5 text-white" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-sm font-black text-[#0e011f] leading-snug line-clamp-2">
+                                  {resolved.name}
+                                </p>
+                                <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 mt-1 truncate">
+                                  <MapPin className="w-3 h-3 text-[#00C8D4] shrink-0" />
+                                  <span className="truncate">{resolved.destinationName}</span>
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Controles rápidos: Mover, Cambiar, Liberar */}
+                            <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={idx === 0 || persistMutation.isPending}
+                                  onClick={() => handleSwapSeat(block.key, idx, -1)}
+                                  className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                  title="Mover al puesto anterior"
+                                  aria-label={`Mover ${resolved.name} al puesto anterior`}
+                                >
+                                  <ArrowLeft className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    idx === HOME_PRIORITY_SEATS_PER_BLOCK - 1 ||
+                                    persistMutation.isPending
+                                  }
+                                  onClick={() => handleSwapSeat(block.key, idx, 1)}
+                                  className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                  title="Mover al puesto siguiente"
+                                  aria-label={`Mover ${resolved.name} al puesto siguiente`}
+                                >
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={persistMutation.isPending}
+                                  onClick={() => {
+                                    setModalSearch("");
+                                    setSelectorModal({ blockKey: block.key, seatIndex: idx });
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white cursor-pointer hover:opacity-90 transition-opacity"
+                                  style={{ backgroundColor: "#00C8D4" }}
+                                >
+                                  <RefreshCw className="w-3 h-3" />
+                                  Cambiar
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={persistMutation.isPending}
+                                  onClick={() => handleReleaseSeat(block.key, idx)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer transition-colors"
+                                  title="Liberar puesto"
+                                >
+                                  <X className="w-3 h-3" />
+                                  Liberar
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* MODAL SELECTOR DE ESTABLECIMIENTO POR BLOQUE (FILTRADO Y SIN DUPLICADOS) */}
+      {selectorModal && modalBlockMeta && seatConfig && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0e011f]/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setSelectorModal(null)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header del selector */}
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: modalBlockMeta.accentHex }}
+                >
+                  {(() => {
+                    const IconComp = getBlockIcon(modalBlockMeta.key);
+                    return <IconComp className="w-5 h-5 text-white" />;
+                  })()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    Bloque {modalBlockMeta.number} · {modalBlockMeta.shortTitle}
+                  </p>
+                  <h3 className="text-base font-black text-[#0e011f] truncate">
+                    Seleccionar Puesto #{selectorModal.seatIndex + 1}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectorModal(null)}
+                className="p-2 rounded-xl text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 cursor-pointer"
+                aria-label="Cerrar selector"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <div>
-              <p className="text-2xl font-black text-gray-800">{ests.length}</p>
-              <p className="text-[10px] font-black uppercase text-gray-400 tracking-wider">Total Registrados</p>
+
+            {/* Buscador interno */}
+            <div className="p-4 border-b border-slate-100 bg-white">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={modalSearch}
+                  onChange={(e) => setModalSearch(e.target.value)}
+                  placeholder={`Buscar en ${modalBlockMeta.shortTitle} por nombre, destino o categoría...`}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 mt-2">
+                {modalBlockMeta.allowedDescription}. Los establecimientos ya asignados en otro puesto de este bloque aparecen bloqueados para evitar duplicados.
+              </p>
+            </div>
+
+            {/* Lista filtrada */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {modalCandidates.length === 0 ? (
+                <div className="py-12 text-center">
+                  <p className="text-sm font-bold text-[#0e011f]">
+                    No se encontraron establecimientos disponibles para este bloque
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Prueba con otro término de búsqueda o verifica la categoría del establecimiento.
+                  </p>
+                </div>
+              ) : (
+                modalCandidates.map((candidate) => {
+                  const blockSeats = seatConfig.blocks[selectorModal.blockKey];
+                  const existingSeatIndex = blockSeats.findIndex(
+                    (s) => s?.slug === candidate.slug
+                  );
+                  const isCurrentSeat = existingSeatIndex === selectorModal.seatIndex;
+                  const isAlreadyInOtherSeat =
+                    existingSeatIndex !== -1 && existingSeatIndex !== selectorModal.seatIndex;
+
+                  return (
+                    <button
+                      key={candidate.slug}
+                      type="button"
+                      disabled={isAlreadyInOtherSeat}
+                      onClick={() =>
+                        handleAssignSeat(
+                          selectorModal.blockKey,
+                          selectorModal.seatIndex,
+                          candidate
+                        )
+                      }
+                      className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all ${
+                        isCurrentSeat
+                          ? "border-[#00C8D4] bg-cyan-50/60"
+                          : isAlreadyInOtherSeat
+                            ? "border-slate-100 bg-slate-50 opacity-55 cursor-not-allowed"
+                            : "border-slate-200 bg-white hover:border-[#FF0096] hover:bg-pink-50/30 cursor-pointer"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
+                          {candidate.primaryImage ? (
+                            <img
+                              src={candidate.primaryImage}
+                              alt={candidate.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Building2 className="w-5 h-5 text-slate-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-black text-[#0e011f] truncate">
+                            {candidate.name}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-semibold">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-[#00C8D4]" />
+                              {candidate.destinationName}
+                            </span>
+                            <span>·</span>
+                            <span>{candidate.categoryName}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        {isCurrentSeat ? (
+                          <span className="px-2.5 py-1 rounded-full bg-[#00C8D4] text-white text-[10px] font-black uppercase">
+                            Actual
+                          </span>
+                        ) : isAlreadyInOtherSeat ? (
+                          <span className="px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black uppercase font-mono">
+                            En Puesto #{existingSeatIndex + 1}
+                          </span>
+                        ) : (
+                          <span
+                            className="px-3 py-1.5 rounded-xl text-white text-xs font-black"
+                            style={{ backgroundColor: modalBlockMeta.accentHex }}
+                          >
+                            Asignar
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
-
-      </div>
+      )}
     </div>
   );
 }

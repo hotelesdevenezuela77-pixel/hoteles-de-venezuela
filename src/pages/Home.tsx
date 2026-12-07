@@ -9,24 +9,30 @@ import {
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
 } from "../lib/salesDepartmentStore";
+import {
+  fetchHomePriorityConfig,
+  type HomePrioritySeatsConfig,
+  readLocalHomePriorityConfig,
+  resolveHomeBlocksForPublic
+} from "../lib/homePrioritiesStore";
 import { optimizeImageUrl } from "../lib/utils";
 import { DESTINOS_MOCK } from "../lib/destinosMock";
 import { EstablishmentCard } from "../components/layout/EstablishmentCard";
 import type { Establishment } from "../components/layout/EstablishmentCard";
 import { AnimatedReviewsSection } from "../components/home/AnimatedReviewsSection";
 import { SeoHead } from "../components/seo/SeoHead";
-import { 
-  Search, 
-  MapPin, 
-  Compass, 
-  ShieldCheck, 
-  Award, 
-  Globe, 
-  ExternalLink, 
-  Play, 
-  BookOpen, 
-  Mountain, 
-  Sparkles, 
+import {
+  Search,
+  MapPin,
+  Compass,
+  ShieldCheck,
+  Award,
+  Globe,
+  ExternalLink,
+  Play,
+  BookOpen,
+  Mountain,
+  Sparkles,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -149,16 +155,16 @@ function getEmbedUrl(url: string): string {
 function getCleanedImageUrl(imageUrl: string | null | undefined, title: string): string {
   const defaultImage = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800";
   if (!imageUrl) return defaultImage;
-  
-  const isInvalid = imageUrl.startsWith("/") || 
-                    imageUrl.includes("localhost") || 
-                    imageUrl.includes("127.0.0.1") || 
-                    imageUrl.includes("/api/files/");
-                    
+
+  const isInvalid = imageUrl.startsWith("/") ||
+    imageUrl.includes("localhost") ||
+    imageUrl.includes("127.0.0.1") ||
+    imageUrl.includes("/api/files/");
+
   if (!isInvalid) return imageUrl;
 
   const t = title.toLowerCase();
-  
+
   if (t.includes("salto ángel") || t.includes("salto angel") || t.includes("canaima") || t.includes("auyantepuy") || t.includes("kerepakupai")) {
     return "https://images.unsplash.com/photo-1548013146-72479768bada?w=800";
   }
@@ -198,7 +204,7 @@ function getCleanedImageUrl(imageUrl: string | null | undefined, title: string):
   if (t.includes("sostenible") || t.includes("ecoturismo") || t.includes("naturaleza") || t.includes("aviturismo")) {
     return "https://images.unsplash.com/photo-1511497584788-876760111969?w=800";
   }
-  
+
   return defaultImage;
 }
 
@@ -254,7 +260,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
     });
   };
 
-  const filteredDestinations = destinations.filter(d => 
+  const filteredDestinations = destinations.filter(d =>
     d.name.toLowerCase().includes(locationSearchInput.toLowerCase())
   );
 
@@ -277,7 +283,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
     try {
       const localCats = JSON.parse(localStorage.getItem("hdv_mock_categories") || "[]");
       if (localCats && localCats.length > 0) return localCats;
-    } catch (e) {}
+    } catch (e) { }
     return [
       { id: 1, name: "Hoteles", slug: "hoteles" },
       { id: 2, name: "Posadas", slug: "posadas" },
@@ -288,13 +294,16 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
     ];
   });
   const [loading, setLoading] = useState(false);
+  const [homePriorityConfig, setHomePriorityConfig] = useState<HomePrioritySeatsConfig | null>(() =>
+    readLocalHomePriorityConfig()
+  );
 
   useEffect(() => {
     async function loadHomeData() {
       try {
         setLoading(true);
         // Consultas concurrentes en paralelo para velocidad óptima (UX instantánea)
-        const [salesSyncRes, estRes, destRes, sectionRes, blogRes, siteRes, catsRes] = await Promise.all([
+        const [salesSyncRes, estRes, destRes, sectionRes, blogRes, siteRes, catsRes, priorityCfg] = await Promise.all([
           syncSalesStateFromSupabase(),
           supabase.from("establishments").select(`
             *,
@@ -306,8 +315,12 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
           supabase.from("site_sections").select("*").order("id"),
           supabase.from("blog_posts").select("id, title, slug, excerpt, featured_image, published_at, reading_time").order("published_at", { ascending: false }).limit(9),
           supabase.from("tourist_sites").select("id, name, slug, short_description, image_url, category, highlights").order("sort_order").limit(3),
-          supabase.from("categories").select("id, name, slug").order("name")
+          supabase.from("categories").select("id, name, slug").order("name"),
+          fetchHomePriorityConfig()
         ]);
+        if (priorityCfg) {
+          setHomePriorityConfig(priorityCfg);
+        }
 
         const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
         const catalogDestinations = (destRes.data || []) as Array<{ id: number; slug: string; name: string; state: string }>;
@@ -320,8 +333,8 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
 
         if (estRes.data) {
           const mapped: Establishment[] = estRes.data.map((item: any) => {
-            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url 
-              || item.establishment_images?.[0]?.image_url 
+            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
+              || item.establishment_images?.[0]?.image_url
               || "";
 
             return {
@@ -408,45 +421,10 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
     loadHomeData();
   }, []);
 
-  // ... (El resto de la lógica de renderizado se mantiene intacta)
-  const dbHoteles = establishments.filter(e => 
-    e.category_slug === "hoteles" || 
-    e.category_name?.toLowerCase().includes("hotel")
-  );
-  const dbPosadas = establishments.filter(e => 
-    e.category_slug === "posadas" || 
-    e.category_name?.toLowerCase().includes("posada")
-  );
-  const dbComplexes = establishments.filter(e => 
-    e.category_slug !== "hoteles" && 
-    !e.category_name?.toLowerCase().includes("hotel") &&
-    e.category_slug !== "posadas" && 
-    !e.category_name?.toLowerCase().includes("posada")
-  );
-
-  const getCategorizedItems = (dbItems: Establishment[]) => {
-    if (!dbItems || dbItems.length === 0) return [];
-
-    const prioritized = dbItems.filter(e => e.homepage_priority !== null && e.homepage_priority !== undefined && e.homepage_priority >= 1);
-    
-    if (prioritized.length > 0) {
-      const slots = new Array<Establishment | null>(6).fill(null);
-      prioritized.forEach(item => {
-        const pos = item.homepage_priority;
-        if (pos && pos >= 1 && pos <= 6) {
-          slots[pos - 1] = item;
-        }
-      });
-      const filledSlots = slots.filter((item): item is Establishment => item !== null);
-      if (filledSlots.length > 0) return filledSlots;
-    }
-
-    return dbItems.slice(0, 6);
-  };
-
-  const hotels = getCategorizedItems(dbHoteles);
-  const posadas = getCategorizedItems(dbPosadas);
-  const complexes = getCategorizedItems(dbComplexes);
+  const resolvedBlocks = resolveHomeBlocksForPublic(establishments, homePriorityConfig);
+  const hotels = resolvedBlocks.hoteles;
+  const posadas = resolvedBlocks.posadas;
+  const complexes = resolvedBlocks.complejos_servicios;
 
   const featuredDestinations = (destinations.length > 0 ? destinations : DEFAULT_DESTINOS_MOCK)
     .filter(d => d.is_featured !== false)
@@ -458,7 +436,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
         "from-pink-500/20 to-rose-600/5",
         "from-amber-500/20 to-orange-600/5"
       ];
-      
+
       let img = d.image_url || "";
       if (!img || img.startsWith("/") || img.includes("localhost") || img.includes("127.0.0.1") || img.includes("/api/files/")) {
         const match = DESTINOS_MOCK.find(m => m.slug === d.slug) || DEFAULT_DESTINOS_MOCK.find(m => m.slug === d.slug);
@@ -582,9 +560,9 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
         description="Guía turística y directorio oficial de hoteles, posadas boutique, resorts y campamentos en Venezuela. Reserva directo con los anfitriones por WhatsApp sin intermediarios."
         canonicalUrl={isMainHome ? "https://hotelesdevenezuela.com/" : "https://hotelesdevenezuela.com/home-v1"}
       />
-      
+
       {/* 1. HERO BANNER PRINCIPAL */}
-      <section 
+      <section
         className="relative pt-24 pb-28 md:pt-32 md:pb-36 px-4 hero-banner-bg flex flex-col items-center justify-center text-center overflow-hidden"
         style={heroStyle}
       >
@@ -612,7 +590,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
             height="600"
           />
         )}
-        
+
         {/* Capa de gradiente oscuro para asegurar 100% legibilidad de textos */}
         <div className="absolute inset-0 bg-black/40 z-[1]" />
 
@@ -642,7 +620,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               "RESERVAS DIRECTAS CON EL PROPIETARIO 0% COMISIONES",
               "HOSPEDAJES AUDITADOS FÍSICAMENTE EN PERSONA"
             ].map((txt, i) => (
-              <div 
+              <div
                 key={`v-left-${i}`}
                 className="py-5 font-mono font-black text-[9px] sm:text-[10px] tracking-[0.22em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#00C8D4] via-white to-[#FF0096] writing-mode-vertical rotate-180 flex items-center gap-3 drop-shadow-[0_0_8px_rgba(0,200,212,0.35)] opacity-85"
               >
@@ -664,7 +642,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               "PLANTA ELÉCTRICA · AGUA CONTINUA 24/7 · STARLINK",
               "CONTACTO DIRECTO VÍA WHATSAPP CON EL HOTEL"
             ].map((txt, i) => (
-              <div 
+              <div
                 key={`v-right-${i}`}
                 className="py-5 font-mono font-black text-[9px] sm:text-[10px] tracking-[0.22em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#FF0096] via-white to-[#00C8D4] writing-mode-vertical flex items-center gap-3 drop-shadow-[0_0_8px_rgba(255,0,150,0.35)] opacity-85"
               >
@@ -676,7 +654,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
         </div>
 
         <div className="max-w-5xl mx-auto relative z-10 w-full">
-          
+
           <h1 className="text-4xl sm:text-7xl font-extrabold text-white leading-tight tracking-tight mb-4 font-sans">
             {heroSection.title.includes("Venezuela") ? (
               <>
@@ -692,12 +670,12 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
           </p>
 
           <form onSubmit={handleSearchSubmit} className="bg-white rounded-3xl sm:rounded-full p-3 shadow-2xl max-w-4xl mx-auto flex flex-col sm:flex-row gap-2 items-center animate-search-glow">
-            
+
             <div className="w-full sm:w-1/2 flex items-center gap-2.5 px-4 py-3 border-b sm:border-b-0 sm:border-r border-gray-100">
               <Search className="text-brand-magenta w-5 h-5 shrink-0" />
               <div className="text-left w-full">
                 <label className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">¿Qué buscas?</label>
-                <select 
+                <select
                   value={searchCategory}
                   onChange={(e) => setSearchCategory(e.target.value)}
                   className="bg-transparent text-sm font-semibold text-gray-700 outline-none w-full cursor-pointer appearance-none"
@@ -715,7 +693,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               <div className="text-left w-full relative">
                 <label className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">¿Dónde?</label>
                 <div className="flex items-center justify-between w-full">
-                  <input 
+                  <input
                     type="text"
                     placeholder="Elige un destino (ej. Los Roques)"
                     value={locationSearchInput}
@@ -769,9 +747,8 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
                           key={d.id}
                           type="button"
                           onClick={() => handleSelectDestination(d.slug, d.name)}
-                          className={`w-full flex items-center gap-3 px-4 py-2.5 text-xs font-bold text-left transition-colors hover:bg-gray-50 ${
-                            searchDestination === d.slug ? "text-brand-magenta bg-magenta-50/5" : "text-gray-700"
-                          }`}
+                          className={`w-full flex items-center gap-3 px-4 py-2.5 text-xs font-bold text-left transition-colors hover:bg-gray-50 ${searchDestination === d.slug ? "text-brand-magenta bg-magenta-50/5" : "text-gray-700"
+                            }`}
                         >
                           <MapPin className="text-brand-turquesa w-4 h-4 shrink-0" />
                           <div className="flex flex-col">
@@ -812,7 +789,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
       {/* 1.5. SELLOS DE GARANTÍA Y CONFIANZA (TRUST BADGES) */}
       <div className="bg-white border-y border-gray-100 py-6 px-4">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
-          
+
           <div className="flex items-center gap-4 px-4 py-2">
             <div className="w-11 h-11 rounded-full bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-md shadow-[#00C8D4]/10">
               <Eye className="w-5 h-5" />
@@ -909,128 +886,122 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
         </div>
       </section>
 
-      {/* 2. HOTELES DESTACADOS (HOSPEDAJES ÉLITE DE PRIMERO PARA EL TURISTA) */}
-      <section className="py-20 px-4 bg-gray-50/30">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div className="text-left">
-              <span className="text-brand-magenta text-xs font-black uppercase tracking-widest block mb-2">Hospedajes Elite</span>
-              <h2 className="text-2xl sm:text-3xl font-black text-gray-800">Hoteles Destacados</h2>
+      {/* 2. BLOQUE 1 — HOTELES (HASTA 9 FICHAS 3×3, SIN TARJETAS VACÍAS) */}
+      {(loading || hotels.length > 0) && (
+        <section className="py-20 px-4 bg-gray-50/30">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+              <div className="text-left">
+                <span className="text-brand-magenta text-xs font-black uppercase tracking-widest block mb-2">Bloque 1 · Hoteles</span>
+                <h2 className="text-2xl sm:text-3xl font-black text-gray-800">Hoteles Destacados</h2>
+              </div>
+              <Link href="/establecimientos?category=hoteles" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
+                Ver todos los hoteles <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-            <Link href="/establecimientos?category=hoteles" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
-              Ver todos los hoteles <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
 
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-72 bg-gray-100 rounded-3xl" />
-              ))}
-            </div>
-          ) : hotels.length === 0 ? (
-            <div className="text-center py-10 bg-white border border-gray-100 rounded-3xl">
-              <p className="text-gray-400 text-xs font-bold">No hay hoteles destacados registrados.</p>
-            </div>
-          ) : (
-            <div className={hotels.length < 3 ? "flex flex-wrap justify-center gap-8" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"}>
-              {hotels.map((hotel) => (
-                <div key={hotel.id} className={hotels.length < 3 ? "w-full max-w-sm flex" : ""}>
-                  <EstablishmentCard 
-                    establishment={hotel} 
-                    isComparing={comparedIds.includes(hotel.id)}
-                    onCompareToggle={() => handleCompareToggle(hotel.id)}
-                    isPriority={hotel.is_featured}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+            {loading ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="h-72 bg-gray-100 rounded-3xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {hotels.slice(0, 9).map((hotel) => (
+                  <div key={hotel.slug || hotel.id}>
+                    <EstablishmentCard
+                      establishment={hotel}
+                      isComparing={comparedIds.includes(hotel.id)}
+                      onCompareToggle={() => handleCompareToggle(hotel.id)}
+                      isPriority={hotel.is_featured}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* 3. RESEÑAS ANIMADAS EN 3 FILAS (EN MEDIO DE HOTELES DESTACADOS Y POSADAS DESTACADAS) */}
       <AnimatedReviewsSection />
 
-      {/* 4. POSADAS DESTACADAS */}
-      <section className="py-20 px-4 bg-white border-t border-gray-100">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div className="text-left">
-              <span className="text-brand-magenta text-xs font-black uppercase tracking-widest block mb-2">Boutique & Encanto</span>
-              <h2 className="text-2xl sm:text-3xl font-black text-gray-800">Posadas Destacadas</h2>
+      {/* 4. BLOQUE 2 — POSADAS (HASTA 9 FICHAS 3×3, SIN TARJETAS VACÍAS) */}
+      {(loading || posadas.length > 0) && (
+        <section className="py-20 px-4 bg-white border-t border-gray-100">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+              <div className="text-left">
+                <span className="text-brand-magenta text-xs font-black uppercase tracking-widest block mb-2">Bloque 2 · Posadas</span>
+                <h2 className="text-2xl sm:text-3xl font-black text-gray-800">Posadas Destacadas</h2>
+              </div>
+              <Link href="/establecimientos?category=posadas" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
+                Ver todas las posadas <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-            <Link href="/establecimientos?category=posadas" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
-              Ver todos las posadas <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
+
+            {loading ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="h-72 bg-gray-100 rounded-3xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {posadas.slice(0, 9).map((posada) => (
+                  <div key={posada.slug || posada.id}>
+                    <EstablishmentCard
+                      establishment={posada}
+                      isComparing={comparedIds.includes(posada.id)}
+                      onCompareToggle={() => handleCompareToggle(posada.id)}
+                      isPriority={posada.is_featured}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
+        </section>
+      )}
 
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-72 bg-gray-100 rounded-3xl" />
-              ))}
+      {/* 4. BLOQUE 3 — COMPLEJOS, GASTRONOMÍA Y SERVICIOS (HASTA 9 FICHAS 3×3, SIN TARJETAS VACÍAS) */}
+      {(loading || complexes.length > 0) && (
+        <section className="py-20 px-4 bg-gray-50/50 border-t border-gray-150">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+              <div className="text-left">
+                <span className="text-brand-magenta text-xs font-black uppercase tracking-widest block mb-2">Bloque 3 · Experiencias & Servicios</span>
+                <h2 className="text-2xl sm:text-3xl font-black text-gray-800">Complejos, Gastronomía y Servicios</h2>
+              </div>
+              <Link href="/establecimientos" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
+                Explorar servicios y complejos <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-          ) : posadas.length === 0 ? (
-            <div className="text-center py-10 bg-white border border-gray-100 rounded-3xl">
-              <p className="text-gray-400 text-xs font-bold">No hay posadas destacadas registradas.</p>
-            </div>
-          ) : (
-            <div className={posadas.length < 3 ? "flex flex-wrap justify-center gap-8" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"}>
-              {posadas.map((posada) => (
-                <div key={posada.id} className={posadas.length < 3 ? "w-full max-w-sm flex" : ""}>
-                  <EstablishmentCard 
-                    establishment={posada} 
-                    isComparing={comparedIds.includes(posada.id)}
-                    onCompareToggle={() => handleCompareToggle(posada.id)}
-                    isPriority={posada.is_featured}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
 
-      {/* 4. COMPLEJOS TURÍSTICOS */}
-      <section className="py-20 px-4 bg-gray-50/50 border-t border-gray-150">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div className="text-left">
-              <span className="text-brand-magenta text-xs font-black uppercase tracking-widest block mb-2">Resorts & Multiactividad</span>
-              <h2 className="text-2xl sm:text-3xl font-black text-gray-800">Complejos Turísticos</h2>
-            </div>
-            <Link href="/establecimientos?category=complejos" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
-              Ver todos los complejos <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
+            {loading ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="h-72 bg-gray-100 rounded-3xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {complexes.slice(0, 9).map((complex) => (
+                  <div key={complex.slug || complex.id}>
+                    <EstablishmentCard
+                      establishment={complex}
+                      isComparing={comparedIds.includes(complex.id)}
+                      onCompareToggle={() => handleCompareToggle(complex.id)}
+                      isPriority={complex.is_featured}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-72 bg-gray-100 rounded-3xl" />
-              ))}
-            </div>
-          ) : complexes.length === 0 ? (
-            <div className="text-center py-10 bg-white border border-gray-100 rounded-3xl">
-              <p className="text-gray-400 text-xs font-bold">No hay complejos turísticos destacados registrados.</p>
-            </div>
-          ) : (
-            <div className={complexes.length < 3 ? "flex flex-wrap justify-center gap-8" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"}>
-              {complexes.map((complex) => (
-                <div key={complex.id} className={complexes.length < 3 ? "w-full max-w-sm flex" : ""}>
-                  <EstablishmentCard 
-                    establishment={complex} 
-                    isComparing={comparedIds.includes(complex.id)}
-                    onCompareToggle={() => handleCompareToggle(complex.id)}
-                    isPriority={complex.is_featured}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 4.5. CAMPAÑA DE PRESTIGIO 2026 (ALTA GAMA / FULL-BLEED) */}
       {prestigioSection.isActive && (
@@ -1044,7 +1015,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
             width="1200"
             height="520"
           />
-          
+
           {/* CASCADA ANIMADA & BRUMA DE NIEBLA EN CAPAS CSS (Efecto Salto Ángel) */}
           <div className="absolute inset-0 z-5 pointer-events-none overflow-hidden">
             {/* Capas de chorro de agua que cae continuamente en el centro */}
@@ -1056,7 +1027,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
             <div className="absolute bottom-0 left-1/4 w-[600px] h-[250px] bg-gradient-to-t from-cyan-100/25 via-white/15 to-transparent rounded-full blur-2xl animate-mist-drift-1" />
             <div className="absolute bottom-10 right-1/4 w-[550px] h-[220px] bg-gradient-to-t from-white/20 via-cyan-50/15 to-transparent rounded-full blur-3xl animate-mist-drift-2" />
           </div>
-          
+
           {/* Dark overlay for text readability */}
           <div className="absolute inset-0 bg-black/45 z-10" />
 
@@ -1113,7 +1084,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
                   height="256"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-black/25 z-10" />
-                
+
                 <div className="relative z-20 text-left">
                   <span className="px-2.5 py-1 rounded-lg bg-white/20 backdrop-blur-md border border-white/20 text-white text-[10px] font-bold uppercase tracking-wider">
                     {dest.tag}
@@ -1158,10 +1129,10 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
                 <div>
                   <Link href={`/sitio/${site.slug}`}>
                     <div className="h-44 overflow-hidden relative cursor-pointer">
-                      <img 
-                        src={optimizeImageUrl(getCleanedImageUrl(site.image_url, site.name), 600)} 
-                        alt={site.name} 
-                        className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500" 
+                      <img
+                        src={optimizeImageUrl(getCleanedImageUrl(site.image_url, site.name), 600)}
+                        alt={site.name}
+                        className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
                         loading="lazy"
                         width="600"
                         height="176"
@@ -1209,7 +1180,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
 
       {/* 8. NUESTRO VIDEO */}
       {videoSection.isActive && (
-        <section 
+        <section
           className="py-16 text-white relative overflow-hidden px-4"
           style={{ background: "linear-gradient(135deg, #0e0120 0%, #1a0533 60%, #0d1a2e 100%)" }}
         >
@@ -1217,7 +1188,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
             <div className="absolute top-0 left-1/4 w-[500px] h-[500px] rounded-full blur-3xl opacity-20" style={{ background: "#FF0096" }} />
             <div className="absolute bottom-0 right-1/4 w-96 h-96 rounded-full blur-3xl opacity-15" style={{ background: "#00C8D4" }} />
           </div>
-          
+
           <div className="max-w-5xl mx-auto relative z-10 text-center">
             <div className="inline-flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full text-xs font-bold text-white mb-4">
               <Play className="w-4 h-4 fill-white text-white" />
@@ -1231,8 +1202,8 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
             </p>
 
             <div className="max-w-3xl mx-auto bg-black/50 border border-white/15 rounded-3xl overflow-hidden aspect-video shadow-2xl relative">
-              <iframe 
-                src={getEmbedUrl(videoSection.buttonUrl)} 
+              <iframe
+                src={getEmbedUrl(videoSection.buttonUrl)}
                 title="Hoteles de Venezuela LLC Video"
                 allowFullScreen
                 className="w-full h-full"
@@ -1268,10 +1239,10 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               <article key={blog.id} className="group flex flex-col justify-between bg-white border border-gray-100 rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300 h-full text-left">
                 <div>
                   <div className="h-44 overflow-hidden relative">
-                    <img 
-                      src={optimizeImageUrl(getCleanedImageUrl(blog.featured_image, blog.title), 600)} 
-                      alt={blog.title} 
-                      className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500" 
+                    <img
+                      src={optimizeImageUrl(getCleanedImageUrl(blog.featured_image, blog.title), 600)}
+                      alt={blog.title}
+                      className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500"
                       loading="lazy"
                       width="600"
                       height="176"
@@ -1309,10 +1280,10 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
       {aboutSection.isActive && (() => {
         const sectionSubtitle = aboutSection.subtitle === "RED DE SITIOS OFICIAL" ? "PROGRAMAS Y ALIANZAS" : aboutSection.subtitle;
         const sectionTitle = aboutSection.title === "Ecosistema Hoteles de Venezuela" ? "Programas y Oportunidades" : aboutSection.title;
-        const sectionDescription = aboutSection.description === "Nuestra red de portales conecta a miles de turistas cada día directamente con los hoteleros locales." 
-          ? "Únete a nuestras iniciativas oficiales para potenciar tu hospedaje, captar clientes y forjar alianzas de valor." 
+        const sectionDescription = aboutSection.description === "Nuestra red de portales conecta a miles de turistas cada día directamente con los hoteleros locales."
+          ? "Únete a nuestras iniciativas oficiales para potenciar tu hospedaje, captar clientes y forjar alianzas de valor."
           : aboutSection.description;
-        
+
         return (
           <section className="py-16 bg-gray-50 border-b border-gray-100 px-4">
             <div className="max-w-7xl mx-auto">
@@ -1417,14 +1388,14 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               {ctaSection.description}
             </p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <Link 
+              <Link
                 href={ctaSection.buttonUrl || "/mis-negocios"}
                 onClick={() => trackB2BNavigationClick("Home B2B · Registrar mi Negocio")}
                 className="btn-magenta-gradient font-bold px-8 py-3.5 rounded-full hover:scale-105 active:scale-95 transition-all text-xs shadow-md shadow-brand-magenta/10 cursor-pointer"
               >
                 {ctaSection.buttonText || "Registrar mi negocio"}
               </Link>
-              <Link 
+              <Link
                 href="/membresias"
                 onClick={() => trackB2BNavigationClick("Home B2B · Ver Membresías")}
                 className="border border-gray-200 hover:border-brand-magenta hover:bg-magenta-50/5 text-gray-600 font-bold px-8 py-3.5 rounded-full hover:scale-105 active:scale-95 transition-all text-xs cursor-pointer"
