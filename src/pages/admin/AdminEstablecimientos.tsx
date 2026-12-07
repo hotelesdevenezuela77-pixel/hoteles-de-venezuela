@@ -8,8 +8,17 @@ import { PropertyRegistrationSelectorModal } from "@/components/admin/PropertyRe
 import {
   PlusCircle, Search, Building2, Eye, Edit2, Trash2,
   Star, Award, Calendar, Megaphone, MessageSquare,
-  CheckCircle, Clock, XCircle, MapPin, Mail, Loader2
+  CheckCircle, Clock, XCircle, MapPin, Mail, Loader2, Sparkles
 } from "lucide-react";
+import {
+  FEATURED_CARD_MIN_RATING,
+  type FeaturedCardExceptionsConfig,
+  fetchFeaturedCardExceptions,
+  getNormalizedEstablishmentRating,
+  hasExplicitFeaturedCardException,
+  shouldRenderFeaturedCardStyle,
+  toggleFeaturedCardException,
+} from "@/lib/featuredCardPolicy";
 
 interface AdminEst {
   id: number;
@@ -159,6 +168,29 @@ export function AdminEstablecimientos() {
     }
   });
 
+  const { data: featuredExceptions } = useQuery<FeaturedCardExceptionsConfig>({
+    queryKey: ["admin-featured-card-exceptions"],
+    queryFn: () => fetchFeaturedCardExceptions(true),
+  });
+
+  const toggleExceptionMut = useMutation({
+    mutationFn: async (payload: {
+      id: number;
+      slug: string;
+      name: string;
+      enabled: boolean;
+    }) => {
+      const res = await toggleFeaturedCardException(payload);
+      if (!res.ok) {
+        throw new Error(res.error || "No se pudo guardar la excepción de ficha destacada.");
+      }
+      return res.config;
+    },
+    onSuccess: (nextConfig) => {
+      qc.setQueryData(["admin-featured-card-exceptions"], nextConfig);
+    },
+  });
+
   const patchMut = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Record<string, any> }) => {
       const mappedData: Record<string, any> = {};
@@ -292,8 +324,27 @@ export function AdminEstablecimientos() {
             {ests.map((est) => {
               const st = STATUS_STYLE[est.status] ?? STATUS_STYLE.pending;
               const StatusIcon = st.Icon;
-              const busy = patchMut.isPending;
+              const busy = patchMut.isPending || toggleExceptionMut.isPending;
               const deleting = confirmDelete === est.id;
+              const normalizedRating = getNormalizedEstablishmentRating({
+                rating_avg: est.ratingAvg,
+              });
+              const hasException = hasExplicitFeaturedCardException(
+                { id: est.id, slug: est.slug },
+                featuredExceptions
+              );
+              const rendersFeatured = shouldRenderFeaturedCardStyle(
+                {
+                  id: est.id,
+                  slug: est.slug,
+                  rating_avg: est.ratingAvg,
+                  is_featured: est.isFeatured,
+                  has_hdv_seal: est.hasHdvSeal,
+                  membership_tier: est.membershipTier,
+                },
+                { exceptions: featuredExceptions }
+              );
+              const isBelowFeaturedThreshold = normalizedRating < FEATURED_CARD_MIN_RATING;
 
               return (
                 <div
@@ -317,6 +368,34 @@ export function AdminEstablecimientos() {
                             {est.categoryName && (
                               <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold border border-slate-200">
                                 {est.categoryName}
+                              </span>
+                            )}
+                            <span
+                              className={`text-[10px] px-2.5 py-0.5 rounded-full font-black border inline-flex items-center gap-1 ${
+                                normalizedRating >= FEATURED_CARD_MIN_RATING
+                                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              }`}
+                              title={
+                                normalizedRating >= FEATURED_CARD_MIN_RATING
+                                  ? "Cumple mínimo 4.5 para ficha destacada"
+                                  : "Valoración <= 4.4: ficha normal/blanca por defecto salvo excepción explícita"
+                              }
+                            >
+                              <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                              {normalizedRating > 0 ? normalizedRating.toFixed(1) : "Sin nota"}
+                            </span>
+                            {hasException ? (
+                              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-purple-50 text-[#9B00CC] font-black border border-purple-200">
+                                Excepción Destacada
+                              </span>
+                            ) : rendersFeatured ? (
+                              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#0e011f] text-[#00C8D4] font-black">
+                                Ficha Destacada
+                              </span>
+                            ) : (
+                              <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-white text-slate-500 font-bold border border-slate-200">
+                                Ficha Normal (Blanca)
                               </span>
                             )}
                             {(est.city || est.state) && (
@@ -356,6 +435,24 @@ export function AdminEstablecimientos() {
                           onClick={() => patch(est.id, { isFeatured: !est.isFeatured })}
                           disabled={busy}
                         />
+                        {(isBelowFeaturedThreshold || hasException) && (
+                          <FeaturePill
+                            active={hasException}
+                            activeColor="#9B00CC"
+                            activeBg="#F5F3FF"
+                            icon={Sparkles}
+                            label={hasException ? "Excepción Activa" : "Excepción Destacada"}
+                            onClick={() =>
+                              toggleExceptionMut.mutate({
+                                id: est.id,
+                                slug: est.slug,
+                                name: est.name,
+                                enabled: !hasException,
+                              })
+                            }
+                            disabled={busy}
+                          />
+                        )}
                         <FeaturePill
                           active={!!est.hasHdvSeal} activeColor="#FF0096" activeBg="#FCE7F3"
                           icon={Award} label="Sello HDV"

@@ -2,6 +2,10 @@ import { Link } from "wouter";
 import { MapPin, Star, Wifi, Car, Waves, Utensils, TreePine, Dumbbell, Sparkles, Phone, BarChart3, Award, Calendar, Megaphone, Zap, Droplets, ShieldCheck, Heart, Eye } from "lucide-react";
 import { TrackedWhatsAppButton } from "./TrackedWhatsAppButton";
 import { parseServicesList, getAmenityLabel, getRealEstablishmentBadgesAndTags } from "@/lib/amenitiesList";
+import {
+  shouldRenderFeaturedCardStyle,
+  useFeaturedCardExceptions,
+} from "@/lib/featuredCardPolicy";
 import { optimizeImageUrl } from "@/lib/utils";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 
@@ -127,15 +131,15 @@ export function getVirtualPrice(est: { id: number; price_level?: string; price_m
   return getRealEstablishmentPrice(est);
 }
 
-export function EstablishmentCard({ 
-  establishment, 
-  isComparing = false, 
+export function EstablishmentCard({
+  establishment,
+  isComparing = false,
   onCompareToggle,
-  isPriority = false
-}: { 
-  establishment: Establishment; 
-  isComparing?: boolean; 
-  onCompareToggle?: () => void; 
+  isPriority: isPriorityProp = false
+}: {
+  establishment: Establishment;
+  isComparing?: boolean;
+  onCompareToggle?: () => void;
   isPriority?: boolean;
 }) {
   const placeholderImage = "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=600&auto=format&fit=crop";
@@ -145,6 +149,11 @@ export function EstablishmentCard({
   const hasAnyOperationalBadge =
     realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
   const realPrice = getRealEstablishmentPrice(establishment);
+  const featuredExceptions = useFeaturedCardExceptions();
+  const isPriority = shouldRenderFeaturedCardStyle(establishment, {
+    isPriority: isPriorityProp,
+    exceptions: featuredExceptions,
+  });
 
   const wrapperClass = isPriority
     ? "priority-glow-card group shadow-md hover:shadow-2xl hover:shadow-[#FF0096]/10 transition-all duration-300"
@@ -200,10 +209,10 @@ export function EstablishmentCard({
 
             {/* Official HDV Seal Image (replaces "desde moderado / noche" button) */}
             {establishment.has_hdv_seal && (
-              <img 
-                src="/images/sello-hdv.png" 
-                alt="Sello de Calidad Hoteles de Venezuela" 
-                className="absolute bottom-2.5 right-2.5 w-14 h-14 object-contain z-10 drop-shadow-md hover:scale-110 transition-transform duration-300 pointer-events-none" 
+              <img
+                src="/images/sello-hdv.png"
+                alt="Sello de Calidad Hoteles de Venezuela"
+                className="absolute bottom-2.5 right-2.5 w-14 h-14 object-contain z-10 drop-shadow-md hover:scale-110 transition-transform duration-300 pointer-events-none"
                 loading="lazy"
                 width="56"
                 height="56"
@@ -244,44 +253,40 @@ export function EstablishmentCard({
               {hasAnyOperationalBadge && (
                 <div className="flex flex-wrap gap-1.5 mt-2.5">
                   {realTags.hasPowerPlant && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                      isPriority 
-                        ? "bg-amber-500/20 border-amber-500/35 text-amber-300" 
-                        : "bg-amber-50 border border-amber-200 text-amber-800"
-                    }`} title="Generador de energía continua respaldado 24/7">
+                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                      ? "bg-amber-500/20 border-amber-500/35 text-amber-300"
+                      : "bg-amber-50 border border-amber-200 text-amber-800"
+                      }`} title="Generador de energía continua respaldado 24/7">
                       <Zap className="w-3 h-3 text-amber-500 fill-amber-400 shrink-0" />
                       Planta Eléctrica
                     </span>
                   )}
 
                   {realTags.hasWater247 && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                      isPriority 
-                        ? "bg-cyan-500/20 border-cyan-500/35 text-cyan-300" 
-                        : "bg-cyan-50 border border-cyan-200 text-cyan-800"
-                    }`} title="Suministro de agua garantizado por tanque y sistema propio">
+                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                      ? "bg-cyan-500/20 border-cyan-500/35 text-cyan-300"
+                      : "bg-cyan-50 border border-cyan-200 text-cyan-800"
+                      }`} title="Suministro de agua garantizado por tanque y sistema propio">
                       <Droplets className="w-3 h-3 text-cyan-500 fill-cyan-400 shrink-0" />
                       Agua 24/7
                     </span>
                   )}
 
                   {realTags.hasStarlink && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                      isPriority 
-                        ? "bg-emerald-500/20 border-emerald-500/35 text-emerald-300" 
-                        : "bg-emerald-50 border border-emerald-200 text-emerald-800"
-                    }`} title="Internet de alta velocidad vía satélite Starlink">
+                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                      ? "bg-emerald-500/20 border-emerald-500/35 text-emerald-300"
+                      : "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                      }`} title="Internet de alta velocidad vía satélite Starlink">
                       <Wifi className="w-3 h-3 text-emerald-500 shrink-0" />
                       Starlink
                     </span>
                   )}
 
                   {realTags.isPetFriendly && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                      isPriority 
-                        ? "bg-pink-500/20 border-pink-500/35 text-pink-300" 
-                        : "bg-pink-50 border border-pink-200 text-pink-800"
-                    }`} title="Admite mascotas">
+                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                      ? "bg-pink-500/20 border-pink-500/35 text-pink-300"
+                      : "bg-pink-50 border border-pink-200 text-pink-800"
+                      }`} title="Admite mascotas">
                       <Heart className="w-3 h-3 text-pink-500 fill-pink-400 shrink-0" />
                       Pet Friendly
                     </span>
@@ -293,31 +298,28 @@ export function EstablishmentCard({
               {(establishment.has_hdv_seal || establishment.has_reservations_enabled || establishment.is_ads_enabled) && (
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {establishment.has_hdv_seal && (
-                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${
-                      isPriority 
-                        ? "bg-[#FF0096]/20 border-[#FF0096]/30 text-white" 
-                        : "bg-[#FF0096]/10 border border-[#FF0096]/25 text-[#FF0096]"
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${isPriority
+                      ? "bg-[#FF0096]/20 border-[#FF0096]/30 text-white"
+                      : "bg-[#FF0096]/10 border border-[#FF0096]/25 text-[#FF0096]"
+                      }`}>
                       <Award className="w-3 h-3 shrink-0" />
                       SELLO HDV
                     </span>
                   )}
                   {establishment.has_reservations_enabled && (
-                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${
-                      isPriority 
-                        ? "bg-[#00C8D4]/20 border-[#00C8D4]/35 text-[#00C8D4]" 
-                        : "bg-[#00C8D4]/10 border border-[#00C8D4]/25 text-[#00C8D4]"
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${isPriority
+                      ? "bg-[#00C8D4]/20 border-[#00C8D4]/35 text-[#00C8D4]"
+                      : "bg-[#00C8D4]/10 border border-[#00C8D4]/25 text-[#00C8D4]"
+                      }`}>
                       <Calendar className="w-3 h-3 shrink-0" />
                       Reservas
                     </span>
                   )}
                   {establishment.is_ads_enabled && (
-                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${
-                      isPriority 
-                        ? "bg-[#9B00CC]/20 border-[#9B00CC]/30 text-purple-350" 
-                        : "bg-[#9B00CC]/10 border border-[#9B00CC]/25 text-[#9B00CC]"
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${isPriority
+                      ? "bg-[#9B00CC]/20 border-[#9B00CC]/30 text-purple-350"
+                      : "bg-[#9B00CC]/10 border border-[#9B00CC]/25 text-[#9B00CC]"
+                      }`}>
                       <Megaphone className="w-3 h-3 shrink-0" />
                       Ads
                     </span>
@@ -396,11 +398,10 @@ export function EstablishmentCard({
             </Link>
 
             {/* CRO Guarantee Micro-Badge */}
-            <div className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl border text-[10px] font-black ${
-              isPriority 
-                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300" 
-                : "bg-emerald-50 border-emerald-200 text-emerald-700"
-            }`}>
+            <div className={`flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl border text-[10px] font-black ${isPriority
+              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+              : "bg-emerald-50 border-emerald-200 text-emerald-700"
+              }`}>
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
               <span>0% Comisión · Trato Directo con Propietario</span>
             </div>
@@ -410,15 +411,15 @@ export function EstablishmentCard({
     </div>
   );
 }
-export function EstablishmentListItem({ 
-  establishment, 
-  isComparing = false, 
+export function EstablishmentListItem({
+  establishment,
+  isComparing = false,
   onCompareToggle,
-  isPriority = false
-}: { 
-  establishment: Establishment; 
-  isComparing?: boolean; 
-  onCompareToggle?: () => void; 
+  isPriority: isPriorityProp = false
+}: {
+  establishment: Establishment;
+  isComparing?: boolean;
+  onCompareToggle?: () => void;
   isPriority?: boolean;
 }) {
   const placeholderImage = "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=600&auto=format&fit=crop";
@@ -428,6 +429,11 @@ export function EstablishmentListItem({
   const hasAnyOperationalBadge =
     realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
   const realPrice = getRealEstablishmentPrice(establishment);
+  const featuredExceptions = useFeaturedCardExceptions();
+  const isPriority = shouldRenderFeaturedCardStyle(establishment, {
+    isPriority: isPriorityProp,
+    exceptions: featuredExceptions,
+  });
 
   const wrapperClass = isPriority
     ? "priority-glow-card group shadow-md hover:shadow-2xl hover:shadow-[#FF0096]/10 transition-all duration-300 w-full"
@@ -469,10 +475,10 @@ export function EstablishmentListItem({
 
           {/* Official HDV Seal Image */}
           {establishment.has_hdv_seal && (
-            <img 
-              src="/images/sello-hdv.png" 
-              alt="Sello de Calidad Hoteles de Venezuela" 
-              className="absolute bottom-2.5 right-2.5 w-12 h-12 object-contain z-10 drop-shadow-md hover:scale-110 transition-transform duration-300 pointer-events-none" 
+            <img
+              src="/images/sello-hdv.png"
+              alt="Sello de Calidad Hoteles de Venezuela"
+              className="absolute bottom-2.5 right-2.5 w-12 h-12 object-contain z-10 drop-shadow-md hover:scale-110 transition-transform duration-300 pointer-events-none"
               loading="lazy"
               width="48"
               height="48"
@@ -520,41 +526,37 @@ export function EstablishmentListItem({
                 {hasAnyOperationalBadge && (
                   <div className="flex flex-wrap gap-1.5 mt-2.5">
                     {realTags.hasPowerPlant && (
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                        isPriority 
-                          ? "bg-amber-500/20 border-amber-500/35 text-amber-300" 
-                          : "bg-amber-50 border border-amber-200 text-amber-800"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                        ? "bg-amber-500/20 border-amber-500/35 text-amber-300"
+                        : "bg-amber-50 border border-amber-200 text-amber-800"
+                        }`}>
                         <Zap className="w-3 h-3 text-amber-500 fill-amber-400 shrink-0" />
                         Planta Eléctrica
                       </span>
                     )}
                     {realTags.hasWater247 && (
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                        isPriority 
-                          ? "bg-cyan-500/20 border-cyan-500/35 text-cyan-300" 
-                          : "bg-cyan-50 border border-cyan-200 text-cyan-800"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                        ? "bg-cyan-500/20 border-cyan-500/35 text-cyan-300"
+                        : "bg-cyan-50 border border-cyan-200 text-cyan-800"
+                        }`}>
                         <Droplets className="w-3 h-3 text-cyan-500 fill-cyan-400 shrink-0" />
                         Agua 24/7
                       </span>
                     )}
                     {realTags.hasStarlink && (
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                        isPriority 
-                          ? "bg-emerald-500/20 border-emerald-500/35 text-emerald-300" 
-                          : "bg-emerald-50 border border-emerald-200 text-emerald-800"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                        ? "bg-emerald-500/20 border-emerald-500/35 text-emerald-300"
+                        : "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                        }`}>
                         <Wifi className="w-3 h-3 text-emerald-500 shrink-0" />
                         Starlink
                       </span>
                     )}
                     {realTags.isPetFriendly && (
-                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                        isPriority 
-                          ? "bg-pink-500/20 border-pink-500/35 text-pink-300" 
-                          : "bg-pink-50 border border-pink-200 text-pink-800"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                        ? "bg-pink-500/20 border-pink-500/35 text-pink-300"
+                        : "bg-pink-50 border border-pink-200 text-pink-800"
+                        }`}>
                         <Heart className="w-3 h-3 text-pink-500 fill-pink-400 shrink-0" />
                         Pet Friendly
                       </span>
@@ -566,31 +568,28 @@ export function EstablishmentListItem({
                 {(establishment.has_hdv_seal || establishment.has_reservations_enabled || establishment.is_ads_enabled) && (
                   <div className="flex flex-wrap gap-1.5 mt-2.5">
                     {establishment.has_hdv_seal && (
-                      <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${
-                        isPriority 
-                          ? "bg-[#FF0096]/20 border-[#FF0096]/40 text-white" 
-                          : "bg-[#FF0096]/10 border border-[#FF0096]/25 text-[#FF0096]"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${isPriority
+                        ? "bg-[#FF0096]/20 border-[#FF0096]/40 text-white"
+                        : "bg-[#FF0096]/10 border border-[#FF0096]/25 text-[#FF0096]"
+                        }`}>
                         <Award className="w-3 h-3 shrink-0" />
                         SELLO HDV
                       </span>
                     )}
                     {establishment.has_reservations_enabled && (
-                      <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${
-                        isPriority 
-                          ? "bg-[#00C8D4]/20 border-[#00C8D4]/40 text-[#00C8D4]" 
-                          : "bg-[#00C8D4]/10 border border-[#00C8D4]/25 text-[#00C8D4]"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${isPriority
+                        ? "bg-[#00C8D4]/20 border-[#00C8D4]/40 text-[#00C8D4]"
+                        : "bg-[#00C8D4]/10 border border-[#00C8D4]/25 text-[#00C8D4]"
+                        }`}>
                         <Calendar className="w-3 h-3 shrink-0" />
                         Reservas
                       </span>
                     )}
                     {establishment.is_ads_enabled && (
-                      <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${
-                        isPriority 
-                          ? "bg-[#9B00CC]/20 border-[#9B00CC]/40 text-purple-300" 
-                          : "bg-[#9B00CC]/10 border border-[#9B00CC]/25 text-[#9B00CC]"
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border flex items-center gap-1 shrink-0 ${isPriority
+                        ? "bg-[#9B00CC]/20 border-[#9B00CC]/40 text-purple-300"
+                        : "bg-[#9B00CC]/10 border border-[#9B00CC]/25 text-[#9B00CC]"
+                        }`}>
                         <Megaphone className="w-3 h-3 shrink-0" />
                         Ads
                       </span>

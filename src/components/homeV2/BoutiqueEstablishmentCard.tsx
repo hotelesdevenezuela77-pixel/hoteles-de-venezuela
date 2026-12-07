@@ -6,6 +6,10 @@ import {
 import type { Establishment } from "../layout/EstablishmentCard";
 import { getRealEstablishmentPrice } from "../layout/EstablishmentCard";
 import { getRealEstablishmentBadgesAndTags } from "@/lib/amenitiesList";
+import {
+  shouldRenderFeaturedCardStyle,
+  useFeaturedCardExceptions,
+} from "@/lib/featuredCardPolicy";
 import { TrackedWhatsAppButton } from "../layout/TrackedWhatsAppButton";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 
@@ -64,8 +68,13 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
   const isPetFriendly = realTags.isPetFriendly;
   const displayPills = realTags.displayPills;
 
-  // Detección de tarjetas destacadas / recomendadas con fondo de color sólido (Regla #3 AGENTS.md)
-  const isFeaturedCard = establishment.is_featured || establishment.has_hdv_seal || establishment.membership_tier === "diamante" || establishment.membership_tier === "gold" || establishment.rating_avg >= 4.9;
+  // Política oficial de ficha destacada vs. normal (blanca):
+  // - rating <= 4.4: ficha normal/blanca por defecto (salvo excepción explícita)
+  // - rating >= 4.5: habilitada para estilo destacado según lógica del catálogo/destacados
+  const featuredExceptions = useFeaturedCardExceptions();
+  const isFeaturedCard = shouldRenderFeaturedCardStyle(establishment, {
+    exceptions: featuredExceptions,
+  });
 
   return (
     <div className={`group rounded-3xl overflow-hidden transition-all duration-300 flex flex-col h-full relative ${isFeaturedCard

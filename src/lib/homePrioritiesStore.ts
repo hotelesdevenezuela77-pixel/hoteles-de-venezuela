@@ -395,7 +395,6 @@ export async function saveHomePriorityConfig(
             .from("establishments")
             .update({
               homepage_priority: nextPrio,
-              is_featured: nextPrio !== null,
             })
             .eq("id", row.id)
         );
