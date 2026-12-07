@@ -49,7 +49,7 @@
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   /* Títulos principales y encabezados (H1, H2, H3): Playfair Display con peso 700 */

@@ -248,6 +248,9 @@ export function PreRegistro() {
   };
   const [title, setTitle] = useState<string>("Posada Paraíso Azul");
   const [destinationName, setDestinationName] = useState<string>("Morrocoy");
+  const [isDestDropdownOpen, setIsDestDropdownOpen] = useState<boolean>(false);
+  const [isTypingDestFilter, setIsTypingDestFilter] = useState<boolean>(false);
+  const destDropdownRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<string>("Falcón");
   const [city, setCity] = useState<string>("Tucacas");
   const [ratingAvg, setRatingAvg] = useState<number | null>(null);
@@ -742,6 +745,91 @@ export function PreRegistro() {
     "Piscina infinita",
     "Chef privado"
   ];
+
+  const officialDestinationOptions = useMemo(() => {
+    const fallbackWithState: Array<{ name: string; state: string }> = [
+      { name: "Caracas", state: "Distrito Capital" },
+      { name: "Isla de Margarita", state: "Nueva Esparta" },
+      { name: "Los Roques", state: "Dependencias Federales" },
+      { name: "Canaima", state: "Bolívar" },
+      { name: "Morrocoy", state: "Falcón" },
+      { name: "Mérida", state: "Mérida" },
+      { name: "Colonia Tovar", state: "Aragua" },
+      { name: "Choroní", state: "Aragua" },
+      { name: "Higuerote", state: "Miranda" },
+      { name: "La Guaira", state: "La Guaira" },
+      { name: "Puerto La Cruz", state: "Anzoátegui" },
+      { name: "Lechería", state: "Anzoátegui" },
+      { name: "Valencia", state: "Carabobo" },
+      { name: "Maracay", state: "Aragua" },
+      { name: "Maracaibo", state: "Zulia" },
+      { name: "Barquisimeto", state: "Lara" },
+      { name: "Cumaná", state: "Sucre" },
+      { name: "Mochima", state: "Sucre" },
+      { name: "Punto Fijo", state: "Falcón" },
+      { name: "Coro", state: "Falcón" },
+      { name: "San Cristóbal", state: "Táchira" },
+      { name: "Puerto Ordaz", state: "Bolívar" },
+      { name: "Maturín", state: "Monagas" },
+      { name: "Caripe", state: "Monagas" },
+      { name: "Apure", state: "Apure" }
+    ];
+
+    const byNorm = new Map<string, { name: string; state: string }>();
+    for (const d of catalogDestinations) {
+      const cleanName = String(d?.name || "").trim();
+      if (!cleanName) continue;
+      const key = normalizeDestinationText(cleanName);
+      if (!byNorm.has(key)) {
+        byNorm.set(key, { name: cleanName, state: String(d?.state || "").trim() });
+      }
+    }
+    for (const f of fallbackWithState) {
+      const key = normalizeDestinationText(f.name);
+      if (!byNorm.has(key)) {
+        byNorm.set(key, f);
+      } else if (!byNorm.get(key)!.state && f.state) {
+        byNorm.set(key, { name: byNorm.get(key)!.name, state: f.state });
+      }
+    }
+    return Array.from(byNorm.values()).sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }, [catalogDestinations]);
+
+  const filteredDestinationOptions = useMemo(() => {
+    if (!isTypingDestFilter) return officialDestinationOptions;
+    const q = normalizeDestinationText(destinationName);
+    if (!q) return officialDestinationOptions;
+    return officialDestinationOptions.filter(
+      (opt) =>
+        normalizeDestinationText(opt.name).includes(q) ||
+        normalizeDestinationText(opt.state).includes(q)
+    );
+  }, [officialDestinationOptions, isTypingDestFilter, destinationName]);
+
+  useEffect(() => {
+    if (!isDestDropdownOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        destDropdownRef.current &&
+        !destDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsDestDropdownOpen(false);
+        setIsTypingDestFilter(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDestDropdownOpen(false);
+        setIsTypingDestFilter(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDestDropdownOpen]);
 
   // Captura de GPS inteligente desde el navegador / dispositivo móvil
   const handleCaptureGps = () => {
@@ -2045,43 +2133,142 @@ export function PreRegistro() {
               {/* 3. Ubicación / Destino & Captura de GPS inteligente */}
               <div className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
+                  <div ref={destDropdownRef} className="relative">
+                    <label
+                      htmlFor="prereg-destination-input"
+                      className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5"
+                    >
                       3. Destino Turístico
                     </label>
-                    <input
-                      type="text"
-                      list="hdv-official-destinations-list"
-                      value={destinationName}
-                      onChange={(e) => setDestinationName(e.target.value)}
-                      placeholder="Ej. Caracas, Morrocoy, Isla de Margarita..."
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
-                    />
-                    <datalist id="hdv-official-destinations-list">
-                      {Array.from(
-                        new Set([
-                          ...catalogDestinations.map((d) => d.name),
-                          "Caracas",
-                          "Isla de Margarita",
-                          "Los Roques",
-                          "Canaima",
-                          "Morrocoy",
-                          "Mérida",
-                          "Colonia Tovar",
-                          "Choroní",
-                          "Higuerote",
-                          "Puerto La Cruz",
-                          "Lechería",
-                          "Valencia",
-                          "Maracaibo",
-                          "Barquisimeto",
-                          "Cumaná",
-                          "Mochima"
-                        ])
-                      ).map((destOption) => (
-                        <option key={destOption} value={destOption} />
-                      ))}
-                    </datalist>
+                    <div className="relative">
+                      <input
+                        id="prereg-destination-input"
+                        type="text"
+                        autoComplete="off"
+                        role="combobox"
+                        aria-expanded={isDestDropdownOpen}
+                        aria-controls="hdv-official-destinations-listbox"
+                        value={destinationName}
+                        onFocus={() => {
+                          setIsDestDropdownOpen(true);
+                          setIsTypingDestFilter(false);
+                        }}
+                        onClick={() => {
+                          setIsDestDropdownOpen(true);
+                          setIsTypingDestFilter(false);
+                        }}
+                        onChange={(e) => {
+                          setDestinationName(e.target.value);
+                          setIsDestDropdownOpen(true);
+                          setIsTypingDestFilter(true);
+                        }}
+                        placeholder="Ej. Caracas, Morrocoy, Isla de Margarita..."
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-4 pr-9 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4] focus:bg-white transition-colors"
+                      />
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-label="Desplegar destinos turísticos"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          setIsTypingDestFilter(false);
+                          setIsDestDropdownOpen((prev) => !prev);
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 cursor-pointer transition-colors"
+                      >
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            isDestDropdownOpen ? "rotate-180 text-[#00C8D4]" : ""
+                          }`}
+                        />
+                      </button>
+                    </div>
+
+                    {isDestDropdownOpen && (
+                      <div
+                        id="hdv-official-destinations-listbox"
+                        role="listbox"
+                        className="absolute left-0 right-0 mt-1.5 z-40 bg-white rounded-2xl border border-[#00C8D4]/40 shadow-2xl overflow-hidden"
+                      >
+                        <div className="px-3 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                            {isTypingDestFilter
+                              ? `Coincidencias (${filteredDestinationOptions.length})`
+                              : `Destinos Oficiales (${officialDestinationOptions.length})`}
+                          </span>
+                          {isTypingDestFilter && (
+                            <button
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => setIsTypingDestFilter(false)}
+                              className="text-[10px] font-black text-[#008f99] hover:text-[#FF0096] cursor-pointer"
+                            >
+                              Ver todos
+                            </button>
+                          )}
+                        </div>
+                        <div className="max-h-60 overflow-y-auto py-1">
+                          {filteredDestinationOptions.length === 0 ? (
+                            <div className="px-3.5 py-3 text-[11px] text-slate-500 font-medium">
+                              Sin coincidencia exacta. Puedes conservar{" "}
+                              <strong className="text-slate-800">&ldquo;{destinationName}&rdquo;</strong>{" "}
+                              o{" "}
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => setIsTypingDestFilter(false)}
+                                className="text-[#008f99] font-black underline cursor-pointer"
+                              >
+                                ver todos los destinos
+                              </button>
+                              .
+                            </div>
+                          ) : (
+                            filteredDestinationOptions.map((opt) => {
+                              const isSelected =
+                                normalizeDestinationText(destinationName) ===
+                                normalizeDestinationText(opt.name);
+                              return (
+                                <button
+                                  key={opt.name}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={isSelected}
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => {
+                                    setDestinationName(opt.name);
+                                    if (opt.state) {
+                                      setState(opt.state);
+                                    }
+                                    setIsDestDropdownOpen(false);
+                                    setIsTypingDestFilter(false);
+                                  }}
+                                  className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                    isSelected
+                                      ? "bg-cyan-50 text-[#0e011f] font-black"
+                                      : "text-slate-700 hover:bg-slate-50 font-semibold"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2 min-w-0">
+                                    <MapPin
+                                      className={`w-3.5 h-3.5 shrink-0 ${
+                                        isSelected ? "text-[#FF0096]" : "text-[#00C8D4]"
+                                      }`}
+                                    />
+                                    <span className="truncate">{opt.name}</span>
+                                  </span>
+                                  {opt.state && (
+                                    <span className="text-[10px] font-bold text-slate-400 shrink-0">
+                                      {opt.state}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
@@ -3316,7 +3503,7 @@ export function PreRegistro() {
             </div>
 
             {/* Columna Derecha: Previsualización en Vivo de la Ficha Pública */}
-            <div className="lg:col-span-5 sticky top-8 space-y-4">
+            <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start space-y-4">
 
               <div className="flex items-center justify-between px-2">
                 <span className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
