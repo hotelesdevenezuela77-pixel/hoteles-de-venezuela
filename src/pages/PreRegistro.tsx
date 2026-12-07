@@ -58,6 +58,8 @@ import {
   OFFICIAL_SALES_AGENTS,
   OFFICIAL_PRELOADED_INVITATIONS,
   MAX_FOUNDERS_QUOTA,
+  MAX_KEY_SERVICE_PILLS,
+  sanitizeKeyServicePills,
   getSalesCounters,
   getSalesReceipts,
   getReceiptByFolio,
@@ -602,7 +604,7 @@ export function PreRegistro() {
             resolvedReceipt.keyServicePills.length > 0
             ? resolvedReceipt.keyServicePills
             : officialTemplate?.keyServicePills || [];
-        setPills(resolvedPills);
+        setPills(sanitizeKeyServicePills(resolvedPills));
         setRealRoomsInventory(
           Array.isArray(resolvedReceipt.realRooms)
             ? resolvedReceipt.realRooms.map((rm) => ({
@@ -656,7 +658,7 @@ export function PreRegistro() {
         setLatitude(officialTemplate.latitude || "");
         setLongitude(officialTemplate.longitude || "");
         setBadges(officialTemplate.badges);
-        setPills(officialTemplate.keyServicePills);
+        setPills(sanitizeKeyServicePills(officialTemplate.keyServicePills));
         setRealRoomsInventory([]);
         setOrigin("propietario");
         setOwnerOrManagerName(urlContact || officialTemplate.contactPersonName);
@@ -911,7 +913,7 @@ export function PreRegistro() {
     setBadges(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const MAX_PILLS_COUNT = 6;
+  const MAX_PILLS_COUNT = MAX_KEY_SERVICE_PILLS;
   const MAX_PILL_CHARS = 24;
 
   const togglePill = (pill: string) => {
@@ -955,7 +957,7 @@ export function PreRegistro() {
       return;
     }
 
-    // Si alcanzó el límite de 6, mostrar mensaje claro
+    // Si alcanzó el límite de 9, mostrar mensaje claro
     if (pills.length >= MAX_PILLS_COUNT) {
       setPillErrorMsg(
         `Alcanzaste el límite máximo de ${MAX_PILLS_COUNT} etiquetas activas. Desmarca alguna etiqueta de la lista para añadir "${finalPill}".`
@@ -1066,6 +1068,8 @@ export function PreRegistro() {
           ? Number(Math.min(5, Math.max(0, ratingAvg)).toFixed(1))
           : undefined;
 
+      const sanitizedPills = sanitizeKeyServicePills(pills, MAX_PILLS_COUNT);
+
       const payload: PreRegistrationPayload & Record<string, any> = {
         service_category_id: serviceCategoryId,
         subcategory_id: subcategoryId,
@@ -1077,7 +1081,7 @@ export function PreRegistro() {
         city,
         badges,
         rating_avg: effectiveRatingAvg ?? 0,
-        key_service_pills: pills,
+        key_service_pills: sanitizedPills,
         short_description: shortDescription,
         base_price_from: effectiveBasePrice,
         whatsapp_number: whatsappNumber,
@@ -1129,7 +1133,7 @@ export function PreRegistro() {
           bcvRate: bcvRate || 45.8,
           termsAccepted: true,
           badges,
-          keyServicePills: pills,
+          keyServicePills: sanitizedPills,
           realRooms: realRoomsInventory,
           userId: user?.id || null,
           userEmail: user?.email || null
@@ -1169,7 +1173,7 @@ export function PreRegistro() {
           officialWebsite: officialWebsiteOrInstagram.trim() || undefined,
           shortDescription: shortDescription.trim() || undefined,
           badges,
-          keyServicePills: pills,
+          keyServicePills: sanitizedPills,
           realRooms: realRoomsInventory
         });
 
@@ -1228,7 +1232,7 @@ export function PreRegistro() {
           rating: effectiveRatingAvg ?? null,
           price_from: effectiveBasePrice,
           show_official_prices: showOfficialPrice && effectiveBasePrice > 0,
-          pills: pills
+          pills: sanitizedPills
         },
         contact: {
           "C00.3.2.6": whatsappNumber
@@ -1250,8 +1254,8 @@ export function PreRegistro() {
         new Set([primaryImage, ...galleryImages].filter(Boolean))
       );
 
-      // Arreglo consolidado únicamente con las pills seleccionadas y los badges que estén verdaderamente activos
-      const consolidatedRealServices = buildConsolidatedServicesArray(pills, effectiveBadgesToSave);
+      // Arreglo consolidado únicamente con las pills seleccionadas (máx. 9) y los badges que estén verdaderamente activos
+      const consolidatedRealServices = buildConsolidatedServicesArray(sanitizedPills, effectiveBadgesToSave);
 
       // 2. ACTUALIZACIÓN Y CONSOLIDACIÓN EN SUPABASE (`properties`, `establishments` y `establishment_images`) SIN DUPLICAR
       let consolidatedDbId: number | string | null = existingEstId;
@@ -1277,7 +1281,7 @@ export function PreRegistro() {
             has_starlink: effectiveBadgesToSave.has_starlink,
             is_pet_friendly: effectiveBadgesToSave.is_pet_friendly,
             has_hdv_seal: effectiveHdvSeal,
-            key_service_pills: pills,
+            key_service_pills: sanitizedPills,
             onboarding_status: onboardingStatus,
             status: status,
             features: initialFeatures
@@ -1463,7 +1467,7 @@ export function PreRegistro() {
           show_official_prices: showOfficialPrice && effectiveBasePrice > 0,
           is_featured: resolvedIsFeatured,
           services: JSON.stringify(consolidatedRealServices),
-          key_service_pills: pills,
+          key_service_pills: sanitizedPills,
           badges: effectiveBadgesToSave,
           has_power_plant: effectiveBadgesToSave.has_power_plant,
           has_water_247: effectiveBadgesToSave.has_water_247,
@@ -1584,7 +1588,7 @@ export function PreRegistro() {
         bcvRate: bcvRate || 45.8,
         termsAccepted: false,
         badges: draftBadges,
-        keyServicePills: pills,
+        keyServicePills: sanitizeKeyServicePills(pills, MAX_PILLS_COUNT),
         realRooms: realRoomsInventory,
         userId: user?.id || null,
         userEmail: user?.email || null
@@ -2314,6 +2318,9 @@ export function PreRegistro() {
                     {pills.length} / {MAX_PILLS_COUNT} seleccionadas
                   </span>
                 </div>
+                <p className="text-[11px] text-slate-500 mb-2.5">
+                  Selecciona hasta {MAX_PILLS_COUNT} etiquetas oficiales o añade etiquetas personalizadas (máx. {MAX_PILL_CHARS} caracteres c/u) para destacar tus servicios clave en la ficha.
+                </p>
 
                 {/* Lista unificada de Sugerencias + Pills Personalizadas creadas */}
                 <div className="flex flex-wrap gap-1.5 mb-3">
@@ -3413,7 +3420,7 @@ export function PreRegistro() {
                   {/* Pills Secundarias (Compactas con truncado limpio para no deformar la tarjeta) */}
                   {pills.length > 0 && (
                     <div className="flex flex-wrap gap-1">
-                      {pills.map((p) => (
+                      {pills.slice(0, MAX_PILLS_COUNT).map((p) => (
                         <span
                           key={p}
                           title={p}

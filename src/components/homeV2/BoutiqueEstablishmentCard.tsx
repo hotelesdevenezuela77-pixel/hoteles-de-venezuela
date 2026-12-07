@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "wouter";
-import { 
+import {
   MapPin, Star, ShieldCheck, Zap, Droplets, Wifi, Dog, ChevronLeft, ChevronRight, Eye
 } from "lucide-react";
 import type { Establishment } from "../layout/EstablishmentCard";
@@ -20,7 +20,7 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
   const images = React.useMemo(() => {
     const list: string[] = [];
     if (establishment.primary_image) list.push(establishment.primary_image);
-    
+
     // Si viene de mock o backend con imágenes adicionales
     if ((establishment as any).establishment_images && Array.isArray((establishment as any).establishment_images)) {
       (establishment as any).establishment_images.forEach((img: any) => {
@@ -68,15 +68,14 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
   const isFeaturedCard = establishment.is_featured || establishment.has_hdv_seal || establishment.membership_tier === "diamante" || establishment.membership_tier === "gold" || establishment.rating_avg >= 4.9;
 
   return (
-    <div className={`group rounded-3xl overflow-hidden transition-all duration-300 flex flex-col h-full relative ${
-      isFeaturedCard
+    <div className={`group rounded-3xl overflow-hidden transition-all duration-300 flex flex-col h-full relative ${isFeaturedCard
         ? "bg-gradient-to-br from-[#0e011f] via-[#15062c] to-[#1a0533] text-white border border-[#9B00CC]/50 shadow-xl shadow-purple-950/30 hover:shadow-2xl hover:shadow-cyan-950/40"
         : "bg-white border border-slate-200/80 text-slate-800 shadow-sm hover:shadow-2xl hover:shadow-cyan-950/10"
-    }`}>
-      
+      }`}>
+
       {/* Contenedor Superior: Carrusel Integrado en Foto */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900 select-none">
-        
+
         {/* Imagen Actual */}
         <img
           src={images[currentImageIndex] || "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800"}
@@ -113,9 +112,8 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
               {images.map((_, idx) => (
                 <span
                   key={idx}
-                  className={`w-1.5 h-1.5 rounded-full transition-all ${
-                    idx === currentImageIndex ? "w-4 bg-white shadow-sm" : "bg-white/50"
-                  }`}
+                  className={`w-1.5 h-1.5 rounded-full transition-all ${idx === currentImageIndex ? "w-4 bg-white shadow-sm" : "bg-white/50"
+                    }`}
                 />
               ))}
             </div>
@@ -146,7 +144,7 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
       {/* Contenido Inferior de la Tarjeta */}
       <div className="p-4 flex flex-col justify-between flex-1 space-y-3 text-left">
         <div className="space-y-2">
-          
+
           {/* Categoría & Destino */}
           <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider">
             <span className="text-[#00C8D4] font-extrabold">{establishment.category_name || "Hospedaje"}</span>
@@ -158,9 +156,8 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
 
           {/* Nombre del Establecimiento */}
           <Link href={`/establecimiento/${establishment.slug}`}>
-            <h3 className={`text-base font-black transition-colors line-clamp-1 cursor-pointer ${
-              isFeaturedCard ? "text-white group-hover:text-[#00C8D4]" : "text-slate-900 group-hover:text-[#00C8D4]"
-            }`}>
+            <h3 className={`text-base font-black transition-colors line-clamp-1 cursor-pointer ${isFeaturedCard ? "text-white group-hover:text-[#00C8D4]" : "text-slate-900 group-hover:text-[#00C8D4]"
+              }`}>
               {establishment.name}
             </h3>
           </Link>
@@ -169,68 +166,73 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
           {(hasPlanta || hasAgua || hasStarlink || isPetFriendly || displayPills.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               {hasPlanta && (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${
-                  isFeaturedCard ? "bg-amber-500/20 text-amber-300 border border-amber-500/30" : "bg-amber-50 text-amber-700 border border-amber-200"
-                }`}>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${isFeaturedCard ? "bg-amber-500/20 text-amber-300 border border-amber-500/30" : "bg-amber-50 text-amber-700 border border-amber-200"
+                  }`}>
                   <Zap className="w-2.5 h-2.5 fill-current" />
                   <span>Planta Eléctrica</span>
                 </span>
               )}
 
               {hasAgua && (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${
-                  isFeaturedCard ? "bg-cyan-500/20 text-[#00C8D4] border border-cyan-500/30" : "bg-cyan-50 text-cyan-700 border border-cyan-200"
-                }`}>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${isFeaturedCard ? "bg-cyan-500/20 text-[#00C8D4] border border-cyan-500/30" : "bg-cyan-50 text-cyan-700 border border-cyan-200"
+                  }`}>
                   <Droplets className="w-2.5 h-2.5 fill-current" />
                   <span>Agua 24/7</span>
                 </span>
               )}
 
               {hasStarlink && (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${
-                  isFeaturedCard ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" : "bg-purple-50 text-purple-700 border border-purple-200"
-                }`}>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${isFeaturedCard ? "bg-purple-500/20 text-purple-300 border border-purple-500/30" : "bg-purple-50 text-purple-700 border border-purple-200"
+                  }`}>
                   <Wifi className="w-2.5 h-2.5" />
                   <span>Starlink</span>
                 </span>
               )}
 
               {isPetFriendly && (
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${
-                  isFeaturedCard ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                }`}>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold ${isFeaturedCard ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  }`}>
                   <Dog className="w-2.5 h-2.5" />
                   <span>Pet Friendly</span>
                 </span>
               )}
 
-              {displayPills.slice(0, 4).map((pill) => (
+              {displayPills.slice(0, 6).map((pill) => (
                 <span
                   key={pill}
                   title={pill}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold max-w-[140px] ${
-                    isFeaturedCard
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold max-w-[140px] ${isFeaturedCard
                       ? "bg-white/10 text-slate-200 border border-white/15"
                       : "bg-slate-100 text-slate-700 border border-slate-200"
-                  }`}
+                    }`}
                 >
                   <span className="truncate">{pill}</span>
                 </span>
               ))}
+              {displayPills.slice(0, 9).length > 6 && (
+                <span
+                  title={displayPills.slice(6, 9).join(" · ")}
+                  className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[9px] font-extrabold ${isFeaturedCard
+                      ? "bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30"
+                      : "bg-slate-200/80 text-slate-700 border border-slate-300"
+                    }`}
+                >
+                  +{displayPills.slice(0, 9).length - 6}
+                </span>
+              )}
             </div>
           )}
 
           {/* Descripción corta */}
-          <p className={`text-xs font-medium line-clamp-2 leading-relaxed pt-0.5 ${
-            isFeaturedCard ? "text-slate-300" : "text-slate-500"
-          }`}>
+          <p className={`text-xs font-medium line-clamp-2 leading-relaxed pt-0.5 ${isFeaturedCard ? "text-slate-300" : "text-slate-500"
+            }`}>
             {establishment.description || "Posada boutique exclusiva con atención personalizada y reservación directa."}
           </p>
         </div>
 
         {/* Sección de Tarifa Directa & Botones de Conversión */}
         <div className={`pt-2.5 border-t space-y-2.5 ${isFeaturedCard ? "border-slate-800" : "border-slate-100"}`}>
-          
+
           {/* Tarifa Directa con Sello 0% Comisiones (Modo por defecto "Tarifa directa a consultar") */}
           <div className="flex items-center justify-between">
             <div className="flex flex-col">

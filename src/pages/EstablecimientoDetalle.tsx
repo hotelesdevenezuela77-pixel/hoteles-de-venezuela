@@ -20,6 +20,7 @@ import {
 
 import { parseServicesList, getAmenityLabel, getAmenityInfo, getRealEstablishmentBadgesAndTags, CERTIFICATIONS_DOCUMENT77 } from "../lib/amenitiesList";
 import {
+  MAX_KEY_SERVICE_PILLS,
   getSalesReceipts,
   hasValidatedPreRegistration,
   getValidatedPreRegistrationForEstablishment,
@@ -1120,7 +1121,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     <span>Pet Friendly</span>
                   </span>
                 )}
-                {realTags.displayPills.map((pill) => (
+                {realTags.displayPills.slice(0, MAX_KEY_SERVICE_PILLS).map((pill) => (
                   <span
                     key={pill}
                     className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200"

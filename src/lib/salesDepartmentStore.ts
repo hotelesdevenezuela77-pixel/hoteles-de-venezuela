@@ -3,6 +3,35 @@ import { logActivity } from "./activityLogger";
 import { ESTABLISHMENTS_MOCK } from "./establishmentsMock";
 
 /**
+ * Límite oficial de pills / etiquetas secundarias de servicios clave en Pre-Registro y Ficha.
+ */
+export const MAX_KEY_SERVICE_PILLS = 9;
+
+/**
+ * Limpia, deduplica (sin distinguir mayúsculas/minúsculas) y limita las pills de servicios clave
+ * al máximo oficial permitido sin perder el orden original.
+ */
+export function sanitizeKeyServicePills(
+  pills?: string[] | null,
+  maxCount: number = MAX_KEY_SERVICE_PILLS
+): string[] {
+  if (!Array.isArray(pills)) return [];
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const raw of pills) {
+    if (typeof raw !== "string") continue;
+    const cleaned = raw.replace(/\s+/g, " ").trim();
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(cleaned);
+    if (normalized.length >= maxCount) break;
+  }
+  return normalized;
+}
+
+/**
  * Normaliza un nombre comercial ignorando mayúsculas, tildes, puntuación y espacios extra
  * para detección exacta o equivalente sin duplicados.
  */
@@ -847,8 +876,9 @@ export function mapPublishedReceiptToPublicEstablishment(
     )
   );
 
+  const sanitizedPills = sanitizeKeyServicePills(r.keyServicePills);
   const servicesList: string[] = [
-    ...(Array.isArray(r.keyServicePills) ? r.keyServicePills : []),
+    ...sanitizedPills,
     ...(r.badges?.has_power_plant ? ["Planta Eléctrica 24/7"] : []),
     ...(r.badges?.has_water_247 ? ["Agua 24/7"] : []),
     ...(r.badges?.has_starlink ? ["WiFi Starlink"] : []),
@@ -900,7 +930,7 @@ export function mapPublishedReceiptToPublicEstablishment(
     has_water_247: Boolean(r.badges?.has_water_247),
     has_starlink: Boolean(r.badges?.has_starlink),
     is_pet_friendly: Boolean(r.badges?.is_pet_friendly),
-    key_service_pills: r.keyServicePills || [],
+    key_service_pills: sanitizedPills,
     badges: {
       ...(r.badges || {}),
       has_hdv_seal: effectiveSeal
@@ -2297,7 +2327,7 @@ export async function processSalesPreRegistration(
       ...(input.badges || {}),
       has_hdv_seal: effectiveAutoHdvSeal
     },
-    keyServicePills: input.keyServicePills,
+    keyServicePills: sanitizeKeyServicePills(input.keyServicePills),
     realRooms: input.realRooms
   };
 
@@ -2999,10 +3029,11 @@ export async function updateSalesPreRegistrationReceipt(
     )
   );
 
+  const sanitizedUpdatedPills = sanitizeKeyServicePills(updatedReceipt.keyServicePills);
   const consolidatedServicesToSync = Array.from(
     new Set(
       [
-        ...(Array.isArray(updatedReceipt.keyServicePills) ? updatedReceipt.keyServicePills : []),
+        ...sanitizedUpdatedPills,
         ...(updatedReceipt.badges?.has_power_plant ? ["Planta Eléctrica 24/7"] : []),
         ...(updatedReceipt.badges?.has_water_247 ? ["Agua 24/7"] : []),
         ...(updatedReceipt.badges?.has_starlink ? ["WiFi Starlink"] : []),
@@ -3914,7 +3945,7 @@ export async function confirmPreloadedPreRegistration(
       ...(input.badges || {}),
       has_hdv_seal: true
     },
-    keyServicePills: input.keyServicePills || [],
+    keyServicePills: sanitizeKeyServicePills(input.keyServicePills),
     realRooms: input.realRooms || []
   };
 
@@ -4103,7 +4134,7 @@ export async function submitClientDraftPreRegistration(
       ...(input.badges || {}),
       has_hdv_seal: false
     },
-    keyServicePills: input.keyServicePills || [],
+    keyServicePills: sanitizeKeyServicePills(input.keyServicePills),
     realRooms: input.realRooms || []
   };
 
