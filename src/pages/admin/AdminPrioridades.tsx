@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   ArrowUpDown,
   Building2,
   CheckCircle2,
   Compass,
+  ExternalLink,
   Home as HomeIcon,
   Loader2,
   MapPin,
   Plus,
   RefreshCw,
+  Save,
   Search,
   Sparkles,
   Trash2,
@@ -32,6 +35,7 @@ import {
   buildInitialConfigFromLegacyEstablishments,
   classifyEstablishmentBlock,
   fetchHomePriorityConfig,
+  HOME_PRIORITIES_SETTING_KEY,
   HOME_PRIORITY_BLOCKS_META,
   HOME_PRIORITY_SEATS_PER_BLOCK,
   HOME_PRIORITY_TOTAL_SEATS,
@@ -212,23 +216,50 @@ export function AdminPrioridades() {
   });
 
   // 2. Cargar configuración 3×9 desde site_settings (con migración automática desde legacy)
-  const { data: remoteSeatConfig, isLoading: loadingSeats } = useQuery<HomePrioritySeatsConfig>({
+  const { data: remoteSeatResult, isLoading: loadingSeats } = useQuery<{
+    config: HomePrioritySeatsConfig;
+    persistedInSettings: boolean;
+  }>({
     queryKey: ["admin-home-priority-seats-v1", catalogData?.entries.length ?? 0],
     enabled: Boolean(catalogData),
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       const existing = await fetchHomePriorityConfig();
-      if (existing) return existing;
-      return buildInitialConfigFromLegacyEstablishments(catalogData?.entries || []);
+      if (existing) {
+        return { config: existing, persistedInSettings: true };
+      }
+      return {
+        config: buildInitialConfigFromLegacyEstablishments(catalogData?.entries || []),
+        persistedInSettings: false,
+      };
     },
   });
 
   const [seatConfig, setSeatConfig] = useState<HomePrioritySeatsConfig | null>(null);
+  const [hasPendingPublish, setHasPendingPublish] = useState<boolean>(false);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [bottomPublishStatus, setBottomPublishStatus] = useState<"idle" | "saved" | "error">("idle");
+  const hasHydratedRef = useRef(false);
+  const saveToastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (remoteSeatConfig) {
-      setSeatConfig(remoteSeatConfig);
+    if (remoteSeatResult && !hasHydratedRef.current) {
+      hasHydratedRef.current = true;
+      setSeatConfig(remoteSeatResult.config);
+      setHasPendingPublish(!remoteSeatResult.persistedInSettings);
+      if (remoteSeatResult.persistedInSettings && remoteSeatResult.config.updatedAt) {
+        setLastSavedAt(remoteSeatResult.config.updatedAt);
+      }
     }
-  }, [remoteSeatConfig]);
+  }, [remoteSeatResult]);
+
+  useEffect(() => {
+    return () => {
+      if (saveToastTimerRef.current) {
+        window.clearTimeout(saveToastTimerRef.current);
+      }
+    };
+  }, []);
 
   const entriesBySlug = useMemo(() => {
     const map = new Map<string, AdminCatalogEntry>();
@@ -247,23 +278,41 @@ export function AdminPrioridades() {
   }, [catalogData?.entries]);
 
   const persistMutation = useMutation({
-    mutationFn: async (nextConfig: HomePrioritySeatsConfig) => {
+    mutationFn: async ({
+      nextConfig,
+      mode,
+    }: {
+      nextConfig: HomePrioritySeatsConfig;
+      mode: "auto" | "manual";
+    }) => {
       const res = await saveHomePriorityConfig(nextConfig, catalogData?.dbRows);
       if (!res.ok) {
         throw new Error(res.error || "No se pudo guardar el mapa de puestos.");
       }
-      return nextConfig;
+      return { savedConfig: { ...nextConfig, updatedAt: new Date().toISOString() }, mode };
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-home-priority-seats-v1"] });
+    onSuccess: ({ savedConfig, mode }) => {
+      qc.setQueryData(
+        ["admin-home-priority-seats-v1", catalogData?.entries.length ?? 0],
+        { config: savedConfig, persistedInSettings: true }
+      );
       qc.invalidateQueries({ queryKey: ["admin-establishments-all"] });
+      setHasPendingPublish(false);
+      setLastSavedAt(savedConfig.updatedAt);
+      setBottomPublishStatus("saved");
       setSaveToast({
         type: "success",
-        text: "Mapa de puestos actualizado en el Home público.",
+        text:
+          mode === "manual"
+            ? "Orden guardado y publicado en el Home público correctamente."
+            : "Cambio sincronizado en el mapa de puestos del Home público.",
       });
-      setTimeout(() => setSaveToast(null), 3200);
+      if (saveToastTimerRef.current) window.clearTimeout(saveToastTimerRef.current);
+      saveToastTimerRef.current = window.setTimeout(() => setSaveToast(null), 4500);
     },
     onError: (err: Error) => {
+      setHasPendingPublish(true);
+      setBottomPublishStatus("error");
       setSaveToast({
         type: "error",
         text: err.message || "Error guardando los puestos en Supabase.",
@@ -275,7 +324,29 @@ export function AdminPrioridades() {
     if (!seatConfig) return;
     const next = updater(seatConfig);
     setSeatConfig(next);
-    persistMutation.mutate(next);
+    setHasPendingPublish(true);
+    setBottomPublishStatus("idle");
+    persistMutation.mutate({ nextConfig: next, mode: "auto" });
+  };
+
+  const handleExplicitPublishToHome = () => {
+    if (!seatConfig) return;
+    const configToPublish: HomePrioritySeatsConfig = {
+      ...seatConfig,
+      updatedAt: new Date().toISOString(),
+      blockConfigured: {
+        hoteles:
+          seatConfig.blockConfigured.hoteles || seatConfig.blocks.hoteles.some(Boolean),
+        posadas:
+          seatConfig.blockConfigured.posadas || seatConfig.blocks.posadas.some(Boolean),
+        complejos_servicios:
+          seatConfig.blockConfigured.complejos_servicios ||
+          seatConfig.blocks.complejos_servicios.some(Boolean),
+      },
+    };
+    setSeatConfig(configToPublish);
+    setBottomPublishStatus("idle");
+    persistMutation.mutate({ nextConfig: configToPublish, mode: "manual" });
   };
 
   const handleAssignSeat = (
@@ -871,6 +942,121 @@ export function AdminPrioridades() {
                 </section>
               );
             })}
+
+            {/* BARRA FINAL DE CONFIRMACIÓN Y PUBLICACIÓN EXPLÍCITA EN EL HOME */}
+            <div
+              className="rounded-3xl p-5 sm:p-6 shadow-lg border border-white/10 text-white flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+              style={{
+                background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)",
+              }}
+            >
+              <div className="flex items-start gap-3.5 min-w-0">
+                <div
+                  className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+                  style={{
+                    backgroundColor:
+                      bottomPublishStatus === "error"
+                        ? "#FF0096"
+                        : bottomPublishStatus === "saved" && !hasPendingPublish
+                          ? "#10B981"
+                          : "#00C8D4",
+                  }}
+                >
+                  {persistMutation.isPending ? (
+                    <Loader2 className="w-5 h-5 text-white animate-spin" />
+                  ) : bottomPublishStatus === "error" ? (
+                    <AlertCircle className="w-5 h-5 text-white" />
+                  ) : bottomPublishStatus === "saved" && !hasPendingPublish ? (
+                    <CheckCircle2 className="w-5 h-5 text-white" />
+                  ) : (
+                    <Save className="w-5 h-5 text-white" />
+                  )}
+                </div>
+
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-black text-white">
+                      Guardar y Aplicar Orden en Home
+                    </h3>
+                    {persistMutation.isPending ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/40">
+                        Sincronizando...
+                      </span>
+                    ) : bottomPublishStatus === "error" ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FF0096]/20 text-[#FF0096] border border-[#FF0096]/40">
+                        Error al guardar
+                      </span>
+                    ) : hasPendingPublish ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40">
+                        Pendiente de publicar
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                        Aplicado en Home
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Bloque 1 (Hoteles): <strong className="text-white">{occupancyStats.hoteles}/9</strong> ·{" "}
+                    Bloque 2 (Posadas): <strong className="text-white">{occupancyStats.posadas}/9</strong> ·{" "}
+                    Bloque 3 (Complejos y Servicios):{" "}
+                    <strong className="text-white">{occupancyStats.complejos_servicios}/9</strong>
+                  </p>
+
+                  <p className="text-[11px] text-slate-400">
+                    Clave Supabase:{" "}
+                    <code className="text-[#00C8D4] font-mono">{HOME_PRIORITIES_SETTING_KEY}</code>
+                    {lastSavedAt
+                      ? ` · Última publicación: ${new Date(lastSavedAt).toLocaleTimeString("es-VE", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          second: "2-digit",
+                        })}`
+                      : " · Pulsa el botón para publicar este mapa en hotelesdevenezuela.com"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-[#00C8D4]" />
+                  Ver Home en Vivo
+                </a>
+
+                <button
+                  type="button"
+                  disabled={persistMutation.isPending || !seatConfig}
+                  onClick={handleExplicitPublishToHome}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black text-white shadow-lg hover:opacity-95 disabled:opacity-60 cursor-pointer transition-all"
+                  style={{
+                    background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)",
+                  }}
+                >
+                  {persistMutation.isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      <span>Guardando Orden...</span>
+                    </>
+                  ) : bottomPublishStatus === "saved" && !hasPendingPublish ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 text-white" />
+                      <span>Guardar Orden / Publicar en Home</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4 text-white" />
+                      <span>Guardar Orden / Publicar en Home</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

@@ -343,6 +343,7 @@ export async function saveHomePriorityConfig(
     {
       setting_key: HOME_PRIORITIES_SETTING_KEY,
       setting_value: serialized,
+      setting_label: "Mapa de Prioridades de Portada (3 Bloques x 9 Puestos)",
       setting_group: "homepage_priorities",
     },
     { onConflict: "setting_key" }
@@ -427,7 +428,9 @@ export function resolveHomeBlocksForPublic(
   config: HomePrioritySeatsConfig | null
 ): Record<HomePriorityBlockKey, Establishment[]> {
   const bySlug = new Map<string, Establishment>();
+  const bySlugLower = new Map<string, Establishment>();
   const byId = new Map<number, Establishment>();
+  const byNormalizedName = new Map<string, Establishment>();
   const grouped: Record<HomePriorityBlockKey, Establishment[]> = {
     hoteles: [],
     posadas: [],
@@ -436,8 +439,20 @@ export function resolveHomeBlocksForPublic(
 
   for (const est of allEstablishments) {
     if (!est || !est.slug) continue;
-    bySlug.set(est.slug, est);
-    if (typeof est.id === "number") byId.set(est.id, est);
+    const trimmedSlug = est.slug.trim();
+    const lowerSlug = trimmedSlug.toLowerCase();
+    bySlug.set(trimmedSlug, est);
+    if (!bySlugLower.has(lowerSlug)) bySlugLower.set(lowerSlug, est);
+    if (typeof est.id === "number") {
+      // Priorizar registros reales de DB (< 900000) si hubiera colisión
+      if (!byId.has(est.id) || (est.id > 0 && est.id < 900000)) {
+        byId.set(est.id, est);
+      }
+    }
+    const normName = normalizeText(est.name);
+    if (normName && !byNormalizedName.has(normName)) {
+      byNormalizedName.set(normName, est);
+    }
     const blockKey = classifyEstablishmentBlock(est);
     grouped[blockKey].push(est);
   }
@@ -447,19 +462,27 @@ export function resolveHomeBlocksForPublic(
 
   const resolveBlock = (blockKey: HomePriorityBlockKey): Establishment[] => {
     const seats = effectiveConfig.blocks[blockKey] || [];
-    const isExplicitlyConfigured = Boolean(effectiveConfig.blockConfigured?.[blockKey]);
+    const hasOccupiedSeats = seats.some(Boolean);
+    const isExplicitlyConfigured =
+      Boolean(effectiveConfig.blockConfigured?.[blockKey]) || hasOccupiedSeats;
 
     if (isExplicitlyConfigured) {
       const ordered: Establishment[] = [];
       const seen = new Set<string>();
       for (const seat of seats) {
         if (!seat) continue;
+        const cleanSeatSlug = String(seat.slug || "").trim();
+        const lowerSeatSlug = cleanSeatSlug.toLowerCase();
+        const normSeatName = normalizeText(seat.name);
         const matched =
-          bySlug.get(seat.slug) ||
-          (typeof seat.id === "number" ? byId.get(seat.id) : undefined);
-        if (!matched || seen.has(matched.slug)) continue;
-        if (classifyEstablishmentBlock(matched) !== blockKey) continue;
-        seen.add(matched.slug);
+          bySlug.get(cleanSeatSlug) ||
+          bySlugLower.get(lowerSeatSlug) ||
+          (typeof seat.id === "number" ? byId.get(seat.id) : undefined) ||
+          (normSeatName ? byNormalizedName.get(normSeatName) : undefined);
+        if (!matched) continue;
+        const matchedKey = matched.slug.trim().toLowerCase();
+        if (seen.has(matchedKey)) continue;
+        seen.add(matchedKey);
         ordered.push(matched);
         if (ordered.length >= HOME_PRIORITY_SEATS_PER_BLOCK) break;
       }
@@ -491,4 +514,61 @@ export function resolveHomeBlocksForPublic(
     posadas: resolveBlock("posadas"),
     complejos_servicios: resolveBlock("complejos_servicios"),
   };
+}
+
+/**
+ * Devuelve la lista completa de establecimientos ordenada colocando primero, en orden estricto,
+ * los puestos configurados en /admin/prioridades (Bloque 1 #1..#9, Bloque 2 #1..#9, Bloque 3 #1..#9)
+ * y a continuación el resto del catálogo ordenado por homepage_priority / is_featured / rating.
+ */
+export function orderEstablishmentsByHomePriorities(
+  allEstablishments: Establishment[],
+  config: HomePrioritySeatsConfig | null
+): Establishment[] {
+  if (!Array.isArray(allEstablishments) || allEstablishments.length === 0) return [];
+  const blocks = resolveHomeBlocksForPublic(allEstablishments, config);
+  const ordered: Establishment[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (est: Establishment) => {
+    if (!est || !est.slug) return;
+    const key = est.slug.trim().toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    ordered.push(est);
+  };
+
+  // 1. Puestos explícitos / prioritarios de los 3 bloques en orden exacto (#1..#9)
+  (["hoteles", "posadas", "complejos_servicios"] as HomePriorityBlockKey[]).forEach(
+    (blockKey) => {
+      for (const est of blocks[blockKey]) {
+        pushUnique(est);
+      }
+    }
+  );
+
+  // 2. Resto del catálogo ordenado de forma determinística
+  const remainder = allEstablishments
+    .filter((est) => est?.slug && !seen.has(est.slug.trim().toLowerCase()))
+    .sort((a, b) => {
+      const aPrio =
+        typeof a.homepage_priority === "number" && a.homepage_priority >= 1
+          ? a.homepage_priority
+          : 999;
+      const bPrio =
+        typeof b.homepage_priority === "number" && b.homepage_priority >= 1
+          ? b.homepage_priority
+          : 999;
+      if (aPrio !== bPrio) return aPrio - bPrio;
+      if (Boolean(a.is_featured) !== Boolean(b.is_featured)) {
+        return a.is_featured ? -1 : 1;
+      }
+      return (b.rating_avg || 0) - (a.rating_avg || 0);
+    });
+
+  for (const est of remainder) {
+    pushUnique(est);
+  }
+
+  return ordered;
 }

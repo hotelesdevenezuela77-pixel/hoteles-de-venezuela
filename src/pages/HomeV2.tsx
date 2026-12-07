@@ -13,8 +13,10 @@ import {
 } from "../lib/salesDepartmentStore";
 import {
   fetchHomePriorityConfig,
+  HOME_PRIORITIES_LOCAL_KEY,
   HOME_PRIORITY_BLOCKS_META,
   type HomePrioritySeatsConfig,
+  orderEstablishmentsByHomePriorities,
   readLocalHomePriorityConfig,
   resolveHomeBlocksForPublic
 } from "../lib/homePrioritiesStore";
@@ -237,8 +239,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           setEstablishments(
             consolidateAndDeduplicateEstablishments([
               ...mapped,
-              ...localEsts,
-              ...mappedPublishedReceipts
+              ...mappedPublishedReceipts,
+              ...localEsts
             ])
           );
         } else {
@@ -289,36 +291,60 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       const updated = readLocalHomePriorityConfig();
       if (updated) setHomePriorityConfig(updated);
     };
+    const handleStorageSync = (e: StorageEvent) => {
+      if (!e.key || e.key === HOME_PRIORITIES_LOCAL_KEY) {
+        handlePrioritySync();
+      }
+    };
+    const handleVisibilityRefresh = () => {
+      if (document.visibilityState === "visible") {
+        fetchHomePriorityConfig().then((fresh) => {
+          if (fresh) setHomePriorityConfig(fresh);
+        });
+      }
+    };
     window.addEventListener("hdv_home_priorities_updated", handlePrioritySync);
-    return () => window.removeEventListener("hdv_home_priorities_updated", handlePrioritySync);
+    window.addEventListener("storage", handleStorageSync);
+    document.addEventListener("visibilitychange", handleVisibilityRefresh);
+    return () => {
+      window.removeEventListener("hdv_home_priorities_updated", handlePrioritySync);
+      window.removeEventListener("storage", handleStorageSync);
+      document.removeEventListener("visibilitychange", handleVisibilityRefresh);
+    };
   }, []);
 
-  // Filter establishments for Tab section
+  // Lista base ordenada estrictamente según los puestos configurados en /admin/prioridades
+  const prioritizedEstablishments = React.useMemo(
+    () => orderEstablishmentsByHomePriorities(establishments, homePriorityConfig),
+    [establishments, homePriorityConfig]
+  );
+
+  // Filter establishments for Tab section (respetando el orden prioritario de /admin/prioridades)
   const filteredEstablishments = React.useMemo(() => {
-    if (activeTab === "all") return establishments;
+    if (activeTab === "all") return prioritizedEstablishments;
     if (activeTab === "playa") {
-      return establishments.filter(est =>
+      return prioritizedEstablishments.filter(est =>
         ["los-roques", "morrocoy", "mochima", "margarita", "coche"].includes(est.destination_slug || "") ||
         est.name.toLowerCase().includes("posada") || est.name.toLowerCase().includes("cayo")
       );
     }
     if (activeTab === "montana") {
-      return establishments.filter(est =>
+      return prioritizedEstablishments.filter(est =>
         ["merida", "colonia-tovar", "sanare", "galipan"].includes(est.destination_slug || "") ||
         est.name.toLowerCase().includes("andina") || est.name.toLowerCase().includes("montaña")
       );
     }
     if (activeTab === "selva") {
-      return establishments.filter(est =>
+      return prioritizedEstablishments.filter(est =>
         ["canaima", "amazonas"].includes(est.destination_slug || "") ||
         est.name.toLowerCase().includes("campamento") || est.name.toLowerCase().includes("tepuy")
       );
     }
     if (activeTab === "boutique") {
-      return establishments.filter(est => est.has_hdv_seal || est.membership_tier === "diamante" || est.rating_avg >= 4.7);
+      return prioritizedEstablishments.filter(est => est.has_hdv_seal || est.membership_tier === "diamante" || est.rating_avg >= 4.7);
     }
-    return establishments;
-  }, [establishments, activeTab]);
+    return prioritizedEstablishments;
+  }, [prioritizedEstablishments, activeTab]);
 
   // 3 Bloques Prioritarios del Home Público (hasta 9 fichas 3x3 por bloque, sin tarjetas vacías)
   const homePriorityBlocks = React.useMemo(

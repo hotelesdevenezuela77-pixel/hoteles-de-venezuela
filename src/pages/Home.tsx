@@ -11,6 +11,7 @@ import {
 } from "../lib/salesDepartmentStore";
 import {
   fetchHomePriorityConfig,
+  HOME_PRIORITIES_LOCAL_KEY,
   type HomePrioritySeatsConfig,
   readLocalHomePriorityConfig,
   resolveHomeBlocksForPublic
@@ -419,6 +420,31 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
       }
     }
     loadHomeData();
+
+    const handlePrioritySync = () => {
+      const updated = readLocalHomePriorityConfig();
+      if (updated) setHomePriorityConfig(updated);
+    };
+    const handleStorageSync = (e: StorageEvent) => {
+      if (!e.key || e.key === HOME_PRIORITIES_LOCAL_KEY) {
+        handlePrioritySync();
+      }
+    };
+    const handleVisibilityRefresh = () => {
+      if (document.visibilityState === "visible") {
+        fetchHomePriorityConfig().then((fresh) => {
+          if (fresh) setHomePriorityConfig(fresh);
+        });
+      }
+    };
+    window.addEventListener("hdv_home_priorities_updated", handlePrioritySync);
+    window.addEventListener("storage", handleStorageSync);
+    document.addEventListener("visibilitychange", handleVisibilityRefresh);
+    return () => {
+      window.removeEventListener("hdv_home_priorities_updated", handlePrioritySync);
+      window.removeEventListener("storage", handleStorageSync);
+      document.removeEventListener("visibilitychange", handleVisibilityRefresh);
+    };
   }, []);
 
   const resolvedBlocks = resolveHomeBlocksForPublic(establishments, homePriorityConfig);
