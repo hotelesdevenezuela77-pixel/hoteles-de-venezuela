@@ -5,7 +5,7 @@ import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import type { Establishment } from "../components/layout/EstablishmentCard";
 import { EstablishmentCard, EstablishmentListItem, getRealEstablishmentPrice } from "../components/layout/EstablishmentCard";
 import {
-  consolidateAndDeduplicateEstablishments,
+  consolidateAndDeduplicatePublicEstablishments,
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   matchesDestinationFilter,
@@ -581,26 +581,31 @@ export function Establecimientos() {
           });
 
           setEstablishments(
-            consolidateAndDeduplicateEstablishments([
-              ...mapped,
-              ...mappedLocal,
-              ...mappedPublishedReceipts
-            ])
+            consolidateAndDeduplicatePublicEstablishments(
+              [
+                ...mapped,
+                ...mappedPublishedReceipts,
+                ...mappedLocal
+              ],
+              syncedReceipts
+            )
           );
         } else {
           setEstablishments(
-            consolidateAndDeduplicateEstablishments([
-              ...ESTABLISHMENTS_MOCK,
-              ...mappedLocal,
-              ...mappedPublishedReceipts
-            ])
+            consolidateAndDeduplicatePublicEstablishments(
+              [
+                ...mappedPublishedReceipts,
+                ...mappedLocal
+              ],
+              syncedReceipts
+            )
           );
         }
       } catch (err) {
-        console.warn("Error consultando Supabase para establecimientos, usando datos de demostración:", err);
+        console.warn("Error consultando Supabase para establecimientos:", err);
         const localEstsKey = "hdv_mock_establishments";
         const localEsts = JSON.parse(localStorage.getItem(localEstsKey) || "[]");
-        setEstablishments(consolidateAndDeduplicateEstablishments([...ESTABLISHMENTS_MOCK, ...localEsts]));
+        setEstablishments(consolidateAndDeduplicatePublicEstablishments(localEsts));
       } finally {
         setLoading(false);
       }

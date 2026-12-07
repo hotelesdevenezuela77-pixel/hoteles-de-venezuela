@@ -1,6 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { X, Send, Phone, User, ChevronDown, MessageCircle, Compass, Building2, Bot } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import {
+  filterPublicEstablishmentsByPreRegistration,
+  syncSalesStateFromSupabase,
+} from "@/lib/salesDepartmentStore";
 
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 
@@ -475,13 +479,19 @@ export function ChatWidget() {
           setDestinos(destsData);
         }
 
-        // Cargar hoteles aprobados
-        const { data: hotelsData, error: errHotels } = await supabase
-          .from("establishments")
-          .select("id, name, slug, destination_id, status")
-          .eq("status", "approved");
-        if (!errHotels && hotelsData) {
-          setHoteles(hotelsData);
+        // Cargar hoteles aprobados y habilitados en inventario de pre-registro
+        const [salesSyncRes, hotelsRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select("id, name, slug, destination_id, status")
+            .eq("status", "approved"),
+        ]);
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+        if (!hotelsRes.error && hotelsRes.data) {
+          setHoteles(
+            filterPublicEstablishmentsByPreRegistration(hotelsRes.data as any[], syncedReceipts)
+          );
         }
       } catch (err) {
         console.warn("Error loading chatbot data from Supabase:", err);

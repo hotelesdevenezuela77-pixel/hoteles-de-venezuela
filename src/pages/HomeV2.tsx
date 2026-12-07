@@ -6,7 +6,7 @@ import { optimizeImageUrl } from "../lib/utils";
 import { DESTINOS_MOCK } from "../lib/destinosMock";
 import type { Establishment } from "../components/layout/EstablishmentCard";
 import {
-  consolidateAndDeduplicateEstablishments,
+  consolidateAndDeduplicatePublicEstablishments,
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
@@ -237,20 +237,25 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           });
           const localEsts = JSON.parse(localStorage.getItem("hdv_mock_establishments") || "[]");
           setEstablishments(
-            consolidateAndDeduplicateEstablishments([
-              ...mapped,
-              ...mappedPublishedReceipts,
-              ...localEsts
-            ])
+            consolidateAndDeduplicatePublicEstablishments(
+              [
+                ...mapped,
+                ...mappedPublishedReceipts,
+                ...localEsts
+              ],
+              syncedReceipts
+            )
           );
         } else {
           const localEsts = JSON.parse(localStorage.getItem("hdv_mock_establishments") || "[]");
           setEstablishments(
-            consolidateAndDeduplicateEstablishments([
-              ...ESTABLISHMENTS_MOCK,
-              ...localEsts,
-              ...mappedPublishedReceipts
-            ])
+            consolidateAndDeduplicatePublicEstablishments(
+              [
+                ...mappedPublishedReceipts,
+                ...localEsts
+              ],
+              syncedReceipts
+            )
           );
         }
 
@@ -279,8 +284,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
         }
 
       } catch (err) {
-        console.warn("HomeV2: Usando datos de respaldo para demostración:", err);
-        setEstablishments(ESTABLISHMENTS_MOCK);
+        console.warn("HomeV2: Error cargando datos públicos:", err);
+        setEstablishments(consolidateAndDeduplicatePublicEstablishments([]));
       } finally {
         setLoading(false);
       }
@@ -474,7 +479,7 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       }
     };
 
-    const itemListSource = establishments.length > 0 ? establishments.slice(0, 9) : ESTABLISHMENTS_MOCK.slice(0, 9);
+    const itemListSource = establishments.slice(0, 9);
     const itemListSchema = {
       "@context": "https://schema.org",
       "@type": "ItemList",

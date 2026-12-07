@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { Hotel, Home } from "lucide-react";
+import {
+  filterPublicEstablishmentsByPreRegistration,
+  isReceiptPubliclyListed,
+  syncSalesStateFromSupabase,
+} from "../../lib/salesDepartmentStore";
 
 interface EstWithRating {
   id: string | number;
@@ -28,23 +33,39 @@ export function TickerBar() {
   useEffect(() => {
     async function fetchTopEstablishments() {
       try {
-        const { data, error } = await supabase
-          .from("establishments")
-          .select("id, name, rating_avg")
-          .eq("status", "approved")
-          .gt("rating_avg", 0)
-          .order("rating_avg", { ascending: false })
-          .limit(40);
+        const [salesSyncRes, estRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select("id, slug, name, rating_avg")
+            .eq("status", "approved")
+            .order("rating_avg", { ascending: false })
+            .limit(80),
+        ]);
 
+        const { data, error } = estRes;
         if (error) throw error;
-        if (data && data.length >= 5) {
-          setItems(data);
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+        const eligibleFromDb = filterPublicEstablishmentsByPreRegistration(
+          (data || []) as Array<{ id: number; slug: string; name: string; rating_avg?: number | null }>,
+          syncedReceipts
+        );
+
+        if (eligibleFromDb.length > 0) {
+          setItems(eligibleFromDb);
         } else {
-          setItems(fallbacks);
+          const fromReceipts: EstWithRating[] = syncedReceipts
+            .filter(isReceiptPubliclyListed)
+            .map((r) => ({
+              id: r.folio,
+              name: r.establishmentTitle,
+              rating_avg: typeof r.ratingAvg === "number" ? r.ratingAvg : null,
+            }));
+          setItems(fromReceipts);
         }
       } catch (err) {
-        console.warn("Error cargando establecimientos para el ticker, usando fallbacks:", err);
-        setItems(fallbacks);
+        console.warn("Error cargando establecimientos para el ticker:", err);
+        setItems([]);
       }
     }
 

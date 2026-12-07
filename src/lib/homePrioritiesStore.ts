@@ -1,5 +1,9 @@
 import { supabase } from "./supabase";
 import type { Establishment } from "../components/layout/EstablishmentCard";
+import {
+  filterPublicEstablishmentsByPreRegistration,
+  type SalesPreRegistrationReceipt,
+} from "./salesDepartmentStore";
 
 export type HomePriorityBlockKey = "hoteles" | "posadas" | "complejos_servicios";
 
@@ -40,15 +44,16 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
   {
     key: "hoteles",
     number: 1,
-    title: "Hoteles en Venezuela",
-    shortTitle: "Hoteles",
-    eyebrow: "Bloque 1 · Hoteles",
+    title: "Hoteles y Resorts en Venezuela",
+    shortTitle: "Hoteles y Resorts",
+    eyebrow: "Bloque 1 · Hoteles y Resorts",
     description:
       "Hoteles ejecutivos, resorts y hospedajes de alta categoría con reserva directa sin intermediarios.",
     accentHex: "#FF0096",
-    ctaLabel: "Ver todos los hoteles",
+    ctaLabel: "Ver todos los hoteles y resorts",
     ctaHref: "/establecimientos?category=hoteles",
-    allowedDescription: "Solo establecimientos de categoría Hoteles",
+    allowedDescription:
+      "Solo establecimientos de categoría Hoteles y Resorts habilitados en el inventario de pre-registro",
   },
   {
     key: "posadas",
@@ -61,7 +66,8 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
     accentHex: "#00C8D4",
     ctaLabel: "Ver todas las posadas",
     ctaHref: "/establecimientos?category=posadas",
-    allowedDescription: "Solo establecimientos de categoría Posadas",
+    allowedDescription:
+      "Solo establecimientos de categoría Posadas habilitados en el inventario de pre-registro",
   },
   {
     key: "complejos_servicios",
@@ -75,7 +81,7 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
     ctaLabel: "Explorar servicios y complejos",
     ctaHref: "/establecimientos",
     allowedDescription:
-      "Complejos turísticos, restaurantes, parques acuáticos, agencias, yates, carros, marinas y demás categorías (excepto hoteles y posadas)",
+      "Complejos turísticos, restaurantes, parques acuáticos, agencias, yates, carros, marinas y demás categorías (excepto hoteles, resorts y posadas) en inventario de pre-registro",
   },
 ];
 
@@ -135,7 +141,7 @@ const EXPLICIT_BLOCK_3_SLUGS = new Set([
 
 /**
  * Clasifica de forma estricta cada establecimiento en uno de los 3 bloques del Home:
- * - hoteles: solo hoteles
+ * - hoteles: Hoteles y Resorts
  * - posadas: solo posadas / hostales
  * - complejos_servicios: todo el resto del directorio
  */
@@ -147,10 +153,6 @@ export function classifyEstablishmentBlock(est: {
 }): HomePriorityBlockKey {
   const slug = normalizeText(est.category_slug ?? est.categorySlug);
   const name = normalizeText(est.category_name ?? est.categoryName);
-
-  if (slug && EXPLICIT_BLOCK_3_SLUGS.has(slug)) {
-    return "complejos_servicios";
-  }
 
   if (
     slug === "posadas" ||
@@ -167,9 +169,18 @@ export function classifyEstablishmentBlock(est: {
     slug === "hoteles" ||
     slug === "hotel" ||
     slug === "hoteles-boutique" ||
-    name.includes("hotel")
+    slug === "resort" ||
+    slug === "resorts" ||
+    slug === "hotel-resort" ||
+    slug === "hoteles-resorts" ||
+    name.includes("hotel") ||
+    name.includes("resort")
   ) {
     return "hoteles";
+  }
+
+  if (slug && EXPLICIT_BLOCK_3_SLUGS.has(slug)) {
+    return "complejos_servicios";
   }
 
   return "complejos_servicios";
@@ -424,8 +435,14 @@ export async function saveHomePriorityConfig(
  */
 export function resolveHomeBlocksForPublic(
   allEstablishments: Establishment[],
-  config: HomePrioritySeatsConfig | null
+  config: HomePrioritySeatsConfig | null,
+  receiptsOverride?: SalesPreRegistrationReceipt[] | null
 ): Record<HomePriorityBlockKey, Establishment[]> {
+  // Blindaje global: solo establecimientos habilitados en el inventario de pre-registro
+  const eligibleEstablishments = filterPublicEstablishmentsByPreRegistration(
+    allEstablishments,
+    receiptsOverride
+  );
   const bySlug = new Map<string, Establishment>();
   const bySlugLower = new Map<string, Establishment>();
   const byId = new Map<number, Establishment>();
@@ -436,7 +453,7 @@ export function resolveHomeBlocksForPublic(
     complejos_servicios: [],
   };
 
-  for (const est of allEstablishments) {
+  for (const est of eligibleEstablishments) {
     if (!est || !est.slug) continue;
     const trimmedSlug = est.slug.trim();
     const lowerSlug = trimmedSlug.toLowerCase();
@@ -457,7 +474,7 @@ export function resolveHomeBlocksForPublic(
   }
 
   const effectiveConfig =
-    config || buildInitialConfigFromLegacyEstablishments(allEstablishments);
+    config || buildInitialConfigFromLegacyEstablishments(eligibleEstablishments);
 
   const resolveBlock = (blockKey: HomePriorityBlockKey): Establishment[] => {
     const seats = effectiveConfig.blocks[blockKey] || [];
@@ -522,10 +539,16 @@ export function resolveHomeBlocksForPublic(
  */
 export function orderEstablishmentsByHomePriorities(
   allEstablishments: Establishment[],
-  config: HomePrioritySeatsConfig | null
+  config: HomePrioritySeatsConfig | null,
+  receiptsOverride?: SalesPreRegistrationReceipt[] | null
 ): Establishment[] {
   if (!Array.isArray(allEstablishments) || allEstablishments.length === 0) return [];
-  const blocks = resolveHomeBlocksForPublic(allEstablishments, config);
+  const eligible = filterPublicEstablishmentsByPreRegistration(
+    allEstablishments,
+    receiptsOverride
+  );
+  if (eligible.length === 0) return [];
+  const blocks = resolveHomeBlocksForPublic(eligible, config, receiptsOverride);
   const ordered: Establishment[] = [];
   const seen = new Set<string>();
 
@@ -546,8 +569,8 @@ export function orderEstablishmentsByHomePriorities(
     }
   );
 
-  // 2. Resto del catálogo ordenado de forma determinística
-  const remainder = allEstablishments
+  // 2. Resto del catálogo elegible (en inventario de pre-registro) ordenado de forma determinística
+  const remainder = eligible
     .filter((est) => est?.slug && !seen.has(est.slug.trim().toLowerCase()))
     .sort((a, b) => {
       const aPrio =

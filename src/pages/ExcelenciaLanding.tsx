@@ -9,6 +9,10 @@ import {
 import { TrackedWhatsAppButton } from "../components/layout/TrackedWhatsAppButton";
 import { B2BWhatsAppLeadButton } from "../components/layout/B2BWhatsAppLeadButton";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
+import {
+  filterPublicEstablishmentsByPreRegistration,
+  syncSalesStateFromSupabase,
+} from "../lib/salesDepartmentStore";
 
 // Paleta de colores oficial
 // Cian: #00C8D4, Magenta: #FF0096, Púrpura: #9B00CC
@@ -58,15 +62,24 @@ export function ExcelenciaLanding() {
       try {
         setLoading(true);
         
-        // Cargar algunos hoteles prestigiosos aprobados para mostrar por defecto si no hay ID
-        const { data: popular, error: popErr } = await supabase
-          .from("establishments")
-          .select("id, name, slug, description, city, state, status, category_name, rating_avg, primary_image, address, whatsapp, phone")
-          .eq("status", "approved")
-          .limit(6);
-          
-        if (!popErr && popular) {
-          setPrestigeHotels(popular as Establishment[]);
+        // Cargar algunos hoteles prestigiosos aprobados y habilitados en inventario de pre-registro
+        const [salesSyncRes, popRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select("id, name, slug, description, city, state, status, category_name, rating_avg, primary_image, address, whatsapp, phone")
+            .eq("status", "approved")
+            .limit(40),
+        ]);
+
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+        if (!popRes.error && popRes.data) {
+          setPrestigeHotels(
+            filterPublicEstablishmentsByPreRegistration(
+              popRes.data as Establishment[],
+              syncedReceipts
+            ).slice(0, 6)
+          );
         }
 
         if (hotelId) {
@@ -107,15 +120,24 @@ export function ExcelenciaLanding() {
     const delayDebounce = setTimeout(async () => {
       setSearching(true);
       try {
-        const { data, error } = await supabase
-          .from("establishments")
-          .select("id, name, slug, description, city, state, status, category_name, rating_avg, primary_image, address, whatsapp, phone")
-          .ilike("name", `%${searchQuery}%`)
-          .eq("status", "approved")
-          .limit(10);
+        const [salesSyncRes, searchRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select("id, name, slug, description, city, state, status, category_name, rating_avg, primary_image, address, whatsapp, phone")
+            .ilike("name", `%${searchQuery}%`)
+            .eq("status", "approved")
+            .limit(30),
+        ]);
 
-        if (!error && data) {
-          setSearchResults(data as Establishment[]);
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+        if (!searchRes.error && searchRes.data) {
+          setSearchResults(
+            filterPublicEstablishmentsByPreRegistration(
+              searchRes.data as Establishment[],
+              syncedReceipts
+            ).slice(0, 10)
+          );
         }
       } catch (err) {
         console.error("Error en la búsqueda:", err);

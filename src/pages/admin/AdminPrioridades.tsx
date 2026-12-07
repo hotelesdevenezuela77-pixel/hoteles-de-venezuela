@@ -27,6 +27,7 @@ import { AdminTabBar } from "@/components/admin/AdminTabBar";
 import type { Establishment } from "@/components/layout/EstablishmentCard";
 import {
   consolidateAndDeduplicateEstablishments,
+  getPreRegistrationInventoryStatus,
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase,
@@ -59,6 +60,9 @@ interface AdminCatalogEntry {
   homepagePriority: number | null;
   blockKey: HomePriorityBlockKey;
   source: "catalogo" | "pre_registro";
+  inPreRegInventory: boolean;
+  isPubliclyEnabledByPreReg: boolean;
+  preRegFolio: string | null;
 }
 
 interface SelectorModalState {
@@ -194,6 +198,7 @@ export function AdminPrioridades() {
               d.name.toLowerCase() === (est.destination_name || "").toLowerCase()
           );
           const blockKey = classifyEstablishmentBlock(est);
+          const preRegStatus = getPreRegistrationInventoryStatus(est, syncedReceipts);
           return {
             id: est.id,
             slug: est.slug,
@@ -207,6 +212,9 @@ export function AdminPrioridades() {
             homepagePriority: est.homepage_priority ?? null,
             blockKey,
             source: preRegSlugSet.has(est.slug) ? "pre_registro" : "catalogo",
+            inPreRegInventory: preRegStatus.inInventory,
+            isPubliclyEnabledByPreReg: preRegStatus.isPubliclyEnabled,
+            preRegFolio: preRegStatus.folio,
           };
         })
         .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -354,6 +362,13 @@ export function AdminPrioridades() {
     seatIndex: number,
     entry: AdminCatalogEntry
   ) => {
+    if (!entry.isPubliclyEnabledByPreReg) {
+      setSaveToast({
+        type: "error",
+        text: `"${entry.name}" no está habilitado en el inventario de Pre-Registro y no puede publicarse en la portada.`,
+      });
+      return;
+    }
     commitConfigChange((prev) => {
       const nextBlock = [...prev.blocks[blockKey]];
       // Garantizar sin duplicados dentro del mismo bloque
@@ -472,7 +487,9 @@ export function AdminPrioridades() {
       complejos_servicios: 0,
     };
     for (const e of catalogData?.entries || []) {
-      counts[e.blockKey]++;
+      if (e.isPubliclyEnabledByPreReg) {
+        counts[e.blockKey]++;
+      }
     }
     return counts;
   }, [catalogData?.entries]);
@@ -488,16 +505,24 @@ export function AdminPrioridades() {
   const modalCandidates = useMemo(() => {
     if (!selectorModal) return [];
     const q = modalSearch.trim().toLowerCase();
-    return (catalogData?.entries || []).filter((entry) => {
-      if (entry.blockKey !== selectorModal.blockKey) return false;
-      if (!q) return true;
-      return (
-        entry.name.toLowerCase().includes(q) ||
-        entry.destinationName.toLowerCase().includes(q) ||
-        entry.state.toLowerCase().includes(q) ||
-        entry.categoryName.toLowerCase().includes(q)
-      );
-    });
+    return (catalogData?.entries || [])
+      .filter((entry) => {
+        if (entry.blockKey !== selectorModal.blockKey) return false;
+        if (!q) return true;
+        return (
+          entry.name.toLowerCase().includes(q) ||
+          entry.destinationName.toLowerCase().includes(q) ||
+          entry.state.toLowerCase().includes(q) ||
+          entry.categoryName.toLowerCase().includes(q) ||
+          (entry.preRegFolio && entry.preRegFolio.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        if (a.isPubliclyEnabledByPreReg !== b.isPubliclyEnabledByPreReg) {
+          return a.isPubliclyEnabledByPreReg ? -1 : 1;
+        }
+        return a.name.localeCompare(b.name, "es");
+      });
   }, [selectorModal, modalSearch, catalogData?.entries]);
 
   const visibleBlocks = useMemo(
@@ -850,6 +875,20 @@ export function AdminPrioridades() {
                               </span>
                             </div>
 
+                            {resolved.isPubliclyEnabledByPreReg ? (
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-black w-fit">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <span>
+                                  En Pre-Registro{resolved.preRegFolio ? ` · ${resolved.preRegFolio}` : ""}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black w-fit">
+                                <AlertCircle className="w-3 h-3 text-rose-600 shrink-0" />
+                                <span>Sin Pre-Registro · No visible en Home</span>
+                              </div>
+                            )}
+
                             {/* Contenido: Miniatura + Nombre + Ciudad */}
                             <div className="flex items-center gap-3">
                               <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
@@ -1140,12 +1179,13 @@ export function AdminPrioridades() {
                   const isCurrentSeat = existingSeatIndex === selectorModal.seatIndex;
                   const isAlreadyInOtherSeat =
                     existingSeatIndex !== -1 && existingSeatIndex !== selectorModal.seatIndex;
+                  const isBlockedNoPreReg = !candidate.isPubliclyEnabledByPreReg;
 
                   return (
                     <button
                       key={candidate.slug}
                       type="button"
-                      disabled={isAlreadyInOtherSeat}
+                      disabled={isAlreadyInOtherSeat || isBlockedNoPreReg}
                       onClick={() =>
                         handleAssignSeat(
                           selectorModal.blockKey,
@@ -1156,9 +1196,11 @@ export function AdminPrioridades() {
                       className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all ${
                         isCurrentSeat
                           ? "border-[#00C8D4] bg-cyan-50/60"
-                          : isAlreadyInOtherSeat
-                            ? "border-slate-100 bg-slate-50 opacity-55 cursor-not-allowed"
-                            : "border-slate-200 bg-white hover:border-[#FF0096] hover:bg-pink-50/30 cursor-pointer"
+                          : isBlockedNoPreReg
+                            ? "border-rose-100 bg-rose-50/40 opacity-65 cursor-not-allowed"
+                            : isAlreadyInOtherSeat
+                              ? "border-slate-100 bg-slate-50 opacity-55 cursor-not-allowed"
+                              : "border-slate-200 bg-white hover:border-[#FF0096] hover:bg-pink-50/30 cursor-pointer"
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -1174,9 +1216,20 @@ export function AdminPrioridades() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-black text-[#0e011f] truncate">
-                            {candidate.name}
-                          </p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-sm font-black text-[#0e011f] truncate">
+                              {candidate.name}
+                            </p>
+                            {candidate.isPubliclyEnabledByPreReg ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-black">
+                                Pre-Registro{candidate.preRegFolio ? ` · ${candidate.preRegFolio}` : ""}
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[9px] font-black">
+                                Sin Pre-Registro
+                              </span>
+                            )}
+                          </div>
                           <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-semibold">
                             <span className="inline-flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-[#00C8D4]" />
@@ -1189,7 +1242,11 @@ export function AdminPrioridades() {
                       </div>
 
                       <div className="shrink-0">
-                        {isCurrentSeat ? (
+                        {isBlockedNoPreReg ? (
+                          <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black uppercase">
+                            Bloqueado
+                          </span>
+                        ) : isCurrentSeat ? (
                           <span className="px-2.5 py-1 rounded-full bg-[#00C8D4] text-white text-[10px] font-black uppercase">
                             Actual
                           </span>

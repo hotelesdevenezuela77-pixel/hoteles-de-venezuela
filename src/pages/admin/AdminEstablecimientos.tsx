@@ -8,7 +8,7 @@ import { PropertyRegistrationSelectorModal } from "@/components/admin/PropertyRe
 import {
   PlusCircle, Search, Building2, Eye, Edit2, Trash2,
   Star, Award, Calendar, Megaphone, MessageSquare,
-  CheckCircle, Clock, XCircle, MapPin, Mail, Loader2, Sparkles
+  CheckCircle, Clock, XCircle, MapPin, Mail, Loader2, Sparkles, ShieldCheck, ShieldAlert
 } from "lucide-react";
 import {
   FEATURED_CARD_MIN_RATING,
@@ -19,6 +19,10 @@ import {
   shouldRenderFeaturedCardStyle,
   toggleFeaturedCardException,
 } from "@/lib/featuredCardPolicy";
+import {
+  getPreRegistrationInventoryStatus,
+  syncSalesStateFromSupabase,
+} from "@/lib/salesDepartmentStore";
 
 interface AdminEst {
   id: number;
@@ -40,6 +44,10 @@ interface AdminEst {
   createdAt: string | null;
   categoryName: string | null;
   destinationName: string | null;
+  inPreRegInventory: boolean;
+  isPubliclyEnabledByPreReg: boolean;
+  preRegFolio: string | null;
+  preRegWorkflowStatus: string | null;
 }
 
 const C = { fucsia: "#FF0096" };
@@ -92,6 +100,7 @@ export function AdminEstablecimientos() {
   const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   const [statusTab, setStatusTab] = useState("");
+  const [preRegFilter, setPreRegFilter] = useState<"all" | "with_prereg" | "without_prereg">("all");
   const [showSelectorModal, setShowSelectorModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const qc = useQueryClient();
@@ -103,31 +112,40 @@ export function AdminEstablecimientos() {
   }, [user, profile, authLoading]);
 
   const { data: ests = [], isLoading } = useQuery<AdminEst[]>({
-    queryKey: ["admin-establishments", search, statusTab],
+    queryKey: ["admin-establishments", search, statusTab, preRegFilter],
     queryFn: async () => {
-      const { data: estData, error: estErr } = await supabase
-        .from("establishments")
-        .select(`
-          id, name, slug, status, is_featured, has_hdv_seal, 
-          has_reservations_enabled, is_ads_enabled, membership_tier, 
-          city, state, phone, whatsapp, owner_user_id, rating_avg, 
-          review_count, created_at,
-          categories (name),
-          destinations (name)
-        `)
-        .order("created_at", { ascending: false });
+      const [salesState, estRes, profilesRes] = await Promise.all([
+        syncSalesStateFromSupabase().catch(() => null),
+        supabase
+          .from("establishments")
+          .select(`
+            id, name, slug, status, is_featured, has_hdv_seal, 
+            has_reservations_enabled, is_ads_enabled, membership_tier, 
+            city, state, phone, whatsapp, owner_user_id, rating_avg, 
+            review_count, created_at,
+            categories (name),
+            destinations (name)
+          `)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("user_profiles")
+          .select("user_id, email"),
+      ]);
 
-      if (estErr) throw estErr;
+      if (estRes.error) throw estRes.error;
+      const estData = estRes.data || [];
+      const profilesData = profilesRes.data || [];
+      const syncedReceipts = Array.isArray(salesState?.receipts) ? salesState.receipts : [];
 
-      const { data: profilesData } = await supabase
-        .from("user_profiles")
-        .select("user_id, email");
+      const emailMap = new Map(profilesData.map(p => [p.user_id, p.email]));
 
-      const emailMap = new Map((profilesData || []).map(p => [p.user_id, p.email]));
-
-      const mapped: AdminEst[] = (estData || []).map(est => {
+      const mapped: AdminEst[] = estData.map(est => {
         const catName = est.categories ? (est.categories as any).name : null;
         const destName = est.destinations ? (est.destinations as any).name : null;
+        const preRegStatus = getPreRegistrationInventoryStatus(
+          { id: est.id, slug: est.slug, name: est.name },
+          syncedReceipts
+        );
 
         return {
           id: est.id,
@@ -148,7 +166,11 @@ export function AdminEstablecimientos() {
           reviewCount: est.review_count,
           createdAt: est.created_at,
           categoryName: catName,
-          destinationName: destName
+          destinationName: destName,
+          inPreRegInventory: preRegStatus.inInventory,
+          isPubliclyEnabledByPreReg: preRegStatus.isPubliclyEnabled,
+          preRegFolio: preRegStatus.folio,
+          preRegWorkflowStatus: preRegStatus.workflowStatus,
         };
       });
 
@@ -156,11 +178,17 @@ export function AdminEstablecimientos() {
       if (statusTab) {
         filtered = filtered.filter(e => e.status === statusTab);
       }
+      if (preRegFilter === "with_prereg") {
+        filtered = filtered.filter(e => e.isPubliclyEnabledByPreReg);
+      } else if (preRegFilter === "without_prereg") {
+        filtered = filtered.filter(e => !e.isPubliclyEnabledByPreReg);
+      }
       if (search) {
         const lower = search.toLowerCase();
         filtered = filtered.filter(e => 
           e.name.toLowerCase().includes(lower) || 
           (e.categoryName && e.categoryName.toLowerCase().includes(lower)) || 
+          (e.preRegFolio && e.preRegFolio.toLowerCase().includes(lower)) ||
           e.ownerEmail.toLowerCase().includes(lower)
         );
       }
@@ -233,6 +261,8 @@ export function AdminEstablecimientos() {
   });
 
   const pending = ests.filter((e) => e.status === "pending").length;
+  const withPreRegCount = ests.filter((e) => e.isPubliclyEnabledByPreReg).length;
+  const withoutPreRegCount = ests.length - withPreRegCount;
 
   const patch = (id: number, fields: Record<string, any>) =>
     patchMut.mutate({ id, data: fields });
@@ -257,8 +287,8 @@ export function AdminEstablecimientos() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight">Establecimientos</h1>
-              <p className="text-white/50 text-xs font-semibold">
-                {ests.length} mostrados · {pending} pendientes de revisión
+              <p className="text-white/60 text-xs font-semibold">
+                {ests.length} mostrados · {withPreRegCount} en pre-registro (públicos) · {withoutPreRegCount} sin pre-registro (ocultos) · {pending} pendientes
               </p>
             </div>
           </div>
@@ -275,35 +305,69 @@ export function AdminEstablecimientos() {
       <AdminTabBar />
 
       <div className="max-w-7xl mx-auto px-6 py-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-2 flex-wrap">
-            {STATUS_TABS.map((t) => {
-              const active = statusTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setStatusTab(t.id)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer"
-                  style={{
-                    background: active ? `linear-gradient(135deg, ${C.fucsia}, #D80073)` : "white",
-                    color: active ? "white" : "#64748b",
-                    borderColor: active ? C.fucsia : "#e2e8f0"
-                  }}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+        <div className="flex flex-col gap-3 mb-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              {STATUS_TABS.map((t) => {
+                const active = statusTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setStatusTab(t.id)}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer"
+                    style={{
+                      background: active ? `linear-gradient(135deg, ${C.fucsia}, #D80073)` : "white",
+                      color: active ? "white" : "#64748b",
+                      borderColor: active ? C.fucsia : "#e2e8f0"
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative w-full md:w-72">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                placeholder="Buscar por nombre, folio HDV-PR, categoría..."
+                className="w-full bg-white border border-gray-200 rounded-xl pl-10 pr-4 py-2 text-xs focus:outline-none focus:border-purple-400 font-semibold"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
           </div>
 
-          <div className="relative w-full md:w-64">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              placeholder="Buscar por nombre, categoria o dueño..."
-              className="w-full bg-white border border-gray-200 rounded-xl pl-10 pr-4 py-2 text-xs focus:outline-none focus:border-purple-400 font-semibold"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl px-4 py-2.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                Inventario de Pre-Registro:
+              </span>
+              {[
+                { id: "all" as const, label: "Todos" },
+                { id: "with_prereg" as const, label: "En Pre-Registro (Públicos)" },
+                { id: "without_prereg" as const, label: "Sin Pre-Registro (Ocultos)" },
+              ].map((opt) => {
+                const active = preRegFilter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPreRegFilter(opt.id)}
+                    className={`px-3 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      active
+                        ? "bg-[#0e011f] text-[#00C8D4] border-[#0e011f]"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-slate-500 font-medium">
+              Regla global activa: solo establecimientos habilitados en <strong>/pre-registro</strong> se publican en Home, catálogo y buscadores.
+            </p>
           </div>
         </div>
 
@@ -365,6 +429,31 @@ export function AdminEstablecimientos() {
                         <div>
                           <div className="font-bold text-gray-900 text-base leading-tight">{est.name}</div>
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                            {est.isPubliclyEnabledByPreReg ? (
+                              <span
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-black border border-emerald-200 inline-flex items-center gap-1"
+                                title="Habilitado en el inventario oficial de Pre-Registro y visible en vistas públicas"
+                              >
+                                <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                                En Pre-Registro · Público{est.preRegFolio ? ` (${est.preRegFolio})` : ""}
+                              </span>
+                            ) : est.inPreRegInventory ? (
+                              <span
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-black border border-amber-200 inline-flex items-center gap-1"
+                                title="Tiene borrador en Pre-Registro pero no está habilitado para publicación pública"
+                              >
+                                <Clock className="w-3 h-3 text-amber-600" />
+                                Pre-Registro Borrador · Oculto{est.preRegFolio ? ` (${est.preRegFolio})` : ""}
+                              </span>
+                            ) : (
+                              <span
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-black border border-rose-200 inline-flex items-center gap-1"
+                                title="Sin registro en el inventario de Pre-Registro: bloqueado en portada, catálogo y fichas públicas"
+                              >
+                                <ShieldAlert className="w-3 h-3 text-rose-600" />
+                                Sin Pre-Registro · Oculto en público
+                              </span>
+                            )}
                             {est.categoryName && (
                               <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold border border-slate-200">
                                 {est.categoryName}

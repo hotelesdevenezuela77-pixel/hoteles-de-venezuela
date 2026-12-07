@@ -5,6 +5,10 @@ import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import { EstablishmentCard } from "../components/layout/EstablishmentCard";
 import type { Establishment } from "../components/layout/EstablishmentCard";
+import {
+  filterPublicEstablishmentsByPreRegistration,
+  syncSalesStateFromSupabase,
+} from "../lib/salesDepartmentStore";
 import { 
   ArrowLeft, Compass, Sparkles, Loader2, MessageSquare, MapPin, Tag, Star
 } from "lucide-react";
@@ -174,49 +178,57 @@ export function SitioDetalle() {
     async function loadRelated() {
       if (!site.destinationId) return;
       try {
-        const { data, error } = await supabase
-          .from("establishments")
-          .select(`
-            *,
-            categories (name, slug),
-            destinations (name, slug),
-            establishment_images (image_url, is_primary)
-          `)
-          .eq("destination_id", site.destinationId)
-          .eq("status", "approved")
-          .limit(3);
+        const [salesSyncRes, estRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select(`
+              *,
+              categories (name, slug),
+              destinations (name, slug),
+              establishment_images (image_url, is_primary)
+            `)
+            .eq("destination_id", site.destinationId)
+            .eq("status", "approved")
+            .limit(24),
+        ]);
 
+        const { data, error } = estRes;
         if (error) throw error;
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
 
         let mapped: Establishment[] = [];
         if (data && data.length > 0) {
-          mapped = data.map((item: any) => {
-            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url 
-              || item.establishment_images?.[0]?.image_url 
-              || "";
-            return {
-              id: item.id,
-              slug: item.slug,
-              name: item.name,
-              description: item.description || "",
-              address: item.address || "",
-              phone: item.phone || "",
-              whatsapp: item.whatsapp || "",
-              website: item.website || "",
-              category_name: item.categories?.name || "Establecimiento",
-              category_slug: item.categories?.slug || "",
-              destination_name: item.destinations?.name || "",
-              destination_slug: item.destinations?.slug || "",
-              primary_image: primaryImg,
-              rating_avg: item.rating_avg || 0,
-              review_count: item.review_count || 0,
-              price_level: item.price_level || "",
-              is_featured: item.is_featured || false,
-              services: item.services || "[]",
-              membership_tier: item.membership_tier || "basic",
-              has_hdv_seal: item.has_hdv_seal || false
-            };
-          });
+          mapped = filterPublicEstablishmentsByPreRegistration(
+            data.map((item: any) => {
+              const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
+                || item.establishment_images?.[0]?.image_url
+                || "";
+              return {
+                id: item.id,
+                slug: item.slug,
+                name: item.name,
+                description: item.description || "",
+                address: item.address || "",
+                phone: item.phone || "",
+                whatsapp: item.whatsapp || "",
+                website: item.website || "",
+                category_name: item.categories?.name || "Establecimiento",
+                category_slug: item.categories?.slug || "",
+                destination_name: item.destinations?.name || "",
+                destination_slug: item.destinations?.slug || "",
+                primary_image: primaryImg,
+                rating_avg: item.rating_avg || 0,
+                review_count: item.review_count || 0,
+                price_level: item.price_level || "",
+                is_featured: item.is_featured || false,
+                services: item.services || "[]",
+                membership_tier: item.membership_tier || "basic",
+                has_hdv_seal: item.has_hdv_seal || false
+              };
+            }),
+            syncedReceipts
+          );
         }
 
         setRelatedEsts(mapped.slice(0, 3));

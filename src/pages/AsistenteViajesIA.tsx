@@ -3,6 +3,10 @@ import { Link, useLocation } from "wouter";
 import L from "leaflet";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import {
+  filterPublicEstablishmentsByPreRegistration,
+  syncSalesStateFromSupabase,
+} from "@/lib/salesDepartmentStore";
 import "leaflet/dist/leaflet.css";
 import { 
   Sparkles, Send, Calendar, MapPin, DollarSign, Hotel, 
@@ -65,22 +69,29 @@ export function AsistenteViajesIA() {
   useEffect(() => {
     async function loadRealHotels() {
       try {
-        const { data, error } = await supabase
-          .from("establishments")
-          .select(`
-            id,
-            name,
-            latitude,
-            longitude,
-            primary_image,
-            price_level,
-            destinations (name)
-          `)
-          .eq("status", "approved");
-        
+        const [salesSyncRes, estRes] = await Promise.all([
+          syncSalesStateFromSupabase(),
+          supabase
+            .from("establishments")
+            .select(`
+              id,
+              slug,
+              name,
+              latitude,
+              longitude,
+              primary_image,
+              price_level,
+              destinations (name)
+            `)
+            .eq("status", "approved"),
+        ]);
+
+        const { data, error } = estRes;
         if (error) throw error;
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
         if (data && data.length > 0) {
-          const mapped = data.map((h: any) => ({
+          const eligible = filterPublicEstablishmentsByPreRegistration(data as any[], syncedReceipts);
+          const mapped = eligible.map((h: any) => ({
             id: h.id,
             name: h.name,
             lat: h.latitude || 10.5,

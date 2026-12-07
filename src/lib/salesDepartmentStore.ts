@@ -818,6 +818,230 @@ export function isReceiptPubliclyListed(r: SalesPreRegistrationReceipt): boolean
   return true;
 }
 
+export interface PreRegistrationInventoryStatus {
+  inInventory: boolean;
+  isPubliclyEnabled: boolean;
+  folio: string | null;
+  workflowStatus: ClientWorkflowStatus | null;
+  auditStatus: string | null;
+  receipt: SalesPreRegistrationReceipt | null;
+}
+
+/**
+ * Busca el comprobante del inventario oficial de Pre-Registro asociado a un establecimiento
+ * (por ID real de DB, slug canónico/directo o nombre comercial normalizado).
+ * Prioriza comprobantes habilitados públicamente si hubiera más de uno.
+ */
+export function findPreRegistrationReceiptForEstablishment(
+  est?: {
+    id?: number | string | null;
+    slug?: string | null;
+    name?: string | null;
+    title?: string | null;
+  } | null,
+  receiptsOverride?: SalesPreRegistrationReceipt[] | null
+): SalesPreRegistrationReceipt | null {
+  if (!est) return null;
+  const receipts =
+    Array.isArray(receiptsOverride) ? receiptsOverride : getSalesReceipts();
+  if (!Array.isArray(receipts) || receipts.length === 0) return null;
+
+  const estNumericId =
+    typeof est.id === "number" && est.id > 0 && est.id < 900000 ? est.id : null;
+  const slugClean = String(est.slug || "").trim().toLowerCase();
+  const nameNorm = normalizeEstablishmentName(est.name || est.title);
+
+  const matchesReceipt = (r: SalesPreRegistrationReceipt): boolean => {
+    if (!r || !r.folio || !String(r.folio).toUpperCase().startsWith("HDV-PR-")) {
+      return false;
+    }
+    if (
+      estNumericId !== null &&
+      typeof r.establishmentId === "number" &&
+      r.establishmentId > 0 &&
+      r.establishmentId < 900000 &&
+      r.establishmentId === estNumericId
+    ) {
+      return true;
+    }
+
+    const rSlugClean = String(r.establishmentSlug || "").trim().toLowerCase();
+    const rSafeSlug = resolveConsistentEstablishmentSlug(
+      r.establishmentSlug,
+      r.establishmentTitle,
+      r.folio
+    ).toLowerCase();
+    const rNameNorm = normalizeEstablishmentName(r.establishmentTitle);
+
+    if (nameNorm && rNameNorm && nameNorm === rNameNorm) return true;
+    if (slugClean && (slugClean === rSlugClean || slugClean === rSafeSlug)) {
+      if (
+        nameNorm &&
+        rNameNorm &&
+        nameNorm !== rNameNorm &&
+        !nameNorm.includes(rNameNorm) &&
+        !rNameNorm.includes(nameNorm)
+      ) {
+        return false;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  const publicMatch = receipts.find((r) => isReceiptPubliclyListed(r) && matchesReceipt(r));
+  if (publicMatch) return publicMatch;
+  return receipts.find(matchesReceipt) || null;
+}
+
+/**
+ * Evalúa el estado de un establecimiento frente al inventario oficial de Pre-Registro:
+ * - `inInventory`: existe registro en `/pre-registro` (comprobante o trazabilidad `HDV-PR-...`).
+ * - `isPubliclyEnabled`: autorizado para publicarse en vistas públicas (Home, catálogo, buscadores, fichas).
+ */
+export function getPreRegistrationInventoryStatus(
+  est?: {
+    id?: number | string | null;
+    slug?: string | null;
+    name?: string | null;
+    title?: string | null;
+    features?: any;
+    is_prereg_preview?: boolean;
+  } | null,
+  receiptsOverride?: SalesPreRegistrationReceipt[] | null
+): PreRegistrationInventoryStatus {
+  if (!est) {
+    return {
+      inInventory: false,
+      isPubliclyEnabled: false,
+      folio: null,
+      workflowStatus: null,
+      auditStatus: null,
+      receipt: null
+    };
+  }
+
+  if (est.is_prereg_preview === true) {
+    return {
+      inInventory: true,
+      isPubliclyEnabled: true,
+      folio: est.features?.pre_registration?.folio || "HDV-PR-PREVIEW",
+      workflowStatus: "VERIFICADO",
+      auditStatus: "VERIFICADA POR TITULAR",
+      receipt: null
+    };
+  }
+
+  const matchedReceipt = findPreRegistrationReceiptForEstablishment(est, receiptsOverride);
+  if (matchedReceipt) {
+    return {
+      inInventory: true,
+      isPubliclyEnabled: isReceiptPubliclyListed(matchedReceipt),
+      folio: matchedReceipt.folio,
+      workflowStatus: resolveClientWorkflowStatus(matchedReceipt),
+      auditStatus: matchedReceipt.auditStatus || null,
+      receipt: matchedReceipt
+    };
+  }
+
+  const preRegMeta = est.features?.pre_registration;
+  const folioFromFeatures =
+    typeof preRegMeta?.folio === "string" &&
+    preRegMeta.folio.toUpperCase().startsWith("HDV-PR-")
+      ? preRegMeta.folio
+      : null;
+
+  if (folioFromFeatures) {
+    const isEnabled =
+      preRegMeta?.published_directly !== false &&
+      preRegMeta?.audit_status !== "PRE-REGISTRO AGENTE";
+    return {
+      inInventory: true,
+      isPubliclyEnabled: isEnabled,
+      folio: folioFromFeatures,
+      workflowStatus: (preRegMeta?.client_workflow_status as ClientWorkflowStatus) || null,
+      auditStatus: preRegMeta?.audit_status || null,
+      receipt: null
+    };
+  }
+
+  return {
+    inInventory: false,
+    isPubliclyEnabled: false,
+    folio: null,
+    workflowStatus: null,
+    auditStatus: null,
+    receipt: null
+  };
+}
+
+/**
+ * REQUISITO GLOBAL DE PUBLICACIÓN PÚBLICA:
+ * Devuelve `true` únicamente si el establecimiento pertenece al inventario de pre-registro
+ * y está habilitado para mostrarse en vistas públicas (Home, /establecimientos, buscadores, fichas).
+ */
+export function isEstablishmentPubliclyEnabledByPreRegistration(
+  est?: {
+    id?: number | string | null;
+    slug?: string | null;
+    name?: string | null;
+    title?: string | null;
+    features?: any;
+    is_prereg_preview?: boolean;
+  } | null,
+  receiptsOverride?: SalesPreRegistrationReceipt[] | null
+): boolean {
+  return getPreRegistrationInventoryStatus(est, receiptsOverride).isPubliclyEnabled;
+}
+
+/**
+ * Filtro global centralizado para todas las consultas y vistas públicas de establecimientos.
+ * Ningún establecimiento fuera del inventario de pre-registro habilitado pasa este filtro.
+ */
+export function filterPublicEstablishmentsByPreRegistration<
+  T extends {
+    id?: number | string | null;
+    slug?: string | null;
+    name?: string | null;
+    title?: string | null;
+    features?: any;
+    is_prereg_preview?: boolean;
+  }
+>(items: T[], receiptsOverride?: SalesPreRegistrationReceipt[] | null): T[] {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  return items.filter((item) =>
+    isEstablishmentPubliclyEnabledByPreRegistration(item, receiptsOverride)
+  );
+}
+
+/**
+ * Consolida, deduplica y aplica el filtro global de inventario de pre-registro
+ * en una sola operación segura para todas las vistas públicas de la plataforma.
+ */
+export function consolidateAndDeduplicatePublicEstablishments<
+  T extends {
+    id?: number | string;
+    slug?: string;
+    name?: string;
+    title?: string;
+    whatsapp?: string;
+    phone?: string;
+    primary_image?: string;
+    images?: string[];
+    establishment_images?: Array<{ image_url: string; is_primary?: boolean }>;
+    rating_avg?: number;
+    has_hdv_seal?: boolean;
+    services?: string;
+    key_service_pills?: string[];
+    badges?: Record<string, any>;
+    features?: any;
+    _source_priority?: string;
+  }
+>(items: T[], receiptsOverride?: SalesPreRegistrationReceipt[] | null): T[] {
+  const consolidated = consolidateAndDeduplicateEstablishments(items);
+  return filterPublicEstablishmentsByPreRegistration(consolidated, receiptsOverride);
+}
+
 /**
  * Convierte un comprobante de Pre-Registro publicado en una entrada pública compatible con `/establecimientos`,
  * manteniendo su Sello HDV inactivo/pendiente hasta que el titular acepte los términos o Gerencia lo verifique.

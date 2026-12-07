@@ -11,7 +11,7 @@ import {
 import { TrackedWhatsAppButton } from "../components/layout/TrackedWhatsAppButton";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import {
-  consolidateAndDeduplicateEstablishments,
+  consolidateAndDeduplicatePublicEstablishments,
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
@@ -223,10 +223,20 @@ export function InteractiveMap() {
             };
           });
           setEstablishments(
-            consolidateAndDeduplicateEstablishments([
-              ...mapped,
-              ...mappedPublishedReceipts
-            ])
+            consolidateAndDeduplicatePublicEstablishments(
+              [
+                ...mapped,
+                ...mappedPublishedReceipts
+              ],
+              syncedReceipts
+            )
+          );
+        } else {
+          setEstablishments(
+            consolidateAndDeduplicatePublicEstablishments(
+              mappedPublishedReceipts,
+              syncedReceipts
+            )
           );
         }
       } catch (err) {

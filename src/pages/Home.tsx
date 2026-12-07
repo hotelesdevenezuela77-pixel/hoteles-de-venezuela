@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import { trackB2BNavigationClick } from "../components/layout/B2BWhatsAppLeadButton";
 import {
-  consolidateAndDeduplicateEstablishments,
+  consolidateAndDeduplicatePublicEstablishments,
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
@@ -363,10 +363,20 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
             };
           });
           setEstablishments(
-            consolidateAndDeduplicateEstablishments([
-              ...mapped,
-              ...mappedPublishedReceipts
-            ])
+            consolidateAndDeduplicatePublicEstablishments(
+              [
+                ...mapped,
+                ...mappedPublishedReceipts
+              ],
+              syncedReceipts
+            )
+          );
+        } else {
+          setEstablishments(
+            consolidateAndDeduplicatePublicEstablishments(
+              mappedPublishedReceipts,
+              syncedReceipts
+            )
           );
         }
 

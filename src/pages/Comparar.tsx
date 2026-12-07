@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { supabase } from "../lib/supabase";
-import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
+import {
+  filterPublicEstablishmentsByPreRegistration,
+  syncSalesStateFromSupabase,
+} from "../lib/salesDepartmentStore";
 import {
   ArrowLeft, Star, MapPin, Sparkles, Check, X,
   Trash2, Phone, Globe, ShieldCheck, DollarSign
@@ -46,55 +49,63 @@ export function Comparar() {
         return;
       }
 
-      // Query Supabase in background
-      const { data, error } = await supabase
-        .from("establishments")
-        .select(`
-          *,
-          categories (name, slug),
-          destinations (name, slug),
-          establishment_images (image_url, is_primary)
-        `)
-        .in("id", compareIds)
-        .eq("status", "approved");
+      // Query Supabase in background + validar contra inventario oficial de pre-registro
+      const [salesSyncRes, estRes] = await Promise.all([
+        syncSalesStateFromSupabase(),
+        supabase
+          .from("establishments")
+          .select(`
+            *,
+            categories (name, slug),
+            destinations (name, slug),
+            establishment_images (image_url, is_primary)
+          `)
+          .in("id", compareIds)
+          .eq("status", "approved"),
+      ]);
 
+      const { data, error } = estRes;
       if (error) throw error;
+      const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
 
       if (data && data.length > 0) {
-        const mapped: ComparedEstablishment[] = data.map((item: any) => {
-          const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
-            || item.establishment_images?.[0]?.image_url
-            || "";
+        const mapped: ComparedEstablishment[] = filterPublicEstablishmentsByPreRegistration(
+          data.map((item: any) => {
+            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
+              || item.establishment_images?.[0]?.image_url
+              || "";
 
-          let servicesArray: string[] = [];
-          try {
-            const parsed = JSON.parse(item.services);
-            servicesArray = Array.isArray(parsed) ? parsed : [];
-          } catch {
-            servicesArray = item.services ? item.services.split(",").map((s: string) => s.trim().toLowerCase()) : [];
-          }
+            let servicesArray: string[] = [];
+            try {
+              const parsed = JSON.parse(item.services);
+              servicesArray = Array.isArray(parsed) ? parsed : [];
+            } catch {
+              servicesArray = item.services ? item.services.split(",").map((s: string) => s.trim().toLowerCase()) : [];
+            }
 
-          return {
-            id: item.id,
-            slug: item.slug,
-            name: item.name,
-            description: item.description || "",
-            address: item.address || "",
-            phone: item.phone || "",
-            whatsapp: item.whatsapp || "",
-            website: item.website || "",
-            category_name: item.categories?.name || "Establecimiento",
-            destination_name: item.destinations?.name || "",
-            primary_image: primaryImg,
-            rating_avg: item.rating_avg || 0,
-            review_count: item.review_count || 0,
-            price_level: item.price_level || "",
-            is_featured: item.is_featured || false,
-            services: servicesArray,
-            membership_tier: item.membership_tier || "basic",
-            has_hdv_seal: item.has_hdv_seal || false
-          };
-        });
+            return {
+              id: item.id,
+              slug: item.slug,
+              name: item.name,
+              description: item.description || "",
+              address: item.address || "",
+              phone: item.phone || "",
+              whatsapp: item.whatsapp || "",
+              website: item.website || "",
+              category_name: item.categories?.name || "Establecimiento",
+              destination_name: item.destinations?.name || "",
+              primary_image: primaryImg,
+              rating_avg: item.rating_avg || 0,
+              review_count: item.review_count || 0,
+              price_level: item.price_level || "",
+              is_featured: item.is_featured || false,
+              services: servicesArray,
+              membership_tier: item.membership_tier || "basic",
+              has_hdv_seal: item.has_hdv_seal || false
+            };
+          }),
+          syncedReceipts
+        );
         setComparedHotels(mapped);
       }
     } catch (e) {

@@ -24,6 +24,7 @@ import {
   getSalesReceipts,
   hasValidatedPreRegistration,
   getValidatedPreRegistrationForEstablishment,
+  isEstablishmentPubliclyEnabledByPreRegistration,
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
@@ -864,11 +865,41 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           <AlertTriangle className="w-16 h-16 text-[#FF0096] mx-auto mb-4" />
           <h1 className="text-2xl font-black text-slate-900">Establecimiento No Encontrado</h1>
           <p className="text-slate-500 text-xs mt-2 mb-8 leading-relaxed max-w-md mx-auto">
-            El hotel o posada solicitado no existe o no se encuentra aprobado en la plataforma actualmente.
+            El hotel o posada solicitado no existe o no se encuentra publicado en el inventario oficial de pre-registro actualmente.
           </p>
           <Link href="/establecimientos">
             <button className="btn-magenta-gradient px-8 py-3 rounded-full text-xs font-bold hover:scale-102 transition-all cursor-pointer shadow-md">
               Volver al Buscador
+            </button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const viewerEmail = (user?.email || "").toLowerCase().trim();
+  const viewerRole = (profile?.role || "").toLowerCase().trim();
+  const isAdminViewer =
+    viewerRole === "admin" ||
+    viewerRole === "superadmin" ||
+    viewerRole === "administrator" ||
+    viewerEmail === "hotelesdevenezuela77@gmail.com" ||
+    viewerEmail === "webmasterpro177@gmail.com" ||
+    viewerEmail === "admin@hotelesdevenezuela.com";
+
+  const isPubliclyEnabledByPreReg = isEstablishmentPubliclyEnabledByPreRegistration(establishment);
+  if (!isPubliclyEnabledByPreReg && !isAdminViewer && !tenantSlug) {
+    return (
+      <div className="min-h-screen bg-white pt-24 pb-12">
+        <div className="max-w-4xl mx-auto px-6 text-center py-20 bg-white rounded-3xl border border-slate-200 shadow-sm">
+          <AlertTriangle className="w-16 h-16 text-[#FF0096] mx-auto mb-4" />
+          <h1 className="text-2xl font-black text-slate-900">Ficha No Disponible Públicamente</h1>
+          <p className="text-slate-500 text-xs mt-2 mb-8 leading-relaxed max-w-md mx-auto">
+            Este establecimiento aún no forma parte del inventario público habilitado de pre-registro en Hoteles de Venezuela.
+          </p>
+          <Link href="/establecimientos">
+            <button className="btn-magenta-gradient px-8 py-3 rounded-full text-xs font-bold hover:scale-102 transition-all cursor-pointer shadow-md">
+              Explorar Catálogo Oficial
             </button>
           </Link>
         </div>

@@ -36,7 +36,7 @@ import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import { trackB2BNavigationClick } from "../components/layout/B2BWhatsAppLeadButton";
 import { getRealEstablishmentPrice } from "../components/layout/EstablishmentCard";
 import {
-  consolidateAndDeduplicateEstablishments,
+  consolidateAndDeduplicatePublicEstablishments,
   isReceiptPubliclyListed,
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
@@ -744,11 +744,14 @@ export function HotelesEnVenezuela() {
           localEsts = JSON.parse(localStorage.getItem("hdv_mock_establishments") || "[]");
         } catch {}
 
-        const combinedSource = consolidateAndDeduplicateEstablishments([
-          ...sortedDbList,
-          ...localEsts,
-          ...mappedPublishedReceipts
-        ]);
+        const combinedSource = consolidateAndDeduplicatePublicEstablishments(
+          [
+            ...sortedDbList,
+            ...mappedPublishedReceipts,
+            ...localEsts
+          ],
+          syncedReceipts
+        );
 
         for (const item of combinedSource) {
           const catSlug = String(
@@ -764,17 +767,10 @@ export function HotelesEnVenezuela() {
           }
         }
 
-        if (merged.length > 0) {
-          return merged;
-        }
-
-        return consolidateAndDeduplicateEstablishments([
-          ...ESTABLISHMENTS_MOCK,
-          ...localEsts
-        ]).map(enrichEstablishmentForVenezuelaLanding);
+        return merged;
       } catch (err) {
         console.warn("Error consultando establecimientos en Supabase:", err);
-        return ESTABLISHMENTS_MOCK.map(enrichEstablishmentForVenezuelaLanding);
+        return [];
       }
     }
   });
