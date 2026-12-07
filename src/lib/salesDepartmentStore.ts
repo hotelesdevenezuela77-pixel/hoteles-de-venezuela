@@ -3080,6 +3080,21 @@ export interface UpdateSalesReceiptOperationalInput {
   primaryImage?: string;
   galleryImages?: string[];
   ratingAvg?: number;
+  shortDescription?: string;
+  officialEmail?: string;
+  officialWebsite?: string;
+  basePriceFrom?: number;
+  latitude?: string;
+  longitude?: string;
+  contactPersonName?: string;
+  badges?: {
+    has_power_plant?: boolean;
+    has_water_247?: boolean;
+    has_starlink?: boolean;
+    is_pet_friendly?: boolean;
+    has_hdv_seal?: boolean;
+  };
+  keyServicePills?: string[];
   updatedByEmail?: string | null;
   updatedByUserId?: string | null;
 }
@@ -3151,6 +3166,54 @@ export async function updateSalesPreRegistrationReceipt(
       ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
       : target.ratingAvg;
 
+  const nextBasePriceFrom =
+    typeof input.basePriceFrom === "number" && Number.isFinite(input.basePriceFrom) && input.basePriceFrom >= 0
+      ? Number(input.basePriceFrom)
+      : target.basePriceFrom;
+
+  const nextBadges =
+    input.badges !== undefined
+      ? {
+          ...(target.badges || {}),
+          has_power_plant: Boolean(input.badges.has_power_plant),
+          has_water_247: Boolean(input.badges.has_water_247),
+          has_starlink: Boolean(input.badges.has_starlink),
+          is_pet_friendly: Boolean(input.badges.is_pet_friendly),
+          // Sello HDV permanece protegido según estado verificado/auditoría del comprobante
+          has_hdv_seal: Boolean(target.badges?.has_hdv_seal ?? target.hasHdvSeal)
+        }
+      : target.badges;
+
+  const nextKeyServicePills =
+    input.keyServicePills !== undefined
+      ? sanitizeKeyServicePills(input.keyServicePills, MAX_KEY_SERVICE_PILLS)
+      : target.keyServicePills;
+
+  const nextShortDescription =
+    input.shortDescription !== undefined
+      ? input.shortDescription.trim()
+      : target.shortDescription;
+  const nextOfficialEmail =
+    input.officialEmail !== undefined
+      ? input.officialEmail.trim() || undefined
+      : target.officialEmail;
+  const nextOfficialWebsite =
+    input.officialWebsite !== undefined
+      ? input.officialWebsite.trim() || undefined
+      : target.officialWebsite;
+  const nextLatitude =
+    input.latitude !== undefined
+      ? input.latitude.trim() || undefined
+      : target.latitude;
+  const nextLongitude =
+    input.longitude !== undefined
+      ? input.longitude.trim() || undefined
+      : target.longitude;
+  const nextContactPersonName =
+    input.contactPersonName !== undefined
+      ? input.contactPersonName.trim() || target.contactPersonName
+      : target.contactPersonName;
+
   const nextEstablishmentTitle =
     input.establishmentTitle.trim() || target.establishmentTitle;
   const resolvedConsistentSlug = resolveConsistentEstablishmentSlug(
@@ -3207,6 +3270,15 @@ export async function updateSalesPreRegistrationReceipt(
     primaryImage: nextPrimaryImage || target.primaryImage,
     galleryImages: cleanedGallery,
     ratingAvg: nextRatingAvg,
+    basePriceFrom: nextBasePriceFrom,
+    shortDescription: nextShortDescription,
+    officialEmail: nextOfficialEmail,
+    officialWebsite: nextOfficialWebsite,
+    latitude: nextLatitude,
+    longitude: nextLongitude,
+    contactPersonName: nextContactPersonName,
+    badges: nextBadges,
+    keyServicePills: nextKeyServicePills,
     notes: input.notes !== undefined ? input.notes.trim() : target.notes,
     updatedAtIso,
     updatedAtFormatted,
@@ -3285,6 +3357,13 @@ export async function updateSalesPreRegistrationReceipt(
             city: updatedReceipt.city,
             state: updatedReceipt.state,
             whatsapp_number: updatedReceipt.whatsappNumber,
+            official_email: updatedReceipt.officialEmail ?? parsedPrereg.official_email,
+            official_website: updatedReceipt.officialWebsite ?? parsedPrereg.official_website,
+            short_description:
+              updatedReceipt.shortDescription !== undefined
+                ? updatedReceipt.shortDescription
+                : parsedPrereg.short_description,
+            base_price_from: updatedReceipt.basePriceFrom ?? parsedPrereg.base_price_from,
             primary_image: updatedReceipt.primaryImage || parsedPrereg.primary_image,
             gallery_images:
               allPhotosToSync.length > 0 ? allPhotosToSync : parsedPrereg.gallery_images,
@@ -3294,10 +3373,12 @@ export async function updateSalesPreRegistrationReceipt(
                 : parsedPrereg.rating_avg,
             badges: updatedReceipt.badges || parsedPrereg.badges,
             key_service_pills:
-              Array.isArray(updatedReceipt.keyServicePills) &&
-              updatedReceipt.keyServicePills.length > 0
-                ? updatedReceipt.keyServicePills
-                : parsedPrereg.key_service_pills
+              input.keyServicePills !== undefined
+                ? sanitizedUpdatedPills
+                : Array.isArray(updatedReceipt.keyServicePills) &&
+                  updatedReceipt.keyServicePills.length > 0
+                  ? updatedReceipt.keyServicePills
+                  : parsedPrereg.key_service_pills
           })
         );
       }
@@ -3324,6 +3405,19 @@ export async function updateSalesPreRegistrationReceipt(
             address: `${updatedReceipt.city}, ${updatedReceipt.state}`,
             phone: updatedReceipt.whatsappNumber,
             whatsapp: updatedReceipt.whatsappNumber,
+            ...(updatedReceipt.officialEmail !== undefined ? { email: updatedReceipt.officialEmail } : {}),
+            ...(updatedReceipt.officialWebsite !== undefined ? { website: updatedReceipt.officialWebsite } : {}),
+            ...(updatedReceipt.shortDescription !== undefined
+              ? { description: updatedReceipt.shortDescription }
+              : {}),
+            ...(typeof updatedReceipt.basePriceFrom === "number"
+              ? {
+                  price_min: updatedReceipt.basePriceFrom > 0 ? updatedReceipt.basePriceFrom : null,
+                  base_price: updatedReceipt.basePriceFrom > 0 ? updatedReceipt.basePriceFrom : null
+                }
+              : {}),
+            ...(updatedReceipt.latitude ? { latitude: parseFloat(updatedReceipt.latitude) } : {}),
+            ...(updatedReceipt.longitude ? { longitude: parseFloat(updatedReceipt.longitude) } : {}),
             membership_tier: resolvedTier,
             primary_image: updatedReceipt.primaryImage || item.primary_image,
             ...(allPhotosToSync.length > 0
@@ -3338,13 +3432,15 @@ export async function updateSalesPreRegistrationReceipt(
             ...(typeof updatedReceipt.ratingAvg === "number"
               ? { rating_avg: updatedReceipt.ratingAvg }
               : {}),
-            ...(consolidatedServicesToSync.length > 0
+            ...(input.keyServicePills !== undefined || input.badges !== undefined || consolidatedServicesToSync.length > 0
               ? { services: JSON.stringify(consolidatedServicesToSync) }
               : {}),
-            ...(Array.isArray(updatedReceipt.keyServicePills) &&
-            updatedReceipt.keyServicePills.length > 0
-              ? { key_service_pills: updatedReceipt.keyServicePills }
-              : {}),
+            ...(input.keyServicePills !== undefined
+              ? { key_service_pills: sanitizedUpdatedPills }
+              : Array.isArray(updatedReceipt.keyServicePills) &&
+                updatedReceipt.keyServicePills.length > 0
+                ? { key_service_pills: updatedReceipt.keyServicePills }
+                : {}),
             ...(updatedReceipt.badges
               ? {
                   badges: updatedReceipt.badges,
@@ -3415,10 +3511,35 @@ export async function updateSalesPreRegistrationReceipt(
       whatsapp: updatedReceipt.whatsappNumber,
       membership_tier: resolvedTier
     };
+    if (updatedReceipt.shortDescription !== undefined) {
+      estUpdatePayload.description = updatedReceipt.shortDescription;
+    }
+    if (input.officialEmail !== undefined) {
+      estUpdatePayload.email = updatedReceipt.officialEmail || null;
+    }
+    if (input.officialWebsite !== undefined) {
+      estUpdatePayload.website = updatedReceipt.officialWebsite || null;
+    }
     if (typeof updatedReceipt.ratingAvg === "number") {
       estUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
     }
-    if (consolidatedServicesToSync.length > 0) {
+    if (input.basePriceFrom !== undefined) {
+      estUpdatePayload.price_min = updatedReceipt.basePriceFrom > 0 ? updatedReceipt.basePriceFrom : null;
+      estUpdatePayload.base_price = updatedReceipt.basePriceFrom > 0 ? updatedReceipt.basePriceFrom : null;
+    }
+    if (input.latitude !== undefined) {
+      const parsedLat = updatedReceipt.latitude ? parseFloat(updatedReceipt.latitude) : NaN;
+      estUpdatePayload.latitude = Number.isFinite(parsedLat) ? parsedLat : null;
+    }
+    if (input.longitude !== undefined) {
+      const parsedLng = updatedReceipt.longitude ? parseFloat(updatedReceipt.longitude) : NaN;
+      estUpdatePayload.longitude = Number.isFinite(parsedLng) ? parsedLng : null;
+    }
+    if (
+      input.keyServicePills !== undefined ||
+      input.badges !== undefined ||
+      consolidatedServicesToSync.length > 0
+    ) {
       estUpdatePayload.services = JSON.stringify(consolidatedServicesToSync);
     }
 
@@ -3429,11 +3550,25 @@ export async function updateSalesPreRegistrationReceipt(
       state: updatedReceipt.state,
       whatsapp_number: updatedReceipt.whatsappNumber
     };
+    if (updatedReceipt.shortDescription !== undefined) {
+      propUpdatePayload.short_description = updatedReceipt.shortDescription;
+    }
     if (updatedReceipt.primaryImage) {
       propUpdatePayload.primary_image = updatedReceipt.primaryImage;
     }
     if (typeof updatedReceipt.ratingAvg === "number") {
       propUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
+    }
+    if (input.basePriceFrom !== undefined) {
+      propUpdatePayload.base_price_from = updatedReceipt.basePriceFrom;
+    }
+    if (input.latitude !== undefined) {
+      const parsedLat = updatedReceipt.latitude ? parseFloat(updatedReceipt.latitude) : NaN;
+      propUpdatePayload.latitude = Number.isFinite(parsedLat) ? parsedLat : null;
+    }
+    if (input.longitude !== undefined) {
+      const parsedLng = updatedReceipt.longitude ? parseFloat(updatedReceipt.longitude) : NaN;
+      propUpdatePayload.longitude = Number.isFinite(parsedLng) ? parsedLng : null;
     }
     if (updatedReceipt.badges) {
       propUpdatePayload.has_power_plant = Boolean(updatedReceipt.badges.has_power_plant);
@@ -3441,7 +3576,9 @@ export async function updateSalesPreRegistrationReceipt(
       propUpdatePayload.has_starlink = Boolean(updatedReceipt.badges.has_starlink);
       propUpdatePayload.is_pet_friendly = Boolean(updatedReceipt.badges.is_pet_friendly);
     }
-    if (Array.isArray(updatedReceipt.keyServicePills) && updatedReceipt.keyServicePills.length > 0) {
+    if (input.keyServicePills !== undefined) {
+      propUpdatePayload.key_service_pills = sanitizedUpdatedPills;
+    } else if (Array.isArray(updatedReceipt.keyServicePills) && updatedReceipt.keyServicePills.length > 0) {
       propUpdatePayload.key_service_pills = updatedReceipt.keyServicePills;
     }
 
@@ -3458,9 +3595,27 @@ export async function updateSalesPreRegistrationReceipt(
         .eq("slug", slug)
     ]);
 
-    const syncedEstId =
+    let syncedEstId =
       (estRes.status === "fulfilled" && estRes.value?.data?.id) ||
-      (typeof updatedReceipt.establishmentId === "number" ? updatedReceipt.establishmentId : null);
+      null;
+
+    // Fallback por ID numérico si la fila en `establishments` tenía un slug alias previo
+    if (
+      !syncedEstId &&
+      typeof updatedReceipt.establishmentId === "number" &&
+      updatedReceipt.establishmentId > 0 &&
+      updatedReceipt.establishmentId < 900000
+    ) {
+      const { data: updatedById } = await supabase
+        .from("establishments")
+        .update(estUpdatePayload)
+        .eq("id", updatedReceipt.establishmentId)
+        .select("id")
+        .maybeSingle();
+      if (updatedById?.id) {
+        syncedEstId = updatedById.id;
+      }
+    }
 
     if (syncedEstId && allPhotosToSync.length > 0 && Array.isArray(input.galleryImages)) {
       await supabase

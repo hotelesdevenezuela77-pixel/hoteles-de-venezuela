@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import {
+  AlertCircle,
   Award,
   Building2,
   Calendar,
@@ -10,15 +11,20 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Dog,
   DollarSign,
+  Droplets,
   Edit3,
   ExternalLink,
   FileText,
   Filter,
+  Globe,
   Link2,
   Loader2,
   Lock,
+  Mail,
   MapPin,
+  Navigation,
   Phone,
   Plus,
   Printer,
@@ -35,9 +41,12 @@ import {
   Upload,
   UserCheck,
   Users,
-  X
+  Wifi,
+  X,
+  Zap
 } from "lucide-react";
 import { ESTABLISHMENTS_MOCK } from "@/lib/establishmentsMock";
+import { getRealEstablishmentBadgesAndTags } from "@/lib/amenitiesList";
 import {
   buildPreloadedClientReviewUrl,
   createOrUpdatePreloadedInvitation,
@@ -45,11 +54,13 @@ import {
   getSalesCounters,
   getSalesReceipts,
   MAX_FOUNDERS_QUOTA,
+  MAX_KEY_SERVICE_PILLS,
   resetAllSalesAndFinanceCountersToZero,
   resolveClientWorkflowStatus,
   resolveConsistentEstablishmentSlug,
   resolveReceiptAuditStatus,
   revertPreRegistrationToAgentPending,
+  sanitizeKeyServicePills,
   syncSalesStateFromSupabase,
   togglePreRegistrationHdvSeal,
   updateReceiptFinancialStatus,
@@ -96,6 +107,22 @@ export function AdminDepartamentoVentas() {
   const [editState, setEditState] = useState("");
   const [editWhatsapp, setEditWhatsapp] = useState("");
   const [editRegistrant, setEditRegistrant] = useState("");
+  const [editOfficialEmail, setEditOfficialEmail] = useState("");
+  const [editOfficialWebsite, setEditOfficialWebsite] = useState("");
+  const [editShortDescription, setEditShortDescription] = useState("");
+  const [editBasePriceFrom, setEditBasePriceFrom] = useState<number>(0);
+  const [editLatitude, setEditLatitude] = useState("");
+  const [editLongitude, setEditLongitude] = useState("");
+  const [editBadges, setEditBadges] = useState({
+    has_power_plant: false,
+    has_water_247: false,
+    has_starlink: false,
+    is_pet_friendly: false
+  });
+  const [editPills, setEditPills] = useState<string[]>([]);
+  const [editCustomPillInput, setEditCustomPillInput] = useState("");
+  const [editCustomPillSuggestions, setEditCustomPillSuggestions] = useState<string[]>([]);
+  const [editPillErrorMsg, setEditPillErrorMsg] = useState<string | null>(null);
   const [editModality, setEditModality] = useState<MembershipModality>("fundadores_50");
   const [editNotes, setEditNotes] = useState("");
   const [editPrimaryImage, setEditPrimaryImage] = useState("");
@@ -104,6 +131,20 @@ export function AdminDepartamentoVentas() {
   const [editGalleryUrlInput, setEditGalleryUrlInput] = useState("");
   const [isUploadingEditPhoto, setIsUploadingEditPhoto] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editSyncToast, setEditSyncToast] = useState<string | null>(null);
+
+  const EDIT_MAX_PILL_CHARS = 24;
+  const DEFAULT_EDIT_PILL_SUGGESTIONS = [
+    "Muelle privado",
+    "Lanchas propias",
+    "Gastronomía de mar",
+    "Excursiones a Cayos",
+    "Confort Premium",
+    "Transporte VIP",
+    "Planta eléctrica 24/7",
+    "Piscina infinita",
+    "Chef privado"
+  ];
 
   // =========================================================================
   // GENERADOR UNIVERSAL DE PRE-REGISTRO PRECARGADO (MODO CLARO EJECUTIVO HDV)
@@ -279,6 +320,64 @@ export function AdminDepartamentoVentas() {
     }
   };
 
+  const toggleEditPill = (pill: string) => {
+    setEditPillErrorMsg(null);
+    if (editPills.some((p) => p.toLowerCase() === pill.toLowerCase())) {
+      setEditPills((prev) => prev.filter((p) => p.toLowerCase() !== pill.toLowerCase()));
+      return;
+    }
+    if (editPills.length >= MAX_KEY_SERVICE_PILLS) {
+      setEditPillErrorMsg(
+        `Ya seleccionaste el máximo de ${MAX_KEY_SERVICE_PILLS} etiquetas. Desmarca alguna para seleccionar o añadir otra.`
+      );
+      return;
+    }
+    setEditPills((prev) => [...prev, pill]);
+  };
+
+  const handleAddEditCustomPill = () => {
+    setEditPillErrorMsg(null);
+    const cleaned = editCustomPillInput
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, EDIT_MAX_PILL_CHARS);
+
+    if (!cleaned) {
+      setEditPillErrorMsg("Escribe el nombre de la etiqueta antes de pulsar Añadir Pill.");
+      return;
+    }
+
+    const existingMatch = [
+      ...DEFAULT_EDIT_PILL_SUGGESTIONS,
+      ...editCustomPillSuggestions,
+      ...editPills
+    ].find((p) => p.toLowerCase() === cleaned.toLowerCase());
+    const finalPill = existingMatch || cleaned;
+
+    if (editPills.some((p) => p.toLowerCase() === finalPill.toLowerCase())) {
+      setEditCustomPillInput("");
+      setEditPillErrorMsg(`La etiqueta "${finalPill}" ya está seleccionada y activa.`);
+      return;
+    }
+
+    if (editPills.length >= MAX_KEY_SERVICE_PILLS) {
+      setEditPillErrorMsg(
+        `Alcanzaste el límite máximo de ${MAX_KEY_SERVICE_PILLS} etiquetas activas. Desmarca alguna para añadir "${finalPill}".`
+      );
+      return;
+    }
+
+    if (
+      !DEFAULT_EDIT_PILL_SUGGESTIONS.some((p) => p.toLowerCase() === finalPill.toLowerCase()) &&
+      !editCustomPillSuggestions.some((p) => p.toLowerCase() === finalPill.toLowerCase())
+    ) {
+      setEditCustomPillSuggestions((prev) => [...prev, finalPill]);
+    }
+
+    setEditPills((prev) => [...prev, finalPill]);
+    setEditCustomPillInput("");
+  };
+
   const openEditModal = (r: SalesPreRegistrationReceipt) => {
     setEditingReceipt(r);
     setEditTitle(r.establishmentTitle || "");
@@ -288,6 +387,29 @@ export function AdminDepartamentoVentas() {
     setEditState(r.state || "");
     setEditWhatsapp(r.whatsappNumber || "");
     setEditRegistrant(r.registrantName || "");
+    setEditOfficialEmail(r.officialEmail || "");
+    setEditOfficialWebsite(r.officialWebsite || "");
+    setEditShortDescription(r.shortDescription || "");
+    setEditBasePriceFrom(
+      typeof r.basePriceFrom === "number" && Number.isFinite(r.basePriceFrom) ? r.basePriceFrom : 0
+    );
+    setEditLatitude(r.latitude || "");
+    setEditLongitude(r.longitude || "");
+    setEditBadges({
+      has_power_plant: Boolean(r.badges?.has_power_plant),
+      has_water_247: Boolean(r.badges?.has_water_247),
+      has_starlink: Boolean(r.badges?.has_starlink),
+      is_pet_friendly: Boolean(r.badges?.is_pet_friendly)
+    });
+    const initialPills = sanitizeKeyServicePills(r.keyServicePills, MAX_KEY_SERVICE_PILLS);
+    setEditPills(initialPills);
+    setEditCustomPillSuggestions(
+      initialPills.filter(
+        (p) => !DEFAULT_EDIT_PILL_SUGGESTIONS.some((d) => d.toLowerCase() === p.toLowerCase())
+      )
+    );
+    setEditCustomPillInput("");
+    setEditPillErrorMsg(null);
     setEditModality(r.modality || "fundadores_50");
     setEditNotes(r.notes || "");
     const initialPrimary = (r.primaryImage || "").trim();
@@ -305,18 +427,64 @@ export function AdminDepartamentoVentas() {
     setEditGalleryImages(initialGallery);
     setEditGalleryUrlInput("");
 
-    // Hidratar valoración y galería reales desde la ficha consolidada en Supabase si existe
+    // Hidratar campos reales desde la ficha consolidada en Supabase si existe
     if (r.establishmentSlug) {
       supabase
         .from("establishments")
-        .select("rating_avg, establishment_images (image_url, is_primary)")
+        .select(
+          "description, email, website, price_min, base_price, latitude, longitude, rating_avg, services, establishment_images (image_url, is_primary)"
+        )
         .eq("slug", r.establishmentSlug)
         .maybeSingle()
         .then(
           ({ data }) => {
             if (!data) return;
-            if (typeof data.rating_avg === "number" && Number.isFinite(data.rating_avg)) {
+            if (!r.shortDescription && typeof data.description === "string" && data.description.trim()) {
+              setEditShortDescription(data.description.trim());
+            }
+            if (!r.officialEmail && typeof data.email === "string" && data.email.trim()) {
+              setEditOfficialEmail(data.email.trim());
+            }
+            if (!r.officialWebsite && typeof data.website === "string" && data.website.trim()) {
+              setEditOfficialWebsite(data.website.trim());
+            }
+            if (!r.basePriceFrom) {
+              const dbPrice = Number(data.base_price ?? data.price_min ?? 0);
+              if (Number.isFinite(dbPrice) && dbPrice > 0) {
+                setEditBasePriceFrom(dbPrice);
+              }
+            }
+            if (!r.latitude && typeof data.latitude === "number" && Number.isFinite(data.latitude)) {
+              setEditLatitude(String(data.latitude));
+            }
+            if (!r.longitude && typeof data.longitude === "number" && Number.isFinite(data.longitude)) {
+              setEditLongitude(String(data.longitude));
+            }
+            if (typeof data.rating_avg === "number" && Number.isFinite(data.rating_avg) && data.rating_avg > 0) {
               setEditRatingAvg(Number(Math.min(5, Math.max(0, data.rating_avg)).toFixed(1)));
+            }
+            const realFromDb = getRealEstablishmentBadgesAndTags({
+              slug: r.establishmentSlug,
+              services: data.services,
+              badges: r.badges,
+              key_service_pills: r.keyServicePills
+            });
+            if (!r.badges) {
+              setEditBadges({
+                has_power_plant: realFromDb.hasPowerPlant,
+                has_water_247: realFromDb.hasWater247,
+                has_starlink: realFromDb.hasStarlink,
+                is_pet_friendly: realFromDb.isPetFriendly
+              });
+            }
+            if (initialPills.length === 0 && realFromDb.displayPills.length > 0) {
+              const hydratedPills = sanitizeKeyServicePills(realFromDb.displayPills, MAX_KEY_SERVICE_PILLS);
+              setEditPills(hydratedPills);
+              setEditCustomPillSuggestions(
+                hydratedPills.filter(
+                  (p) => !DEFAULT_EDIT_PILL_SUGGESTIONS.some((d) => d.toLowerCase() === p.toLowerCase())
+                )
+              );
             }
             const dbImgs: string[] = Array.isArray((data as any).establishment_images)
               ? (data as any).establishment_images
@@ -443,6 +611,7 @@ export function AdminDepartamentoVentas() {
       const clampedRating = Number(
         Math.min(5, Math.max(0, Number(editRatingAvg) || 0)).toFixed(1)
       );
+      const sanitizedEditPills = sanitizeKeyServicePills(editPills, MAX_KEY_SERVICE_PILLS);
       const updated = await updateSalesPreRegistrationReceipt({
         folio: editingReceipt.folio,
         establishmentTitle: editTitle.trim(),
@@ -452,6 +621,14 @@ export function AdminDepartamentoVentas() {
         state: editState.trim(),
         whatsappNumber: editWhatsapp.trim(),
         registrantName: editRegistrant.trim(),
+        officialEmail: editOfficialEmail.trim(),
+        officialWebsite: editOfficialWebsite.trim(),
+        shortDescription: editShortDescription.trim(),
+        basePriceFrom: Math.max(0, Number(editBasePriceFrom) || 0),
+        latitude: editLatitude.trim(),
+        longitude: editLongitude.trim(),
+        badges: editBadges,
+        keyServicePills: sanitizedEditPills,
         modality: editModality,
         notes: editNotes.trim(),
         primaryImage: cleanPrimary,
@@ -465,6 +642,12 @@ export function AdminDepartamentoVentas() {
         setSelectedReceipt(updated);
       }
       setEditingReceipt(null);
+      if (updated) {
+        setEditSyncToast(
+          `Cambios guardados y sincronizados para "${updated.establishmentTitle}" (${updated.folio}) — ${sanitizedEditPills.length} pills activas.`
+        );
+        window.setTimeout(() => setEditSyncToast(null), 5000);
+      }
     } finally {
       setIsSavingEdit(false);
     }
@@ -1942,6 +2125,34 @@ export function AdminDepartamentoVentas() {
                 </div>
 
                 <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1 flex items-center gap-1">
+                    <Mail className="w-3 h-3 text-[#00C8D4]" />
+                    <span>Correo Oficial</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={editOfficialEmail}
+                    onChange={(e) => setEditOfficialEmail(e.target.value)}
+                    placeholder="reservas@establecimiento.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1 flex items-center gap-1">
+                    <Globe className="w-3 h-3 text-[#FF0096]" />
+                    <span>Sitio Web / Instagram Oficial</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editOfficialWebsite}
+                    onChange={(e) => setEditOfficialWebsite(e.target.value)}
+                    placeholder="https://... o @instagram"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1">
                     Modalidad de Membresía
                   </label>
@@ -1986,6 +2197,54 @@ export function AdminDepartamentoVentas() {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1 flex items-center gap-1">
+                    <DollarSign className="w-3 h-3 text-emerald-600" />
+                    <span>Tarifa Base Referencial (USD / noche)</span>
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={editBasePriceFrom}
+                    onChange={(e) => {
+                      const raw = parseFloat(e.target.value);
+                      setEditBasePriceFrom(Number.isFinite(raw) && raw >= 0 ? raw : 0);
+                    }}
+                    placeholder="0 = Tarifa directa a consultar"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1 flex items-center gap-1">
+                      <Navigation className="w-3 h-3 text-[#00C8D4]" />
+                      <span>Latitud GPS</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={editLatitude}
+                      onChange={(e) => setEditLatitude(e.target.value)}
+                      placeholder="Ej. 6.241100"
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1 flex items-center gap-1">
+                      <Navigation className="w-3 h-3 text-[#9B00CC]" />
+                      <span>Longitud GPS</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={editLongitude}
+                      onChange={(e) => setEditLongitude(e.target.value)}
+                      placeholder="Ej. -62.851900"
+                      className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                    />
+                  </div>
+                </div>
+
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1">
                     URL de Imagen Principal (Opcional)
@@ -2015,6 +2274,169 @@ export function AdminDepartamentoVentas() {
                     </label>
                   </div>
                 </div>
+              </div>
+
+              {/* Garantías / Insignias Operativas Clave */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700">
+                  Garantías / Insignias Operativas (Visibles en Tarjeta y Ficha)
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    {
+                      key: "has_power_plant" as const,
+                      label: "Planta Eléctrica",
+                      Icon: Zap,
+                      activeBg: "#F59E0B"
+                    },
+                    {
+                      key: "has_water_247" as const,
+                      label: "Agua 24/7",
+                      Icon: Droplets,
+                      activeBg: "#00C8D4"
+                    },
+                    {
+                      key: "has_starlink" as const,
+                      label: "WiFi Starlink",
+                      Icon: Wifi,
+                      activeBg: "#9B00CC"
+                    },
+                    {
+                      key: "is_pet_friendly" as const,
+                      label: "Pet Friendly",
+                      Icon: Dog,
+                      activeBg: "#10B981"
+                    }
+                  ].map(({ key, label, Icon, activeBg }) => {
+                    const active = editBadges[key];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() =>
+                          setEditBadges((prev) => ({ ...prev, [key]: !prev[key] }))
+                        }
+                        className={`p-2.5 rounded-xl border text-left flex items-center gap-2 transition-all cursor-pointer ${
+                          active
+                            ? "bg-[#0e011f] text-white border-[#0e011f] shadow-xs"
+                            : "bg-white text-slate-600 border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        <span
+                          className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: active ? activeBg : "#E2E8F0" }}
+                        >
+                          <Icon className={`w-3.5 h-3.5 ${active ? "text-white" : "text-slate-500"}`} />
+                        </span>
+                        <span className="text-[11px] font-black leading-tight">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Pills / Etiquetas Secundarias de Servicios Clave (Máx. 9) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700">
+                    Pills / Etiquetas Secundarias de Servicios Clave (Máx {MAX_KEY_SERVICE_PILLS})
+                  </label>
+                  <span
+                    className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
+                      editPills.length >= MAX_KEY_SERVICE_PILLS
+                        ? "bg-amber-100 text-amber-800 border border-amber-300"
+                        : "bg-white text-slate-600 border border-slate-200"
+                    }`}
+                  >
+                    {editPills.length} / {MAX_KEY_SERVICE_PILLS} seleccionadas
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Activa o desmarca hasta {MAX_KEY_SERVICE_PILLS} etiquetas oficiales o añade etiquetas personalizadas (máx. {EDIT_MAX_PILL_CHARS} caracteres c/u). Se sincronizan en la ficha, `/establecimientos` y el Home.
+                </p>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from(
+                    new Set([
+                      ...DEFAULT_EDIT_PILL_SUGGESTIONS,
+                      ...editCustomPillSuggestions,
+                      ...editPills
+                    ])
+                  ).map((pill) => {
+                    const isSelected = editPills.some(
+                      (p) => p.toLowerCase() === pill.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={pill}
+                        type="button"
+                        onClick={() => toggleEditPill(pill)}
+                        title={pill}
+                        className={`px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1 max-w-[190px] ${
+                          isSelected
+                            ? "bg-[#FF0096] text-white shadow-xs"
+                            : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="shrink-0">{isSelected ? "✓" : "+"}</span>
+                        <span className="truncate">{pill}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      value={editCustomPillInput}
+                      maxLength={EDIT_MAX_PILL_CHARS}
+                      onChange={(e) => {
+                        setEditCustomPillInput(e.target.value.slice(0, EDIT_MAX_PILL_CHARS));
+                        if (editPillErrorMsg) setEditPillErrorMsg(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddEditCustomPill();
+                        }
+                      }}
+                      placeholder="Escribe una etiqueta personalizada (máx. 24 car.)..."
+                      className="w-full bg-white border border-slate-200 rounded-xl pl-3 pr-14 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00C8D4]"
+                    />
+                    <span className="absolute right-2.5 top-2.5 text-[10px] font-bold text-slate-400 select-none">
+                      {editCustomPillInput.length}/{EDIT_MAX_PILL_CHARS}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddEditCustomPill}
+                    className="px-4 py-2 bg-[#0e011f] hover:bg-[#1a0533] text-white rounded-xl text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                  >
+                    Añadir Pill
+                  </button>
+                </div>
+
+                {editPillErrorMsg && (
+                  <p className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>{editPillErrorMsg}</span>
+                  </p>
+                )}
+              </div>
+
+              {/* Extracto / Descripción Comercial Pública */}
+              <div>
+                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1">
+                  Extracto / Descripción Comercial (Visible en Ficha y Tarjeta Pública)
+                </label>
+                <textarea
+                  rows={3}
+                  value={editShortDescription}
+                  onChange={(e) => setEditShortDescription(e.target.value)}
+                  placeholder="Describe los diferenciadores del establecimiento, ubicación y experiencia directa..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                />
               </div>
 
               {/* Galería de Fotos del Establecimiento (URLs o Supabase Storage) */}
@@ -2149,6 +2571,23 @@ export function AdminDepartamentoVentas() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Toast de Confirmación de Sincronización de Edición */}
+      {editSyncToast && (
+        <div className="fixed bottom-6 right-6 z-50 max-w-md rounded-2xl bg-[#0e011f] text-white border border-[#00C8D4]/50 shadow-2xl px-4 py-3.5 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-xl bg-emerald-500 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4 text-white" />
+          </div>
+          <p className="text-xs font-bold leading-snug">{editSyncToast}</p>
+          <button
+            type="button"
+            onClick={() => setEditSyncToast(null)}
+            className="text-slate-400 hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
