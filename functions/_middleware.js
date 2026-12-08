@@ -213,7 +213,6 @@ async function resolveRouteSeo(pathname, env) {
         if (matchedReceipt) {
           const canonSlug = resolveConsistentEstablishmentSlug(matchedReceipt.establishmentSlug, matchedReceipt.establishmentTitle) || slugNorm;
           const locLabel = matchedReceipt.destination || matchedReceipt.state || "Venezuela";
-          const imgUrl = matchedReceipt.coverPhotoDataUrl || matchedReceipt.photoUrl || DEFAULT_OG_IMAGE;
           const rawImg = matchedReceipt.coverPhotoDataUrl || matchedReceipt.photoUrl || "";
           const imgUrl = typeof rawImg === "string" && /^https?:\/\//i.test(rawImg) ? rawImg : DEFAULT_OG_IMAGE;
           const title = `${matchedReceipt.establishmentTitle} en ${locLabel} | Hoteles de Venezuela`;
@@ -540,7 +539,6 @@ export async function onRequest(context) {
       : await next();
 
     const statusCode = seoData.exists ? 200 : 404;
-    const canonicalHref = `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
     const canonicalHref = (seoData.exists && seoData.canonical)
       ? seoData.canonical
       : `${BASE_URL}${pathname === "/" ? "/" : pathname}`;
