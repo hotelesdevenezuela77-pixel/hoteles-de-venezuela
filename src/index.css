@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;1,400;1,700&family=Montserrat:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -53,24 +52,36 @@
   }
 
   /* Títulos principales y encabezados (H1, H2, H3): Playfair Display con peso 700 */
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     font-family: 'Playfair Display', Georgia, serif !important;
     font-weight: 700;
     letter-spacing: 0.01em;
   }
 
-  h4, h5, h6 {
+  h4,
+  h5,
+  h6 {
     font-family: 'Playfair Display', Georgia, serif;
     font-weight: 700;
     letter-spacing: 0.01em;
   }
 
   /* Cuerpo de texto, menús de navegación, botones y elementos de interfaz: Montserrat (400 a 600) */
-  p, li, label, input, select, textarea {
+  p,
+  li,
+  label,
+  input,
+  select,
+  textarea {
     font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
   }
 
-  nav, nav a, button, .btn {
+  nav,
+  nav a,
+  button,
+  .btn {
     font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
     font-weight: 500;
   }
@@ -80,13 +91,16 @@
     width: 8px;
     height: 8px;
   }
+
   ::-webkit-scrollbar-track {
     background: #F3F4F6;
   }
+
   ::-webkit-scrollbar-thumb {
     background: #D1D5DB;
     border-radius: 4px;
   }
+
   ::-webkit-scrollbar-thumb:hover {
     background: var(--color-brand-magenta);
   }
@@ -161,13 +175,16 @@
   0% {
     box-shadow: 0 0 0 0 rgba(0, 200, 212, 0.4), 0 0 0 0 rgba(255, 0, 150, 0.4);
   }
+
   70% {
     box-shadow: 0 0 0 10px rgba(0, 200, 212, 0), 0 0 0 10px rgba(255, 0, 150, 0);
   }
+
   100% {
     box-shadow: 0 0 0 0 rgba(0, 200, 212, 0), 0 0 0 0 rgba(255, 0, 150, 0);
   }
 }
+
 .animate-search-glow {
   animation: search-glow 2s infinite;
 }
@@ -177,6 +194,7 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
@@ -185,9 +203,12 @@
 .priority-glow-card {
   position: relative;
   overflow: hidden;
-  border-radius: 24px; /* Matches rounded-3xl */
-  padding: 6px; /* Border thickness */
-  background: #0e011f; /* Contrast dark bg fallback */
+  border-radius: 24px;
+  /* Matches rounded-3xl */
+  padding: 6px;
+  /* Border thickness */
+  background: #0e011f;
+  /* Contrast dark bg fallback */
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -209,7 +230,8 @@
 .priority-glow-card-inner {
   position: relative;
   z-index: 10;
-  border-radius: 18px; /* Inner rounding adjusted to account for padding */
+  border-radius: 18px;
+  /* Inner rounding adjusted to account for padding */
   display: flex;
   height: 100%;
   width: 100%;
@@ -220,10 +242,13 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 /* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
 }
 
 /* Animación de Niebla y Cascada de Agua (Efecto Salto Ángel) */
@@ -232,12 +257,15 @@
     transform: translateY(-40%) scaleX(0.9);
     opacity: 0.15;
   }
+
   30% {
     opacity: 0.95;
   }
+
   70% {
     opacity: 0.85;
   }
+
   100% {
     transform: translateY(60%) scaleX(1.4);
     opacity: 0.05;
@@ -249,10 +277,12 @@
     transform: translateY(15%) scale(0.9) translateX(-5%);
     opacity: 0.2;
   }
+
   50% {
     transform: translateY(-10%) scale(1.25) translateX(5%);
     opacity: 0.8;
   }
+
   100% {
     transform: translateY(-35%) scale(1.5) translateX(-4%);
     opacity: 0.1;
@@ -263,6 +293,7 @@
   0% {
     background-position: 0% 0%;
   }
+
   100% {
     background-position: 0% 200%;
   }
@@ -285,7 +316,7 @@
 }
 
 .animate-water-shimmer {
-  background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.7) 50%, rgba(255,255,255,0) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.7) 50%, rgba(255, 255, 255, 0) 100%);
   background-size: 100% 200%;
   animation: water-shimmer 1.8s linear infinite;
 }
@@ -295,19 +326,23 @@
   width: 9px;
   height: 9px;
 }
+
 .custom-admin-scrollbar::-webkit-scrollbar-track {
   background: rgba(14, 1, 31, 0.7);
   border-radius: 9999px;
 }
+
 .custom-admin-scrollbar::-webkit-scrollbar-thumb {
   background: rgba(0, 200, 212, 0.5);
   border-radius: 9999px;
   border: 2px solid rgba(14, 1, 31, 0.7);
 }
+
 .custom-admin-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #00C8D4;
   box-shadow: 0 0 10px rgba(0, 200, 212, 0.8);
 }
+
 .custom-admin-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(0, 200, 212, 0.6) rgba(14, 1, 31, 0.7);
@@ -315,11 +350,14 @@
 
 /* Animated Priority WhatsApp Button Blinking Effect */
 @keyframes priority-whatsapp-blink {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: scale(1);
     box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.75);
     filter: brightness(1);
   }
+
   50% {
     transform: scale(1.025);
     box-shadow: 0 0 18px 6px rgba(37, 211, 102, 0.45);
@@ -336,6 +374,7 @@
   0% {
     transform: translateX(0%);
   }
+
   100% {
     transform: translateX(-50%);
   }
@@ -345,6 +384,7 @@
   0% {
     transform: translateX(-50%);
   }
+
   100% {
     transform: translateX(0%);
   }
@@ -367,6 +407,7 @@
   0% {
     transform: translateY(0%);
   }
+
   100% {
     transform: translateY(-50%);
   }
@@ -376,6 +417,7 @@
   0% {
     transform: translateY(-50%);
   }
+
   100% {
     transform: translateY(0%);
   }

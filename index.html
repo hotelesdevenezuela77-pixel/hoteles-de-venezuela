@@ -27,6 +27,65 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
+    <script>
+      // Guardia automática de integridad CSS: si tras un despliegue un navegador o WebView
+      // conserva HTML con un hash CSS antiguo (o falla la carga del stylesheet principal),
+      // recupera el CSS vigente desde /index.html sin perder los parámetros de invitación (?folio=...).
+      (function () {
+        var recovered = false;
+        function isMainCssHealthy() {
+          var links = document.querySelectorAll('link[rel="stylesheet"][href*="/assets/"]');
+          if (!links || links.length === 0) return true;
+          for (var i = 0; i < links.length; i++) {
+            var link = links[i];
+            try {
+              if (link.sheet && link.sheet.cssRules && link.sheet.cssRules.length > 0) {
+                return true;
+              }
+            } catch (e) {
+              // Si existe sheet pero cssRules lanza SecurityError por CORS, está cargada
+              if (link.sheet) return true;
+            }
+          }
+          return false;
+        }
+        function recoverStylesheet() {
+          if (recovered) return;
+          recovered = true;
+          try {
+            fetch("/index.html?_css_sync=" + Date.now(), { cache: "no-store" })
+              .then(function (r) { return r.ok ? r.text() : ""; })
+              .then(function (html) {
+                if (!html) return;
+                var match = html.match(/href="(\/assets\/index-[^"]+\.css)"/i);
+                if (!match || !match[1]) return;
+                var freshHref = match[1];
+                if (document.querySelector('link[rel="stylesheet"][href="' + freshHref + '"]')) return;
+                var freshLink = document.createElement("link");
+                freshLink.rel = "stylesheet";
+                freshLink.href = freshHref;
+                document.head.appendChild(freshLink);
+              })
+              .catch(function () {});
+          } catch (e) {}
+        }
+        window.addEventListener(
+          "error",
+          function (ev) {
+            var target = ev && ev.target;
+            if (target && target.tagName === "LINK" && target.rel === "stylesheet" && /\/assets\//.test(target.href || "")) {
+              recoverStylesheet();
+            }
+          },
+          true
+        );
+        window.addEventListener("load", function () {
+          if (!isMainCssHealthy()) {
+            recoverStylesheet();
+          }
+        });
+      })();
+    </script>
     
     <!-- Title & Meta Description optimizados para SERP (Longitud < 580px) -->
     <title>Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela</title>
