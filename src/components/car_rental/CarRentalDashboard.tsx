@@ -4,7 +4,6 @@ import {
   FileText, Plus, RefreshCw, Building2, Gauge, Fuel, Calendar, Search
 } from "lucide-react";
 import type { RentalVehicle, RentalContract } from "../../types/carRentalFleet";
-import { ConstellationBackground } from "../ConstellationBackground";
 
 interface CarRentalDashboardProps {
   establishment?: {
@@ -38,7 +37,6 @@ export const CarRentalDashboard: React.FC<CarRentalDashboardProps> = ({
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-20 selection:bg-[#00C8D4] selection:text-slate-950">
       {/* Hero Header */}
       <div className="relative overflow-hidden bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border-b border-white/10 py-10 px-6 sm:px-10">
-        <ConstellationBackground />
         <div className="max-w-7xl mx-auto relative z-10 space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">

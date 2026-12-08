@@ -560,6 +560,14 @@ export function MainLayout({ children }: MainLayoutProps) {
     cleanPath === "/centaurus" ||
     cleanPath === "/andromeda";
 
+  const isOwnerDashboardRoute =
+    cleanPath === "/mis-negocios" ||
+    cleanPath.startsWith("/mis-negocios/") ||
+    cleanPath === "/panel-propietario" ||
+    cleanPath.startsWith("/panel-propietario/") ||
+    cleanPath === "/owner-dashboard" ||
+    cleanPath.startsWith("/owner-dashboard/");
+
   // Si nos encontramos dentro de la consola administrativa o dashboards de control,
   // permitimos que AdminLayout tome el 100% del viewport sin barras públicas superpuestas
   if (isAdminRoute) {
@@ -576,7 +584,7 @@ export function MainLayout({ children }: MainLayoutProps) {
   return (
     <div className="min-h-screen flex flex-col bg-white text-gray-800 font-sans">
       <Navbar />
-      <TickerBar />
+      {!isOwnerDashboardRoute && <TickerBar />}
       <RouteAlertsBanner />
       <main className="flex-1">
         {children}

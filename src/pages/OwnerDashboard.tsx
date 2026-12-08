@@ -18,7 +18,6 @@ import { PROPERTY_TYPES_DOCUMENT77 } from "@/lib/amenitiesList";
 import { AvailabilityCalendar } from "../components/AvailabilityCalendar";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, AreaChart, Area, Legend } from "recharts";
 import { jsPDF } from "jspdf";
-import { ConstellationBackground } from "../components/ConstellationBackground";
 import { TENANTS_REGISTRY, type TenantConfig } from "../tenants/tenantContext";
 import { CMSModule } from "../tenants/templates/components/CMSModule";
 import { TaskModule } from "../tenants/templates/components/TaskModule";
@@ -3092,9 +3091,8 @@ export function OwnerDashboard() {
         </div>
       )}
 
-      {/* Top Animated Header Banner - Nodos y Conexiones Conservados Estrictamente */}
-      <div className="relative overflow-hidden py-14 md:py-16 bg-gradient-to-r from-[#0e0120] via-[#1a0533] to-[#0d1a2e] text-white w-full border-b border-white/10">
-        <ConstellationBackground />
+      {/* Top Header Banner — Limpio y despejado para Propietarios */}
+      <div className="relative overflow-hidden py-10 md:py-12 bg-gradient-to-r from-[#0e0120] via-[#1a0533] to-[#0d1a2e] text-white w-full border-b border-white/10">
         <div className="pointer-events-none absolute top-0 right-0 w-72 h-72 rounded-full blur-3xl opacity-15 bg-[#FF0096]" />
         <div className="pointer-events-none absolute bottom-0 left-0 w-56 h-56 rounded-full blur-3xl opacity-15 bg-[#00C8D4]" />
 

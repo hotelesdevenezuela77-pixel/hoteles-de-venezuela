@@ -33,7 +33,6 @@ import { CreatorFinanceMembership } from "./CreatorFinanceMembership";
 import { CreatorTravelGallery } from "./CreatorTravelGallery";
 import { CreatorImportRouteModal } from "./CreatorImportRouteModal";
 import { CreatorProfileEditModal } from "./CreatorProfileEditModal";
-import { ConstellationBackground } from "../ConstellationBackground";
 
 // Módulos Especializados para Creadora de Contenido & Influencer de Viajes
 import { CreatorAgendaModule } from "./CreatorAgendaModule";
@@ -284,9 +283,7 @@ export const CreatorDashboard: React.FC<CreatorDashboardProps> = ({
       isLight ? "bg-[#f8fafc] text-slate-800" : "bg-[#0e011f] text-slate-100"
     }`}>
       {/* Background Effect */}
-      {!isLight ? (
-        <ConstellationBackground />
-      ) : (
+      {isLight && (
         <div className="absolute inset-0 bg-gradient-to-br from-slate-50 via-white to-slate-100 pointer-events-none">
           <div className="absolute top-0 right-0 w-96 h-96 rounded-full blur-3xl opacity-15 bg-[#00C8D4]" />
           <div className="absolute top-1/3 left-0 w-96 h-96 rounded-full blur-3xl opacity-15 bg-[#FF0096]" />

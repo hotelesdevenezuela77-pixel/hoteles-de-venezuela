@@ -12,7 +12,6 @@ import { AgencyPassengerManifest } from "./AgencyPassengerManifest";
 import { AgencyNewQuoteModal } from "./AgencyNewQuoteModal";
 import { AgencyQuickActions } from "./AgencyQuickActions";
 import { DashboardAgendaCalendar } from "../agenda/DashboardAgendaCalendar";
-import { ConstellationBackground } from "../ConstellationBackground";
 
 interface AgencyDashboardProps {
   establishment?: {
@@ -54,9 +53,6 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
 
   return (
     <div className="relative min-h-screen bg-[#0e011f] text-slate-100 font-sans pb-28">
-      {/* Dynamic Constellation Background */}
-      <ConstellationBackground />
-
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         
         {/* Top Header Banner */}

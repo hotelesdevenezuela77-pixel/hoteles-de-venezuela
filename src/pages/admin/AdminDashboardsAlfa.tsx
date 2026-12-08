@@ -14,7 +14,6 @@ import { MarinaDashboard } from "@/components/marina/MarinaDashboard";
 import { CarRentalDashboard } from "@/components/car_rental/CarRentalDashboard";
 import { YachtCharterDashboard } from "@/components/yacht_charter/YachtCharterDashboard";
 import { HotelPMSDashboard } from "@/components/hotel/HotelPMSDashboard";
-import { ConstellationBackground } from "@/components/ConstellationBackground";
 
 interface DashboardAlfaMeta {
   id: string;
@@ -251,7 +250,6 @@ export function AdminDashboardsAlfa() {
     <div className="space-y-6 text-slate-800 font-sans pb-20">
       {/* Hero Header Corporativo */}
       <div className="bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0a192f] text-white p-6 md:p-8 rounded-3xl shadow-xl border border-white/10 relative overflow-hidden">
-        <ConstellationBackground />
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#00C8D4]/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/4 w-80 h-80 bg-[#FF0096]/15 rounded-full blur-3xl pointer-events-none" />
 

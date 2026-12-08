@@ -15,7 +15,6 @@ import type {
   FuelDispatchLog,
   MarinaClubService
 } from "../../types/marinaNautical";
-import { ConstellationBackground } from "../ConstellationBackground";
 
 interface MarinaDashboardProps {
   establishment?: {
@@ -99,7 +98,6 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-20 selection:bg-[#00C8D4] selection:text-slate-950 font-sans">
       {/* Hero Header Corporativo */}
       <div className="relative overflow-hidden bg-gradient-to-r from-[#0e011f] via-[#0d1a2e] to-[#0e011f] border-b border-white/10 py-8 px-6 sm:px-10">
-        <ConstellationBackground />
         <div className="max-w-7xl mx-auto relative z-10 space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
@@ -195,11 +193,10 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer border ${
-                    active
-                      ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg font-black scale-[1.02]"
-                      : "bg-white/5 hover:bg-white/10 text-white/90 border-white/10"
-                  }`}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer border ${active
+                    ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg font-black scale-[1.02]"
+                    : "bg-white/5 hover:bg-white/10 text-white/90 border-white/10"
+                    }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span className="truncate">{tab.label}</span>
@@ -226,11 +223,10 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
                     <button
                       key={type}
                       onClick={() => setFilterStorageType(type)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        filterStorageType === type
-                          ? "bg-[#00C8D4] text-slate-950 font-black shadow-sm"
-                          : "bg-white/5 text-slate-300 hover:bg-white/10"
-                      }`}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${filterStorageType === type
+                        ? "bg-[#00C8D4] text-slate-950 font-black shadow-sm"
+                        : "bg-white/5 text-slate-300 hover:bg-white/10"
+                        }`}
                     >
                       {type === "all" ? "Todos los Espacios" : type === "wet_slip" ? "Pantalanes / Wet Slips" : type === "dry_stack" ? "Marina Seca Racks" : "Astillero / Cunas"}
                     </button>
@@ -243,11 +239,10 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
                   <button
                     key={st}
                     onClick={() => setFilterStatus(st)}
-                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                      filterStatus === st
-                        ? "bg-[#FF0096] text-white font-black"
-                        : "bg-white/5 text-slate-400 hover:bg-white/10"
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${filterStatus === st
+                      ? "bg-[#FF0096] text-white font-black"
+                      : "bg-white/5 text-slate-400 hover:bg-white/10"
+                      }`}
                   >
                     {st === "all" ? "Estado: Todos" : st === "vacant" ? "Disponibles" : st === "occupied" ? "Ocupados" : st === "reserved" ? "Reservados" : "Varados"}
                   </button>
@@ -260,15 +255,14 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
               {filteredSlips.map(slip => (
                 <div
                   key={slip.id}
-                  className={`border rounded-3xl p-6 transition-all flex flex-col justify-between ${
-                    slip.status === "occupied"
-                      ? "bg-slate-900/90 border-cyan-500/30 shadow-lg shadow-cyan-950/20"
-                      : slip.status === "vacant"
+                  className={`border rounded-3xl p-6 transition-all flex flex-col justify-between ${slip.status === "occupied"
+                    ? "bg-slate-900/90 border-cyan-500/30 shadow-lg shadow-cyan-950/20"
+                    : slip.status === "vacant"
                       ? "bg-slate-900/70 border-emerald-500/30 hover:border-emerald-500/60"
                       : slip.status === "reserved"
-                      ? "bg-slate-900/70 border-purple-500/30"
-                      : "bg-slate-900/70 border-amber-500/30"
-                  }`}
+                        ? "bg-slate-900/70 border-purple-500/30"
+                        : "bg-slate-900/70 border-amber-500/30"
+                    }`}
                 >
                   <div className="space-y-4">
                     {/* Header Puesto */}
@@ -285,15 +279,14 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
 
                       <button
                         onClick={() => toggleSlipStatus(slip.id)}
-                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider cursor-pointer border shadow-sm transition-all ${
-                          slip.status === "occupied"
-                            ? "bg-cyan-500/20 text-[#00C8D4] border-cyan-500/40"
-                            : slip.status === "vacant"
+                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider cursor-pointer border shadow-sm transition-all ${slip.status === "occupied"
+                          ? "bg-cyan-500/20 text-[#00C8D4] border-cyan-500/40"
+                          : slip.status === "vacant"
                             ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
                             : slip.status === "reserved"
-                            ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
-                            : "bg-amber-500/20 text-amber-400 border-amber-500/40"
-                        }`}
+                              ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                              : "bg-amber-500/20 text-amber-400 border-amber-500/40"
+                          }`}
                         title="Hacer clic para alternar estado"
                       >
                         {slip.status === "occupied" ? "● Ocupado" : slip.status === "vacant" ? "○ Libre" : slip.status === "reserved" ? "⏳ Reservado" : "🔧 Varado"}
@@ -330,14 +323,12 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
                     <div className="space-y-1.5 text-xs text-slate-300">
                       <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider block">Pedestal en Muelle:</span>
                       <div className="flex flex-wrap gap-2">
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold flex items-center gap-1 ${
-                          slip.has_electricity_hookup ? "bg-amber-500/15 text-amber-300 border border-amber-500/30" : "bg-white/5 text-slate-500"
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold flex items-center gap-1 ${slip.has_electricity_hookup ? "bg-amber-500/15 text-amber-300 border border-amber-500/30" : "bg-white/5 text-slate-500"
+                          }`}>
                           <Zap className="w-3 h-3" /> {slip.electricity_voltage || "110V/220V"}
                         </span>
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold flex items-center gap-1 ${
-                          slip.has_freshwater_hookup ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30" : "bg-white/5 text-slate-500"
-                        }`}>
+                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold flex items-center gap-1 ${slip.has_freshwater_hookup ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30" : "bg-white/5 text-slate-500"
+                          }`}>
                           <Droplets className="w-3 h-3" /> Agua Dulce Continua
                         </span>
                         {slip.has_pumpout_service && (
@@ -404,9 +395,8 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
                         <p className="text-xs text-slate-400 mt-1 font-mono">Matrícula: {ord.matricula} · Armador: {ord.owner_name}</p>
                       </div>
 
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                        ord.status === "in_progress" ? "bg-cyan-500/20 text-[#00C8D4] border border-cyan-500/40 animate-pulse" : "bg-amber-500/20 text-amber-400 border border-amber-500/40"
-                      }`}>
+                      <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${ord.status === "in_progress" ? "bg-cyan-500/20 text-[#00C8D4] border border-cyan-500/40 animate-pulse" : "bg-amber-500/20 text-amber-400 border border-amber-500/40"
+                        }`}>
                         {ord.status === "in_progress" ? "🔧 Trabajo en Curso" : "⏳ Programado"}
                       </span>
                     </div>
@@ -493,9 +483,8 @@ export const MarinaDashboard: React.FC<MarinaDashboardProps> = ({
                       </div>
                       <div className="w-full h-3 bg-white/10 rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all duration-500 ${
-                            fillPct > 40 ? "bg-gradient-to-r from-emerald-500 to-[#00C8D4]" : "bg-gradient-to-r from-amber-500 to-red-500"
-                          }`}
+                          className={`h-full rounded-full transition-all duration-500 ${fillPct > 40 ? "bg-gradient-to-r from-emerald-500 to-[#00C8D4]" : "bg-gradient-to-r from-amber-500 to-red-500"
+                            }`}
                           style={{ width: `${fillPct}%` }}
                         />
                       </div>

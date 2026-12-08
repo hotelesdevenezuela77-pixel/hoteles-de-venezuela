@@ -5,7 +5,6 @@ import {
   Coffee, Wine, RefreshCw, CalendarCheck, TrendingUp, Search
 } from "lucide-react";
 import type { RestaurantTable, MenuItem, RestaurantOrder, TableReservation } from "../../types/restaurantGastronomy";
-import { ConstellationBackground } from "../ConstellationBackground";
 
 interface RestaurantDashboardProps {
   establishment?: {
@@ -60,7 +59,6 @@ export const RestaurantDashboard: React.FC<RestaurantDashboardProps> = ({
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-20 selection:bg-[#FF0096] selection:text-white">
       {/* Hero Header Corporativo */}
       <div className="relative overflow-hidden bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border-b border-white/10 py-10 px-6 sm:px-10">
-        <ConstellationBackground />
         <div className="max-w-7xl mx-auto relative z-10 space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
@@ -152,11 +150,10 @@ export const RestaurantDashboard: React.FC<RestaurantDashboardProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${
-                  active
-                    ? "bg-[#00C8D4] text-slate-950 border-white font-black shadow-lg shadow-[#00C8D4]/20"
-                    : "bg-white/5 hover:bg-white/10 text-slate-300 border-white/10"
-                }`}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 border ${active
+                  ? "bg-[#00C8D4] text-slate-950 border-white font-black shadow-lg shadow-[#00C8D4]/20"
+                  : "bg-white/5 hover:bg-white/10 text-slate-300 border-white/10"
+                  }`}
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
@@ -203,15 +200,14 @@ export const RestaurantDashboard: React.FC<RestaurantDashboardProps> = ({
                   <div
                     key={table.id}
                     onClick={() => handleToggleTableStatus(table.id)}
-                    className={`p-5 rounded-3xl border transition-all cursor-pointer hover:scale-[1.02] flex flex-col justify-between gap-4 ${
-                      isOccupied
-                        ? "bg-gradient-to-br from-[#1a0533] to-[#0e011f] border-[#FF0096]/50 shadow-lg shadow-[#FF0096]/10"
-                        : isCleaning
+                    className={`p-5 rounded-3xl border transition-all cursor-pointer hover:scale-[1.02] flex flex-col justify-between gap-4 ${isOccupied
+                      ? "bg-gradient-to-br from-[#1a0533] to-[#0e011f] border-[#FF0096]/50 shadow-lg shadow-[#FF0096]/10"
+                      : isCleaning
                         ? "bg-amber-950/20 border-amber-500/40"
                         : isReserved
-                        ? "bg-purple-950/20 border-purple-500/40"
-                        : "bg-white/5 hover:bg-white/10 border-white/10"
-                    }`}
+                          ? "bg-purple-950/20 border-purple-500/40"
+                          : "bg-white/5 hover:bg-white/10 border-white/10"
+                      }`}
                   >
                     <div className="flex items-start justify-between">
                       <div>
@@ -221,12 +217,11 @@ export const RestaurantDashboard: React.FC<RestaurantDashboardProps> = ({
                         <h4 className="text-xl font-black text-white mt-0.5">{table.table_number}</h4>
                         <span className="text-xs text-slate-400">Capacidad: {table.capacity} personas</span>
                       </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                        isOccupied ? "bg-[#FF0096] text-white" :
+                      <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${isOccupied ? "bg-[#FF0096] text-white" :
                         isCleaning ? "bg-amber-500 text-slate-950" :
-                        isReserved ? "bg-purple-500 text-white" :
-                        "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                      }`}>
+                          isReserved ? "bg-purple-500 text-white" :
+                            "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                        }`}>
                         {table.status}
                       </span>
                     </div>

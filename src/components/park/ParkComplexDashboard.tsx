@@ -13,7 +13,6 @@ import { ParkExpensesModule } from "./ParkExpensesModule";
 import { ParkBoatDispatchModal } from "./ParkBoatDispatchModal";
 import { ParkQuickActions } from "./ParkQuickActions";
 import { DashboardAgendaCalendar } from "../agenda/DashboardAgendaCalendar";
-import { ConstellationBackground } from "../ConstellationBackground";
 
 interface ParkComplexDashboardProps {
   establishment?: {
@@ -61,9 +60,6 @@ export const ParkComplexDashboard: React.FC<ParkComplexDashboardProps> = ({
 
   return (
     <div className="relative min-h-screen bg-[#0e011f] text-slate-100 font-sans pb-28">
-      {/* Background Constellation Effect */}
-      <ConstellationBackground />
-
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         
         {/* Top Corporate Branding & Infrastructure Banner */}
