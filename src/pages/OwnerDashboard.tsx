@@ -9,7 +9,7 @@ import {
   Eye, Check, ListFilter, Tag, Sparkles, CalendarRange,
   Upload, Trash, FileText, ChevronRight, AlertCircle, RefreshCw,
   TrendingUp, Star, ShieldCheck, ArrowRight, Clipboard, Award, ShieldAlert, Download, ExternalLink, FileCheck,
-  Coffee, Edit3, Wrench, LifeBuoy, Cpu, Scale, Save
+  Coffee, Edit3, Wrench, LifeBuoy, Cpu, Scale, Save, Menu, ChevronDown, ArrowLeft
 } from "lucide-react";
 import { ScriptGenerator } from "../components/ScriptGenerator";
 import { AmenitiesSelector } from "@/components/admin/AmenitiesSelector";
@@ -29,6 +29,7 @@ import { AnalyticsModule } from "../tenants/templates/components/AnalyticsModule
 import { OwnerAgendaModule } from "@/components/owner/OwnerAgendaModule";
 import { OwnerTechnicalSupportModule } from "@/components/owner/OwnerTechnicalSupportModule";
 import { OwnerWhatsAppCRMModule } from "@/components/owner/OwnerWhatsAppCRMModule";
+import { OwnerOverviewRedesign } from "@/components/owner/OwnerOverviewRedesign";
 import { AddEstablishmentWizardModal } from "@/components/owner/AddEstablishmentWizardModal";
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
 import { ParkComplexDashboard } from "@/components/park/ParkComplexDashboard";
@@ -76,6 +77,7 @@ interface Establishment {
   price_level?: string;
   services?: string;
   membership_tier?: string;
+  has_hdv_seal?: boolean;
   is_circuito_excelencia?: boolean;
   rif?: string;
   razon_social?: string;
@@ -304,7 +306,13 @@ export function OwnerDashboard() {
   const [claimSuccessBanner, setClaimSuccessBanner] = useState<string | null>(null);
 
   const isAdmin = profile?.role === 'admin' || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase() === "webmasterpro177@gmail.com";
-  const isOwnerOrAdmin = profile?.role === 'owner' || profile?.role === 'business_owner' || user?.email?.toLowerCase().includes("ramiropf") || isAdmin;
+  const isInternalHdvTeam =
+    isAdmin ||
+    ["admin", "superadmin", "administrator", "staff", "hdv_staff", "internal"].includes(
+      (profile?.role || "").toLowerCase().trim()
+    );
+  const isOwnerOrAdmin = profile?.role === 'owner' || profile?.role === 'business_owner' || user?.email?.toLowerCase().includes("ramiropf") || isInternalHdvTeam;
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
 
   const [impersonateId, setImpersonateId] = useState<string | null>(() => {
@@ -337,26 +345,27 @@ export function OwnerDashboard() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<any>(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get("tab") || "portafolio";
+    const requested = params.get("tab") || "resumen";
+    return requested === "wizard_v15" && !isInternalHdvTeam ? "resumen" : requested;
   });
 
   useEffect(() => {
     const tabLabels: Record<string, string> = {
+      resumen: "Dashboard Ejecutivo",
       portafolio: "Mi Portafolio",
-      habitaciones: "Habitaciones & Unidades",
-      reservas: "Operaciones & Reservas",
-      tarifas: "Tarifas & Temporadas",
-      seguridad_auditoria: "Seguridad & Canales",
-      marketing: "Marketing & Leads",
-      finanzas: "Finanzas & Pagos",
-      analitica: "Analítica",
-      cms: "Sitio Web SaaS (CMS)",
-      pos: "Punto de Venta (POS)",
-      tareas: "Operaciones & Tareas",
-      agenda: "Agenda & Calendario",
-      crm_whatsapp: "WhatsApp CRM",
-      soporte: "Soporte Técnico",
-      guiones: "Guiones Comerciales"
+      inventario: "Inventario de Habitaciones",
+      operaciones: "Operaciones Diarias",
+      seguridad_forense: "Seguridad & Canales",
+      marketing: "Marketing & Canales",
+      finanzas: "Finanzas & Membresías",
+      analiticas_saas: "Analíticas SaaS",
+      webapp_cms: "Aplicación Web & CMS",
+      pos: "Club POS",
+      tareas: "Gestión de Tareas",
+      agenda: "Agenda & Reservas",
+      crm_whatsapp: "CRM Leads WhatsApp",
+      soporte: "Soporte Técnico 24/7",
+      wizard_v15: "Configuración Propiedad V15"
     };
     const label = tabLabels[activeTab] || "Panel de Propietario";
     document.title = `${label} — Panel Propietario | Hoteles de Venezuela`;
@@ -367,7 +376,11 @@ export function OwnerDashboard() {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
       if (tabParam) {
-        setActiveTab(tabParam);
+        if (tabParam === "wizard_v15" && !isInternalHdvTeam) {
+          setActiveTab("resumen");
+        } else {
+          setActiveTab(tabParam);
+        }
       }
     };
     handleUrlChange();
@@ -377,7 +390,7 @@ export function OwnerDashboard() {
       window.removeEventListener("popstate", handleUrlChange);
       clearInterval(interval);
     };
-  }, []);
+  }, [isInternalHdvTeam]);
   const [operacionesSubTab, setOperacionesSubTab] = useState<"reservas" | "disponibilidad" | "timeline">("reservas");
   const [marketingSubTab, setMarketingSubTab] = useState<"descuentos" | "leads" | "reviews" | "channel-manager">("leads");
   const [viewModeOverride, setViewModeOverride] = useState<'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter'>(() => {
@@ -572,9 +585,14 @@ export function OwnerDashboard() {
     };
   }, [selectedCalendarEst, establishments]);
 
-  // Safety fallback if activeTab is disabled by SaaS configuration or belongs to Super-Admin
+  // Safety fallback if activeTab is disabled by SaaS configuration or belongs to Internal HDV / Super-Admin
   useEffect(() => {
-    const disabledSuperAdminTabs = ["andromeda_ops", "legal", "guiones"];
+    const disabledSuperAdminTabs = [
+      "andromeda_ops",
+      "legal",
+      "guiones",
+      ...(!isInternalHdvTeam ? ["wizard_v15"] : []),
+    ];
     
     let modules = currentTenantConfig?.modules;
     if (!modules && typeof window !== "undefined") {
@@ -597,7 +615,7 @@ export function OwnerDashboard() {
       (activeTab === "tareas" && !modules.tareas) ||
       (activeTab === "pos" && !modules.pos) ||
       (activeTab === "webapp_cms" && modules.cms === false) ||
-      (activeTab === "finanzas" && !modules.finanzas) ||
+      (activeTab === "finanzas" && modules.finanzas === false) ||
       (activeTab === "analiticas_saas" && !modules.analiticas) ||
       (activeTab === "operaciones" && modules.reservas === false)
     ) : false;
@@ -605,7 +623,7 @@ export function OwnerDashboard() {
     if (disabledSuperAdminTabs.includes(activeTab) || isExplicitlyDisabled) {
       setActiveTab("resumen");
     }
-  }, [activeTab, currentTenantConfig, selectedCalendarEst, establishments]);
+  }, [activeTab, currentTenantConfig, selectedCalendarEst, establishments, isInternalHdvTeam]);
 
   const [discountCodes, setDiscountCodes] = useState<any[]>([]);
   const [showAddDiscountModal, setShowAddDiscountModal] = useState(false);
@@ -1356,6 +1374,7 @@ export function OwnerDashboard() {
             price_level: e.price_level,
             services: e.services,
             membership_tier: e.membership_tier || "basico",
+            has_hdv_seal: Boolean(e.has_hdv_seal),
             is_circuito_excelencia: !!e.is_circuito_excelencia
           }));
         }
@@ -2940,7 +2959,7 @@ export function OwnerDashboard() {
 
 
   return (
-    <div className="min-h-screen bg-gray-50/30 pb-20">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 pb-20 overflow-x-clip">
 
       {/* Modal de Bienvenida para que el Influencer configure su Nombre Oficial tras iniciar sesión con su Gmail */}
       {influencerOnboardingOpen && (
@@ -3053,7 +3072,8 @@ export function OwnerDashboard() {
         <div className="bg-gradient-to-r from-[#FF0096] via-[#9B00CC] to-[#00C8D4] p-3 text-center text-xs font-bold text-white flex items-center justify-between gap-3 shadow-md relative z-30">
           <div className="flex items-center gap-2 mx-auto">
             <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping shrink-0" />
-            <span>⚠️ <strong>MODO ASISTENCIA ACTIVO:</strong> Estás asistiendo a <strong className="underline">{impersonateName || "Establecimiento"}</strong> (Propietario ID: {impersonateId})</span>
+            <ShieldAlert className="w-4 h-4 text-white shrink-0" />
+            <span><strong>MODO ASISTENCIA ACTIVO:</strong> Estás asistiendo a <strong className="underline">{impersonateName || "Establecimiento"}</strong> (Propietario ID: {impersonateId})</span>
           </div>
           <button
             onClick={() => {
@@ -3072,21 +3092,21 @@ export function OwnerDashboard() {
         </div>
       )}
 
-      {/* Top Animated Header Banner - Altura py-20 Idéntica al Panel Administrativo Principal (Print 1) */}
-      <div className="relative overflow-hidden py-20 bg-gradient-to-r from-[#0e0120] via-[#1a0533] to-[#0d1a2e] text-white w-full border-b border-white/10">
+      {/* Top Animated Header Banner - Nodos y Conexiones Conservados Estrictamente */}
+      <div className="relative overflow-hidden py-14 md:py-16 bg-gradient-to-r from-[#0e0120] via-[#1a0533] to-[#0d1a2e] text-white w-full border-b border-white/10">
         <ConstellationBackground />
-        <div className="absolute top-0 right-0 w-72 h-72 rounded-full blur-3xl opacity-10 bg-[#FF0096]" />
-        <div className="absolute bottom-0 left-0 w-56 h-56 rounded-full blur-3xl opacity-10 bg-[#00C8D4]" />
+        <div className="pointer-events-none absolute top-0 right-0 w-72 h-72 rounded-full blur-3xl opacity-15 bg-[#FF0096]" />
+        <div className="pointer-events-none absolute bottom-0 left-0 w-56 h-56 rounded-full blur-3xl opacity-15 bg-[#00C8D4]" />
 
-        <div className="max-w-7xl mx-auto px-6 relative z-10">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              {/* Breadcrumb estilo Admin Principal */}
-              <div className="flex items-center gap-2 text-[10px] uppercase font-bold tracking-widest text-slate-400 mb-2">
+              {/* Breadcrumb institucional */}
+              <div className="flex items-center gap-2 text-[10px] uppercase font-bold tracking-widest text-slate-300 mb-2 flex-wrap">
                 <span>PANEL DE PROPIETARIOS</span>
                 <span>/</span>
                 <span className="text-[#00C8D4]">
-                  {viewModeOverride === 'matriz' ? 'DASHBOARD MATRIZ DE PROPIETARIOS' :
+                  {viewModeOverride === 'matriz' ? (activeEstablishment?.name ? `GESTIÓN DIRECTA · ${activeEstablishment.name}` : 'DASHBOARD DE PROPIETARIOS') :
                    viewModeOverride === 'hotel' ? `PANEL HOTELERO & POSADAS · ${activeEstablishment?.name || ''}` :
                    viewModeOverride === 'park' ? `SUITE PARQUE ACUÁTICO · ${activeEstablishment?.name || ''}` :
                    viewModeOverride === 'agency' ? `SUITE AGENCIA & DMC · ${activeEstablishment?.name || ''}` :
@@ -3102,8 +3122,12 @@ export function OwnerDashboard() {
                 <div className="w-9 h-9 rounded-xl bg-[#00C8D4]/15 border border-[#00C8D4]/30 flex items-center justify-center text-[#00C8D4] shrink-0 shadow-sm">
                   <BarChart3 className="w-5 h-5" />
                 </div>
-                <h1 className="text-xl md:text-2xl font-black text-white tracking-tight flex items-center gap-2.5 flex-wrap font-sans uppercase">
-                  <span>PANEL ADMINISTRATIVO DE HOTELES DE VENEZUELA LLC</span>
+                <h1 className="text-lg md:text-2xl font-black text-white tracking-tight flex items-center gap-2.5 flex-wrap font-sans uppercase">
+                  <span>
+                    {isInternalHdvTeam
+                      ? "PANEL ADMINISTRATIVO · HOTELES DE VENEZUELA LLC"
+                      : "PANEL DE PROPIETARIOS · HOTELES DE VENEZUELA"}
+                  </span>
                   <span className="flex items-center gap-1.5 shrink-0">
                     {/* USA Flag */}
                     <svg className="w-7 h-4.5 rounded-xs shadow-md inline-block object-cover border border-white/20 align-middle" viewBox="0 0 7410 3900" xmlns="http://www.w3.org/2000/svg">
@@ -3382,224 +3406,57 @@ export function OwnerDashboard() {
                   onClick={() => setViewModeOverride('matriz')}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-90 border border-white/20 text-white font-black text-xs transition-all flex items-center gap-2 cursor-pointer shrink-0 shadow-sm hover:scale-[1.02]"
                 >
-                  <Building2 className="w-4 h-4 text-white" />
-                  <span>⬅ Volver al Dashboard Matriz</span>
+                  <ArrowLeft className="w-4 h-4 text-white" />
+                  <span>Volver al Dashboard Matriz</span>
                 </button>
               </div>
             </div>
           )}
 
-
-      {/* Recuadro Degradado Fucsia Magenta/Púrpura - Panel de Control Ejecutivo */}
-      <div className="max-w-7xl mx-auto px-6 pt-6 pb-2">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 bg-gradient-to-r from-[#FF0096] via-[#D80085] to-[#9B00CC] border border-white/20 rounded-3xl p-6 md:p-8 shadow-2xl text-white">
-          <div className="space-y-2.5 max-w-3xl">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[9px] font-black bg-white/20 text-white border border-white/30 tracking-widest uppercase shadow-sm">
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>{viewModeOverride === 'matriz' ? "Consola Central Multinegocio" : "Portal de Socios Hoteleros & Posadas"}</span>
-            </span>
-            <h2 className="text-2xl md:text-3xl font-serif font-black tracking-tight text-white drop-shadow-sm">
-              {viewModeOverride === 'matriz' ? "Dashboard Matriz de Propietario" : `Panel Ejecutivo · ${activeEstablishment?.name || "Alojamiento"}`}
-            </h2>
-            <p className="text-xs text-white/90 font-medium leading-relaxed max-w-2xl">
-              {viewModeOverride === 'matriz'
-                ? "Panel maestro centralizado. Administra todas tus unidades de negocio (hoteles, posadas, parques acuáticos, agencias y expediciones) desde una sola consola unificada."
-                : "Administra tarifas, inventario de habitaciones, facturas de membresía y comunicación directa de leads para tu propiedad."}
-            </p>
-
-            {/* Botón titilante de seguridad y mensaje de tranquilidad */}
-            <div className="pt-2 space-y-2">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white/15 border border-white/30 text-white text-xs font-extrabold shadow-md backdrop-blur-md transition-all">
-                <div className="w-5 h-5 rounded-lg bg-white flex items-center justify-center text-[#FF0096] shrink-0 shadow-sm animate-pulse">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#FF0096] stroke-[2.5]" />
-                </div>
-                <span className="tracking-wide">
-                  Tu cuenta opera bajo encriptación de alta seguridad y el respaldo global de la red Edge de Cloudflare
-                </span>
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0 ml-1"></span>
-              </div>
-
-              <p className="text-xs text-white/95 font-semibold leading-relaxed flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5 text-white shrink-0 inline" />
-                <span>Gestiona tus negocios con la tranquilidad de que tus datos están encriptados en una de las plataformas más blindadas del globo.</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap lg:flex-col gap-3 shrink-0 w-full lg:w-auto">
-            <Link
-              href="/perfil?tab=perfil"
-              className="flex-1 lg:flex-none bg-white/20 hover:bg-white/30 text-white border border-white/30 text-xs font-bold px-5 py-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer font-sans uppercase backdrop-blur-md shadow-sm"
-            >
-              <User className="w-4 h-4 text-white" />
-              <span>Mi Perfil & Seguridad</span>
-            </Link>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="flex-1 lg:flex-none bg-white hover:bg-white/95 text-[#FF0096] text-xs font-black px-6 py-3 rounded-xl flex items-center justify-center gap-2 shadow-xl hover:scale-102 active:scale-97 transition-all font-sans uppercase cursor-pointer"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>Registrar Establecimiento</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Responsive Module Navigation Cluster (Sin barra de desplazamiento horizontal) */}
-      <div className="bg-white border-b border-gray-200 sticky top-[60px] z-40 shadow-xs py-3">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-3">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#FF0096] animate-pulse" />
-              <span className="text-[11px] font-black uppercase text-slate-800 tracking-wider">
-                Módulos de Gestión & Panel Operativo
-              </span>
-            </div>
-            {establishments.length > 0 && (
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="text-[10px] font-black uppercase text-gray-400">Establecimiento:</span>
-                <select
-                  value={selectedCalendarEst}
-                  onChange={(e) => setSelectedCalendarEst(Number(e.target.value))}
-                  className="px-2.5 py-1 bg-slate-50 border border-gray-200 rounded-lg text-xs font-bold text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20 focus:border-brand-magenta cursor-pointer"
-                >
-                  {establishments.map(est => (
-                    <option key={est.id} value={est.id}>{est.name}</option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => setShowSurroundingsModal(true)}
-                  className="px-2.5 py-1 bg-brand-turquesa/10 hover:bg-brand-turquesa/20 text-brand-turquesa border border-brand-turquesa/20 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all flex items-center gap-1"
-                >
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>Alrededores</span>
-                </button>
-
-                {(() => {
-                  const selectedEstObj = establishments.find(e => Number(e.id) === Number(selectedCalendarEst));
-                  if (selectedEstObj && isCreatorOrInfluencer(selectedEstObj)) {
-                    return (
-                      <button
-                        onClick={() => setViewModeOverride('creator')}
-                        className="px-3 py-1 bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer shadow-sm transition-all flex items-center gap-1.5 animate-pulse"
-                        title="Abrir el panel especializado para Creadores de Contenido"
-                      >
-                        <Camera className="w-3.5 h-3.5" />
-                        <span>Abrir Desk Hub Creador</span>
-                      </button>
-                    );
-                  }
-                  return null;
-                })()}
-              </div>
-            )}
-          </div>
-
-          {(() => {
-            const activeEstObj = establishments.find(e => Number(e.id) === Number(selectedCalendarEst)) || establishments[0];
-            const activeSlug = activeEstObj?.slug || "";
-            const dynamicOrStatic = currentTenantConfig || TENANTS_REGISTRY[activeSlug] || Object.values(TENANTS_REGISTRY).find(t => Number(t.establishment_id) === Number(activeEstObj?.id));
-
-            let effectiveModules = dynamicOrStatic?.modules;
-            try {
-              const rawLocal = localStorage.getItem("hdv_tenants_configurations");
-              if (rawLocal) {
-                const list: TenantConfig[] = JSON.parse(rawLocal);
-                const localMatch = list.find(t => Number(t.establishment_id) === Number(activeEstObj?.id) || (t.slug && activeSlug && t.slug.toLowerCase() === activeSlug.toLowerCase()));
-                if (localMatch?.modules) {
-                  effectiveModules = { ...effectiveModules, ...localMatch.modules };
-                }
-              }
-            } catch (e) {
-              console.warn("Error reading local tenant config in owner tab bar:", e);
-            }
-
-            const isRestaurantType = dynamicOrStatic?.business_type === "restaurant" || activeEstObj?.category_name?.toLowerCase().includes("restaurante");
-            const isPosEnabled = effectiveModules?.pos === true || (effectiveModules?.pos !== false && isRestaurantType);
-
-            return (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                {[
-                  { id: "resumen", label: "Dashboard Ejecutivo", icon: BarChart3, enabled: true },
-                  { id: "wizard_v15", label: "Configuración Propiedad V15", icon: Sparkles, enabled: true, badge: "Wizard V15" },
-                  { id: "crm_whatsapp", label: "CRM Leads WhatsApp", icon: MessageSquare, enabled: true, badge: leads.length > 0 ? `${leads.length}` : "WhatsApp" },
-                  { id: "agenda", label: "Agenda & Calendario", icon: Calendar, enabled: true, badge: "Drag & Drop" },
-                  { id: "soporte", label: "Soporte Técnico", icon: Wrench, enabled: true, badge: "Tickets D&D" },
-                  { id: "webapp_cms", label: "Aplicación Web & CMS", icon: Globe, enabled: effectiveModules?.cms !== false, badge: "Web Builder" },
-                  { id: "tareas", label: "Gestión de Tareas", icon: Clipboard, enabled: !!effectiveModules?.tareas, badge: "SaaS" },
-                  { id: "pos", label: "Club POS", icon: Coffee, enabled: isPosEnabled, badge: "SaaS" },
-                  { id: "finanzas", label: "Finanzas & Membresías", icon: DollarSign, enabled: !!effectiveModules?.finanzas },
-                  { id: "analiticas_saas", label: "Analíticas SaaS", icon: TrendingUp, enabled: !!effectiveModules?.analiticas, badge: "SaaS" },
-                  { id: "seguridad_forense", label: "Seguridad & Canales", icon: ShieldCheck, enabled: true, badge: "Protección HDV" },
-                  { id: "portafolio", label: `Mi Portafolio (${establishments.length})`, icon: Building2, enabled: true },
-                  { id: "operaciones", label: "Operaciones Diarias", icon: CalendarRange, enabled: effectiveModules?.reservas !== false },
-                  { id: "inventario", label: "Inventario Habitaciones", icon: ListFilter, enabled: true },
-                  { id: "marketing", label: "Marketing & Canales", icon: Tag, enabled: true }
-                ].filter(tab => tab.enabled).map(tab => {
-                  const active = activeTab === tab.id;
-                  const Icon = tab.icon;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id as any)}
-                      className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer text-left border ${active
-                          ? "bg-[#0e011f] text-white border-[#FF0096] shadow-md scale-[1.02]"
-                          : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/80 hover:border-slate-300"
-                        }`}
-                    >
-                      <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${active ? "bg-[#FF0096] text-white" : "bg-white text-slate-600 border border-slate-200"
-                        }`}>
-                        <Icon className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="truncate leading-tight font-sans text-[11px]">{tab.label}</span>
-                      {tab.badge && (
-                        <span className="ml-auto px-1.5 py-0.5 rounded text-[7px] font-black uppercase tracking-wider bg-cyan-100 text-cyan-800 shrink-0">
-                          {tab.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })()}
-        </div>
-      </div>
-
-      {/* Main Content Area */}
+      {/* Main Content Area — Light Mode Shell inspirado en dashboard-copia.png */}
       {!isOwnerOrAdmin && establishments.length === 0 && !loading ? (
-        <main className="max-w-7xl mx-auto px-6 py-12">
-          <div className="bg-gradient-to-br from-[#0e011f] via-[#1a0533] to-[#9B00CC] p-8 md:p-12 rounded-3xl border border-white/10 shadow-2xl space-y-6 text-white text-left relative overflow-hidden font-sans">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#00C8D4]/20 border border-[#00C8D4]/40 flex items-center justify-center text-[#00C8D4] shrink-0">
-                <ShieldAlert className="w-6 h-6 text-[#00C8D4]" />
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+          <div className="bg-white p-8 md:p-12 rounded-[28px] border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] space-y-6 text-slate-800 text-left relative overflow-hidden font-sans">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-md">
+                <ShieldAlert className="w-6 h-6 text-white" />
               </div>
               <div>
-                <span className="text-[10px] font-black uppercase text-[#00C8D4] tracking-widest block">
-                  Acceso Exclusivo para Socios Hoteleros & Náuticos
+                <span className="text-[11px] font-black uppercase text-[#00C8D4] tracking-widest block">
+                  Acceso Exclusivo para Socios Hoteleros & Turísticos
                 </span>
-                <h2 className="text-xl md:text-2xl font-black text-white tracking-tight">
+                <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight font-serif">
                   Panel de Control Ejecutivo de Propietarios
                 </h2>
               </div>
             </div>
 
-            <p className="text-xs md:text-sm text-slate-300 font-medium leading-relaxed">
-              Has iniciado sesión con la cuenta de Turista (<strong className="text-white">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados exclusivamente para los propietarios de establecimientos turísticos y náuticos afiliados a Hoteles de Venezuela LLC.
+            <p className="text-sm text-slate-600 font-medium leading-relaxed">
+              Has iniciado sesión con la cuenta de Turista (<strong className="text-slate-900">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados para los propietarios de establecimientos afiliados a Hoteles de Venezuela.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-white/10">
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black px-6 py-4 rounded-xl flex items-center justify-center gap-2 shadow-xl hover:scale-102 transition-all cursor-pointer uppercase tracking-wider"
-              >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>Registrar mi Establecimiento</span>
-              </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
+              {isInternalHdvTeam ? (
+                <button
+                  onClick={() => setShowAddModal(true)}
+                  className="bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black px-6 py-4 rounded-xl flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer uppercase tracking-wider"
+                >
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                  <span>Registrar Establecimiento (Interno)</span>
+                </button>
+              ) : (
+                <Link
+                  href="/pre-registro"
+                  className="bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black px-6 py-4 rounded-xl flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer uppercase tracking-wider text-center"
+                >
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                  <span>Solicitar Afiliación / Pre-Registro</span>
+                </Link>
+              )}
 
               <Link
                 href="/panel-turista"
-                className="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-6 py-4 rounded-xl flex items-center justify-center gap-2 border border-white/20 transition-all cursor-pointer uppercase tracking-wider text-center"
+                className="bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold px-6 py-4 rounded-xl flex items-center justify-center gap-2 border border-slate-200 transition-all cursor-pointer uppercase tracking-wider text-center"
               >
                 <User className="w-4 h-4 text-[#00C8D4]" />
                 <span>Ir a mi Panel de Turista</span>
@@ -3607,12 +3464,328 @@ export function OwnerDashboard() {
             </div>
           </div>
         </main>
-      ) : (
-        <main className="max-w-7xl mx-auto px-6 mt-8">
+      ) : (() => {
+        const activeEstObj = establishments.find(e => Number(e.id) === Number(selectedCalendarEst)) || establishments[0];
+        const activeSlug = activeEstObj?.slug || "";
+        const dynamicOrStatic =
+          currentTenantConfig ||
+          TENANTS_REGISTRY[activeSlug] ||
+          Object.values(TENANTS_REGISTRY).find(t => Number(t.establishment_id) === Number(activeEstObj?.id));
 
+        let effectiveModules = dynamicOrStatic?.modules;
+        try {
+          const rawLocal = localStorage.getItem("hdv_tenants_configurations");
+          if (rawLocal) {
+            const list: TenantConfig[] = JSON.parse(rawLocal);
+            const localMatch = list.find(
+              t =>
+                Number(t.establishment_id) === Number(activeEstObj?.id) ||
+                (t.slug && activeSlug && t.slug.toLowerCase() === activeSlug.toLowerCase())
+            );
+            if (localMatch?.modules) {
+              effectiveModules = { ...effectiveModules, ...localMatch.modules };
+            }
+          }
+        } catch (e) {
+          console.warn("Error reading local tenant config in owner sidebar:", e);
+        }
 
-        {/* PANEL DE CONFIGURACIÓN DE LA PROPIEDAD V15 (WIZARD POR PASOS + JSONB) */}
-        {activeTab === "wizard_v15" && (
+        const isRestaurantType =
+          dynamicOrStatic?.business_type === "restaurant" ||
+          activeEstObj?.category_name?.toLowerCase().includes("restaurante");
+        const isPosEnabled =
+          effectiveModules?.pos === true || (effectiveModules?.pos !== false && isRestaurantType);
+
+        const navTabs = [
+          { id: "resumen", label: "Dashboard Ejecutivo", icon: BarChart3, enabled: true },
+          {
+            id: "portafolio",
+            label: "Mi Portafolio",
+            icon: Building2,
+            enabled: true,
+            badge: `${establishments.length}`,
+          },
+          { id: "inventario", label: "Inventario de Habitaciones", icon: ListFilter, enabled: true },
+          {
+            id: "crm_whatsapp",
+            label: "CRM Leads WhatsApp",
+            icon: MessageSquare,
+            enabled: true,
+            badge: leads.length > 0 ? `${leads.length}` : undefined,
+          },
+          { id: "agenda", label: "Agenda y Reservas", icon: Calendar, enabled: true },
+          {
+            id: "operaciones",
+            label: "Operaciones Diarias",
+            icon: CalendarRange,
+            enabled: effectiveModules?.reservas !== false,
+          },
+          {
+            id: "webapp_cms",
+            label: "Aplicación Web y CMS",
+            icon: Globe,
+            enabled: effectiveModules?.cms !== false,
+          },
+          {
+            id: "tareas",
+            label: "Gestión de Tareas",
+            icon: Clipboard,
+            enabled: !!effectiveModules?.tareas,
+          },
+          { id: "pos", label: "Club POS", icon: Coffee, enabled: isPosEnabled },
+          {
+            id: "finanzas",
+            label: "Finanzas y Membresías",
+            icon: DollarSign,
+            enabled: effectiveModules?.finanzas !== false,
+          },
+          {
+            id: "analiticas_saas",
+            label: "Analíticas y Reportes",
+            icon: TrendingUp,
+            enabled: !!effectiveModules?.analiticas,
+          },
+          { id: "marketing", label: "Marketing y Canales", icon: Tag, enabled: true },
+          { id: "seguridad_forense", label: "Seguridad y Auditoría", icon: ShieldCheck, enabled: true },
+          { id: "soporte", label: "Soporte Técnico 24/7", icon: Wrench, enabled: true },
+          {
+            id: "wizard_v15",
+            label: "Configuración Propiedad V15",
+            icon: Sparkles,
+            enabled: isInternalHdvTeam,
+            badge: "Interno",
+          },
+        ].filter(tab => tab.enabled);
+
+        const currentTabMeta = navTabs.find(t => t.id === activeTab) || navTabs[0];
+
+        return (
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
+            <div className="flex flex-col lg:flex-row items-start gap-6">
+              {/* LEFT SIDEBAR — Light Mode Luminoso estilo dashboard-copia.png */}
+              <aside className="w-full lg:w-[280px] shrink-0 lg:sticky lg:top-[76px] z-30">
+                <div className="rounded-[28px] overflow-hidden bg-white border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)]">
+                  {/* Cabecera del Sidebar con degradado vibrante oficial HDV */}
+                  <div
+                    className="p-5 text-white text-left relative overflow-hidden"
+                    style={{
+                      background:
+                        "linear-gradient(150deg, #00C8D4 0%, #6A35D8 58%, #9B00CC 100%)",
+                    }}
+                  >
+                    <div className="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/15 blur-xl" />
+                    <div className="relative z-10 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/20 backdrop-blur-sm text-[10px] font-bold uppercase tracking-wider text-white border border-white/25">
+                          <Briefcase className="w-3 h-3" />
+                          <span>{isInternalHdvTeam ? "Equipo Interno HDV" : "Propietario HDV"}</span>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => setMobileNavOpen(prev => !prev)}
+                          className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold border border-white/25 cursor-pointer transition-colors"
+                          aria-expanded={mobileNavOpen}
+                        >
+                          <Menu className="w-4 h-4" />
+                          <span>Menú</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${mobileNavOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+                      </div>
+
+                      <div>
+                        <p className="text-[11px] font-semibold text-white/80">
+                          {activeEstablishment?.category_name || "Establecimiento Activo"}
+                        </p>
+                        <h2 className="text-lg font-serif font-bold text-white leading-snug mt-0.5">
+                          {activeEstablishment?.name || "Mi Establecimiento"}
+                        </h2>
+                        {activeEstablishment?.destination_name && (
+                          <p className="text-[11px] font-medium text-white/85 flex items-center gap-1 mt-1">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span>{activeEstablishment.destination_name}</span>
+                          </p>
+                        )}
+                      </div>
+
+                      {establishments.length > 0 && (
+                        <div className="pt-1 space-y-2">
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-white/80">
+                            Cambiar propiedad
+                          </label>
+                          <select
+                            value={selectedCalendarEst}
+                            onChange={(e) => setSelectedCalendarEst(Number(e.target.value))}
+                            className="w-full px-3 py-2 bg-white/95 text-slate-800 border border-white/60 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-white cursor-pointer shadow-sm"
+                          >
+                            {establishments.map(est => (
+                              <option key={est.id} value={est.id}>
+                                {est.name}
+                              </option>
+                            ))}
+                          </select>
+
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setShowSurroundingsModal(true)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold border border-white/25 cursor-pointer transition-colors"
+                            >
+                              <MapPin className="w-3.5 h-3.5" />
+                              <span>Alrededores</span>
+                            </button>
+
+                            {activeEstObj && isCreatorOrInfluencer(activeEstObj) && (
+                              <button
+                                type="button"
+                                onClick={() => setViewModeOverride('creator')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FF0096] hover:bg-[#e50087] text-white text-[11px] font-bold shadow-sm cursor-pointer transition-colors"
+                                title="Abrir el panel especializado para Creadores de Contenido"
+                              >
+                                <Camera className="w-3.5 h-3.5" />
+                                <span>Desk Hub Creador</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Lista vertical de módulos (Sin recorte truncate / ...) */}
+                  <nav
+                    aria-label="Módulos del Panel de Propietario"
+                    className={`${mobileNavOpen ? "block" : "hidden"} lg:block p-3 space-y-1`}
+                  >
+                    <p className="px-3 pt-1 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400 text-left">
+                      Módulos Operativos
+                    </p>
+                    {navTabs.map(tab => {
+                      const active = activeTab === tab.id;
+                      const Icon = tab.icon;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.id as any);
+                            setMobileNavOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer ${
+                            active
+                              ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white shadow-[0_10px_24px_-10px_rgba(0,200,212,0.75)]"
+                              : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                          }`}
+                        >
+                          <div
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                              active
+                                ? "bg-white/20 text-white"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <span className="text-[12.5px] font-bold leading-snug flex-1">
+                            {tab.label}
+                          </span>
+                          {tab.badge && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 tabular-nums ${
+                                active
+                                  ? "bg-white/25 text-white"
+                                  : tab.id === "wizard_v15"
+                                    ? "bg-[#FF0096]/10 text-[#FF0096]"
+                                    : "bg-cyan-50 text-[#008C96]"
+                              }`}
+                            >
+                              {tab.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    {/* Pie del Sidebar: Perfil, Respaldo y Acción exclusiva de Equipo Interno */}
+                    <div className="pt-3 mt-3 border-t border-slate-100 space-y-2">
+                      <Link
+                        href="/perfil?tab=perfil"
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                      >
+                        <div className="w-8 h-8 rounded-xl bg-[#9B00CC]/10 text-[#9B00CC] flex items-center justify-center shrink-0">
+                          <User className="w-4 h-4" />
+                        </div>
+                        <span className="text-[12.5px] font-bold leading-snug">
+                          Mi Perfil y Seguridad
+                        </span>
+                      </Link>
+
+                      {isInternalHdvTeam && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAddModal(true)}
+                          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4 stroke-[2.5]" />
+                          <span>Registrar Establecimiento</span>
+                        </button>
+                      )}
+
+                      <div className="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-start gap-2.5 text-left">
+                        <div className="w-6 h-6 rounded-lg bg-[#00C8D4] text-white flex items-center justify-center shrink-0 mt-0.5">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-snug font-medium">
+                          Conexión cifrada con respaldo Cloudflare Edge y gestión directa 0% comisiones.
+                        </p>
+                      </div>
+                    </div>
+                  </nav>
+                </div>
+              </aside>
+
+              {/* RIGHT WORKSPACE — Área Principal Luminosa */}
+              <main className="flex-1 min-w-0 w-full space-y-6">
+                {/* Barra superior contextual limpia (estilo dashboard-copia.png) */}
+                <div className="bg-white rounded-[24px] border border-slate-200/80 px-5 py-4 shadow-[0_12px_32px_-20px_rgba(15,23,42,0.12)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] text-white flex items-center justify-center shrink-0 shadow-sm">
+                      {currentTabMeta ? <currentTabMeta.icon className="w-5 h-5" /> : <BarChart3 className="w-5 h-5" />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#00C8D4]">
+                        {activeEstablishment?.name || "Panel de Propietario"}
+                      </p>
+                      <h2 className="text-lg sm:text-xl font-serif font-bold text-slate-900 leading-tight">
+                        {currentTabMeta?.label || "Dashboard Ejecutivo"}
+                      </h2>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <span>0% Comisiones HDV</span>
+                    </span>
+
+                    {activeEstablishment?.slug && (
+                      <a
+                        href={`/establecimiento/${activeEstablishment.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[#00C8D4]" />
+                        <span>Ver Ficha Pública</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+        {/* PANEL DE CONFIGURACIÓN DE LA PROPIEDAD V15 (EXCLUSIVO EQUIPO INTERNO HDV) */}
+        {activeTab === "wizard_v15" && isInternalHdvTeam && (
           <div className="mb-10">
             <PropertyWizardV15
               establishmentId={activeEstablishment?.id || "default"}
@@ -3624,283 +3797,23 @@ export function OwnerDashboard() {
           </div>
         )}
 
-        {/* DASHBOARD EJECUTIVO TAB */}
+        {/* DASHBOARD EJECUTIVO TAB — REDISEÑO LIGHT MODE + RADAR ANIMADO DEL PROPIETARIO */}
         {activeTab === "resumen" && (
-          <div className="space-y-8">
-
-            {/* SaaS Web Application Control Card */}
-            {currentTenantConfig && (
-              <div className="bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] border border-[#00C8D4]/30 rounded-3xl p-6 text-white shadow-xl space-y-4 text-left">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-white/10 pb-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase text-white tracking-wider" style={{ background: "#FF0096" }}>
-                        NODO INQUILINO SAAS ACTIVO
-                      </span>
-                      <span className="text-xs text-slate-300 font-bold">ID #{currentTenantConfig.establishment_id}</span>
-                    </div>
-                    <h3 className="text-xl font-black font-serif text-white tracking-tight flex items-center gap-2">
-                      <Globe className="w-5 h-5 text-[#00C8D4]" />
-                      <span>{currentTenantConfig.name} — Aplicación Web Standalone</span>
-                    </h3>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <a
-                      href={`/establecimiento/${currentTenantConfig.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-4 py-2 bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-black rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>🚀 Ver Mi Web App</span>
-                    </a>
-                    {currentTenantConfig.modules?.cms !== false && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("webapp_cms")}
-                        className="px-4 py-2 bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white text-xs font-black rounded-xl flex items-center gap-2 shadow-md hover:opacity-90 transition-all cursor-pointer"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                        <span>✏️ Personalizar Creador Web (CMS)</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                  <div className="p-3 bg-white/5 border border-white/10 rounded-2xl">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">URL de Pruebas Web App</span>
-                    <a
-                      href={`/establecimiento/${currentTenantConfig.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono font-bold text-[#00C8D4] hover:underline break-all block"
-                    >
-                      {window.location.origin}/establecimiento/{currentTenantConfig.slug}
-                    </a>
-                  </div>
-
-                  <div className="p-3 bg-white/5 border border-white/10 rounded-2xl">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Dominio Oficial Publicado</span>
-                    <a
-                      href={`https://${currentTenantConfig.domain}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono font-bold text-pink-400 hover:underline break-all block"
-                    >
-                      https://{currentTenantConfig.domain}
-                    </a>
-                  </div>
-
-                  <div className="p-3 bg-white/5 border border-white/10 rounded-2xl">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Módulos SaaS Contratados</span>
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {currentTenantConfig.modules?.reservas && <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">Reservas</span>}
-                      {currentTenantConfig.modules?.pos && <span className="px-1.5 py-0.5 rounded text-[9px] bg-pink-500/20 text-pink-300 font-bold border border-pink-500/30">Club POS</span>}
-                      {currentTenantConfig.modules?.tareas && <span className="px-1.5 py-0.5 rounded text-[9px] bg-purple-500/20 text-purple-300 font-bold border border-purple-500/30">Tareas</span>}
-                      {currentTenantConfig.modules?.cms !== false && <span className="px-1.5 py-0.5 rounded text-[9px] bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/30">Web Builder (CMS)</span>}
-                      {currentTenantConfig.modules?.analiticas && <span className="px-1.5 py-0.5 rounded text-[9px] bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">Analíticas</span>}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Header info selector mobile */}
-            <div className="lg:hidden flex flex-col gap-2 p-4 bg-white border border-gray-150 rounded-2xl text-left">
-              <span className="text-[10px] font-black uppercase text-gray-400">Establecimiento Seleccionado:</span>
-              <div className="flex gap-2">
-                <select
-                  value={selectedCalendarEst}
-                  onChange={(e) => setSelectedCalendarEst(Number(e.target.value))}
-                  className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700"
-                >
-                  {establishments.map(est => (
-                    <option key={est.id} value={est.id}>{est.name}</option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => setShowSurroundingsModal(true)}
-                  className="px-3 bg-brand-turquesa/10 text-brand-turquesa border border-brand-turquesa/20 rounded-xl flex items-center justify-center cursor-pointer"
-                >
-                  <MapPin className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Title & Stats */}
-            <div className="flex justify-between items-center">
-              <h2 className="text-xl font-black text-gray-800 font-serif">Panel de Control: {activeEstablishment?.name || "Establecimiento"}</h2>
-              <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">Última Sincronización: Justo ahora</span>
-            </div>
-
-            {/* KPIs Row */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-
-              <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs flex items-center gap-4">
-                <div className="w-10 h-10 bg-brand-turquesa rounded-xl flex items-center justify-center text-white shrink-0">
-                  <TrendingUp className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Ocupación Actual</span>
-                  <span className="text-2xl font-black text-gray-800">{occupancyRate}%</span>
-                </div>
-              </div>
-
-              <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs flex items-center gap-4">
-                <div className="w-10 h-10 bg-brand-magenta rounded-xl flex items-center justify-center text-white shrink-0">
-                  <DollarSign className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Ingresos (Mes)</span>
-                  <span className="text-2xl font-black text-gray-800">${monthlyRevenue}</span>
-                </div>
-              </div>
-
-              <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs flex items-center gap-4">
-                <div className="w-10 h-10 bg-[#9B00CC] rounded-xl flex items-center justify-center text-white shrink-0">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Reservas Confirmadas</span>
-                  <span className="text-2xl font-black text-gray-800">{activeReservations.length}</span>
-                </div>
-              </div>
-
-              <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs flex items-center gap-4">
-                <div className="w-10 h-10 bg-[#22C55E] rounded-xl flex items-center justify-center text-white shrink-0">
-                  <Award className="w-5 h-5" />
-                </div>
-                <div>
-                  <span className="block text-[10px] uppercase font-bold text-gray-400 tracking-wider">Tarifa Promedio (ADR)</span>
-                  <span className="text-2xl font-black text-gray-800">${adr}</span>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Charts and Data section */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-
-              {/* Financial chart */}
-              <div className="lg:col-span-2 space-y-6">
-
-                {/* Revenue trends chart */}
-                <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-xs text-left">
-                  <h3 className="text-sm font-black text-gray-800 uppercase tracking-wider mb-4 flex items-center gap-2">
-                    <TrendingUp className="w-4 h-4 text-brand-turquesa" />
-                    Tendencia de Ingresos Semanales
-                  </h3>
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={monthlyRevenueData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                        <defs>
-                          <linearGradient id="colorIngresos" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#00C8D4" stopOpacity={0.4} />
-                            <stop offset="95%" stopColor="#00C8D4" stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <XAxis dataKey="name" stroke="#94A3B8" fontSize={10} tickLine={false} />
-                        <YAxis stroke="#94A3B8" fontSize={10} tickLine={false} />
-                        <Tooltip />
-                        <Area type="monotone" dataKey="ingresos" stroke="#00C8D4" strokeWidth={3} fillOpacity={1} fill="url(#colorIngresos)" />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                {/* Quick actions row */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {[
-                    { label: "Nueva Reserva", onClick: () => { setActiveTab("operaciones"); setOperacionesSubTab("reservas"); }, icon: Plus, bg: "bg-brand-magenta" },
-                    { label: "Bloquear Fecha", onClick: () => { setActiveTab("operaciones"); setOperacionesSubTab("disponibilidad"); }, icon: CalendarRange, bg: "bg-brand-turquesa" },
-                    { label: "Subir Habitación", onClick: () => setActiveTab("inventario"), icon: Upload, bg: "bg-[#9B00CC]" },
-                    { label: "Ver Facturación", onClick: () => setActiveTab("finanzas"), icon: FileText, bg: "bg-[#0f172a]" }
-                  ].map((act, i) => (
-                    <button
-                      key={i}
-                      onClick={act.onClick}
-                      className="p-4 bg-white hover:bg-gray-50 border border-gray-200 rounded-2xl shadow-xs transition-all flex flex-col items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <div className={`w-8 h-8 rounded-lg ${act.bg} text-white flex items-center justify-center`}>
-                        <act.icon className="w-4 h-4" />
-                      </div>
-                      <span className="text-[10px] font-extrabold text-gray-600 uppercase tracking-wider">{act.label}</span>
-                    </button>
-                  ))}
-                </div>
-
-              </div>
-
-              {/* Sidebar Info */}
-              <div className="space-y-6">
-
-                {/* Channel manager summary */}
-                {(() => {
-                  const channelData = [
-                    { name: "Directo WhatsApp (0% com)", value: 65, color: "#FF0096" },
-                    { name: "Portal HDV Directo", value: 25, color: "#00C8D4" },
-                    { name: "OTAs & Booking", value: 10, color: "#9B00CC" }
-                  ];
-                  return (
-                    <div className="bg-[#0e011f] border border-white/5 rounded-3xl p-6 text-white text-left">
-                      <h3 className="text-xs font-black uppercase tracking-wider mb-4 text-brand-turquesa">Distribución por Canales</h3>
-                      <div className="h-40 w-full flex items-center justify-center">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <PieChart>
-                            <Pie
-                              data={channelData}
-                              cx="50%"
-                              cy="50%"
-                              innerRadius={45}
-                              outerRadius={60}
-                              paddingAngle={3}
-                              dataKey="value"
-                            >
-                              {channelData.map((entry, index) => (
-                                <Cell key={`cell-${index}`} fill={entry.color} />
-                              ))}
-                            </Pie>
-                            <Tooltip formatter={(value) => `${value}%`} />
-                          </PieChart>
-                        </ResponsiveContainer>
-                      </div>
-                      <div className="space-y-2 mt-4 text-[10px] font-bold">
-                        {channelData.map((ch, i) => (
-                          <div key={i} className="flex justify-between items-center">
-                            <span className="flex items-center gap-2">
-                              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ch.color }} />
-                              {ch.name}
-                            </span>
-                            <span>{ch.value}%</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* System Alerts */}
-                <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs text-left">
-                  <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">Alertas del Sistema</h3>
-                  <div className="space-y-3">
-                    <div className="flex gap-2.5 items-start p-2.5 rounded-xl bg-blue-50 border border-blue-100">
-                      <AlertCircle className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                      <p className="text-[10px] text-blue-800 leading-normal font-bold">Sincronización automática de OTA completada hace 10 min.</p>
-                    </div>
-                    <div className="flex gap-2.5 items-start p-2.5 rounded-xl bg-green-50 border border-green-100">
-                      <CheckCircle className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
-                      <p className="text-[10px] text-green-800 leading-normal font-bold">Membresía Premium activa y al día. Próximo cobro: {new Date().toLocaleDateString()}.</p>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-
-            </div>
-
-          </div>
+          <OwnerOverviewRedesign
+            activeEstablishment={activeEstablishment}
+            establishmentsCount={establishments.length}
+            rooms={rooms}
+            reservations={reservations}
+            activeReservationsCount={activeReservations.length}
+            leads={leads}
+            occupancyRate={occupancyRate}
+            monthlyRevenue={monthlyRevenue}
+            adr={adr}
+            monthlyRevenueData={monthlyRevenueData}
+            currentTenantConfig={currentTenantConfig}
+            onNavigateTab={(tabId) => setActiveTab(tabId as any)}
+            onNavigateOperationsSubTab={(sub) => setOperacionesSubTab(sub)}
+          />
         )}
 
         {/* AGENDA Y CALENDARIO TAB */}
@@ -4026,12 +3939,18 @@ export function OwnerDashboard() {
             </div>
 
             {establishments.length === 0 ? (
-              <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl shadow-sm p-6">
-                <Building2 className="w-16 h-16 text-gray-200 mx-auto mb-4" />
-                <h4 className="text-lg font-bold text-gray-700">Registra tu primer establecimiento</h4>
-                <button onClick={() => setShowAddModal(true)} className="mt-6 btn-magenta-gradient text-xs font-bold px-8 py-3 rounded-xl">
-                  Registrar mi Negocio
-                </button>
+              <div className="text-center py-20 bg-white border border-slate-200/80 rounded-3xl shadow-sm p-6">
+                <Building2 className="w-16 h-16 text-slate-200 mx-auto mb-4" />
+                <h4 className="text-lg font-bold text-slate-700">Aún no tienes establecimientos vinculados</h4>
+                {isInternalHdvTeam ? (
+                  <button onClick={() => setShowAddModal(true)} className="mt-6 btn-magenta-gradient text-xs font-bold px-8 py-3 rounded-xl cursor-pointer">
+                    Registrar Establecimiento (Interno)
+                  </button>
+                ) : (
+                  <Link href="/pre-registro" className="inline-flex items-center justify-center mt-6 btn-magenta-gradient text-xs font-bold px-8 py-3 rounded-xl">
+                    Solicitar Afiliación / Pre-Registro
+                  </Link>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -5511,14 +5430,19 @@ export function OwnerDashboard() {
           </div>
         )}
 
-      </main>
-      )}
+              </main>
+            </div>
+          </div>
+        );
+      })()}
 
-      {/* Add Establishment Modal: Selector con los 6 Botones Oficiales (Doc 77 V.10) */}
-      <PropertyRegistrationSelectorModal
-        isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
-      />
+      {/* Add Establishment Modal: Exclusivo para equipo interno HDV */}
+      {isInternalHdvTeam && (
+        <PropertyRegistrationSelectorModal
+          isOpen={showAddModal}
+          onClose={() => setShowAddModal(false)}
+        />
+      )}
 
       {/* Add Room Modal / Agregar Unidad Operativa (Ancho Completo Ampliado) */}
       {newRoomModalOpen && (
