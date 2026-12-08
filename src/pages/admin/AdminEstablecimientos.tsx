@@ -21,6 +21,8 @@ import {
 } from "@/lib/featuredCardPolicy";
 import {
   getPreRegistrationInventoryStatus,
+  republishEstablishmentAfterPayment,
+  suspendEstablishmentForDelinquency,
   syncSalesStateFromSupabase,
 } from "@/lib/salesDepartmentStore";
 
@@ -46,6 +48,7 @@ interface AdminEst {
   destinationName: string | null;
   inPreRegInventory: boolean;
   isPubliclyEnabledByPreReg: boolean;
+  isSuspendedForDelinquency: boolean;
   preRegFolio: string | null;
   preRegWorkflowStatus: string | null;
 }
@@ -56,19 +59,22 @@ const STATUS_NEXT: Record<string, string> = {
   approved: "pending",
   pending: "rejected",
   rejected: "approved",
+  suspended_morosidad: "approved",
 };
 
 const STATUS_STYLE: Record<string, { bg: string; color: string; border: string; label: string; Icon: typeof CheckCircle }> = {
-  approved: { bg: "#F0FDF4", color: "#16A34A", border: "#BBF7D0", label: "Aprobado",  Icon: CheckCircle },
-  pending:  { bg: "#FFFBEB", color: "#D97706", border: "#FDE68A", label: "Pendiente", Icon: Clock       },
-  rejected: { bg: "#FEF2F2", color: "#DC2626", border: "#FECACA", label: "Rechazado", Icon: XCircle     },
+  approved:            { bg: "#F0FDF4", color: "#16A34A", border: "#BBF7D0", label: "Aprobado",                  Icon: CheckCircle },
+  pending:             { bg: "#FFFBEB", color: "#D97706", border: "#FDE68A", label: "Pendiente",                 Icon: Clock       },
+  rejected:            { bg: "#FEF2F2", color: "#DC2626", border: "#FECACA", label: "Rechazado",                 Icon: XCircle     },
+  suspended_morosidad: { bg: "#FFF1F2", color: "#BE123C", border: "#FECDD3", label: "Fuera del Aire · Morosidad", Icon: ShieldAlert },
 };
 
 const STATUS_TABS = [
-  { id: "",         label: "Todos"      },
-  { id: "pending",  label: "Pendientes" },
-  { id: "approved", label: "Aprobados"  },
-  { id: "rejected", label: "Rechazados" },
+  { id: "",                    label: "Todos"                      },
+  { id: "pending",             label: "Pendientes"                 },
+  { id: "approved",            label: "Aprobados"                  },
+  { id: "suspended_morosidad", label: "Morosidad / Fuera del Aire" },
+  { id: "rejected",            label: "Rechazados"                 },
 ];
 
 function FeaturePill({
@@ -122,7 +128,7 @@ export function AdminEstablecimientos() {
             id, name, slug, status, is_featured, has_hdv_seal, 
             has_reservations_enabled, is_ads_enabled, membership_tier, 
             city, state, phone, whatsapp, owner_user_id, rating_avg, 
-            review_count, created_at,
+            review_count, created_at, features,
             categories (name),
             destinations (name)
           `)
@@ -143,7 +149,7 @@ export function AdminEstablecimientos() {
         const catName = est.categories ? (est.categories as any).name : null;
         const destName = est.destinations ? (est.destinations as any).name : null;
         const preRegStatus = getPreRegistrationInventoryStatus(
-          { id: est.id, slug: est.slug, name: est.name },
+          { id: est.id, slug: est.slug, name: est.name, status: est.status, features: (est as any).features },
           syncedReceipts
         );
 
@@ -151,7 +157,7 @@ export function AdminEstablecimientos() {
           id: est.id,
           name: est.name,
           slug: est.slug,
-          status: est.status,
+          status: preRegStatus.isSuspendedForDelinquency ? "suspended_morosidad" : est.status,
           isFeatured: est.is_featured,
           hasHdvSeal: est.has_hdv_seal,
           hasReservationsEnabled: est.has_reservations_enabled,
@@ -169,6 +175,7 @@ export function AdminEstablecimientos() {
           destinationName: destName,
           inPreRegInventory: preRegStatus.inInventory,
           isPubliclyEnabledByPreReg: preRegStatus.isPubliclyEnabled,
+          isSuspendedForDelinquency: preRegStatus.isSuspendedForDelinquency,
           preRegFolio: preRegStatus.folio,
           preRegWorkflowStatus: preRegStatus.workflowStatus,
         };
@@ -244,6 +251,33 @@ export function AdminEstablecimientos() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-establishments"] });
     }
+  });
+
+  const delinquencyMut = useMutation({
+    mutationFn: async (payload: {
+      action: "suspend" | "republish";
+      est: AdminEst;
+    }) => {
+      if (payload.action === "suspend") {
+        return suspendEstablishmentForDelinquency({
+          folio: payload.est.preRegFolio,
+          establishmentId: payload.est.id,
+          slug: payload.est.slug,
+          name: payload.est.name,
+          adminEmail: user?.email || "administracion@hotelesdevenezuela.com",
+        });
+      }
+      return republishEstablishmentAfterPayment({
+        folio: payload.est.preRegFolio,
+        establishmentId: payload.est.id,
+        slug: payload.est.slug,
+        name: payload.est.name,
+        adminEmail: user?.email || "administracion@hotelesdevenezuela.com",
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-establishments"] });
+    },
   });
 
   const deleteMut = useMutation({
@@ -388,7 +422,7 @@ export function AdminEstablecimientos() {
             {ests.map((est) => {
               const st = STATUS_STYLE[est.status] ?? STATUS_STYLE.pending;
               const StatusIcon = st.Icon;
-              const busy = patchMut.isPending || toggleExceptionMut.isPending;
+              const busy = patchMut.isPending || toggleExceptionMut.isPending || delinquencyMut.isPending;
               const deleting = confirmDelete === est.id;
               const normalizedRating = getNormalizedEstablishmentRating({
                 rating_avg: est.ratingAvg,
@@ -429,7 +463,15 @@ export function AdminEstablecimientos() {
                         <div>
                           <div className="font-bold text-gray-900 text-base leading-tight">{est.name}</div>
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                            {est.isPubliclyEnabledByPreReg ? (
+                            {est.isSuspendedForDelinquency ? (
+                              <span
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-black border border-rose-300 inline-flex items-center gap-1"
+                                title="Ficha sacada del aire temporalmente por morosidad (oculta en público sin borrar datos)"
+                              >
+                                <ShieldAlert className="w-3 h-3 text-rose-600" />
+                                Fuera del Aire · Morosidad{est.preRegFolio ? ` (${est.preRegFolio})` : ""}
+                              </span>
+                            ) : est.isPubliclyEnabledByPreReg ? (
                               <span
                                 className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-black border border-emerald-200 inline-flex items-center gap-1"
                                 title="Habilitado en el inventario oficial de Pre-Registro y visible en vistas públicas"
@@ -560,6 +602,34 @@ export function AdminEstablecimientos() {
                           onClick={() => patch(est.id, { isAdsEnabled: !est.isAdsEnabled })}
                           disabled={busy}
                         />
+                        {est.isSuspendedForDelinquency ? (
+                          <FeaturePill
+                            active={true}
+                            activeColor="#15803D"
+                            activeBg="#DCFCE7"
+                            icon={CheckCircle}
+                            label="Registrar Pago y Republicar"
+                            onClick={() => delinquencyMut.mutate({ action: "republish", est })}
+                            disabled={busy}
+                          />
+                        ) : (
+                          <FeaturePill
+                            active={false}
+                            activeColor="#BE123C"
+                            activeBg="#FFE4E6"
+                            icon={ShieldAlert}
+                            label="Sacar del Aire (Morosidad)"
+                            onClick={() => {
+                              const ok = window.confirm(
+                                `¿Sacar del aire por morosidad a "${est.name}"?\n\nLa ficha quedará oculta en todo el portal público SIN borrar ningún dato ni historial, y podrás republicarla al registrar el pago.`
+                              );
+                              if (ok) {
+                                delinquencyMut.mutate({ action: "suspend", est });
+                              }
+                            }}
+                            disabled={busy}
+                          />
+                        )}
 
                         <div className="flex-grow" />
 

@@ -53,14 +53,17 @@ import {
   ensureWakuLodgePreloadedInvitation,
   getSalesCounters,
   getSalesReceipts,
+  isReceiptSuspendedForDelinquency,
   MAX_FOUNDERS_QUOTA,
   MAX_KEY_SERVICE_PILLS,
+  republishEstablishmentAfterPayment,
   resetAllSalesAndFinanceCountersToZero,
   resolveClientWorkflowStatus,
   resolveConsistentEstablishmentSlug,
   resolveReceiptAuditStatus,
   revertPreRegistrationToAgentPending,
   sanitizeKeyServicePills,
+  suspendEstablishmentForDelinquency,
   syncSalesStateFromSupabase,
   togglePreRegistrationHdvSeal,
   updateReceiptFinancialStatus,
@@ -699,8 +702,55 @@ export function AdminDepartamentoVentas() {
     receipt: SalesPreRegistrationReceipt,
     newStatus: FinancialStatus
   ) => {
-    await updateReceiptFinancialStatus(receipt.folio, newStatus);
-    setReceipts(getSalesReceipts());
+    setBusyActionFolio(receipt.folio);
+    try {
+      await updateReceiptFinancialStatus(receipt.folio, newStatus, user?.email || null);
+      setReceipts(getSalesReceipts());
+    } finally {
+      setBusyActionFolio(null);
+    }
+  };
+
+  const handleSuspendForDelinquency = async (receipt: SalesPreRegistrationReceipt) => {
+    const confirmed = window.confirm(
+      `¿Sacar del aire por morosidad a "${receipt.establishmentTitle}" (${receipt.folio})?\n\nLa ficha se ocultará en todo el portal público SIN borrar ningún dato, foto, folio ni historial. Podrás volver a publicarla en un clic al registrar el pago.`
+    );
+    if (!confirmed) return;
+    setBusyActionFolio(receipt.folio);
+    try {
+      const res = await suspendEstablishmentForDelinquency({
+        folio: receipt.folio,
+        establishmentId: typeof receipt.establishmentId === "number" ? receipt.establishmentId : null,
+        slug: receipt.establishmentSlug,
+        name: receipt.establishmentTitle,
+        adminEmail: user?.email || "administracion@hotelesdevenezuela.com",
+      });
+      setReceipts(getSalesReceipts());
+      if (res.receipt && selectedReceipt?.folio === res.receipt.folio) {
+        setSelectedReceipt(res.receipt);
+      }
+    } finally {
+      setBusyActionFolio(null);
+    }
+  };
+
+  const handleRepublishAfterPayment = async (receipt: SalesPreRegistrationReceipt) => {
+    setBusyActionFolio(receipt.folio);
+    try {
+      const res = await republishEstablishmentAfterPayment({
+        folio: receipt.folio,
+        establishmentId: typeof receipt.establishmentId === "number" ? receipt.establishmentId : null,
+        slug: receipt.establishmentSlug,
+        name: receipt.establishmentTitle,
+        adminEmail: user?.email || "administracion@hotelesdevenezuela.com",
+      });
+      setReceipts(getSalesReceipts());
+      if (res.receipt && selectedReceipt?.folio === res.receipt.folio) {
+        setSelectedReceipt(res.receipt);
+      }
+    } finally {
+      setBusyActionFolio(null);
+    }
   };
 
   const handleVerifyByAdmin = async (receipt: SalesPreRegistrationReceipt) => {
@@ -779,7 +829,11 @@ export function AdminDepartamentoVentas() {
 
       if (modalityFilter !== "all" && r.modality !== modalityFilter) return false;
       if (originFilter !== "all" && r.origin !== originFilter) return false;
-      if (statusFilter !== "all" && r.financialStatus !== statusFilter) return false;
+      if (statusFilter === "moroso_suspendido") {
+        if (!isReceiptSuspendedForDelinquency(r)) return false;
+      } else if (statusFilter !== "all" && r.financialStatus !== statusFilter) {
+        return false;
+      }
       if (consolidationFilter === "consolidated" && !r.wasConsolidatedExisting) return false;
       if (consolidationFilter === "new" && r.wasConsolidatedExisting) return false;
       if (auditFilter !== "all" && resolveReceiptAuditStatus(r) !== auditFilter) return false;
@@ -1521,6 +1575,7 @@ export function AdminDepartamentoVentas() {
                 <option value="exonerado">Exonerado ($0.00)</option>
                 <option value="pendiente_pago">Factura Pendiente de Pago</option>
                 <option value="pagado">Factura Pagada</option>
+                <option value="moroso_suspendido">Fuera del Aire · Morosidad</option>
               </select>
 
               <select
@@ -1789,11 +1844,47 @@ export function AdminDepartamentoVentas() {
                       </td>
 
                       <td className="py-3.5 px-3">
-                        {r.financialStatus === "exonerado" ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-black">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>EXONERADO ($0.00)</span>
-                          </span>
+                        {isReceiptSuspendedForDelinquency(r) ? (
+                          <div className="space-y-1.5">
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-black"
+                              title={r.suspendedForDelinquencyReason || "Ficha oculta públicamente por morosidad sin borrar datos"}
+                            >
+                              <AlertTriangle className="w-3 h-3" />
+                              <span>FUERA DEL AIRE · MOROSIDAD</span>
+                            </span>
+                            <div>
+                              <button
+                                type="button"
+                                disabled={busyActionFolio === r.folio}
+                                onClick={() => handleRepublishAfterPayment(r)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>
+                                  {busyActionFolio === r.folio ? "Reactivando..." : "Registrar Pago y Republicar"}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        ) : r.financialStatus === "exonerado" ? (
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>EXONERADO ($0.00)</span>
+                            </span>
+                            <div>
+                              <button
+                                type="button"
+                                disabled={busyActionFolio === r.folio}
+                                onClick={() => handleSuspendForDelinquency(r)}
+                                className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
+                                title="Ocultar ficha del público temporalmente por morosidad sin borrar el registro"
+                              >
+                                Sacar del Aire (Morosidad)
+                              </button>
+                            </div>
+                          </div>
                         ) : (
                           <div className="space-y-1">
                             <span
@@ -1813,19 +1904,30 @@ export function AdminDepartamentoVentas() {
                               </span>
                             </span>
 
-                            <div>
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
+                                disabled={busyActionFolio === r.folio}
                                 onClick={() =>
                                   handleTogglePaymentStatus(
                                     r,
                                     r.financialStatus === "pagado" ? "pendiente_pago" : "pagado"
                                   )
                                 }
-                                className="text-[10px] font-extrabold text-[#008f99] hover:underline cursor-pointer"
+                                className="text-[10px] font-extrabold text-[#008f99] hover:underline cursor-pointer disabled:opacity-50"
                               >
                                 Cambiar a{" "}
                                 {r.financialStatus === "pagado" ? "Pendiente" : "Pagado"}
+                              </button>
+                              <span className="text-slate-300">·</span>
+                              <button
+                                type="button"
+                                disabled={busyActionFolio === r.folio}
+                                onClick={() => handleSuspendForDelinquency(r)}
+                                className="text-[10px] font-extrabold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
+                                title="Ocultar ficha públicamente por morosidad sin borrar datos"
+                              >
+                                Sacar del Aire (Morosidad)
                               </button>
                             </div>
                           </div>

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { logActivity } from "./activityLogger";
+import { isRestrictedSandboxOwnerEmail } from "./ownerAccessPolicy";
 
 interface UserProfile {
   id?: number;
@@ -33,8 +34,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Cargar perfil desde la base de datos pública a partir del user_id de Supabase
   const fetchProfile = async (userId: string, email: string, nameFallback: string, roleFallback?: string) => {
     const emailLower = email.toLowerCase().trim();
-    const isAdminGeneral = emailLower === "hotelesdevenezuela77@gmail.com" || emailLower.includes("admin") || emailLower === "webmasterpro177@gmail.com";
-    const isKnownOwner = emailLower.includes("ramiropf") || emailLower.includes("entre2aguas") || emailLower.includes("partner@hotelesdevenezuela.com");
+    const isRestrictedSandboxOwner = isRestrictedSandboxOwnerEmail(emailLower);
+    const isAdminGeneral =
+      !isRestrictedSandboxOwner &&
+      (emailLower === "hotelesdevenezuela77@gmail.com" ||
+        emailLower.includes("admin") ||
+        emailLower === "webmasterpro177@gmail.com");
+    const isKnownOwner =
+      isRestrictedSandboxOwner ||
+      emailLower.includes("ramiropf") ||
+      emailLower.includes("entre2aguas") ||
+      emailLower.includes("partner@hotelesdevenezuela.com");
+
+    if (isRestrictedSandboxOwner && typeof window !== "undefined") {
+      localStorage.removeItem("hdv_admin_bypass");
+      localStorage.removeItem("hdv_impersonate_owner_user_id");
+      localStorage.removeItem("hdv_impersonate_owner_user_name");
+      localStorage.removeItem("hdv_impersonate_establishment_id");
+    }
 
     try {
       const { data, error } = await supabase
@@ -47,7 +64,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (data) {
         const userProfile = data as UserProfile;
-        if (isAdminGeneral && userProfile.role !== "admin") {
+        if (isRestrictedSandboxOwner) {
+          if (userProfile.role !== "owner") {
+            userProfile.role = "owner";
+            await supabase.from("user_profiles").update({ role: "owner" }).eq("user_id", userId);
+          }
+        } else if (isAdminGeneral && userProfile.role !== "admin") {
           userProfile.role = "admin";
           await supabase.from("user_profiles").update({ role: "admin" }).eq("user_id", userId);
         } else if (!isAdminGeneral && (isKnownOwner || userProfile.role === "business_owner") && userProfile.role !== "owner") {

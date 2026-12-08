@@ -21,6 +21,7 @@ import {
 import { parseServicesList, getAmenityLabel, getAmenityInfo, getRealEstablishmentBadgesAndTags, CERTIFICATIONS_DOCUMENT77 } from "../lib/amenitiesList";
 import {
   MAX_KEY_SERVICE_PILLS,
+  getPreRegistrationInventoryStatus,
   getSalesReceipts,
   hasValidatedPreRegistration,
   getValidatedPreRegistrationForEstablishment,
@@ -29,6 +30,10 @@ import {
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
 } from "../lib/salesDepartmentStore";
+import {
+  isEstablishmentAllowedForRestrictedOwner,
+  isRestrictedSandboxOwnerEmail
+} from "../lib/ownerAccessPolicy";
 import { SeoHead } from "@/components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 import { EstablishmentV15DetailSections } from "@/components/establishment/EstablishmentV15DetailSections";
@@ -879,23 +884,41 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
 
   const viewerEmail = (user?.email || "").toLowerCase().trim();
   const viewerRole = (profile?.role || "").toLowerCase().trim();
+  const isRestrictedOwnerViewer = isRestrictedSandboxOwnerEmail(viewerEmail);
   const isAdminViewer =
-    viewerRole === "admin" ||
-    viewerRole === "superadmin" ||
-    viewerRole === "administrator" ||
-    viewerEmail === "hotelesdevenezuela77@gmail.com" ||
-    viewerEmail === "webmasterpro177@gmail.com" ||
-    viewerEmail === "admin@hotelesdevenezuela.com";
+    !isRestrictedOwnerViewer &&
+    (viewerRole === "admin" ||
+      viewerRole === "superadmin" ||
+      viewerRole === "administrator" ||
+      viewerEmail === "hotelesdevenezuela77@gmail.com" ||
+      viewerEmail === "webmasterpro177@gmail.com" ||
+      viewerEmail === "admin@hotelesdevenezuela.com");
+  const isOwnEstablishmentViewer = Boolean(
+    user &&
+      (((establishment as any).owner_user_id && String((establishment as any).owner_user_id) === String(user.id)) ||
+        (isRestrictedOwnerViewer &&
+          isEstablishmentAllowedForRestrictedOwner(establishment, viewerEmail)))
+  );
 
-  const isPubliclyEnabledByPreReg = isEstablishmentPubliclyEnabledByPreRegistration(establishment);
-  if (!isPubliclyEnabledByPreReg && !isAdminViewer && !tenantSlug) {
+  const preRegStatus = getPreRegistrationInventoryStatus(establishment);
+  const isPubliclyEnabledByPreReg =
+    preRegStatus.isPubliclyEnabled && !preRegStatus.isSuspendedForDelinquency;
+
+  if (!isPubliclyEnabledByPreReg && !isAdminViewer && !isOwnEstablishmentViewer && !tenantSlug) {
+    const isDelinquencySuspended = preRegStatus.isSuspendedForDelinquency;
     return (
       <div className="min-h-screen bg-white pt-24 pb-12">
         <div className="max-w-4xl mx-auto px-6 text-center py-20 bg-white rounded-3xl border border-slate-200 shadow-sm">
           <AlertTriangle className="w-16 h-16 text-[#FF0096] mx-auto mb-4" />
-          <h1 className="text-2xl font-black text-slate-900">Ficha No Disponible Públicamente</h1>
+          <h1 className="text-2xl font-black text-slate-900">
+            {isDelinquencySuspended
+              ? "Ficha Temporalmente Fuera del Aire"
+              : "Ficha No Disponible Públicamente"}
+          </h1>
           <p className="text-slate-500 text-xs mt-2 mb-8 leading-relaxed max-w-md mx-auto">
-            Este establecimiento aún no forma parte del inventario público habilitado de pre-registro en Hoteles de Venezuela.
+            {isDelinquencySuspended
+              ? "Este establecimiento se encuentra temporalmente fuera del aire mientras regulariza su estatus administrativo en Hoteles de Venezuela."
+              : "Este establecimiento aún no forma parte del inventario público habilitado de pre-registro en Hoteles de Venezuela."}
           </p>
           <Link href="/establecimientos">
             <button className="btn-magenta-gradient px-8 py-3 rounded-full text-xs font-bold hover:scale-102 transition-all cursor-pointer shadow-md">
@@ -933,24 +956,31 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
   return (
     <div className="min-h-screen bg-white text-slate-800 pb-24 font-sans">
 
-      {/* Notice Banner si el establecimiento está en proceso de revisión */}
-      {establishment.status !== "approved" && (
+      {/* Notice Banner si el establecimiento está fuera del aire por morosidad o en revisión */}
+      {(preRegStatus.isSuspendedForDelinquency || establishment.status !== "approved") && (
         <div className="max-w-7xl mx-auto px-6 pt-4 mb-2">
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-[#FF0096] text-white p-4 rounded-2xl shadow-md flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <AlertTriangle className="w-5 h-5 text-white shrink-0" />
               <div>
-                <h4 className="text-xs font-black uppercase tracking-wider">Vista Previa de Ficha Pública — Estado: {establishment.status?.toUpperCase() || "PRE-APROBADO / EN REVISIÓN"}</h4>
-                <p className="text-[11px] text-white/90 font-semibold mt-0.5">Esta Ficha se encuentra en proceso de auditoría por el equipo de Hoteles de Venezuela LLC. Solo tú y el equipo administrativo pueden visualizar esta vista previa.</p>
+                <h4 className="text-xs font-black uppercase tracking-wider">
+                  {preRegStatus.isSuspendedForDelinquency
+                    ? "Ficha Fuera del Aire por Morosidad (Datos Conservados)"
+                    : `Vista Previa de Ficha Pública — Estado: ${establishment.status?.toUpperCase() || "PRE-APROBADO / EN REVISIÓN"}`}
+                </h4>
+                <p className="text-[11px] text-white/90 font-semibold mt-0.5">
+                  {preRegStatus.isSuspendedForDelinquency
+                    ? "Esta ficha se encuentra oculta para los turistas por morosidad sin pérdida de datos. Al registrar el pago volverá a publicarse automáticamente."
+                    : "Esta Ficha se encuentra en proceso de auditoría por el equipo de Hoteles de Venezuela LLC. Solo tú y el equipo administrativo pueden visualizar esta vista previa."}
+                </p>
               </div>
             </div>
             {(() => {
-              const isAdmin = user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || profile?.role === "admin";
-              const backTarget = isAdmin ? "/admin/aprobaciones" : "/mis-negocios";
+              const backTarget = isAdminViewer ? "/admin/establecimientos" : "/mis-negocios";
               return (
                 <Link href={backTarget}>
                   <button className="px-4 py-2 bg-white text-slate-900 font-bold text-xs rounded-xl shadow-xs hover:bg-slate-100 transition-all shrink-0 cursor-pointer">
-                    {isAdmin ? "Volver a Aprobaciones" : "Volver a Mi Panel"}
+                    {isAdminViewer ? "Gestionar en Admin" : "Volver a Mi Panel"}
                   </button>
                 </Link>
               );

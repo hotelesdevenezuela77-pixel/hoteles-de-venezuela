@@ -95,7 +95,8 @@ export function OwnerOverviewRedesign({
   onNavigateTab,
   onNavigateOperationsSubTab,
 }: OwnerOverviewRedesignProps) {
-  const isPublished = activeEstablishment?.status === "approved";
+  const isSuspendedForDelinquency = activeEstablishment?.status === "suspended_morosidad";
+  const isPublished = !isSuspendedForDelinquency && activeEstablishment?.status === "approved";
   const isVerifiedHdvSeal = Boolean(
     activeEstablishment?.has_hdv_seal || activeEstablishment?.is_circuito_excelencia
   );
@@ -494,15 +495,23 @@ export function OwnerOverviewRedesign({
           <div className="space-y-2">
             <div
               className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
-                isPublished
-                  ? "bg-emerald-50/70 border-emerald-200"
-                  : "bg-amber-50/70 border-amber-200"
+                isSuspendedForDelinquency
+                  ? "bg-rose-50/80 border-rose-200"
+                  : isPublished
+                    ? "bg-emerald-50/70 border-emerald-200"
+                    : "bg-amber-50/70 border-amber-200"
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: isPublished ? "#10B981" : "#F59E0B" }}
+                  style={{
+                    backgroundColor: isSuspendedForDelinquency
+                      ? "#E11D48"
+                      : isPublished
+                        ? "#10B981"
+                        : "#F59E0B",
+                  }}
                 >
                   {isPublished ? (
                     <CheckCircle2 className="w-4 h-4 text-white" />
@@ -515,7 +524,11 @@ export function OwnerOverviewRedesign({
                     Estado de Publicación
                   </p>
                   <p className="text-xs font-black text-slate-800">
-                    {isPublished ? "Publicado · Visible al Cliente" : "Pendiente de Publicación"}
+                    {isSuspendedForDelinquency
+                      ? "Fuera del Aire · Morosidad"
+                      : isPublished
+                        ? "Publicado · Visible al Cliente"
+                        : "Pendiente de Publicación"}
                   </p>
                 </div>
               </div>

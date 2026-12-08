@@ -4,6 +4,7 @@ import {
   Map, Menu, X, ChevronDown, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
+import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 
@@ -210,27 +211,31 @@ export function Navbar() {
                   <div className="px-4 py-2 border-b border-gray-50">
                     <p className="text-xs text-gray-800 truncate font-mono font-bold">{user.email}</p>
                     <p className="text-[10px] text-brand-magenta font-black uppercase tracking-wider mt-0.5">
-                      {profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" ? "Administrador" 
-                       : (profile?.role === "owner" || profile?.role === "business_owner" || user?.email?.toLowerCase().includes("ramiropf")) ? "Propietario" 
-                       : "Turista"}
+                      {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) &&
+                      (profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com")
+                        ? "Administrador"
+                        : (profile?.role === "owner" || profile?.role === "business_owner" || user?.email?.toLowerCase().includes("ramiropf"))
+                          ? "Propietario"
+                          : "Turista"}
                     </p>
                   </div>
                   <div className="py-1">
-                    {(profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase() === "webmasterpro177@gmail.com") && (
-                      <Link href="/admin" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors font-bold text-brand-turquesa">
-                        <ShieldAlert className="w-3.5 h-3.5 text-brand-turquesa animate-pulse" /> Panel de Administración
-                      </Link>
-                    )}
-
-                    {(profile?.role === "owner" || profile?.role === "business_owner" || profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase().includes("ramiropf")) && (
+                    {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) &&
+                    (profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase() === "webmasterpro177@gmail.com") && (
                       <>
-                        <Link href="/mis-negocios?tab=portafolio" className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-brand-magenta hover:bg-pink-50 transition-colors">
-                          <Briefcase className="w-3.5 h-3.5 text-brand-magenta" /> Mis Establecimientos / Panel
+                        <Link href="/admin" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors font-bold text-brand-turquesa">
+                          <ShieldAlert className="w-3.5 h-3.5 text-brand-turquesa animate-pulse" /> Panel de Administración
                         </Link>
                         <Link href="/andromeda" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
                           <Sparkles className="w-3.5 h-3.5 text-brand-purple" /> Panel Andromeda
                         </Link>
                       </>
+                    )}
+
+                    {(profile?.role === "owner" || profile?.role === "business_owner" || profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase().includes("ramiropf")) && (
+                      <Link href="/mis-negocios" className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-brand-magenta hover:bg-pink-50 transition-colors">
+                        <Briefcase className="w-3.5 h-3.5 text-brand-magenta" /> Mis Establecimientos / Panel
+                      </Link>
                     )}
 
                     {/* Opciones del Turista (siempre accesibles) */}

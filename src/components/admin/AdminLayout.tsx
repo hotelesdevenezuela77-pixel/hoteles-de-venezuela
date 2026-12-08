@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { isRestrictedSandboxOwnerEmail } from "@/lib/ownerAccessPolicy";
 import {
   Building2, MapPin, Users, FileText, Package, BarChart3, Tag,
   Newspaper, Settings, Globe, ShieldCheck, DollarSign, ClipboardList,
@@ -43,12 +44,18 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [currentPath] = useLocation();
   const [fullPath, setFullPath] = useState(() => typeof window !== "undefined" ? window.location.pathname + window.location.search : currentPath);
 
+  const currentUserEmail = (user?.email || profile?.email || "").toLowerCase().trim();
+  const isRestrictedSandboxOwner = isRestrictedSandboxOwnerEmail(currentUserEmail);
+
   // Verificación Estricta de Administrador Master (Seguridad de la Matriz Central HDV)
   const isMasterAdmin = React.useMemo(() => {
     if (loading) return null; // pendiente de cargar auth
     if (!user) return false;
 
     const email = (user.email || profile?.email || "").toLowerCase().trim();
+    // Bloqueo absoluto para propietarios en modo pruebas / pre-inducción (ej. ramiropf26@gmail.com)
+    if (isRestrictedSandboxOwnerEmail(email)) return false;
+
     const role = (profile?.role || "").toLowerCase().trim();
 
     // 1. Verificar si el rol de usuario es admin o superadmin
@@ -72,9 +79,11 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     return false;
   }, [user, profile, loading]);
 
-  // Rutas de administración accesibles para propietarios autenticados (Registro y Edición de Propiedades)
-  const isOwnerAccessibleAdminRoute = currentPath.startsWith("/admin/establecimientos/nuevo") || 
-                                      (currentPath.startsWith("/admin/establecimientos/") && currentPath.includes("/editar"));
+  // Rutas de administración accesibles para propietarios autenticados (bloqueadas para cuentas sandbox pre-inducción)
+  const isOwnerAccessibleAdminRoute =
+    !isRestrictedSandboxOwner &&
+    (currentPath.startsWith("/admin/establecimientos/nuevo") ||
+      (currentPath.startsWith("/admin/establecimientos/") && currentPath.includes("/editar")));
 
   // Redirección automática si el usuario no tiene rango de Administrador Master y no está en una ruta permitida para propietarios
   useEffect(() => {
@@ -82,13 +91,13 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       if (user && isOwnerAccessibleAdminRoute) {
         return;
       }
-      if (profile?.role === "owner" || profile?.role === "business_owner") {
+      if (isRestrictedSandboxOwner || profile?.role === "owner" || profile?.role === "business_owner") {
         setLocation("/mis-negocios");
       } else {
         setLocation("/hdv-acceso-llc2027");
       }
     }
-  }, [isMasterAdmin, profile, setLocation, user, isOwnerAccessibleAdminRoute]);
+  }, [isMasterAdmin, isRestrictedSandboxOwner, profile, setLocation, user, isOwnerAccessibleAdminRoute]);
 
   useEffect(() => {
     const updateFullPath = () => {
@@ -498,7 +507,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         </p>
         <button
           onClick={() => {
-            if (profile?.role === "owner" || profile?.role === "business_owner") {
+            if (isRestrictedSandboxOwner || profile?.role === "owner" || profile?.role === "business_owner") {
               setLocation("/mis-negocios");
             } else {
               setLocation("/admin/login");

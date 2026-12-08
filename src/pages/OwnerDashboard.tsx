@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
+import {
+  RAMIRO_SANDBOX_OWNER_UUID,
+  getRestrictedSandboxFallbackEstablishments,
+  isEstablishmentAllowedForRestrictedOwner,
+  isRestrictedSandboxOwnerEmail,
+} from "../lib/ownerAccessPolicy";
 import { supabase } from "../lib/supabase";
 import {
   Building2, Clock, CheckCircle, XCircle, Plus,
@@ -304,13 +310,26 @@ export function OwnerDashboard() {
   const [, setLocation] = useLocation();
   const [claimSuccessBanner, setClaimSuccessBanner] = useState<string | null>(null);
 
-  const isAdmin = profile?.role === 'admin' || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase() === "webmasterpro177@gmail.com";
+  const currentUserEmail = (user?.email || profile?.email || "").toLowerCase().trim();
+  const isRestrictedSandboxOwner = isRestrictedSandboxOwnerEmail(currentUserEmail);
+
+  const isAdmin =
+    !isRestrictedSandboxOwner &&
+    (profile?.role === 'admin' ||
+      user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" ||
+      user?.email?.toLowerCase() === "webmasterpro177@gmail.com");
   const isInternalHdvTeam =
-    isAdmin ||
-    ["admin", "superadmin", "administrator", "staff", "hdv_staff", "internal"].includes(
-      (profile?.role || "").toLowerCase().trim()
-    );
-  const isOwnerOrAdmin = profile?.role === 'owner' || profile?.role === 'business_owner' || user?.email?.toLowerCase().includes("ramiropf") || isInternalHdvTeam;
+    !isRestrictedSandboxOwner &&
+    (isAdmin ||
+      ["admin", "superadmin", "administrator", "staff", "hdv_staff", "internal"].includes(
+        (profile?.role || "").toLowerCase().trim()
+      ));
+  const isOwnerOrAdmin =
+    isRestrictedSandboxOwner ||
+    profile?.role === 'owner' ||
+    profile?.role === 'business_owner' ||
+    user?.email?.toLowerCase().includes("ramiropf") ||
+    isInternalHdvTeam;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
 
@@ -550,10 +569,10 @@ export function OwnerDashboard() {
         pos: false,
         galeria: true,
         contacto: true,
-        tareas: false,
+        tareas: isRestrictedSandboxOwner ? true : false,
         finanzas: true,
         cms: true,
-        analiticas: false
+        analiticas: isRestrictedSandboxOwner ? true : false
       },
       contact: {
         phone: est.phone || "+58 412 000 0000",
@@ -1344,6 +1363,11 @@ export function OwnerDashboard() {
           } else if (impersonateName) {
             estQuery = estQuery.ilike("name", `%${impersonateName}%`);
           }
+        } else if (isRestrictedSandboxOwner) {
+          // Acceso estrictamente limitado a sus 3 propiedades de prueba (Hostal Entre 2 Aguas, Hotel Boutique Valle del Turbio, La casa de Jerónimo)
+          estQuery = estQuery.or(
+            `owner_user_id.eq.${RAMIRO_SANDBOX_OWNER_UUID},id.in.(81,82,301)`
+          );
         } else {
           estQuery = estQuery.eq("owner_user_id", activeOwnerId);
         }
@@ -1567,6 +1591,20 @@ export function OwnerDashboard() {
       const isImpersonatingAny = isAdmin && (!!impersonateEstablishmentId || !!impersonateId || !!impersonateName);
       if (isAdmin && !isImpersonatingAny && mappedEsts.length === 0) {
         mappedEsts = [...tenantEsts, ...builtInDemoEsts];
+      }
+
+      // Regla estricta para propietario en modo pruebas (ramiropf26@gmail.com):
+      // garantizar disponibilidad de sus 3 propiedades de prueba y bloquear cualquier otro establecimiento ajeno
+      if (isRestrictedSandboxOwner) {
+        const sandboxFallbacks = getRestrictedSandboxFallbackEstablishments();
+        sandboxFallbacks.forEach((fb) => {
+          if (!mappedEsts.some((e) => Number(e.id) === Number(fb.id) || e.slug === fb.slug)) {
+            mappedEsts.push(fb);
+          }
+        });
+        mappedEsts = mappedEsts.filter((e) =>
+          isEstablishmentAllowedForRestrictedOwner(e, userEmailLower)
+        );
       }
 
       setEstablishments(mappedEsts);

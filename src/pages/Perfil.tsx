@@ -302,7 +302,7 @@ export function Perfil() {
                 </div>
                 <h3 className="text-base font-bold text-white">
                   {user?.email?.toLowerCase().includes("ramiropf") 
-                    ? "¡Hola Ramiro! Tienes asignado el Hostal Entre 2 Aguas" 
+                    ? "¡Hola Ramiro! Tienes asignados tus 3 establecimientos de prueba: Hostal Entre 2 Aguas, La Casa de Jerónimo y Hotel Boutique Valle del Turbio" 
                     : "Tienes asignado acceso de Propietario"}
                 </h3>
                 <p className="text-xs text-slate-300 max-w-xl leading-relaxed mt-0.5">

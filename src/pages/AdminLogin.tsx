@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
+import { isRestrictedSandboxOwnerEmail } from "../lib/ownerAccessPolicy";
 import { supabase } from "../lib/supabase";
 import { Lock, Mail, Loader2, ShieldAlert } from "lucide-react";
 
@@ -9,12 +10,18 @@ export function AdminLogin() {
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [loadingForm, setLoadingForm] = useState(false);
-  const { login, loginWithGoogle } = useAuth();
+  const { user, login, loginWithGoogle } = useAuth();
   const [, setLocation] = useLocation();
 
   React.useEffect(() => {
     document.title = "Acceso Administrativo Oficial | Hoteles de Venezuela";
   }, []);
+
+  React.useEffect(() => {
+    if (user?.email && isRestrictedSandboxOwnerEmail(user.email)) {
+      setLocation("/mis-negocios");
+    }
+  }, [user, setLocation]);
 
   const handleGoogleLogin = async () => {
     try {
@@ -42,7 +49,11 @@ export function AdminLogin() {
       return;
     }
 
-    const emailLower = email.toLowerCase();
+    const emailLower = email.toLowerCase().trim();
+    if (isRestrictedSandboxOwnerEmail(emailLower)) {
+      setErrorMsg("Esta cuenta está habilitada únicamente para el Panel de Propietario (/mis-negocios) y no tiene acceso a la consola administrativa global.");
+      return;
+    }
     const isAdminGeneral = emailLower === "hotelesdevenezuela77@gmail.com" || emailLower.includes("admin");
 
     try {

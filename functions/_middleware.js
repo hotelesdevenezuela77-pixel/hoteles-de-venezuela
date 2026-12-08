@@ -205,6 +205,13 @@ async function resolveRouteSeo(pathname, env) {
         const receipts = Array.isArray(parsed?.receipts) ? parsed.receipts : [];
         const matchedReceipt = receipts.find((r) => {
           if (!r || !r.establishmentSlug || !r.establishmentTitle) return false;
+          if (
+            r.isSuspendedForDelinquency === true ||
+            r.financialStatus === "moroso_suspendido" ||
+            r.auditStatus === "SUSPENDIDA POR MOROSIDAD"
+          ) {
+            return false;
+          }
           if (r.publishedDirectly === false || r.auditStatus === "PRE-REGISTRO AGENTE") return false;
           const canon = resolveConsistentEstablishmentSlug(r.establishmentSlug, r.establishmentTitle);
           const stored = slugifyGeoText(r.establishmentSlug);

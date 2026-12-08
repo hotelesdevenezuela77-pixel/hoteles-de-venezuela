@@ -807,12 +807,64 @@ export function matchesDestinationFilter(
 }
 
 /**
+/**
+ * Determina si un comprobante de Pre-Registro está suspendido temporalmente (fuera del aire) por morosidad.
+ * Este estado es 100% no destructivo: conserva folio, historial, fotos, habitaciones y Sello HDV,
+ * pero oculta la ficha públicamente hasta registrar el pago y republicar.
+ */
+export function isReceiptSuspendedForDelinquency(
+  r?: SalesPreRegistrationReceipt | null
+): boolean {
+  if (!r) return false;
+  return Boolean(
+    r.isSuspendedForDelinquency === true ||
+      r.financialStatus === "moroso_suspendido" ||
+      r.auditStatus === "SUSPENDIDA POR MOROSIDAD"
+  );
+}
+
+/**
+ * Determina si un establecimiento está fuera del aire / suspendido por morosidad,
+ * ya sea por su estatus en Supabase (`suspended_morosidad`), sus metadatos `features.delinquency`
+ * o su comprobante en el inventario de Pre-Registro.
+ */
+export function isEstablishmentSuspendedForDelinquency(
+  est?: {
+    id?: number | string | null;
+    slug?: string | null;
+    name?: string | null;
+    title?: string | null;
+    status?: string | null;
+    features?: any;
+  } | null,
+  receiptsOverride?: SalesPreRegistrationReceipt[] | null
+): boolean {
+  if (!est) return false;
+  if (String(est.status || "").toLowerCase().trim() === "suspended_morosidad") {
+    return true;
+  }
+  if (
+    est.features?.delinquency?.is_suspended === true ||
+    est.features?.pre_registration?.suspended_for_delinquency === true
+  ) {
+    return true;
+  }
+  const matchedReceipt = findPreRegistrationReceiptForEstablishment(est, receiptsOverride);
+  if (matchedReceipt && isReceiptSuspendedForDelinquency(matchedReceipt)) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Determina si un comprobante de Pre-Registro está publicado para mostrarse en el catálogo público
  * (`/establecimientos` y `/establecimiento/:slug`), incluyendo registros cargados y publicados por Agente HDV
  * ("CARGADO POR AGENTE" / "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR").
+ * Excluye automáticamente cualquier ficha suspendida por morosidad (fuera del aire sin borrar).
  */
 export function isReceiptPubliclyListed(r: SalesPreRegistrationReceipt): boolean {
   if (!r || !r.establishmentSlug || !r.establishmentTitle) return false;
+  if (isReceiptSuspendedForDelinquency(r)) return false;
   if (r.publishedDirectly === false) return false;
   if (r.auditStatus === "PRE-REGISTRO AGENTE") return false;
   return true;
@@ -821,6 +873,7 @@ export function isReceiptPubliclyListed(r: SalesPreRegistrationReceipt): boolean
 export interface PreRegistrationInventoryStatus {
   inInventory: boolean;
   isPubliclyEnabled: boolean;
+  isSuspendedForDelinquency: boolean;
   folio: string | null;
   workflowStatus: ClientWorkflowStatus | null;
   auditStatus: string | null;
@@ -905,6 +958,7 @@ export function getPreRegistrationInventoryStatus(
     slug?: string | null;
     name?: string | null;
     title?: string | null;
+    status?: string | null;
     features?: any;
     is_prereg_preview?: boolean;
   } | null,
@@ -914,6 +968,7 @@ export function getPreRegistrationInventoryStatus(
     return {
       inInventory: false,
       isPubliclyEnabled: false,
+      isSuspendedForDelinquency: false,
       folio: null,
       workflowStatus: null,
       auditStatus: null,
@@ -925,6 +980,7 @@ export function getPreRegistrationInventoryStatus(
     return {
       inInventory: true,
       isPubliclyEnabled: true,
+      isSuspendedForDelinquency: false,
       folio: est.features?.pre_registration?.folio || "HDV-PR-PREVIEW",
       workflowStatus: "VERIFICADO",
       auditStatus: "VERIFICADA POR TITULAR",
@@ -932,14 +988,22 @@ export function getPreRegistrationInventoryStatus(
     };
   }
 
+  const dbOrFeatureSuspended =
+    String(est.status || "").toLowerCase().trim() === "suspended_morosidad" ||
+    est.features?.delinquency?.is_suspended === true ||
+    est.features?.pre_registration?.suspended_for_delinquency === true;
+
   const matchedReceipt = findPreRegistrationReceiptForEstablishment(est, receiptsOverride);
   if (matchedReceipt) {
+    const receiptSuspended = isReceiptSuspendedForDelinquency(matchedReceipt);
+    const isSuspended = dbOrFeatureSuspended || receiptSuspended;
     return {
       inInventory: true,
-      isPubliclyEnabled: isReceiptPubliclyListed(matchedReceipt),
+      isPubliclyEnabled: !isSuspended && isReceiptPubliclyListed(matchedReceipt),
+      isSuspendedForDelinquency: isSuspended,
       folio: matchedReceipt.folio,
       workflowStatus: resolveClientWorkflowStatus(matchedReceipt),
-      auditStatus: matchedReceipt.auditStatus || null,
+      auditStatus: isSuspended ? "SUSPENDIDA POR MOROSIDAD" : (matchedReceipt.auditStatus || null),
       receipt: matchedReceipt
     };
   }
@@ -953,14 +1017,16 @@ export function getPreRegistrationInventoryStatus(
 
   if (folioFromFeatures) {
     const isEnabled =
+      !dbOrFeatureSuspended &&
       preRegMeta?.published_directly !== false &&
       preRegMeta?.audit_status !== "PRE-REGISTRO AGENTE";
     return {
       inInventory: true,
       isPubliclyEnabled: isEnabled,
+      isSuspendedForDelinquency: dbOrFeatureSuspended,
       folio: folioFromFeatures,
       workflowStatus: (preRegMeta?.client_workflow_status as ClientWorkflowStatus) || null,
-      auditStatus: preRegMeta?.audit_status || null,
+      auditStatus: dbOrFeatureSuspended ? "SUSPENDIDA POR MOROSIDAD" : (preRegMeta?.audit_status || null),
       receipt: null
     };
   }
@@ -968,9 +1034,10 @@ export function getPreRegistrationInventoryStatus(
   return {
     inInventory: false,
     isPubliclyEnabled: false,
+    isSuspendedForDelinquency: dbOrFeatureSuspended,
     folio: null,
     workflowStatus: null,
-    auditStatus: null,
+    auditStatus: dbOrFeatureSuspended ? "SUSPENDIDA POR MOROSIDAD" : null,
     receipt: null
   };
 }
@@ -1181,7 +1248,11 @@ export type MembershipModality =
   | "exclusivo_prestigio"
   | "comercial_estandar";
 
-export type FinancialStatus = "exonerado" | "pendiente_pago" | "pagado";
+export type FinancialStatus =
+  | "exonerado"
+  | "pendiente_pago"
+  | "pagado"
+  | "moroso_suspendido";
 
 export interface SaasCommercialPlan {
   id: string;
@@ -1335,8 +1406,17 @@ export interface SalesPreRegistrationReceipt {
   monthlyAmountVes: number;
   bcvRateUsed: number;
   showAmountOnReceipt: boolean;     // Regla: si es Comercial y lo llena Propietario sin agente, oculta monto
-  financialStatus: FinancialStatus; // "exonerado" | "pendiente_pago" | "pagado"
+  financialStatus: FinancialStatus; // "exonerado" | "pendiente_pago" | "pagado" | "moroso_suspendido"
   financialStatusLabel: string;
+  isSuspendedForDelinquency?: boolean;
+  suspendedForDelinquencyAtIso?: string;
+  suspendedForDelinquencyAtFormatted?: string;
+  suspendedForDelinquencyByEmail?: string;
+  suspendedForDelinquencyReason?: string;
+  republishedAfterPaymentAtIso?: string;
+  republishedAfterPaymentAtFormatted?: string;
+  republishedAfterPaymentByEmail?: string;
+  preSuspensionPublishedDirectly?: boolean;
 
   // Términos Legales y Telemetría de Auditoría
   termsAccepted: boolean;
@@ -3014,13 +3094,329 @@ export async function processSalesPreRegistration(
 }
 
 /**
- * Actualiza el estatus financiero de un comprobante (ej. de Pendiente de Pago a Pagado)
- * y lo sincroniza con el Libro de Finanzas.
+ * Saca del aire (suspende temporalmente) un establecimiento por morosidad SIN borrar ningún registro,
+ * historial, folio, habitación, foto ni Sello HDV. Oculta la ficha públicamente en toda la plataforma.
+ */
+export async function suspendEstablishmentForDelinquency(params: {
+  folio?: string | null;
+  establishmentId?: number | null;
+  slug?: string | null;
+  name?: string | null;
+  adminEmail?: string | null;
+  reason?: string;
+}): Promise<{ ok: boolean; receipt: SalesPreRegistrationReceipt | null }> {
+  const nowIso = new Date().toISOString();
+  const nowFormatted = new Date().toLocaleString("es-VE");
+  const adminEmail = params.adminEmail || "administracion@hotelesdevenezuela.com";
+  const reason = (params.reason || "Suspensión temporal por morosidad de membresía").trim();
+
+  const synced = await syncSalesStateFromSupabase().catch(() => null);
+  const receipts = Array.isArray(synced?.receipts) && synced.receipts.length > 0
+    ? synced.receipts
+    : getSalesReceipts();
+
+  let matchedReceipt: SalesPreRegistrationReceipt | null = null;
+  if (params.folio) {
+    matchedReceipt = receipts.find((r) => r.folio === params.folio) || null;
+  }
+  if (!matchedReceipt) {
+    matchedReceipt = findPreRegistrationReceiptForEstablishment(
+      { id: params.establishmentId, slug: params.slug, name: params.name },
+      receipts
+    );
+  }
+
+  let updatedReceipt: SalesPreRegistrationReceipt | null = null;
+  if (matchedReceipt) {
+    const updatedReceipts = receipts.map((r) => {
+      if (r.folio !== matchedReceipt!.folio) return r;
+      updatedReceipt = {
+        ...r,
+        financialStatus: "moroso_suspendido",
+        financialStatusLabel: `Fuera del Aire por Morosidad (${r.financialCorrelative || r.folio})`,
+        isSuspendedForDelinquency: true,
+        preSuspensionPublishedDirectly: r.preSuspensionPublishedDirectly ?? (r.publishedDirectly !== false),
+        publishedDirectly: false,
+        suspendedForDelinquencyAtIso: nowIso,
+        suspendedForDelinquencyAtFormatted: nowFormatted,
+        suspendedForDelinquencyByEmail: adminEmail,
+        suspendedForDelinquencyReason: reason,
+        updatedAtIso: nowIso,
+        updatedAtFormatted: nowFormatted,
+        updatedByEmail: adminEmail,
+      };
+      return updatedReceipt;
+    });
+
+    if (typeof window !== "undefined") {
+      localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(updatedReceipts));
+    }
+
+    try {
+      const counters = getSalesCounters();
+      await supabase.from("site_settings").upsert(
+        {
+          setting_key: "hdv_sales_v13_state",
+          setting_value: JSON.stringify({ counters, receipts: updatedReceipts.slice(0, 500) }),
+        },
+        { onConflict: "setting_key" }
+      );
+    } catch (err) {
+      console.warn("Aviso guardando suspensión por morosidad en site_settings:", err);
+    }
+  }
+
+  // Sincronización no destructiva en tabla `establishments` (merge en features + status = suspended_morosidad)
+  try {
+    let targetRow: any = null;
+    const numericId =
+      typeof params.establishmentId === "number" && params.establishmentId > 0
+        ? params.establishmentId
+        : typeof matchedReceipt?.establishmentId === "number" && matchedReceipt.establishmentId > 0
+          ? matchedReceipt.establishmentId
+          : null;
+    const targetSlug = (params.slug || matchedReceipt?.establishmentSlug || "").trim();
+
+    if (numericId) {
+      const { data } = await supabase
+        .from("establishments")
+        .select("id, status, features")
+        .eq("id", numericId)
+        .maybeSingle();
+      targetRow = data;
+    }
+    if (!targetRow && targetSlug) {
+      const { data } = await supabase
+        .from("establishments")
+        .select("id, status, features")
+        .eq("slug", targetSlug)
+        .maybeSingle();
+      targetRow = data;
+    }
+
+    if (targetRow?.id) {
+      const currentFeatures =
+        targetRow.features && typeof targetRow.features === "object" ? targetRow.features : {};
+      const nextFeatures = {
+        ...currentFeatures,
+        pre_registration: currentFeatures.pre_registration
+          ? {
+              ...currentFeatures.pre_registration,
+              suspended_for_delinquency: true,
+              published_directly: false,
+            }
+          : currentFeatures.pre_registration,
+        delinquency: {
+          ...(currentFeatures.delinquency || {}),
+          is_suspended: true,
+          previous_status:
+            targetRow.status && targetRow.status !== "suspended_morosidad"
+              ? targetRow.status
+              : currentFeatures.delinquency?.previous_status || "approved",
+          suspended_at: nowIso,
+          suspended_by: adminEmail,
+          reason,
+        },
+      };
+
+      await supabase
+        .from("establishments")
+        .update({
+          status: "suspended_morosidad",
+          homepage_priority: null,
+          is_featured: false,
+          features: nextFeatures,
+        })
+        .eq("id", targetRow.id);
+    }
+  } catch (dbErr) {
+    console.warn("Aviso actualizando estado suspended_morosidad en establishments:", dbErr);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("hdv_sales_v13_updated"));
+  }
+
+  return { ok: true, receipt: updatedReceipt };
+}
+
+/**
+ * Registra el pago y vuelve a publicar (reactivar en el aire) un establecimiento suspendido por morosidad,
+ * restaurando su visibilidad pública sin haber perdido datos, historial ni Sello HDV.
+ */
+export async function republishEstablishmentAfterPayment(params: {
+  folio?: string | null;
+  establishmentId?: number | null;
+  slug?: string | null;
+  name?: string | null;
+  adminEmail?: string | null;
+  paymentNote?: string;
+}): Promise<{ ok: boolean; receipt: SalesPreRegistrationReceipt | null }> {
+  const nowIso = new Date().toISOString();
+  const nowFormatted = new Date().toLocaleString("es-VE");
+  const adminEmail = params.adminEmail || "administracion@hotelesdevenezuela.com";
+  const paymentNote = (params.paymentNote || "Pago confirmado — ficha republicada en catálogo").trim();
+
+  const synced = await syncSalesStateFromSupabase().catch(() => null);
+  const receipts = Array.isArray(synced?.receipts) && synced.receipts.length > 0
+    ? synced.receipts
+    : getSalesReceipts();
+
+  let matchedReceipt: SalesPreRegistrationReceipt | null = null;
+  if (params.folio) {
+    matchedReceipt = receipts.find((r) => r.folio === params.folio) || null;
+  }
+  if (!matchedReceipt) {
+    matchedReceipt = findPreRegistrationReceiptForEstablishment(
+      { id: params.establishmentId, slug: params.slug, name: params.name },
+      receipts
+    );
+  }
+
+  let updatedReceipt: SalesPreRegistrationReceipt | null = null;
+  if (matchedReceipt) {
+    const updatedReceipts = receipts.map((r) => {
+      if (r.folio !== matchedReceipt!.folio) return r;
+      const restoredFinancialStatus: FinancialStatus =
+        r.modality === "fundadores_50" && r.monthlyAmountUsd === 0 ? "exonerado" : "pagado";
+      const restoredLabel =
+        restoredFinancialStatus === "exonerado"
+          ? `Exonerado ($0.00 USD) — Reactivado ${nowFormatted}`
+          : `Factura ${r.financialCorrelative || r.folio} — Pagada ($${Number(r.monthlyAmountUsd || 0).toFixed(2)} USD/mes)`;
+
+      updatedReceipt = {
+        ...r,
+        financialStatus: restoredFinancialStatus,
+        financialStatusLabel: restoredLabel,
+        isSuspendedForDelinquency: false,
+        publishedDirectly: true,
+        republishedAfterPaymentAtIso: nowIso,
+        republishedAfterPaymentAtFormatted: nowFormatted,
+        republishedAfterPaymentByEmail: adminEmail,
+        updatedAtIso: nowIso,
+        updatedAtFormatted: nowFormatted,
+        updatedByEmail: adminEmail,
+      };
+      return updatedReceipt;
+    });
+
+    if (typeof window !== "undefined") {
+      localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(updatedReceipts));
+      try {
+        const payments = JSON.parse(
+          localStorage.getItem(STORAGE_KEYS.FINANCE_PAYMENTS) || "[]"
+        );
+        const updatedPayments = payments.map((p: any) =>
+          p.folio_preregistro === matchedReceipt!.folio ||
+          (p.payment_reference && p.payment_reference.includes(matchedReceipt!.folio))
+            ? { ...p, status: "pagado" }
+            : p
+        );
+        localStorage.setItem(STORAGE_KEYS.FINANCE_PAYMENTS, JSON.stringify(updatedPayments));
+      } catch {}
+    }
+
+    try {
+      const counters = getSalesCounters();
+      await supabase.from("site_settings").upsert(
+        {
+          setting_key: "hdv_sales_v13_state",
+          setting_value: JSON.stringify({ counters, receipts: updatedReceipts.slice(0, 500) }),
+        },
+        { onConflict: "setting_key" }
+      );
+    } catch (err) {
+      console.warn("Aviso guardando republicación post-pago en site_settings:", err);
+    }
+  }
+
+  // Restauración no destructiva en tabla `establishments` (`status: "approved"` + merge en features)
+  try {
+    let targetRow: any = null;
+    const numericId =
+      typeof params.establishmentId === "number" && params.establishmentId > 0
+        ? params.establishmentId
+        : typeof matchedReceipt?.establishmentId === "number" && matchedReceipt.establishmentId > 0
+          ? matchedReceipt.establishmentId
+          : null;
+    const targetSlug = (params.slug || matchedReceipt?.establishmentSlug || "").trim();
+
+    if (numericId) {
+      const { data } = await supabase
+        .from("establishments")
+        .select("id, status, features")
+        .eq("id", numericId)
+        .maybeSingle();
+      targetRow = data;
+    }
+    if (!targetRow && targetSlug) {
+      const { data } = await supabase
+        .from("establishments")
+        .select("id, status, features")
+        .eq("slug", targetSlug)
+        .maybeSingle();
+      targetRow = data;
+    }
+
+    if (targetRow?.id) {
+      const currentFeatures =
+        targetRow.features && typeof targetRow.features === "object" ? targetRow.features : {};
+      const nextFeatures = {
+        ...currentFeatures,
+        pre_registration: currentFeatures.pre_registration
+          ? {
+              ...currentFeatures.pre_registration,
+              suspended_for_delinquency: false,
+              published_directly: true,
+            }
+          : currentFeatures.pre_registration,
+        delinquency: {
+          ...(currentFeatures.delinquency || {}),
+          is_suspended: false,
+          republished_at: nowIso,
+          republished_by: adminEmail,
+          payment_note: paymentNote,
+        },
+      };
+
+      await supabase
+        .from("establishments")
+        .update({
+          status: "approved",
+          features: nextFeatures,
+        })
+        .eq("id", targetRow.id);
+    }
+  } catch (dbErr) {
+    console.warn("Aviso restaurando establecimiento tras pago en Supabase:", dbErr);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("hdv_sales_v13_updated"));
+  }
+
+  return { ok: true, receipt: updatedReceipt };
+}
+
+/**
+ * Actualiza el estatus financiero de un comprobante (ej. de Pendiente de Pago a Pagado o Moroso Suspendido)
+ * y lo sincroniza con el Libro de Finanzas y visibilidad pública.
  */
 export async function updateReceiptFinancialStatus(
   folio: string,
-  newStatus: FinancialStatus
+  newStatus: FinancialStatus,
+  adminEmail?: string | null
 ): Promise<void> {
+  const existing = getSalesReceipts().find((r) => r.folio === folio);
+  if (newStatus === "moroso_suspendido") {
+    await suspendEstablishmentForDelinquency({ folio, adminEmail });
+    return;
+  }
+  if (newStatus === "pagado" && existing && isReceiptSuspendedForDelinquency(existing)) {
+    await republishEstablishmentAfterPayment({ folio, adminEmail });
+    return;
+  }
+
   const receipts = getSalesReceipts();
   const updated = receipts.map((r) => {
     if (r.folio !== folio) return r;
@@ -3033,7 +3429,8 @@ export async function updateReceiptFinancialStatus(
     return {
       ...r,
       financialStatus: newStatus,
-      financialStatusLabel: statusLabel
+      financialStatusLabel: statusLabel,
+      isSuspendedForDelinquency: false,
     };
   });
 
