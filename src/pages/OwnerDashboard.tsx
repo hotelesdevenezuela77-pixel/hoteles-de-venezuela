@@ -3601,9 +3601,9 @@ export function OwnerDashboard() {
         return (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
             <div className="flex flex-col lg:flex-row items-start gap-6">
-              {/* LEFT SIDEBAR — Light Mode Luminoso con scroll independiente en escritorio */}
-              <aside className="w-full lg:w-[280px] shrink-0 overflow-hidden lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain z-30 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] [scrollbar-width:thin]">
-                <div>
+              {/* LEFT SIDEBAR — Light Mode Luminoso responsive con scroll independiente y barra cian HDV */}
+              <aside className="w-full lg:w-[276px] xl:w-[292px] shrink-0 overflow-x-hidden overflow-y-hidden lg:overflow-y-auto z-30 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] hdv-owner-sidebar-frame hdv-owner-sidebar-scroll">
+                <div className="min-w-0">
                   {/* Cabecera del Sidebar con degradado vibrante oficial HDV */}
                   <div
                     className="p-5 text-white text-left relative overflow-hidden"
@@ -3693,10 +3693,10 @@ export function OwnerDashboard() {
                     </div>
                   </div>
 
-                  {/* Lista vertical de módulos (Sin recorte truncate / ...) */}
+                  {/* Lista vertical de módulos (Sin recorte truncate / ... y con espacio inferior para scroll completo) */}
                   <nav
                     aria-label="Módulos del Panel de Propietario"
-                    className={`${mobileNavOpen ? "block" : "hidden"} lg:block p-3 space-y-1`}
+                    className={`${mobileNavOpen ? "block max-h-[min(70dvh,560px)] overflow-y-auto overscroll-contain hdv-owner-sidebar-scroll" : "hidden"} lg:block lg:max-h-none lg:overflow-visible p-3 pb-10 space-y-1`}
                   >
                     <p className="px-3 pt-1 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400 text-left">
                       Módulos Operativos
