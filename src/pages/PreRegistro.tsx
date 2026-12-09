@@ -1700,56 +1700,64 @@ export function PreRegistro() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
 
-      {/* Banner Superior Corporativo (Directriz AGENTS.md: Full Bleed, Gradiente de Fondo, Sin Negro Puro) */}
-      <div className="relative w-full bg-gradient-to-r from-[#0e011f] via-[#15062c] to-[#1a0533] text-white py-14 px-4 sm:px-6 lg:px-8 overflow-hidden">
-        {/* Acentos de luz sutiles */}
-        <div className="absolute top-0 right-1/4 w-[400px] h-[400px] bg-[#00C8D4]/10 rounded-full blur-[100px] pointer-events-none" />
-        <div className="absolute bottom-0 left-1/4 w-[400px] h-[400px] bg-[#FF0096]/10 rounded-full blur-[100px] pointer-events-none" />
+      {/* Banner Superior Luminoso — Modo Claro HDV */}
+      <div className="relative w-full bg-gradient-to-br from-[#FFFFFF] via-[#F8FAFC] to-[#F1F5F9] text-slate-900 py-10 sm:py-12 px-4 sm:px-6 lg:px-8 overflow-hidden border-b border-slate-200/90">
+        {/* Acentos de luz sutiles en paleta oficial HDV */}
+        <div className="absolute -top-24 right-1/4 w-[380px] h-[380px] bg-[#00C8D4]/10 rounded-full blur-[90px] pointer-events-none" />
+        <div className="absolute -bottom-24 left-1/4 w-[360px] h-[360px] bg-[#FF0096]/10 rounded-full blur-[90px] pointer-events-none" />
 
         <div className="max-w-7xl mx-auto relative z-10">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <Link href="/" className="inline-flex items-center gap-1.5 text-xs text-[#00C8D4] hover:text-white transition-colors mb-3">
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Volver al inicio</span>
-              </Link>
+              <div className="flex flex-wrap items-center gap-2.5 mb-3">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#008f99] hover:text-[#FF0096] transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Volver al inicio</span>
+                </Link>
 
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold uppercase tracking-wider text-[#00C8D4] mb-3 ml-3">
-                <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
-                <span>
-                  {isClientReviewMode
-                    ? `Invitación Oficial Precargada • Folio ${protectedFolio}`
-                    : "Módulo Oficial V13 • Onboarding Rápido"}
-                </span>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs text-xs font-bold uppercase tracking-wider text-[#008f99]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#FF0096]" />
+                  <span>
+                    {isClientReviewMode
+                      ? `Invitación Oficial Precargada • Folio ${protectedFolio}`
+                      : "Módulo Oficial V13 • Onboarding Rápido"}
+                  </span>
+                </div>
               </div>
 
-              <h1 className="text-3xl md:text-5xl font-black tracking-tight" style={{ fontFamily: "'Playfair Display', serif" }}>
+              <h1
+                className="text-3xl md:text-5xl font-black tracking-tight text-slate-900"
+                style={{ fontFamily: "'Playfair Display', serif" }}
+              >
                 {isClientReviewMode
                   ? "Revisión y Validación de Ficha Oficial"
                   : "Pre-Registro de Ficha Pública"}
               </h1>
-              <p className="text-sm md:text-base text-slate-300 mt-2 max-w-2xl">
+              <p className="text-sm md:text-base text-slate-600 mt-2 max-w-2xl leading-relaxed">
                 {isClientReviewMode ? (
                   <>
                     Bienvenido(a){ownerOrManagerName ? `, ${ownerOrManagerName}` : ""}. Hemos adelantado la ficha oficial de{" "}
-                    <strong className="text-white">{title}</strong> con sus datos verificados. Revisa, edita o agrega tus habitaciones reales si lo deseas y confirma al final con un clic.
+                    <strong className="text-slate-900">{title}</strong> con sus datos verificados. Revisa, edita o agrega tus habitaciones reales si lo deseas y confirma al final con un clic.
                   </>
                 ) : (
                   <>
-                    Registra tu propiedad capturando <strong>únicamente los datos visibles en la tarjeta pública</strong> para comenzar a recibir reservas inmediatamente por WhatsApp.
+                    Registra tu propiedad capturando <strong className="text-slate-900">únicamente los datos visibles en la tarjeta pública</strong> para comenzar a recibir reservas inmediatamente por WhatsApp.
                   </>
                 )}
               </p>
             </div>
 
             {/* Pestañas de Vista */}
-            <div className="flex items-center gap-2 bg-white/10 p-1.5 rounded-2xl backdrop-blur-md border border-white/10 shrink-0">
+            <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-sm shrink-0">
               <button
                 type="button"
                 onClick={() => setActiveTab("card_form")}
                 className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${activeTab === "card_form"
-                    ? "bg-[#00C8D4] text-slate-950 shadow-md"
-                    : "text-white hover:bg-white/10"
+                    ? "bg-[#00C8D4] text-white shadow-md shadow-cyan-500/20"
+                    : "text-slate-700 hover:bg-slate-100"
                   }`}
               >
                 <Tag className="w-4 h-4" />
@@ -1760,8 +1768,8 @@ export function PreRegistro() {
                 type="button"
                 onClick={() => setActiveTab("bedrooms_config")}
                 className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${activeTab === "bedrooms_config"
-                    ? "bg-[#FF0096] text-white shadow-md"
-                    : "text-white hover:bg-white/10"
+                    ? "bg-[#FF0096] text-white shadow-md shadow-pink-500/20"
+                    : "text-slate-700 hover:bg-slate-100"
                   }`}
               >
                 <BedDouble className="w-4 h-4" />
@@ -2835,8 +2843,8 @@ export function PreRegistro() {
 
               {/* Selector de Modalidad de Publicación Inmediata (Agentes de Campo) — Oculto en Modo Cliente */}
               {!isClientInvitationMode && (
-                <div className="bg-slate-900 text-white p-4.5 rounded-2xl space-y-3 shadow-lg">
-                  <span className="text-xs font-black uppercase tracking-wider text-[#00C8D4] flex items-center gap-1.5">
+                <div className="bg-[#F8FAFC] border border-slate-200/90 text-slate-800 p-4.5 rounded-2xl space-y-3 shadow-xs">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#008f99] flex items-center gap-1.5">
                     <Radio className="w-4 h-4 text-[#FF0096] animate-pulse" />
                     <span>Estado al Guardar (Agente en Frente del Hotel)</span>
                   </span>
@@ -2846,15 +2854,15 @@ export function PreRegistro() {
                       type="button"
                       onClick={() => setPublishDirectly(true)}
                       className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${publishDirectly
-                          ? "bg-emerald-500/20 border-emerald-400 text-white ring-1 ring-emerald-400"
-                          : "bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-750"
+                          ? "bg-emerald-50 border-emerald-400 text-slate-900 ring-1 ring-emerald-400 shadow-2xs"
+                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                         }`}
                     >
-                      <div className="flex items-center gap-2 font-bold text-xs text-emerald-300 mb-0.5">
-                        <CheckCircle2 className="w-4 h-4" />
+                      <div className="flex items-center gap-2 font-bold text-xs text-emerald-700 mb-0.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                         <span>Publicar Ahora Mismo</span>
                       </div>
-                      <p className="text-[10px] text-slate-300">
+                      <p className="text-[10px] text-slate-600">
                         Publica de inmediato la ficha con el GPS y fotos capturadas en la plataforma pública.
                       </p>
                     </button>
@@ -2863,16 +2871,16 @@ export function PreRegistro() {
                       type="button"
                       onClick={() => setPublishDirectly(false)}
                       className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${!publishDirectly
-                          ? "bg-[#00C8D4]/20 border-[#00C8D4] text-white ring-1 ring-[#00C8D4]"
-                          : "bg-slate-800 border-slate-700 text-slate-400 hover:bg-slate-750"
+                          ? "bg-cyan-50 border-[#00C8D4] text-slate-900 ring-1 ring-[#00C8D4] shadow-2xs"
+                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                         }`}
                     >
-                      <div className="flex items-center gap-2 font-bold text-xs text-[#00C8D4] mb-0.5">
-                        <FileText className="w-4 h-4" />
+                      <div className="flex items-center gap-2 font-bold text-xs text-[#008f99] mb-0.5">
+                        <FileText className="w-4 h-4 text-[#00C8D4]" />
                         <span>Guardar como Pre-Registro</span>
                       </div>
-                      <p className="text-[10px] text-slate-300">
-                        Guarda la ficha como borrador en estado <code>PRE_REGISTERED</code> para revisiones posteriores.
+                      <p className="text-[10px] text-slate-600">
+                        Guarda la ficha como borrador en estado <code className="text-slate-800 font-bold">PRE_REGISTERED</code> para revisiones posteriores.
                       </p>
                     </button>
                   </div>
@@ -2882,15 +2890,16 @@ export function PreRegistro() {
               {/* ========================================================================
                   10. CLASIFICACIÓN COMERCIAL • DEPARTAMENTO DE VENTAS & FINANZAS HDV
               ======================================================================== */}
-              <div className="rounded-3xl bg-gradient-to-br from-[#0e011f] via-[#15062c] to-[#1a0533] text-white p-5 sm:p-6 border border-[#00C8D4]/40 shadow-xl space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="rounded-3xl bg-white text-slate-800 p-5 sm:p-6 border border-slate-200/90 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)] space-y-5 relative overflow-hidden">
+                <div className="h-1 w-full bg-gradient-to-r from-[#00C8D4] via-[#9B00CC] to-[#FF0096] absolute top-0 left-0" />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/80 pb-4 pt-1">
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] flex items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#008f99] flex items-center gap-1.5">
                       <Briefcase className="w-3.5 h-3.5 text-[#FF0096]" />
                       <span>10. Clasificación Comercial • Departamento de Ventas HDV</span>
                     </span>
                     <h3
-                      className="text-lg sm:text-xl font-bold text-white mt-0.5"
+                      className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5"
                       style={{ fontFamily: "'Playfair Display', serif" }}
                     >
                       Origen, Membresía y Sincronización Financiera
@@ -2898,11 +2907,11 @@ export function PreRegistro() {
                   </div>
 
                   {/* Contador en Vivo 50 Cupos Globales (Fundadores + Prestigio) */}
-                  <div className="px-3.5 py-2 rounded-2xl bg-white/10 border border-[#00C8D4]/30 text-right shrink-0">
-                    <span className="block text-[9px] font-black uppercase tracking-wider text-[#00C8D4]">
+                  <div className="px-3.5 py-2 rounded-2xl bg-[#F8FAFC] border border-[#00C8D4]/40 text-right shrink-0">
+                    <span className="block text-[9px] font-black uppercase tracking-wider text-[#008f99]">
                       Cupo Global 50 (Fundadores + Prestigio)
                     </span>
-                    <span className="text-xs font-mono font-black text-white">
+                    <span className="text-xs font-mono font-black text-slate-900 tabular-nums">
                       {foundersOccupied} / {MAX_FOUNDERS_QUOTA} Ocupados ({foundersAvailable} disp.)
                     </span>
                   </div>
@@ -2910,7 +2919,7 @@ export function PreRegistro() {
 
                 {/* A. ORIGEN DEL REGISTRO (Radio / Check Obligatorio) */}
                 <div className="space-y-3">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-200">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700">
                     A. Origen del Registro (Obligatorio) *
                   </label>
 
@@ -2925,13 +2934,13 @@ export function PreRegistro() {
                       }}
                       className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 ${isClientInvitationMode ? "cursor-default" : "cursor-pointer"
                         } ${origin === "propietario" || isClientInvitationMode
-                          ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg"
-                          : "bg-white/5 border-white/15 text-slate-200 hover:bg-white/10"
+                          ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/20"
+                          : "bg-[#F8FAFC] border-slate-200 text-slate-700 hover:bg-white hover:border-[#00C8D4]/50"
                         }`}
                     >
                       <div
                         className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${origin === "propietario" || isClientInvitationMode
-                            ? "bg-[#0e011f] text-white"
+                            ? "bg-white/20 text-white"
                             : "bg-[#00C8D4] text-white"
                           }`}
                       >
@@ -2943,8 +2952,8 @@ export function PreRegistro() {
                         </span>
                         <span
                           className={`text-[10px] block mt-0.5 ${origin === "propietario" || isClientInvitationMode
-                              ? "text-slate-800 font-semibold"
-                              : "text-slate-400"
+                              ? "text-white/95 font-semibold"
+                              : "text-slate-500"
                             }`}
                         >
                           Registro directo por el titular o representante del hospedaje.
@@ -2961,13 +2970,13 @@ export function PreRegistro() {
                           setValidationError(null);
                         }}
                         className={`p-3.5 rounded-2xl border text-left transition-all flex items-start gap-3 cursor-pointer ${origin === "agente_ventas"
-                            ? "bg-[#FF0096] text-white border-white shadow-lg"
-                            : "bg-white/5 border-white/15 text-slate-200 hover:bg-white/10"
+                            ? "bg-[#FF0096] text-white border-[#FF0096] shadow-md shadow-pink-500/20"
+                            : "bg-[#F8FAFC] border-slate-200 text-slate-700 hover:bg-white hover:border-[#FF0096]/50"
                           }`}
                       >
                         <div
                           className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${origin === "agente_ventas"
-                              ? "bg-[#0e011f] text-white"
+                              ? "bg-white/20 text-white"
                               : "bg-[#FF0096] text-white"
                             }`}
                         >
@@ -2976,7 +2985,7 @@ export function PreRegistro() {
                         <div>
                           <span className="block text-xs font-black">Agente de Ventas HDV</span>
                           <span
-                            className={`text-[10px] block mt-0.5 ${origin === "agente_ventas" ? "text-white/90 font-semibold" : "text-slate-400"
+                            className={`text-[10px] block mt-0.5 ${origin === "agente_ventas" ? "text-white/95 font-semibold" : "text-slate-500"
                               }`}
                           >
                             Afiliación comercial asistida con asignación de plan y monto SaaS.
@@ -2988,8 +2997,8 @@ export function PreRegistro() {
 
                   {/* Campos condicionales según el Origen */}
                   {origin === "propietario" || isClientInvitationMode ? (
-                    <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
-                      <label className="block text-[10px] font-black uppercase tracking-wider text-[#00C8D4] mb-1">
+                    <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-200">
+                      <label className="block text-[10px] font-black uppercase tracking-wider text-[#008f99] mb-1">
                         Nombre del Propietario o Gerente Responsable
                       </label>
                       <input
@@ -2997,14 +3006,14 @@ export function PreRegistro() {
                         value={ownerOrManagerName}
                         onChange={(e) => setOwnerOrManagerName(e.target.value)}
                         placeholder="Ej. Lic. Carlos Rodríguez (Propietario / Gerente General)"
-                        className="w-full px-3.5 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold focus:outline-none"
+                        className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
                   ) : (
-                    <div className="p-4 rounded-2xl bg-white/10 border border-[#FF0096]/40 space-y-3">
+                    <div className="p-4 rounded-2xl bg-pink-50/40 border border-[#FF0096]/30 space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[10px] font-black uppercase tracking-wider text-[#00C8D4] mb-1">
+                          <label className="block text-[10px] font-black uppercase tracking-wider text-[#9B00CC] mb-1">
                             Seleccionar Ejecutivo / Código de Agente
                           </label>
                           <select
@@ -3015,7 +3024,7 @@ export function PreRegistro() {
                               const found = OFFICIAL_SALES_AGENTS.find((a) => a.code === code);
                               if (found) setCustomAgentName(found.name);
                             }}
-                            className="w-full px-3 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold focus:outline-none cursor-pointer"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#FF0096] cursor-pointer"
                           >
                             {OFFICIAL_SALES_AGENTS.map((ag) => (
                               <option key={ag.code} value={ag.code}>
@@ -3027,7 +3036,7 @@ export function PreRegistro() {
                         </div>
 
                         <div>
-                          <label className="block text-[10px] font-black uppercase tracking-wider text-[#00C8D4] mb-1">
+                          <label className="block text-[10px] font-black uppercase tracking-wider text-[#9B00CC] mb-1">
                             Nombre o Código del Agente de Ventas HDV *
                           </label>
                           <input
@@ -3035,7 +3044,7 @@ export function PreRegistro() {
                             value={customAgentName}
                             onChange={(e) => setCustomAgentName(e.target.value)}
                             placeholder="Nombre y Apellido del Agente HDV"
-                            className="w-full px-3 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold focus:outline-none"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#FF0096]"
                           />
                         </div>
                       </div>
@@ -3045,7 +3054,7 @@ export function PreRegistro() {
 
                 {/* B. MODALIDAD DE INGRESO / MEMBRESÍA */}
                 <div className="space-y-3">
-                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-200">
+                  <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700">
                     B. Modalidad de Ingreso / Membresía *
                   </label>
 
@@ -3055,15 +3064,15 @@ export function PreRegistro() {
                       type="button"
                       onClick={() => setModality("fundadores_50")}
                       className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${modality === "fundadores_50"
-                          ? "bg-[#00C8D4] text-slate-950 border-white shadow-lg"
-                          : "bg-white/5 border-white/15 text-white hover:bg-white/10"
+                          ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/20"
+                          : "bg-[#F8FAFC] border-slate-200 text-slate-800 hover:bg-white hover:border-[#00C8D4]/50"
                         }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div
                             className={`w-7 h-7 rounded-lg flex items-center justify-center ${modality === "fundadores_50"
-                                ? "bg-[#0e011f] text-white"
+                                ? "bg-white/20 text-white"
                                 : "bg-[#00C8D4] text-white"
                               }`}
                           >
@@ -3072,7 +3081,7 @@ export function PreRegistro() {
                           <span
                             className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${modality === "fundadores_50"
                                 ? "bg-[#FF0096] text-white"
-                                : "bg-white/15 text-[#00C8D4]"
+                                : "bg-cyan-50 text-[#008f99] border border-[#00C8D4]/30"
                               }`}
                           >
                             Cupos: {foundersOccupied}/50
@@ -3081,8 +3090,8 @@ export function PreRegistro() {
                         <span className="block text-xs font-black">Programa 50 Fundadores</span>
                         <span
                           className={`text-[10px] block mt-1 ${modality === "fundadores_50"
-                              ? "text-slate-900 font-bold"
-                              : "text-slate-300"
+                              ? "text-white/95 font-bold"
+                              : "text-slate-500"
                             }`}
                         >
                           Membresía Exonerada - Alianza 50 Fundadores ($0.00)
@@ -3095,21 +3104,26 @@ export function PreRegistro() {
                       type="button"
                       onClick={() => setModality("exclusivo_prestigio")}
                       className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${modality === "exclusivo_prestigio"
-                          ? "bg-[#FF0096] text-white border-white shadow-lg"
-                          : "bg-white/5 border-white/15 text-white hover:bg-white/10"
+                          ? "bg-[#FF0096] text-white border-[#FF0096] shadow-md shadow-pink-500/20"
+                          : "bg-[#F8FAFC] border-slate-200 text-slate-800 hover:bg-white hover:border-[#FF0096]/50"
                         }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div
                             className={`w-7 h-7 rounded-lg flex items-center justify-center ${modality === "exclusivo_prestigio"
-                                ? "bg-[#0e011f] text-white"
+                                ? "bg-white/20 text-white"
                                 : "bg-[#FF0096] text-white"
                               }`}
                           >
                             <Sparkles className="w-4 h-4" />
                           </div>
-                          <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[9px] font-black uppercase">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${modality === "exclusivo_prestigio"
+                                ? "bg-white/25 text-white"
+                                : "bg-pink-50 text-[#FF0096] border border-[#FF0096]/25"
+                              }`}
+                          >
                             VIP Exonerado
                           </span>
                         </div>
@@ -3118,8 +3132,8 @@ export function PreRegistro() {
                         </span>
                         <span
                           className={`text-[10px] block mt-1 ${modality === "exclusivo_prestigio"
-                              ? "text-white font-bold"
-                              : "text-slate-300"
+                              ? "text-white/95 font-bold"
+                              : "text-slate-500"
                             }`}
                         >
                           Membresía Exonerada - Selección Exclusiva ($0.00)
@@ -3132,21 +3146,26 @@ export function PreRegistro() {
                       type="button"
                       onClick={() => setModality("comercial_estandar")}
                       className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer ${modality === "comercial_estandar"
-                          ? "bg-[#9B00CC] text-white border-white shadow-lg"
-                          : "bg-white/5 border-white/15 text-white hover:bg-white/10"
+                          ? "bg-[#9B00CC] text-white border-[#9B00CC] shadow-md shadow-purple-500/20"
+                          : "bg-[#F8FAFC] border-slate-200 text-slate-800 hover:bg-white hover:border-[#9B00CC]/50"
                         }`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <div
                             className={`w-7 h-7 rounded-lg flex items-center justify-center ${modality === "comercial_estandar"
-                                ? "bg-[#0e011f] text-white"
+                                ? "bg-white/20 text-white"
                                 : "bg-[#9B00CC] text-white"
                               }`}
                           >
                             <DollarSign className="w-4 h-4" />
                           </div>
-                          <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[9px] font-black uppercase">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${modality === "comercial_estandar"
+                                ? "bg-white/25 text-white"
+                                : "bg-purple-50 text-[#9B00CC] border border-[#9B00CC]/25"
+                              }`}
+                          >
                             Factura HDV-FAC
                           </span>
                         </div>
@@ -3155,8 +3174,8 @@ export function PreRegistro() {
                         </span>
                         <span
                           className={`text-[10px] block mt-1 ${modality === "comercial_estandar"
-                              ? "text-white font-bold"
-                              : "text-slate-300"
+                              ? "text-white/95 font-bold"
+                              : "text-slate-500"
                             }`}
                         >
                           Genera Orden de Cobro / Factura Correlativa en Finanzas.
@@ -3167,10 +3186,10 @@ export function PreRegistro() {
 
                   {/* Selector de Plan de Membresía SaaS (Con o sin monto según origen) */}
                   {(modality === "comercial_estandar" || origin === "agente_ventas") && (
-                    <div className="p-4 rounded-2xl bg-white/10 border border-white/15 space-y-3">
+                    <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200 space-y-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[10px] font-black uppercase tracking-wider text-[#00C8D4] mb-1">
+                          <label className="block text-[10px] font-black uppercase tracking-wider text-[#008f99] mb-1">
                             Plan / Membresía Asignada (Catálogo SaaS)
                           </label>
                           <select
@@ -3181,7 +3200,7 @@ export function PreRegistro() {
                               const plan = SAAS_COMMERCIAL_PLANS.find((p) => p.id === pid);
                               if (plan) setCustomMonthlyUsd(plan.defaultMonthlyUsd);
                             }}
-                            className="w-full px-3 py-2 rounded-xl bg-white text-slate-900 text-xs font-bold focus:outline-none cursor-pointer"
+                            className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs font-bold focus:outline-none focus:border-[#00C8D4] cursor-pointer"
                           >
                             {SAAS_COMMERCIAL_PLANS.map((plan) => (
                               <option key={plan.id} value={plan.id}>
@@ -3196,7 +3215,7 @@ export function PreRegistro() {
                         {/* Monto mensual visible y editable SOLO cuando lo registra un Agente de Ventas HDV */}
                         {origin === "agente_ventas" ? (
                           <div>
-                            <label className="block text-[10px] font-black uppercase tracking-wider text-[#00C8D4] mb-1">
+                            <label className="block text-[10px] font-black uppercase tracking-wider text-[#008f99] mb-1">
                               Monto Mensual Acordado (USD / Equivalente BCV)
                             </label>
                             <div className="flex items-center gap-2">
@@ -3210,7 +3229,7 @@ export function PreRegistro() {
                                   value={modality === "comercial_estandar" ? customMonthlyUsd : 0}
                                   disabled={modality !== "comercial_estandar"}
                                   onChange={(e) => setCustomMonthlyUsd(Number(e.target.value))}
-                                  className="w-full pl-7 pr-12 py-2 rounded-xl bg-white text-slate-900 text-xs font-black focus:outline-none disabled:opacity-60"
+                                  className="w-full pl-7 pr-12 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-xs font-black focus:outline-none focus:border-[#00C8D4] disabled:opacity-60"
                                 />
                                 <span className="absolute right-2.5 top-2 text-[10px] font-bold text-slate-400">
                                   USD
@@ -3225,7 +3244,7 @@ export function PreRegistro() {
                                       e.target.value as "pendiente_pago" | "pagado"
                                     )
                                   }
-                                  className="px-2.5 py-2 rounded-xl bg-white text-slate-900 text-[11px] font-black focus:outline-none cursor-pointer"
+                                  className="px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 text-[11px] font-black focus:outline-none focus:border-[#00C8D4] cursor-pointer"
                                 >
                                   <option value="pendiente_pago">Pendiente de Pago</option>
                                   <option value="pagado">Pagado</option>
@@ -3233,7 +3252,7 @@ export function PreRegistro() {
                               )}
                             </div>
                             {modality === "comercial_estandar" && (
-                              <span className="block text-[10px] text-[#00C8D4] font-bold mt-1">
+                              <span className="block text-[10px] text-[#008f99] font-bold mt-1">
                                 Equivalente BCV: Bs.{" "}
                                 {(customMonthlyUsd * (bcvRate || 45.8)).toLocaleString("es-VE", {
                                   minimumFractionDigits: 2
@@ -3244,13 +3263,13 @@ export function PreRegistro() {
                           </div>
                         ) : (
                           <div className="flex flex-col justify-center">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#00C8D4]">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-[#008f99]">
                               Asignación Directa de Membresía
                             </span>
-                            <p className="text-xs font-bold text-white mt-0.5">
+                            <p className="text-xs font-bold text-slate-900 mt-0.5">
                               {currentPlanObj.name}
                             </p>
-                            <span className="text-[10px] text-slate-300">
+                            <span className="text-[10px] text-slate-500">
                               {currentPlanObj.description}
                             </span>
                           </div>
@@ -3281,22 +3300,22 @@ export function PreRegistro() {
                         : "0 dormitorios configurados · Opcional";
 
                   return (
-                    <div className="p-4 rounded-2xl bg-white/10 border border-[#00C8D4]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                    <div className="p-4 rounded-2xl bg-cyan-50/50 border border-[#00C8D4]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                       <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-[#00C8D4] text-slate-950 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                        <div className="w-9 h-9 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                           <BedDouble className="w-4.5 h-4.5 stroke-[2.2]" />
                         </div>
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-black uppercase tracking-wider text-[#00C8D4]">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-[#008f99]">
                               Dormitorios Flexibles (V13)
                             </span>
-                            <span className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-white text-[10px] font-black">
+                            <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 text-[10px] font-black">
                               {statusLabel}
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-200 leading-relaxed max-w-xl">
-                            La configuración detallada de habitaciones y camas es <strong>opcional en este paso</strong>: puedes activar tu ficha oficial ahora mismo con un clic y agregar o editar tus dormitorios cuando lo desees.
+                          <p className="text-[11px] text-slate-600 leading-relaxed max-w-xl">
+                            La configuración detallada de habitaciones y camas es <strong className="text-slate-800">opcional en este paso</strong>: puedes activar tu ficha oficial ahora mismo con un clic y agregar o editar tus dormitorios cuando lo desees.
                           </p>
                         </div>
                       </div>
@@ -3309,7 +3328,7 @@ export function PreRegistro() {
                             window.scrollTo({ top: 0, behavior: "smooth" });
                           }
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-[#00C8D4] text-white hover:text-slate-950 border border-[#00C8D4]/50 text-[11px] font-black transition-all inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
+                        className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#00C8D4] text-[#008f99] hover:text-white border border-[#00C8D4]/50 text-[11px] font-black transition-all inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-2xs"
                       >
                         <BedDouble className="w-3.5 h-3.5" />
                         <span>Configurar dormitorios ahora</span>
@@ -3321,30 +3340,30 @@ export function PreRegistro() {
 
                 {/* C. CHECK OBLIGATORIO DE TÉRMINOS (PROPIETARIO/CLIENTE) O AVISO INFORMATIVO (AGENTE HDV) */}
                 {isAgentOrigin ? (
-                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-[#00C8D4]/15 border border-[#00C8D4]/50">
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-cyan-50/70 border border-[#00C8D4]/40">
                     <div className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                       <ShieldCheck className="w-4 h-4 text-white" />
                     </div>
-                    <div className="text-xs leading-relaxed text-slate-100">
-                      <span className="font-black text-[#00C8D4] uppercase tracking-wider block mb-0.5">
+                    <div className="text-xs leading-relaxed text-slate-700">
+                      <span className="font-black text-[#008f99] uppercase tracking-wider block mb-0.5">
                         Auditoría Legal — Carga Asistida por Ventas HDV
                       </span>
-                      <p className="font-semibold text-white">
+                      <p className="font-semibold text-slate-900">
                         Carga asistida por Agente HDV: la aceptación legal de términos quedará pendiente hasta que el titular o gerente valide su enlace único
                       </p>
-                      <span className="block text-[10px] text-slate-300 mt-1">
+                      <span className="block text-[10px] text-slate-600 mt-1">
                         Estado asignado:{" "}
-                        <strong className="text-[#00C8D4]">
+                        <strong className="text-[#9B00CC]">
                           {publishDirectly
                             ? "PUBLICADA — PENDIENTE DE ACEPTACIÓN DEL TITULAR"
                             : "PRE-REGISTRO AGENTE"}
                         </strong>{" "}
-                        (<code>terminos_aceptados: false</code>).
+                        (<code className="text-slate-800">terminos_aceptados: false</code>).
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <label className="flex items-start gap-3 p-4 rounded-2xl bg-white/10 border border-white/25 cursor-pointer hover:bg-white/15 transition-colors">
+                  <label className="flex items-start gap-3 p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200 cursor-pointer hover:bg-cyan-50/40 hover:border-[#00C8D4]/50 transition-colors">
                     <input
                       type="checkbox"
                       required
@@ -3355,8 +3374,8 @@ export function PreRegistro() {
                       }}
                       className="mt-0.5 w-4.5 h-4.5 accent-[#00C8D4] rounded cursor-pointer shrink-0"
                     />
-                    <div className="text-xs leading-relaxed text-slate-100">
-                      <span className="font-black text-[#00C8D4] uppercase tracking-wider block mb-0.5">
+                    <div className="text-xs leading-relaxed text-slate-700">
+                      <span className="font-black text-[#008f99] uppercase tracking-wider block mb-0.5">
                         Acepto los términos y condiciones (Obligatorio) *
                       </span>
                       <span>
@@ -3366,7 +3385,7 @@ export function PreRegistro() {
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="text-[#00C8D4] underline hover:text-white font-black inline-flex items-center gap-1"
+                          className="text-[#008f99] underline hover:text-[#FF0096] font-black inline-flex items-center gap-1"
                         >
                           <span>Términos y Condiciones</span>
                           <ExternalLink className="w-3 h-3 inline" />
@@ -3378,8 +3397,8 @@ export function PreRegistro() {
                 )}
 
                 {validationError && (
-                  <div className="p-3.5 rounded-2xl bg-rose-500/20 border border-rose-400 text-rose-100 text-xs font-bold flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-rose-300 shrink-0" />
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-bold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                     <span>{validationError}</span>
                   </div>
                 )}

@@ -607,6 +607,13 @@ export function MainLayout({ children }: MainLayoutProps) {
               title={staticRouteMeta.title}
               contentType={staticRouteMeta.contentType}
               categoryLabel={staticRouteMeta.categoryLabel}
+              variant={
+                cleanPath === "/pre-registro" ||
+                cleanPath === "/registro-rapido" ||
+                cleanPath === "/registro-negocio"
+                  ? "light"
+                  : "dark"
+              }
             />
           </>
         )}

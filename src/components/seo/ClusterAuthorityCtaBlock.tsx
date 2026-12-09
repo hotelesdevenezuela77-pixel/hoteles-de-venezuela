@@ -455,6 +455,7 @@ interface ClusterAuthorityCtaBlockProps {
   contentType?: ClusterContentType;
   destinationName?: string;
   categoryLabel?: string;
+  variant?: "dark" | "light";
 }
 
 export function ClusterAuthorityCtaBlock({
@@ -463,7 +464,9 @@ export function ClusterAuthorityCtaBlock({
   contentType = "directorio",
   destinationName,
   categoryLabel,
+  variant = "dark",
 }: ClusterAuthorityCtaBlockProps) {
+  const isLight = variant === "light";
   const anchorConfig = getClusterAnchorConfig(slug, title);
 
   const hubLinks: Record<
@@ -536,23 +539,49 @@ export function ClusterAuthorityCtaBlock({
 
       {/* Bloque Editorial de Autoridad Interna (Topic Cluster Satellite -> Root Pillar) */}
       <div
-        className="rounded-3xl p-8 md:p-10 text-white relative overflow-hidden shadow-2xl border border-white/10"
-        style={{
-          background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)",
-        }}
+        className={`rounded-3xl p-8 md:p-10 relative overflow-hidden ${
+          isLight
+            ? "bg-white text-slate-800 border border-slate-200/90 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)]"
+            : "text-white shadow-2xl border border-white/10"
+        }`}
+        style={
+          isLight
+            ? undefined
+            : {
+                background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)",
+              }
+        }
       >
         {/* Acentos luminosos corporativos */}
-        <div className="absolute -top-20 -right-20 w-64 h-64 bg-[#00C8D4]/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-[#FF0096]/15 rounded-full blur-3xl pointer-events-none" />
+        <div
+          className={`absolute -top-20 -right-20 w-64 h-64 rounded-full blur-3xl pointer-events-none ${
+            isLight ? "bg-[#00C8D4]/10" : "bg-[#00C8D4]/15"
+          }`}
+        />
+        <div
+          className={`absolute -bottom-20 -left-20 w-64 h-64 rounded-full blur-3xl pointer-events-none ${
+            isLight ? "bg-[#FF0096]/10" : "bg-[#FF0096]/15"
+          }`}
+        />
 
         <div className="relative z-10">
           {/* Etiqueta superior corporativa */}
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-            <div className="inline-flex items-center gap-2.5 bg-white/10 border border-white/15 px-3.5 py-1.5 rounded-full">
+            <div
+              className={`inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border ${
+                isLight
+                  ? "bg-[#F8FAFC] border-slate-200/90"
+                  : "bg-white/10 border-white/15"
+              }`}
+            >
               <span className="w-5 h-5 rounded-md bg-[#00C8D4] flex items-center justify-center shrink-0">
                 <Sparkles className="w-3 h-3 text-white" />
               </span>
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#00C8D4]">
+              <span
+                className={`text-[10px] font-black uppercase tracking-[0.2em] ${
+                  isLight ? "text-[#008f99]" : "text-[#00C8D4]"
+                }`}
+              >
                 CLÚSTER OFICIAL DE TURISMO · VERIFICACIÓN HUMANA HDV
               </span>
             </div>
@@ -565,18 +594,30 @@ export function ClusterAuthorityCtaBlock({
           </div>
 
           {/* Título Principal en Tipografía Serif Elegante (Playfair Display) */}
-          <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight leading-snug mb-4 playfair">
+          <h2
+            className={`text-2xl md:text-3xl font-black tracking-tight leading-snug mb-4 playfair ${
+              isLight ? "text-slate-900" : "text-white"
+            }`}
+          >
             Reserva Directo en los Mejores Hospedajes de Venezuela sin Intermediarios
           </h2>
 
           {/* Párrafo Editorial con Inyección Determinística de Anchor Text (30% Exact / 40% LSI / 30% Brand) y rel="dofollow" */}
-          <p className="text-slate-200 text-sm md:text-base leading-relaxed mb-8 font-medium">
+          <p
+            className={`text-sm md:text-base leading-relaxed mb-8 font-medium ${
+              isLight ? "text-slate-600" : "text-slate-200"
+            }`}
+          >
             {anchorConfig.leadText}
             <Link
               href="/"
               rel="dofollow"
               title="Hoteles en Venezuela - Directorio Oficial y Reservas Directas"
-              className="text-[#00C8D4] hover:text-[#FF0096] underline decoration-[#00C8D4]/60 hover:decoration-[#FF0096] decoration-2 underline-offset-4 font-black transition-colors cursor-pointer"
+              className={`underline decoration-2 underline-offset-4 font-black transition-colors cursor-pointer ${
+                isLight
+                  ? "text-[#008f99] hover:text-[#FF0096] decoration-[#00C8D4]/70 hover:decoration-[#FF0096]"
+                  : "text-[#00C8D4] hover:text-[#FF0096] decoration-[#00C8D4]/60 hover:decoration-[#FF0096]"
+              }`}
             >
               {anchorConfig.anchorText}
             </Link>
@@ -585,43 +626,85 @@ export function ClusterAuthorityCtaBlock({
 
           {/* 3 Pilares con Iconografía Unicolor en Cajas Sólidas y Vector Blanco (Regla 3 AGENTS.md) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-start gap-3.5">
+            <div
+              className={`rounded-2xl p-4 flex items-start gap-3.5 border ${
+                isLight
+                  ? "bg-[#F8FAFC] border-slate-200/80"
+                  : "bg-white/5 border-white/10"
+              }`}
+            >
               <div className="w-10 h-10 rounded-xl bg-[#00C8D4] flex items-center justify-center shrink-0 shadow-md">
                 <Building2 className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h3 className="text-xs font-black text-white uppercase tracking-wider">
+                <h3
+                  className={`text-xs font-black uppercase tracking-wider ${
+                    isLight ? "text-slate-900" : "text-white"
+                  }`}
+                >
                   0% Comisiones Ocultas
                 </h3>
-                <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                <p
+                  className={`text-[11px] mt-1 leading-relaxed ${
+                    isLight ? "text-slate-600" : "text-slate-300"
+                  }`}
+                >
                   Trato directo por WhatsApp con propietarios de hoteles, posadas boutique y campamentos.
                 </p>
               </div>
             </div>
 
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-start gap-3.5">
+            <div
+              className={`rounded-2xl p-4 flex items-start gap-3.5 border ${
+                isLight
+                  ? "bg-[#F8FAFC] border-slate-200/80"
+                  : "bg-white/5 border-white/10"
+              }`}
+            >
               <div className="w-10 h-10 rounded-xl bg-[#FF0096] flex items-center justify-center shrink-0 shadow-md">
                 <ShieldCheck className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h3 className="text-xs font-black text-white uppercase tracking-wider">
+                <h3
+                  className={`text-xs font-black uppercase tracking-wider ${
+                    isLight ? "text-slate-900" : "text-white"
+                  }`}
+                >
                   Auditoría en Sitio
                 </h3>
-                <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                <p
+                  className={`text-[11px] mt-1 leading-relaxed ${
+                    isLight ? "text-slate-600" : "text-slate-300"
+                  }`}
+                >
                   Hospedajes verificados con métricas reales de planta eléctrica, conectividad Starlink y seguridad.
                 </p>
               </div>
             </div>
 
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-start gap-3.5">
+            <div
+              className={`rounded-2xl p-4 flex items-start gap-3.5 border ${
+                isLight
+                  ? "bg-[#F8FAFC] border-slate-200/80"
+                  : "bg-white/5 border-white/10"
+              }`}
+            >
               <div className="w-10 h-10 rounded-xl bg-[#9B00CC] flex items-center justify-center shrink-0 shadow-md">
                 <Compass className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h3 className="text-xs font-black text-white uppercase tracking-wider">
+                <h3
+                  className={`text-xs font-black uppercase tracking-wider ${
+                    isLight ? "text-slate-900" : "text-white"
+                  }`}
+                >
                   Cobertura Nacional
                 </h3>
-                <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">
+                <p
+                  className={`text-[11px] mt-1 leading-relaxed ${
+                    isLight ? "text-slate-600" : "text-slate-300"
+                  }`}
+                >
                   Los Roques, Canaima, Morrocoy, Margarita, Mérida, Caracas y más de 25 destinos turísticos.
                 </p>
               </div>
@@ -629,12 +712,18 @@ export function ClusterAuthorityCtaBlock({
           </div>
 
           {/* Botones de Acción hacia la Raíz (/) y Rutas de Conversión con rel="dofollow" */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/10">
+          <div
+            className={`flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t ${
+              isLight ? "border-slate-200/80" : "border-white/10"
+            }`}
+          >
             <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
               <Link
                 href="/"
                 rel="dofollow"
-                className="inline-flex items-center justify-center gap-2 bg-[#00C8D4] hover:bg-[#00b3be] text-[#0e011f] font-black text-xs px-6 py-3.5 rounded-2xl shadow-lg transition-all cursor-pointer w-full sm:w-auto"
+                className={`inline-flex items-center justify-center gap-2 bg-[#00C8D4] hover:bg-[#00b3be] font-black text-xs px-6 py-3.5 rounded-2xl shadow-md transition-all cursor-pointer w-full sm:w-auto ${
+                  isLight ? "text-white" : "text-[#0e011f]"
+                }`}
               >
                 <span>{anchorConfig.ctaButtonLabel}</span>
                 <ArrowUpRight className="w-4 h-4" />
@@ -643,7 +732,11 @@ export function ClusterAuthorityCtaBlock({
               <Link
                 href="/establecimientos"
                 rel="dofollow"
-                className="inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/15 text-white border border-white/15 font-bold text-xs px-5 py-3.5 rounded-2xl transition-all cursor-pointer w-full sm:w-auto"
+                className={`inline-flex items-center justify-center gap-2 font-bold text-xs px-5 py-3.5 rounded-2xl border transition-all cursor-pointer w-full sm:w-auto ${
+                  isLight
+                    ? "bg-[#F8FAFC] hover:bg-slate-100 text-slate-800 border-slate-200"
+                    : "bg-white/10 hover:bg-white/15 text-white border-white/15"
+                }`}
               >
                 <CheckCircle2 className="w-4 h-4 text-[#00C8D4]" />
                 <span>Ver Catálogo Completo</span>
@@ -651,11 +744,19 @@ export function ClusterAuthorityCtaBlock({
             </div>
 
             {/* Enlaces Satélite de Refuerzo Semántico */}
-            <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-300 font-semibold">
+            <div
+              className={`flex flex-wrap items-center gap-4 text-[11px] font-semibold ${
+                isLight ? "text-slate-500" : "text-slate-300"
+              }`}
+            >
               <Link
                 href="/hoteles-en-venezuela"
                 rel="dofollow"
-                className="text-[#00C8D4] hover:text-white font-bold transition-colors cursor-pointer"
+                className={`font-bold transition-colors cursor-pointer ${
+                  isLight
+                    ? "text-[#008f99] hover:text-[#FF0096]"
+                    : "text-[#00C8D4] hover:text-white"
+                }`}
               >
                 Hoteles en Venezuela
               </Link>
