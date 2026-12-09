@@ -3939,9 +3939,11 @@ export function OwnerDashboard() {
 
         {/* GESTIÓN DE TAREAS TAB */}
         {activeTab === "tareas" && (
-          <AdvancedTaskOperationsModule
-            establishmentId={selectedCalendarEst ? Number(selectedCalendarEst) : (establishments[0]?.id || 0)}
-          />
+          <div className="space-y-6 animate-in fade-in duration-200">
+            <AdvancedTaskOperationsModule
+              establishmentId={activeEstablishment?.id || (selectedCalendarEst ? Number(selectedCalendarEst) : (establishments[0]?.id || 0))}
+            />
+          </div>
         )}
 
         {/* ANALÍTICAS SAAS TAB */}
@@ -5439,15 +5441,6 @@ export function OwnerDashboard() {
               <h4 className="text-base font-bold text-slate-400">Cargando Configuración de la Aplicación Web...</h4>
             </div>
           )
-        )}
-
-        {/* SAAS MODULE: GESTIÓN DE TAREAS */}
-        {activeTab === "tareas" && activeEstablishment && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <AdvancedTaskOperationsModule
-              establishmentId={activeEstablishment.id}
-            />
-          </div>
         )}
 
         {/* SAAS MODULE: CLUB POS */}

@@ -3,7 +3,7 @@ import {
   ClipboardList, Plus, Trash2, CheckCircle2, Clock, AlertTriangle, 
   User, Loader2, ArrowRight, BedDouble, Sparkles, Wrench, ShieldAlert, 
   Grid, Smartphone, Sliders, CheckSquare, Camera, FileText, DollarSign,
-  AlertOctagon, Check, RefreshCw, Layers, ShieldCheck, PenTool, LayoutGrid, WifiOff
+  AlertOctagon, Check, RefreshCw, Layers, ShieldCheck, PenTool, LayoutGrid, WifiOff, X
 } from "lucide-react";
 import { 
   HospitalityFSM, 
@@ -187,24 +187,50 @@ export function AdvancedTaskOperationsModule({
     reloadAllData();
   };
 
+  const handleCreateCustomField = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fieldName.trim()) return;
+    const fieldKey = fieldName
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/(^_|_$)+/g, "");
+    saveCustomFieldDefinition(establishmentId, {
+      id: `cf-${Date.now()}`,
+      establishment_id: establishmentId,
+      target_entity: "task",
+      field_name: fieldName.trim(),
+      field_key: fieldKey || `campo_${Date.now()}`,
+      field_type: fieldType,
+      is_required: fieldRequired,
+    });
+    setShowNewFieldModal(false);
+    setFieldName("");
+    setFieldType("text");
+    setFieldRequired(false);
+    reloadAllData();
+  };
+
   return (
-    <div className="bg-[#121620] border border-white/10 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 text-slate-100 font-sans">
+    <div className="bg-white border border-slate-200/90 rounded-[28px] p-6 md:p-8 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.12)] space-y-6 text-slate-500 font-sans text-left">
       
-      {/* Cabecera Principal de Operaciones Avanzadas V2 */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 border-b border-white/10 pb-6">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center shadow-lg shadow-[#00C8D4]/20">
+      {/* Cabecera Principal de Operaciones Avanzadas V2 — Superficie Clara HDV */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5 border-b border-slate-200/80 pb-6">
+        <div className="flex items-start sm:items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center shadow-md shadow-[#00C8D4]/20 shrink-0">
             <ClipboardList className="w-6 h-6 text-white" />
           </div>
           <div>
-            <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#FF0096]/15 text-[#FF0096] border border-[#FF0096]/30 mb-1">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#FF0096]/10 text-[#FF0096] border border-[#FF0096]/25 mb-1.5">
               <Sparkles className="w-3 h-3" />
               <span>V2 Enterprise FSM Engine · IndexedDB Outbox</span>
             </div>
-            <h2 className="text-xl font-black font-serif text-white tracking-wide">
+            <h2 className="text-xl font-bold font-serif text-slate-500 tracking-tight">
               Gestión Operativa Hoteles de Venezuela V2
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-400 mt-0.5">
               FSM determinista de precedencia (OOO &gt; Dirty &gt; Clean), Outbox Offline y compresión WebP (&lt;250KB).
             </p>
           </div>
@@ -212,9 +238,10 @@ export function AdvancedTaskOperationsModule({
 
         <div className="flex items-center gap-3 flex-wrap">
           <button
+            type="button"
             onClick={() => setShowAddTaskModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider text-[#0b0c10] shadow-lg transition-transform active:scale-97 cursor-pointer"
-            style={{ backgroundColor: accentColor }}
+            className="flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider text-white shadow-[0_12px_24px_-10px_rgba(255,0,150,0.5)] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+            style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
           >
             <Plus className="w-4 h-4" />
             <span>Nueva Tarea / Limpieza</span>
@@ -222,8 +249,8 @@ export function AdvancedTaskOperationsModule({
         </div>
       </div>
 
-      {/* Navegador por Pestañas del Sistema Operativo V2 */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-white/5 scrollbar-thin">
+      {/* Navegador por Pestañas del Sistema Operativo V2 — Claro sin recortes horizontales */}
+      <div className="flex flex-wrap items-center gap-2 bg-[#F8FAFC] p-2 rounded-2xl border border-slate-200/80">
         {[
           { id: "floor_plan", label: "Matriz FSM & Plano", icon: LayoutGrid, count: spaces.length },
           { id: "kanban", label: "Tablero Kanban Tareas", icon: Grid, count: tasks.length },
@@ -236,19 +263,25 @@ export function AdvancedTaskOperationsModule({
           return (
             <button
               key={t.id}
+              type="button"
               onClick={() => setActiveTab(t.id as any)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 isActive
-                  ? "bg-gradient-to-r from-[#00C8D4]/20 to-[#9B00CC]/20 text-[#00C8D4] border border-[#00C8D4]/40 shadow-lg scale-102"
-                  : "bg-slate-950/40 text-slate-400 hover:text-white border border-white/5"
+                  ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white border border-transparent shadow-[0_10px_22px_-10px_rgba(0,200,212,0.75)]"
+                  : "bg-white text-slate-500 hover:bg-slate-50 border border-slate-200/80"
               }`}
             >
-              <div className={`w-5 h-5 rounded-lg flex items-center justify-center ${isActive ? "bg-[#00C8D4] text-[#0b0c10]" : "bg-slate-800 text-slate-400"}`}>
+              <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-400"}`}>
                 <Icon className="w-3.5 h-3.5" />
               </div>
               <span>{t.label}</span>
+              {typeof t.count === "number" && (
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${isActive ? "bg-white/25 text-white" : "bg-slate-100 text-slate-400"}`}>
+                  {t.count}
+                </span>
+              )}
               {t.badge && (
-                <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-[#FF0096] text-white">
+                <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase ${isActive ? "bg-white/25 text-white" : "bg-[#FF0096] text-white"}`}>
                   {t.badge}
                 </span>
               )}
@@ -259,36 +292,40 @@ export function AdvancedTaskOperationsModule({
 
       {/* ── PESTAÑA 1: MATRIZ FSM & PLANO INTERACTIVO ── */}
       {activeTab === "floor_plan" && (
-        <div className="space-y-6 animate-fade-in">
+        <div className="space-y-5 animate-fade-in">
           
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-950/40 p-4 rounded-2xl border border-white/5">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#F8FAFC] p-4 rounded-2xl border border-slate-200/80">
             <div>
-              <h3 className="text-sm font-bold font-serif text-white uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-bold font-serif text-slate-500 uppercase tracking-wider flex items-center gap-2">
                 <LayoutGrid className="w-4 h-4 text-[#00C8D4]" />
                 Matriz FSM de Precedencia Operativa (Determinista)
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-400 mt-0.5">
                 Precedencia Estricta: Out of Order (OOO) &gt; Dirty &gt; In Progress &gt; Inspected &gt; Clean.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 text-[10px] font-bold flex-wrap">
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                <span className="w-2 h-2 rounded-full bg-emerald-400"></span> ✨ Limpia & Lista
+            <div className="flex items-center gap-2 text-[10px] font-bold flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                Limpia &amp; Lista
               </span>
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span> 🧹 En Limpieza
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 border border-amber-200">
+                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                En Limpieza
               </span>
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/30">
-                <span className="w-2 h-2 rounded-full bg-rose-400"></span> 🏷️ Sucia Post Checkout
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                Sucia Post Checkout
               </span>
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/30">
-                <span className="w-2 h-2 rounded-full bg-purple-400"></span> 🔧 Out of Order
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-50 text-[#9B00CC] border border-purple-200">
+                <span className="w-2 h-2 rounded-full bg-[#9B00CC]"></span>
+                Out of Order
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {spaces.map(s => {
               const isClean = s.cleaning_status === "clean" || s.cleaning_status === "inspected";
               const isInProgress = s.cleaning_status === "in_progress";
@@ -297,61 +334,85 @@ export function AdvancedTaskOperationsModule({
               return (
                 <div 
                   key={s.id} 
-                  className={`relative p-5 rounded-3xl border transition-all duration-300 shadow-xl space-y-4 ${
+                  className={`relative p-5 rounded-3xl border bg-white transition-all duration-300 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.14)] hover:shadow-[0_16px_34px_-18px_rgba(15,23,42,0.2)] flex flex-col justify-between gap-4 ${
                     isClean
-                      ? "bg-emerald-950/20 border-emerald-500/30 hover:border-emerald-500/60"
+                      ? "border-emerald-200/90 hover:border-emerald-400"
                       : isInProgress
-                      ? "bg-amber-950/20 border-amber-500/40 hover:border-amber-500/70"
+                      ? "border-amber-200/90 hover:border-amber-400"
                       : isOutOfOrder
-                      ? "bg-purple-950/20 border-purple-500/40 hover:border-purple-500/70"
-                      : "bg-rose-950/20 border-rose-500/40 hover:border-rose-500/70"
+                      ? "border-purple-200/90 hover:border-[#9B00CC]"
+                      : "border-rose-200/90 hover:border-rose-400"
                   }`}
                 >
-                  <div className="flex justify-between items-start">
-                    <div>
+                  <div className="flex justify-between items-start gap-3">
+                    <div className="min-w-0">
                       <span className="font-mono text-[10px] font-black tracking-widest text-[#00C8D4] block">{s.code}</span>
-                      <h4 className="text-sm font-bold font-serif text-white">{s.name}</h4>
-                      <span className="text-[10px] text-slate-400">{s.building_floor}</span>
+                      <h4 className="text-sm font-bold font-serif text-slate-500 leading-snug mt-0.5">{s.name}</h4>
+                      <span className="text-[11px] text-slate-400 block mt-0.5">{s.building_floor}</span>
                     </div>
 
-                    <div className="w-8 h-8 rounded-xl bg-white/5 flex items-center justify-center border border-white/10 shrink-0">
+                    <div
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs text-white ${
+                        isClean
+                          ? "bg-emerald-500"
+                          : isInProgress
+                          ? "bg-amber-500"
+                          : isOutOfOrder
+                          ? "bg-[#9B00CC]"
+                          : "bg-[#FF0096]"
+                      }`}
+                    >
                       <BedDouble className="w-4 h-4 text-white" />
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-white/5 flex items-center justify-between">
-                    <span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
                       isClean
-                        ? "bg-emerald-500/20 text-emerald-400"
+                        ? "bg-emerald-50 text-emerald-600 border-emerald-200"
                         : isInProgress
-                        ? "bg-amber-500/20 text-amber-400"
+                        ? "bg-amber-50 text-amber-600 border-amber-200"
                         : isOutOfOrder
-                        ? "bg-purple-500/20 text-purple-400"
-                        : "bg-rose-500/20 text-rose-400"
+                        ? "bg-purple-50 text-[#9B00CC] border-purple-200"
+                        : "bg-rose-50 text-rose-600 border-rose-200"
                     }`}>
-                      {isClean ? "✨ Operativa" : isInProgress ? "🧹 En Limpieza" : isOutOfOrder ? "🔧 Out of Order" : "🏷️ Sucia"}
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isClean
+                            ? "bg-emerald-500"
+                            : isInProgress
+                            ? "bg-amber-500"
+                            : isOutOfOrder
+                            ? "bg-[#9B00CC]"
+                            : "bg-rose-500"
+                        }`}
+                      />
+                      {isClean ? "Operativa" : isInProgress ? "En Limpieza" : isOutOfOrder ? "Blocked / OOO" : "Sucia"}
                     </span>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       {!isClean && (
                         <button
+                          type="button"
                           onClick={() => executeFSMTransition(s.code, OperationalEvent.SUPERVISOR_APPROVE)}
-                          className="px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 text-[9px] font-bold rounded-lg cursor-pointer"
+                          className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
                         >
                           Limpiar
                         </button>
                       )}
                       {isClean && (
                         <button
+                          type="button"
                           onClick={() => executeFSMTransition(s.code, OperationalEvent.CHECK_OUT)}
-                          className="px-2 py-1 bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 text-[9px] font-bold rounded-lg cursor-pointer"
+                          className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
                         >
                           Check-out
                         </button>
                       )}
                       <button
+                        type="button"
                         onClick={() => executeFSMTransition(s.code, OperationalEvent.REPORT_CRITICAL_ISSUE, "Inspección FSM")}
-                        className="px-2 py-1 bg-purple-500/20 hover:bg-purple-500/30 text-purple-400 text-[9px] font-bold rounded-lg cursor-pointer"
+                        className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-[#9B00CC] border border-purple-200 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
                       >
                         Bloquear
                       </button>
@@ -366,7 +427,7 @@ export function AdvancedTaskOperationsModule({
 
       {/* ── PESTAÑA 2: TABLERO KANBAN DE TAREAS ── */}
       {activeTab === "kanban" && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 animate-fade-in">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-fade-in">
           {["pending", "in_progress", "inspected", "completed"].map(statusKey => {
             const list = tasks.filter(t => t.status === statusKey);
             const title = 
@@ -375,26 +436,32 @@ export function AdvancedTaskOperationsModule({
               statusKey === "inspected" ? "Por Inspeccionar" : "Operativas";
 
             return (
-              <div key={statusKey} className="bg-slate-950/40 border border-white/5 rounded-3xl p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+              <div key={statusKey} className="bg-[#F8FAFC] border border-slate-200/80 rounded-3xl p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+                  <span className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                     <Clock className="w-4 h-4 text-[#00C8D4]" /> {title} ({list.length})
                   </span>
                 </div>
 
                 <div className="space-y-3">
-                  {list.map(t => (
-                    <div key={t.id} className="bg-[#121620] border border-white/10 rounded-2xl p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-[#FF0096]/20 text-[#FF0096]">
-                          {t.priority}
-                        </span>
-                        {t.space_code && <span className="font-mono text-[9px] font-bold text-[#00C8D4]">{t.space_code}</span>}
-                      </div>
-                      <h5 className="text-xs font-bold text-white">{t.title}</h5>
-                      <p className="text-[10px] text-slate-400 line-clamp-2">{t.description}</p>
+                  {list.length === 0 ? (
+                    <div className="bg-white/80 border border-dashed border-slate-200 rounded-2xl p-4 text-center text-[11px] text-slate-400">
+                      Sin tareas en esta columna
                     </div>
-                  ))}
+                  ) : (
+                    list.map(t => (
+                      <div key={t.id} className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-2 shadow-xs hover:shadow-sm transition-shadow">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-[#FF0096]/10 text-[#FF0096] border border-[#FF0096]/25">
+                            {t.priority}
+                          </span>
+                          {t.space_code && <span className="font-mono text-[10px] font-bold text-[#00C8D4]">{t.space_code}</span>}
+                        </div>
+                        <h5 className="text-xs font-bold text-slate-500">{t.title}</h5>
+                        <p className="text-[11px] text-slate-400 line-clamp-2">{t.description}</p>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             );
@@ -404,56 +471,60 @@ export function AdvancedTaskOperationsModule({
 
       {/* ── PESTAÑA 3: MODO PWA MÓVIL STAFF (COMPRESIÓN WEBP <250KB) ── */}
       {activeTab === "pwa_staff" && (
-        <div className="max-w-md mx-auto bg-[#0e011f] border border-white/20 rounded-3xl p-5 space-y-5 shadow-2xl">
-          <div className="flex items-center justify-between border-b border-white/10 pb-3">
-            <div className="flex items-center gap-2">
-              <Smartphone className="w-5 h-5 text-[#FF0096]" />
+        <div className="max-w-md mx-auto bg-white border border-slate-200/90 rounded-3xl p-5 space-y-5 shadow-[0_18px_40px_-22px_rgba(15,23,42,0.14)]">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5 gap-2">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <Smartphone className="w-4 h-4 text-white" />
+              </div>
               <div>
-                <h4 className="text-xs font-black font-serif text-white uppercase">App PWA Staff & Camera WebP</h4>
-                <p className="text-[9px] text-slate-400">Sincronización IndexedDB Outbox</p>
+                <h4 className="text-xs font-black font-serif text-slate-500 uppercase">App PWA Staff &amp; Camera WebP</h4>
+                <p className="text-[10px] text-slate-400">Sincronización IndexedDB Outbox</p>
               </div>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[8px] font-black bg-emerald-500/20 text-emerald-400">IndexedDB Ready</span>
+            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">IndexedDB Ready</span>
           </div>
 
-          <div className="bg-[#1a0533] border border-[#FF0096]/40 rounded-2xl p-4 space-y-3">
-            <h5 className="text-sm font-bold text-white">Inspección con Compresión Wasm/WebP</h5>
+          <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 space-y-3">
+            <h5 className="text-sm font-bold text-slate-500">Inspección con Compresión Wasm/WebP</h5>
             
-            <div className="pt-2 border-t border-white/10 space-y-2">
-              <span className="text-[9px] uppercase font-bold text-[#00C8D4] block flex items-center gap-1">
+            <div className="pt-2.5 border-t border-slate-200/80 space-y-2.5">
+              <span className="text-[10px] uppercase font-bold text-[#00C8D4] flex items-center gap-1.5">
                 <Camera className="w-3.5 h-3.5" /> Fotografía de Evidencia (Target &lt; 250KB)
               </span>
 
-              <label className="p-4 bg-black/40 border border-dashed border-white/20 rounded-xl text-center cursor-pointer hover:border-[#00C8D4] transition-colors block">
+              <label className="p-5 bg-white border-2 border-dashed border-slate-300 rounded-xl text-center cursor-pointer hover:border-[#00C8D4] transition-colors block">
                 {isCompressing ? (
-                  <div className="flex items-center justify-center gap-2 text-xs text-[#00C8D4]">
+                  <div className="flex items-center justify-center gap-2 text-xs text-[#00C8D4] font-semibold">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Comprimiendo a WebP &lt;250KB...</span>
                   </div>
                 ) : (
                   <>
-                    <Camera className="w-6 h-6 text-[#00C8D4] mx-auto mb-1" />
-                    <span className="text-[10px] text-slate-300 font-bold block">Tomar Foto con la Cámara</span>
+                    <Camera className="w-6 h-6 text-[#00C8D4] mx-auto mb-1.5" />
+                    <span className="text-xs text-slate-400 font-bold block">Tomar Foto con la Cámara</span>
                   </>
                 )}
                 <input type="file" accept="image/*" className="hidden" onChange={handlePhotoCapture} />
               </label>
 
               {compressedPhotoUrl && (
-                <div className="relative mt-2 rounded-xl overflow-hidden border border-white/10 h-36 w-full">
+                <div className="relative mt-2 rounded-xl overflow-hidden border border-slate-200 h-36 w-full">
                   <img src={compressedPhotoUrl} alt="WebP Preview" className="w-full h-full object-cover" />
-                  <span className="absolute bottom-1 right-2 text-[8px] bg-black/70 text-emerald-400 px-2 py-0.5 rounded font-mono">
-                    ✓ Comprimido en WebP (&lt;250KB)
+                  <span className="absolute bottom-1.5 right-2 text-[9px] bg-white/95 text-emerald-600 border border-emerald-200 px-2 py-0.5 rounded-md font-mono font-bold shadow-xs">
+                    Comprimido en WebP (&lt;250KB)
                   </span>
                 </div>
               )}
             </div>
 
             <button
+              type="button"
               onClick={() => alert("¡Fotografía encolada en IndexedDB Outbox y enviada!")}
-              className="w-full py-3 bg-[#FF0096] hover:bg-[#d40085] text-white rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg active:scale-97 transition-all mt-2"
+              style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+              className="w-full py-3 hover:brightness-110 text-white rounded-xl font-black text-xs uppercase tracking-wider cursor-pointer shadow-[0_10px_22px_-10px_rgba(255,0,150,0.5)] active:scale-[0.98] transition-all mt-2"
             >
-              Completar & Encolar en Outbox
+              Completar &amp; Encolar en Outbox
             </button>
           </div>
         </div>
@@ -461,19 +532,20 @@ export function AdvancedTaskOperationsModule({
 
       {/* ── PESTAÑA 4: CAMPOS DINÁMICOS (NO-CODE BUILDER) ── */}
       {activeTab === "no_code" && (
-        <div className="space-y-6 animate-fade-in">
-          <div className="flex justify-between items-center bg-slate-950/40 p-4 rounded-2xl border border-white/5">
+        <div className="space-y-5 animate-fade-in">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-[#F8FAFC] p-4 rounded-2xl border border-slate-200/80">
             <div>
-              <h3 className="text-sm font-bold font-serif text-white uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-bold font-serif text-slate-500 uppercase tracking-wider flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-[#00C8D4]" />
                 Motor No-Code Builder V2
               </h3>
-              <p className="text-[11px] text-slate-400">Campos dinámicos guardados en JSONB e indizados con `jsonb_path_ops`.</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Campos dinámicos guardados en JSONB e indizados con `jsonb_path_ops`.</p>
             </div>
 
             <button
+              type="button"
               onClick={() => setShowNewFieldModal(true)}
-              className="px-4 py-2 bg-[#00C8D4] hover:bg-[#00b0bd] text-[#0b0c10] font-black text-xs uppercase rounded-xl cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white font-black text-xs uppercase rounded-xl cursor-pointer flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
             >
               <Plus className="w-4 h-4" /> Crear Campo Personalizado
             </button>
@@ -481,19 +553,19 @@ export function AdvancedTaskOperationsModule({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {customFields.map(cf => (
-              <div key={cf.id} className="p-5 bg-slate-950/40 border border-white/10 rounded-2xl space-y-3">
-                <div className="flex justify-between items-start">
-                  <span className="px-2 py-0.5 rounded text-[9px] font-black bg-purple-500/20 text-purple-300 uppercase">
+              <div key={cf.id} className="p-5 bg-white border border-slate-200/80 rounded-2xl space-y-2.5 shadow-xs hover:shadow-sm transition-shadow">
+                <div className="flex justify-between items-start gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-purple-50 text-[#9B00CC] border border-purple-200 uppercase">
                     Tipo: {cf.field_type}
                   </span>
                   {cf.is_required && (
-                    <span className="px-2 py-0.5 rounded text-[9px] font-black bg-rose-500/20 text-rose-400">
+                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-rose-50 text-rose-600 border border-rose-200">
                       Obligatorio
                     </span>
                   )}
                 </div>
-                <h4 className="text-sm font-bold text-white font-serif">{cf.field_name}</h4>
-                <p className="text-[10px] font-mono text-slate-400">Clave DB: custom_values.{cf.field_key}</p>
+                <h4 className="text-sm font-bold text-slate-500 font-serif">{cf.field_name}</h4>
+                <p className="text-[11px] font-mono text-slate-400">Clave DB: custom_values.{cf.field_key}</p>
               </div>
             ))}
           </div>
@@ -502,30 +574,223 @@ export function AdvancedTaskOperationsModule({
 
       {/* ── PESTAÑA 5: MANTENIMIENTO / OUT OF ORDER ── */}
       {activeTab === "maintenance" && (
-        <div className="space-y-6 animate-fade-in">
-          <div className="flex justify-between items-center bg-slate-950/40 p-4 rounded-2xl border border-white/5">
+        <div className="space-y-5 animate-fade-in">
+          <div className="flex justify-between items-center bg-[#F8FAFC] p-4 rounded-2xl border border-slate-200/80">
             <div>
-              <h3 className="text-sm font-bold font-serif text-white uppercase tracking-wider flex items-center gap-2">
+              <h3 className="text-sm font-bold font-serif text-slate-500 uppercase tracking-wider flex items-center gap-2">
                 <Wrench className="w-4 h-4 text-[#FF0096]" />
-                Mantenimiento & Bloqueo Out of Order
+                Mantenimiento &amp; Bloqueo Out of Order
               </h3>
-              <p className="text-[11px] text-slate-400">Fallas técnicas que inhabilitan la venta en el motor de reservas y OTAs.</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Fallas técnicas que inhabilitan la venta en el motor de reservas y OTAs.</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {tickets.map(t => (
-              <div key={t.id} className="p-5 bg-slate-950/40 border border-purple-500/30 rounded-2xl space-y-3">
-                <div className="flex justify-between items-center">
+              <div key={t.id} className="p-5 bg-white border border-purple-200/90 rounded-2xl space-y-2.5 shadow-xs hover:shadow-sm transition-shadow">
+                <div className="flex justify-between items-center gap-2">
                   <span className="font-mono text-xs font-bold text-[#00C8D4]">{t.space_code}</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-purple-500/20 text-purple-300">
+                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-purple-50 text-[#9B00CC] border border-purple-200">
                     {t.severity}
                   </span>
                 </div>
-                <h4 className="text-sm font-bold text-white">{t.issue_type}</h4>
+                <h4 className="text-sm font-bold text-slate-500">{t.issue_type}</h4>
                 <p className="text-xs text-slate-400">{t.equipment_name}</p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Claro: Nueva Tarea / Limpieza */}
+      {showAddTaskModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-5 text-left">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#FF0096] block">
+                  Outbox Operativo V2
+                </span>
+                <h3 className="text-lg font-bold font-serif text-slate-500">
+                  Nueva Tarea / Limpieza
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddTaskModal(false)}
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-400 flex items-center justify-center cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTask} className="space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Título de la tarea *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={taskTitle}
+                  onChange={e => setTaskTitle(e.target.value)}
+                  placeholder="Ej: Limpieza profunda post check-out"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Unidad / Habitación
+                  </label>
+                  <select
+                    value={taskRoomCode}
+                    onChange={e => setTaskRoomCode(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]"
+                  >
+                    <option value="">Instalaciones Generales</option>
+                    {spaces.map(sp => (
+                      <option key={sp.id} value={sp.code}>
+                        {sp.code} — {sp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Categoría
+                  </label>
+                  <select
+                    value={taskCategory}
+                    onChange={e => setTaskCategory(e.target.value as any)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]"
+                  >
+                    <option value="housekeeping">Housekeeping / Limpieza</option>
+                    <option value="maintenance">Mantenimiento</option>
+                    <option value="inspection">Inspección</option>
+                    <option value="minibar">Minibar / Amenities</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Responsable asignado
+                </label>
+                <input
+                  type="text"
+                  value={taskAssignedTo}
+                  onChange={e => setTaskAssignedTo(e.target.value)}
+                  placeholder="Ej: Staff de Turno"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddTaskModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-400 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+                  className="px-5 py-2.5 rounded-xl hover:brightness-110 text-white text-xs font-black uppercase tracking-wider shadow-md cursor-pointer"
+                >
+                  Crear Tarea
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Claro: Nuevo Campo Dinámico JSONB */}
+      {showNewFieldModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
+          <div className="bg-white border border-slate-200 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-5 text-left">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
+                  No-Code JSONB Builder
+                </span>
+                <h3 className="text-lg font-bold font-serif text-slate-500">
+                  Crear Campo Personalizado
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewFieldModal(false)}
+                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-400 flex items-center justify-center cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCustomField} className="space-y-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Nombre del campo *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={fieldName}
+                  onChange={e => setFieldName(e.target.value)}
+                  placeholder="Ej: Revisión de Aire Acondicionado"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Tipo de dato
+                </label>
+                <select
+                  value={fieldType}
+                  onChange={e => setFieldType(e.target.value as CustomFieldDefinition["field_type"])}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]"
+                >
+                  <option value="text">Texto</option>
+                  <option value="number">Número</option>
+                  <option value="boolean">Verificación (Sí / No)</option>
+                  <option value="photo">Fotografía WebP</option>
+                  <option value="date">Fecha</option>
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={fieldRequired}
+                  onChange={e => setFieldRequired(e.target.checked)}
+                  className="rounded border-slate-300 text-[#00C8D4] focus:ring-[#00C8D4]"
+                />
+                <span>Marcar campo como obligatorio</span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowNewFieldModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-400 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-xs font-black uppercase tracking-wider shadow-sm cursor-pointer"
+                >
+                  Guardar Campo
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
