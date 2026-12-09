@@ -6,6 +6,7 @@ export interface Establishment {
   address: string;
   phone: string;
   whatsapp: string;
+  email?: string;
   website: string;
   category_name?: string;
   category_slug?: string;

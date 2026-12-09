@@ -255,6 +255,11 @@ export function CMSModule({ config, onConfigChange, primaryColor, secondaryColor
       name,
       domain,
       branding: {
+        primary_color: config?.branding?.primary_color || primaryColor,
+        secondary_color: config?.branding?.secondary_color || secondaryColor,
+        accent_color: config?.branding?.accent_color || accentColor,
+        font_title: config?.branding?.font_title || "Playfair Display",
+        font_body: config?.branding?.font_body || "Montserrat",
         ...(config?.branding || {}),
         banner_url: bannerUrl,
         logo_url: logoUrl

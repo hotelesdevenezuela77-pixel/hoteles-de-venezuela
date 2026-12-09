@@ -9,7 +9,8 @@ import type {
   CreatorKpiSummary, 
   CreatorMembershipProfile, 
   CreatorDeal, 
-  CreatorRouteExpense 
+  CreatorRouteExpense,
+  CreatorExpedition
 } from "../../types/creatorInfluencer";
 
 interface CreatorFinanceMembershipProps {
@@ -17,6 +18,7 @@ interface CreatorFinanceMembershipProps {
   membership: CreatorMembershipProfile;
   deals: CreatorDeal[];
   expenses: CreatorRouteExpense[];
+  expeditions?: CreatorExpedition[];
   creatorName?: string;
   onUpdateMembership?: (updates: Partial<CreatorMembershipProfile>) => void;
 }

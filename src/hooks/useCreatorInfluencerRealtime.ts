@@ -21,7 +21,8 @@ import type {
   CreatorProfileInfo,
   CreatorGalleryAlbum,
   CreatorGalleryItem,
-  QuoteStatus
+  QuoteStatus,
+  AuthorizationStatus
 } from "../types/creatorInfluencer";
 import { getBcvExchangeRate } from "./useBcvExchangeRate";
 
@@ -100,7 +101,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.name) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_PROFILE_INFO;
   });
@@ -113,7 +114,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_GALLERY_ALBUMS;
   });
@@ -138,7 +139,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_EXPEDITIONS;
   });
@@ -151,7 +152,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_AUTHORIZATIONS;
   });
@@ -164,7 +165,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_VISITED_ESTABLISHMENTS;
   });
@@ -177,7 +178,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_QUOTES;
   });
@@ -190,7 +191,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.tier_name) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return {
       ...INITIAL_MEMBERSHIP,
@@ -207,7 +208,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_WAYPOINTS;
   });
@@ -220,7 +221,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_DEALS;
   });
@@ -233,7 +234,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_DELIVERABLES;
   });
@@ -246,7 +247,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_EXPENSES;
   });
@@ -259,7 +260,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_TASKS;
   });
@@ -272,7 +273,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) return parsed;
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_AUDITS;
   });
@@ -286,7 +287,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
       try {
         localStorage.setItem(localExpKey, JSON.stringify(newExpeditions));
         window.dispatchEvent(new CustomEvent("hdv_expeditions_changed", { detail: { establishmentId } }));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -297,7 +298,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
       try {
         localStorage.setItem(localVisitedKey, JSON.stringify(newList));
         window.dispatchEvent(new CustomEvent("hdv_visited_est_changed", { detail: newList }));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -308,7 +309,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
       try {
         localStorage.setItem(localQuotesKey, JSON.stringify(newQuotes));
         window.dispatchEvent(new CustomEvent("hdv_quotes_changed", { detail: newQuotes }));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -318,7 +319,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem(localMembershipKey, JSON.stringify(newMem));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -329,7 +330,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
       try {
         localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify(newAuths));
         window.dispatchEvent(new CustomEvent("hdv_authorizations_changed", { detail: newAuths }));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -340,25 +341,25 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setExpeditions(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
       if (e.key === LOCAL_AUTH_KEY && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setTravelAuthorizations(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
       if (e.key === localVisitedKey && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setVisitedEstablishments(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
       if (e.key === localQuotesKey && e.newValue) {
         try {
           const parsed = JSON.parse(e.newValue);
           if (Array.isArray(parsed)) setQuotes(parsed);
-        } catch (err) {}
+        } catch (err) { }
       }
     };
 
@@ -369,7 +370,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) setTravelAuthorizations(parsed);
         }
-      } catch (err) {}
+      } catch (err) { }
     };
 
     window.addEventListener("storage", handleStorage);
@@ -516,11 +517,11 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
     const baseFee = data.base_fee_usd !== undefined ? Number(data.base_fee_usd) : 20.00;
     const breakdown = data.viaticos_breakdown || {};
     const viaticosTotal = (Number(breakdown.combustible) || 0) +
-                          (Number(breakdown.comidas) || 0) +
-                          (Number(breakdown.hospedaje) || 0) +
-                          (Number(breakdown.peajes) || 0) +
-                          (Number(breakdown.guias_lancheros) || 0) +
-                          (Number(breakdown.otros) || 0);
+      (Number(breakdown.comidas) || 0) +
+      (Number(breakdown.hospedaje) || 0) +
+      (Number(breakdown.peajes) || 0) +
+      (Number(breakdown.guias_lancheros) || 0) +
+      (Number(breakdown.otros) || 0);
 
     const totalViaticos = data.viaticos_usd !== undefined ? Number(data.viaticos_usd) : viaticosTotal;
     const totalRemun = baseFee + totalViaticos;
@@ -599,11 +600,11 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
     const totalHon = fee * tripsCount;
     const breakdown = authData.viaticos_budget_breakdown || {};
     const viatSum = (Number(breakdown.combustible) || 0) +
-                    (Number(breakdown.comidas) || 0) +
-                    (Number(breakdown.hospedaje) || 0) +
-                    (Number(breakdown.peajes) || 0) +
-                    (Number(breakdown.guias_lancheros) || 0) +
-                    (Number(breakdown.otros) || 0);
+      (Number(breakdown.comidas) || 0) +
+      (Number(breakdown.hospedaje) || 0) +
+      (Number(breakdown.peajes) || 0) +
+      (Number(breakdown.guias_lancheros) || 0) +
+      (Number(breakdown.otros) || 0);
     const approvedViat = authData.approved_viaticos_budget_usd !== undefined ? Number(authData.approved_viaticos_budget_usd) : viatSum;
 
     const newAuth: InfluencerTravelAuthorization = {
@@ -784,7 +785,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
     };
     setDeals(prev => {
       const next = [newDeal, ...prev];
-      try { localStorage.setItem(localDealsKey, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(localDealsKey, JSON.stringify(next)); } catch { }
       return next;
     });
 
@@ -802,7 +803,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
       };
       setTasks(prev => {
         const next = [...prev, task];
-        try { localStorage.setItem(localTasksKey, JSON.stringify(next)); } catch {}
+        try { localStorage.setItem(localTasksKey, JSON.stringify(next)); } catch { }
         return next;
       });
     });
@@ -830,7 +831,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
 
     setWaypoints(prev => {
       const next = [...prev, ...created];
-      try { localStorage.setItem(localWaypointsKey, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(localWaypointsKey, JSON.stringify(next)); } catch { }
       return next;
     });
   };
@@ -850,7 +851,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
 
     setDeals(prev => {
       const next = [newDeal, ...prev];
-      try { localStorage.setItem(localDealsKey, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(localDealsKey, JSON.stringify(next)); } catch { }
       return next;
     });
     return newDeal;
@@ -871,7 +872,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
 
     setRouteExpenses(prev => {
       const next = [newExp, ...prev];
-      try { localStorage.setItem(localExpensesKey, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(localExpensesKey, JSON.stringify(next)); } catch { }
       return next;
     });
   };
@@ -890,7 +891,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
 
     setTasks(prev => {
       const next = [...prev, newTask];
-      try { localStorage.setItem(localTasksKey, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(localTasksKey, JSON.stringify(next)); } catch { }
       return next;
     });
   };
@@ -898,7 +899,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
   const updateTaskStatus = (taskId: string, status: TaskStatus) => {
     setTasks(prev => {
       const next = prev.map(t => t.id === taskId ? { ...t, status } : t);
-      try { localStorage.setItem(localTasksKey, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(localTasksKey, JSON.stringify(next)); } catch { }
       return next;
     });
   };
@@ -919,7 +920,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
 
     setAudits(prev => {
       const next = [newAudit, ...prev];
-      try { localStorage.setItem(localAuditsKey, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(localAuditsKey, JSON.stringify(next)); } catch { }
       return next;
     });
   };
@@ -932,7 +933,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
       try {
         localStorage.setItem(localProfileKey, JSON.stringify(updated));
         window.dispatchEvent(new CustomEvent("hdv_creator_profile_changed", { detail: updated }));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -943,7 +944,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
       try {
         localStorage.setItem(localGalleryKey, JSON.stringify(newAlbums));
         window.dispatchEvent(new CustomEvent("hdv_creator_gallery_changed", { detail: newAlbums }));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -1020,7 +1021,7 @@ export function useCreatorInfluencerRealtime(establishmentId: number = 1) {
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem(localWaypointsKey, JSON.stringify(newWps));
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 

@@ -211,7 +211,7 @@ export function AdminPrioridades() {
             status: "approved",
             homepagePriority: est.homepage_priority ?? null,
             blockKey,
-            source: preRegSlugSet.has(est.slug) ? "pre_registro" : "catalogo",
+            source: (preRegSlugSet.has(est.slug) ? "pre_registro" : "catalogo") as "catalogo" | "pre_registro",
             inPreRegInventory: preRegStatus.inInventory,
             isPubliclyEnabledByPreReg: preRegStatus.isPubliclyEnabled,
             preRegFolio: preRegStatus.folio,

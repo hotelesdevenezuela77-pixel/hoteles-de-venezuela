@@ -61,11 +61,11 @@ export const ParkComplexDashboard: React.FC<ParkComplexDashboardProps> = ({
   return (
     <div className="relative min-h-screen bg-[#0e011f] text-slate-100 font-sans pb-28">
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        
+
         {/* Top Corporate Branding & Infrastructure Banner */}
         <div className="rounded-3xl bg-gradient-to-r from-[#1a0533] via-[#0e011f] to-[#1a0533] border border-white/10 p-6 shadow-2xl backdrop-blur-md mb-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            
+
             <div className="flex items-center space-x-4">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#FF0096] via-[#9B00CC] to-[#00C8D4] p-0.5 shadow-xl shadow-[#FF0096]/20 shrink-0">
                 <div className="w-full h-full bg-[#0e011f] rounded-[14px] flex items-center justify-center">
@@ -128,11 +128,10 @@ export const ParkComplexDashboard: React.FC<ParkComplexDashboardProps> = ({
         <div className="flex space-x-2 border-b border-white/10 pb-4 mb-8 overflow-x-auto">
           <button
             onClick={() => setActiveTab("operaciones")}
-            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${
-              activeTab === "operaciones"
-                ? "bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white shadow-lg shadow-[#00C8D4]/20"
-                : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
-            }`}
+            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${activeTab === "operaciones"
+              ? "bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white shadow-lg shadow-[#00C8D4]/20"
+              : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
+              }`}
           >
             <Waves className="w-4 h-4" />
             <span>Atracciones & Piscinas</span>
@@ -140,11 +139,10 @@ export const ParkComplexDashboard: React.FC<ParkComplexDashboardProps> = ({
 
           <button
             onClick={() => setActiveTab("restaurante")}
-            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${
-              activeTab === "restaurante"
-                ? "bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white shadow-lg shadow-[#FF0096]/20"
-                : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
-            }`}
+            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${activeTab === "restaurante"
+              ? "bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white shadow-lg shadow-[#FF0096]/20"
+              : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
+              }`}
           >
             <Utensils className="w-4 h-4" />
             <span>Alimentos & Bebidas (Restaurante)</span>
@@ -152,11 +150,10 @@ export const ParkComplexDashboard: React.FC<ParkComplexDashboardProps> = ({
 
           <button
             onClick={() => setActiveTab("gastos")}
-            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${
-              activeTab === "gastos"
-                ? "bg-gradient-to-r from-red-600 to-amber-600 text-white shadow-lg shadow-red-600/20"
-                : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
-            }`}
+            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${activeTab === "gastos"
+              ? "bg-gradient-to-r from-red-600 to-amber-600 text-white shadow-lg shadow-red-600/20"
+              : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
+              }`}
           >
             <Wallet className="w-4 h-4" />
             <span>Control de Gastos & Cajas</span>
@@ -164,11 +161,10 @@ export const ParkComplexDashboard: React.FC<ParkComplexDashboardProps> = ({
 
           <button
             onClick={() => setActiveTab("agenda")}
-            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${
-              activeTab === "agenda"
-                ? "bg-gradient-to-r from-[#9B00CC] to-[#00C8D4] text-white shadow-lg shadow-[#9B00CC]/20"
-                : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
-            }`}
+            className={`px-5 py-2.5 rounded-2xl font-extrabold text-xs transition-all flex items-center space-x-2 shrink-0 ${activeTab === "agenda"
+              ? "bg-gradient-to-r from-[#9B00CC] to-[#00C8D4] text-white shadow-lg shadow-[#9B00CC]/20"
+              : "bg-slate-900/60 border border-white/10 text-slate-400 hover:text-white"
+              }`}
           >
             <Calendar className="w-4 h-4" />
             <span>Agenda & Eventos Drag & Drop</span>
@@ -224,7 +220,7 @@ export const ParkComplexDashboard: React.FC<ParkComplexDashboardProps> = ({
       {/* Acciones Rápidas Inferiores (Floating Footer Actions) */}
       <ParkQuickActions
         onOpenScanModal={() => setIsQrModalOpen(true)}
-        onOpenPosModal={() => setIsPosModalOpen(false || setIsPosModalOpen(true))}
+        onOpenPosModal={() => setIsPosModalOpen(true)}
         onOpenBoatModal={() => setIsBoatModalOpen(true)}
         onOpenExpenseModal={() => {
           setActiveTab("gastos");

@@ -80,7 +80,7 @@ interface Establishment {
   website?: string;
   description?: string;
   price_level?: string;
-  services?: string;
+  services?: string | string[];
   membership_tier?: string;
   has_hdv_seal?: boolean;
   is_circuito_excelencia?: boolean;
@@ -411,7 +411,7 @@ export function OwnerDashboard() {
   }, [isInternalHdvTeam]);
   const [operacionesSubTab, setOperacionesSubTab] = useState<"reservas" | "disponibilidad" | "timeline">("reservas");
   const [marketingSubTab, setMarketingSubTab] = useState<"descuentos" | "leads" | "reviews" | "channel-manager">("leads");
-  const [viewModeOverride, setViewModeOverride] = useState<'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter'>(() => {
+  const [viewModeOverride, setViewModeOverride] = useState<'auto' | 'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter'>(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const viewParam = params.get("view");
@@ -4585,7 +4585,8 @@ export function OwnerDashboard() {
                       quantity: 5,
                       amenities: "",
                       is_active: false, // 4. Por defecto desactivado al crear
-                      room_number: ""
+                      room_number: "",
+                      primary_image: ""
                     });
                     setNewRoomModalOpen(true);
                   }}

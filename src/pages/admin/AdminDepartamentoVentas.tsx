@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import {
   AlertCircle,
+  AlertTriangle,
   Award,
   Building2,
   Calendar,

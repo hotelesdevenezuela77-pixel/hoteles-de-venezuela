@@ -115,7 +115,7 @@ export function AdvancedTaskOperationsModule({
     }
 
     // Actualizar estado optimista
-    targetSpace.cleaning_status = result.newState.cleaning;
+    targetSpace.cleaning_status = result.newState.cleaning as HotelSpace["cleaning_status"];
     targetSpace.occupancy_status = result.newState.occupancy;
     targetSpace.maintenance_status = result.newState.maintenance;
 

@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { Link } from "wouter";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import {
   Activity,
@@ -10,9 +9,6 @@ import {
   Building2,
   FileText,
   CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Zap,
   TrendingUp,
   Server,
   Terminal,
@@ -21,17 +17,11 @@ import {
   ShieldCheck,
   Play,
   Pause,
-  Filter,
-  BarChart3,
   Layers,
   Wrench,
-  LifeBuoy,
-  Flame,
   Wifi,
-  ExternalLink,
   ChevronRight,
-  PlusCircle,
-  Maximize2
+  PlusCircle
 } from "lucide-react";
 import {
   AreaChart,
@@ -40,11 +30,6 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
   RadarChart,
   Radar,
   PolarGrid,
@@ -80,18 +65,19 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
   const [totalReportajes, setTotalReportajes] = useState<number>(0);
   const [reportajesUltimaSemana, setReportajesUltimaSemana] = useState<number>(0);
 
-  const [tareasPendientes, setTareasPendientes] = useState<number>(0);
-  const [tareasCompletadasHoy, setTareasCompletadasHoy] = useState<number>(0);
+  const [tareasPendientes] = useState<number>(0);
+  const [tareasCompletadasHoy] = useState<number>(0);
 
-  const [ticketsEnProceso, setTicketsEnProceso] = useState<number>(0);
-  const [ticketsSolucionados, setTicketsSolucionados] = useState<number>(0);
+  const [ticketsEnProceso] = useState<number>(0);
+  const [ticketsSolucionados] = useState<number>(0);
 
-  const [latencyMs] = useState<number>(0);
+  const [latencyMs, setLatencyMs] = useState<number>(0);
   const [cpuUsage] = useState<number>(0);
   const [memoryUsage] = useState<number>(0);
 
   // Live Terminal Log Entries (arranca vacío [] sin logs inventados)
   const [logs, setLogs] = useState<SystemLogEntry[]>([]);
+  const isFetchingRef = useRef<boolean>(false);
 
   // Live ticking UTC clock
   useEffect(() => {
@@ -102,41 +88,88 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
     return () => clearInterval(timer);
   }, []);
 
-  // Fetch real count from Supabase
-  useEffect(() => {
-    async function loadOperationalData() {
-      try {
-        const [estRes, blogRes, logsRes] = await Promise.all([
-          supabase.from("establishments").select("id, created_at", { count: "exact" }),
-          supabase.from("blog_posts").select("id, created_at", { count: "exact" }),
-          supabase.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(20)
-        ]);
+  // Fetch real operational stats from Supabase (with real round-trip latency)
+  const loadOperationalData = useCallback(async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    const t0 = performance.now();
+    try {
+      const [estRes, blogRes, logsRes] = await Promise.all([
+        supabase.from("establishments").select("id, created_at", { count: "exact" }),
+        supabase.from("blog_posts").select("id, created_at", { count: "exact" }),
+        supabase.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(20)
+      ]);
 
-        if (estRes.count !== null) {
-          setTotalHoteles(estRes.count);
-        }
-        if (blogRes.count !== null) {
-          setTotalReportajes(blogRes.count);
-        }
-        if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
-          setLogs(
-            logsRes.data.map((l: any) => ({
-              id: String(l.id),
-              timestamp: new Date(l.created_at || Date.now()).toISOString().slice(11, 19) + " UTC",
-              category: "sistema",
-              level: "info",
-              code: String(l.action || "SYS_LOG"),
-              message: String(l.details || l.action || ""),
-              details: String(l.email || "")
-            }))
-          );
-        }
-      } catch (e) {
-        console.warn("Error fetching live operational stats:", e);
+      setLatencyMs(Math.max(1, Math.round(performance.now() - t0)));
+
+      const nowMs = Date.now();
+      const todayKey = new Date(nowMs).toISOString().slice(0, 10);
+      const sevenDaysAgoMs = nowMs - 7 * 24 * 60 * 60 * 1000;
+
+      if (estRes.count !== null) {
+        setTotalHoteles(estRes.count);
       }
+      if (Array.isArray(estRes.data)) {
+        let todayCount = 0;
+        let last7Count = 0;
+        for (const item of estRes.data) {
+          if (!item.created_at) continue;
+          const createdDate = new Date(item.created_at);
+          if (Number.isNaN(createdDate.getTime())) continue;
+          if (createdDate.toISOString().slice(0, 10) === todayKey) todayCount++;
+          if (createdDate.getTime() >= sevenDaysAgoMs) last7Count++;
+        }
+        setHotelesCreadosHoy(todayCount);
+        setHoteles7Dias(last7Count);
+      }
+
+      if (blogRes.count !== null) {
+        setTotalReportajes(blogRes.count);
+      }
+      if (Array.isArray(blogRes.data)) {
+        let blog7Count = 0;
+        for (const item of blogRes.data) {
+          if (!item.created_at) continue;
+          const createdMs = new Date(item.created_at).getTime();
+          if (!Number.isNaN(createdMs) && createdMs >= sevenDaysAgoMs) blog7Count++;
+        }
+        setReportajesUltimaSemana(blog7Count);
+      }
+
+      if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
+        const fetchedLogs: SystemLogEntry[] = logsRes.data.map((l: any) => ({
+          id: String(l.id),
+          timestamp: new Date(l.created_at || Date.now()).toISOString().slice(11, 19) + " UTC",
+          category: "sistema",
+          level: "info",
+          code: String(l.action || "SYS_LOG"),
+          message: String(l.details || l.action || ""),
+          details: String(l.email || "")
+        }));
+        setLogs(prev => {
+          const manualLogs = prev.filter(entry => entry.id.startsWith("log-manual-")).slice(0, 5);
+          return [...manualLogs, ...fetchedLogs];
+        });
+      }
+    } catch (e) {
+      console.warn("Error fetching live operational stats:", e);
+    } finally {
+      isFetchingRef.current = false;
     }
-    loadOperationalData();
   }, []);
+
+  useEffect(() => {
+    void loadOperationalData();
+  }, [loadOperationalData]);
+
+  useEffect(() => {
+    if (!isStreaming) return;
+    const intervalMs = Math.max(1, autoRefreshRate) * 1000;
+    const id = setInterval(() => {
+      void loadOperationalData();
+    }, intervalMs);
+    return () => clearInterval(id);
+  }, [isStreaming, autoRefreshRate, loadOperationalData]);
 
   // Chart Data (en cero si no hay actividad real)
   const hourlyActivityData = [
@@ -156,12 +189,6 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
     { region: "Mérida / Andes", cobertura: 0, reportajes: 0, operaciones: 0 },
     { region: "Aragua / Carabobo", cobertura: 0, reportajes: 0, operaciones: 0 },
     { region: "Anzoátegui / Sucre", cobertura: 0, reportajes: 0, operaciones: 0 },
-  ];
-
-  const taskDistributionData = [
-    { name: "Resueltas", value: tareasCompletadasHoy, color: "#10b981" },
-    { name: "En Proceso", value: ticketsEnProceso, color: "#00C8D4" },
-    { name: "Pendientes", value: tareasPendientes, color: "#FF0096" }
   ];
 
   const filteredLogs = useMemo(() => {
@@ -345,7 +372,7 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
 
           <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
             <div>
-              <span className="text-slate-400 block font-bold">Lectoras / Clics:</span>
+              <span className="text-slate-400 block font-bold">Lecturas / Clics:</span>
               <span className="font-mono font-bold text-pink-400 text-xs">0 Lecturas</span>
             </div>
             <div>
@@ -618,7 +645,8 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
 
         <button
           type="button"
-          onClick={() => {
+          onClick={async () => {
+            await loadOperationalData();
             const tsStr = new Date().toISOString().slice(11, 19) + " UTC";
             setLogs(prev => [
               {

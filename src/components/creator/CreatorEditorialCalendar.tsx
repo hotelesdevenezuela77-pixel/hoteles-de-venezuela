@@ -8,7 +8,7 @@ interface CreatorEditorialCalendarProps {
   onUpdateStatus: (taskId: string, status: TaskStatus) => void;
 }
 
-const COLUMNS: { id: TaskStatus; label: string; color: string; bg: string } = {
+const COLUMNS: Record<TaskStatus, { label: string; color: string; bg: string }> = {
   todo: { label: "📝 Por Rodar / Planificar", color: "border-slate-500 text-slate-300", bg: "bg-slate-950/40" },
   editing: { label: "🎬 En Edición de Video", color: "border-sky-500 text-sky-300", bg: "bg-sky-950/30" },
   review: { label: "👁️ En Revisión / Marca", color: "border-amber-500 text-amber-300", bg: "bg-amber-950/30" },

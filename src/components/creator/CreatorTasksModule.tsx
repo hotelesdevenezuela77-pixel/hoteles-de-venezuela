@@ -26,7 +26,7 @@ interface CreatorTasksModuleProps {
   creatorName: string;
 }
 
-const COLUMNS: { id: ProductionTaskStatus; label: string; color: string; bg: string } = {
+const COLUMNS: Record<ProductionTaskStatus, { label: string; color: string; bg: string }> = {
   planificacion: { label: "📝 Por Planificar / Guiones", color: "border-slate-500 text-slate-300", bg: "bg-slate-950/40" },
   rodaje: { label: "🎬 En Rodaje / Grabación de Campo", color: "border-[#FF0096] text-pink-300", bg: "bg-pink-950/20" },
   edicion: { label: "✂️ En Edición / Post-Producción", color: "border-[#00C8D4] text-cyan-300", bg: "bg-cyan-950/20" },

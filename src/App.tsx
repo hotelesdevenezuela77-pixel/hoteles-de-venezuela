@@ -488,8 +488,8 @@ function App() {
           <Switch>
             {/* Rutas Públicas */}
             <Route path="/" component={MainHomeWrapper} />
-            <Route path="/home-v2" component={HomeV2} />
-            <Route path="/home-v1" component={Home} />
+            <Route path="/home-v2">{() => <HomeV2 />}</Route>
+            <Route path="/home-v1">{() => <Home />}</Route>
             <Route path="/login" component={Login} />
             <Route path="/registro" component={Registro} />
             <Route path="/pre-registro" component={PreRegistro} />
