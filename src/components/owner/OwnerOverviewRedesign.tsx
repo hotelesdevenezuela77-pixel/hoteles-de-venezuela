@@ -318,14 +318,14 @@ export function OwnerOverviewRedesign({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-400 shadow-2xs">
-            <Building2 className="w-3.5 h-3.5 text-[#9B00CC]" />
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#9B00CC] text-white text-[11px] font-bold shadow-xs">
+            <Building2 className="w-3.5 h-3.5 text-white" />
             <span>
               {establishmentsCount} negocio{establishmentsCount === 1 ? "" : "s"} en portafolio
             </span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cyan-50 border border-[#00C8D4]/30 text-[11px] font-black text-[#008f99]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#00C8D4]" />
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#00C8D4] text-white text-[11px] font-black shadow-xs">
+            <ShieldCheck className="w-3.5 h-3.5 text-white" />
             <span>Trato Directo · 0% Comisiones</span>
           </span>
         </div>
@@ -443,7 +443,7 @@ export function OwnerOverviewRedesign({
                 Salud del Establecimiento
               </h3>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-400 text-[10px] font-bold uppercase">
+            <span className="px-3 py-1 rounded-full bg-[#9B00CC] text-white text-[10px] font-black uppercase tracking-wider shadow-xs">
               {activeEstablishment?.category_name || "Establecimiento"}
             </span>
           </div>
@@ -636,7 +636,7 @@ export function OwnerOverviewRedesign({
                 <button
                   type="button"
                   onClick={() => onNavigateTab("crm_whatsapp")}
-                  className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold cursor-pointer transition-all"
+                  className="px-4 py-2 rounded-xl bg-[#9B00CC] hover:bg-[#8200ad] text-white text-xs font-black cursor-pointer transition-all shadow-xs"
                 >
                   Abrir CRM WhatsApp
                 </button>
@@ -733,7 +733,7 @@ export function OwnerOverviewRedesign({
                   </a>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-cyan-50 text-[#008f99] border border-[#00C8D4]/30 text-[10px] font-black uppercase">
+              <span className="px-3 py-1 rounded-full bg-[#00C8D4] text-white text-[10px] font-black uppercase shadow-xs">
                 Nodo #{currentTenantConfig.establishment_id}
               </span>
             </div>

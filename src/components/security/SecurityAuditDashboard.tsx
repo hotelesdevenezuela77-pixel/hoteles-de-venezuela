@@ -234,13 +234,13 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
                 <ShieldCheck className="w-3.5 h-3.5 text-white" />
                 Protección Activa HDV • Auditoría Inmutable
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-[#0f172a] border border-slate-200">
-                <Globe className="w-3.5 h-3.5 text-[#9B00CC]" />
-                Dominio Monitoreado: <strong className="text-[#9B00CC]">{effectiveDomain}</strong>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold bg-[#9B00CC] text-white shadow-xs">
+                <Globe className="w-3.5 h-3.5 text-white" />
+                Dominio Monitoreado: <strong className="text-white">{effectiveDomain}</strong>
               </span>
               {control?.whatsapp_suspended && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-900 border border-amber-300">
-                  <PhoneOff className="w-3.5 h-3.5 text-amber-600" />
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-bold bg-amber-500 text-white shadow-xs">
+                  <PhoneOff className="w-3.5 h-3.5 text-white" />
                   WhatsApp en Pausa Preventiva
                 </span>
               )}
@@ -261,9 +261,9 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
             <button
               type="button"
               onClick={loadSecurityData}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[#0f172a] text-xs font-bold transition-all cursor-pointer border border-slate-200"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-xs font-black transition-all cursor-pointer shadow-xs"
             >
-              <RefreshCw className={`w-4 h-4 text-[#00C8D4] ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-4 h-4 text-white ${loading ? "animate-spin" : ""}`} />
               <span>Actualizar Bitácora</span>
             </button>
           </div>
@@ -363,7 +363,7 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
           <button
             type="button"
             onClick={() => setFeedbackBanner(null)}
-            className="text-xs font-black uppercase px-2.5 py-1 rounded-lg bg-white/80 hover:bg-white border border-slate-200 cursor-pointer"
+            className="text-xs font-black uppercase px-3 py-1 rounded-lg bg-[#9B00CC] hover:bg-[#8200ad] text-white shadow-2xs cursor-pointer"
           >
             Cerrar
           </button>
@@ -390,10 +390,10 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
                 </div>
               </div>
               <span
-                className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-xs ${
                   control?.whatsapp_suspended
-                    ? "bg-amber-50 text-amber-900 border-amber-300"
-                    : "bg-emerald-50 text-emerald-800 border-emerald-300"
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
                 }`}
               >
                 {control?.whatsapp_suspended ? "En Pausa Preventiva" : "Canal Activo"}
@@ -444,16 +444,16 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
               type="button"
               disabled={actionLoading === "lock"}
               onClick={handleToggleLock}
-              className="px-4 py-2.5 rounded-2xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-[#0f172a] border border-slate-200 transition-all cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2.5 rounded-2xl text-xs font-black bg-[#9B00CC] hover:bg-[#8200ad] text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
             >
               {control?.security_lock ? (
                 <>
-                  <Unlock className="w-3.5 h-3.5 text-[#00C8D4]" />
+                  <Unlock className="w-3.5 h-3.5 text-white" />
                   <span>Liberar Candado Quirúrgico</span>
                 </>
               ) : (
                 <>
-                  <Lock className="w-3.5 h-3.5 text-[#9B00CC]" />
+                  <Lock className="w-3.5 h-3.5 text-white" />
                   <span>Bloquear Edición de Bancos/Teléfonos</span>
                 </>
               )}
@@ -478,7 +478,7 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
                   </h3>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-50 text-[#FF0096] border border-rose-200">
+              <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FF0096] text-white shadow-xs">
                 Cero Interrupción Web
               </span>
             </div>
@@ -543,26 +543,36 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            {(["ALL", "CRITICAL", "WARNING", "INFO"] as const).map(sev => (
-              <button
-                key={sev}
-                type="button"
-                onClick={() => setSeverityFilter(sev)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                  severityFilter === sev
-                    ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-2xs"
-                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                {sev === "ALL"
-                  ? "Todos"
-                  : sev === "CRITICAL"
-                  ? "Críticos"
+            {(["ALL", "CRITICAL", "WARNING", "INFO"] as const).map(sev => {
+              const activeClass =
+                sev === "CRITICAL"
+                  ? "bg-[#FF0096] text-white shadow-xs"
                   : sev === "WARNING"
-                  ? "Advertencias"
-                  : "Informativos"}
-              </button>
-            ))}
+                  ? "bg-amber-500 text-white shadow-xs"
+                  : sev === "INFO"
+                  ? "bg-[#9B00CC] text-white shadow-xs"
+                  : "bg-[#00C8D4] text-white shadow-xs";
+              return (
+                <button
+                  key={sev}
+                  type="button"
+                  onClick={() => setSeverityFilter(sev)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    severityFilter === sev
+                      ? activeClass
+                      : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
+                  }`}
+                >
+                  {sev === "ALL"
+                    ? "Todos"
+                    : sev === "CRITICAL"
+                    ? "Críticos"
+                    : sev === "WARNING"
+                    ? "Advertencias"
+                    : "Informativos"}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -630,7 +640,7 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
                           >
                             {human.badgeLabel}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white border border-slate-200 text-slate-600">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#9B00CC] text-white shadow-2xs">
                             {log.source_domain}
                           </span>
                         </div>
@@ -656,7 +666,7 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        className="px-3.5 py-1.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[11px] font-black flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
                       >
                         <span>Antes / Después</span>
                         {isExpanded ? (
@@ -758,7 +768,7 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setShow2faModal(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#9B00CC] hover:bg-[#8200ad] text-white text-xs font-bold shadow-xs cursor-pointer"
                 >
                   Cancelar
                 </button>

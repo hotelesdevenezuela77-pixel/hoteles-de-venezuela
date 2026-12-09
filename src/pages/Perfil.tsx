@@ -340,7 +340,7 @@ export function Perfil() {
                     Propietario VIP
                   </span>
                 ) : (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#00C8D4]/15 text-[#00C8D4] border border-[#00C8D4]/30">
+                  <span className="px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#00C8D4] text-white shadow-xs">
                     Turista Élite
                   </span>
                 )}
@@ -376,11 +376,11 @@ export function Perfil() {
             onClick={() => setActiveTab("resumen")}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === "resumen"
-                ? "bg-slate-900 text-white shadow-md"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white shadow-md"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
             }`}
           >
-            <Compass className="w-4 h-4 text-[#00C8D4]" />
+            <Compass className={`w-4 h-4 ${activeTab === "resumen" ? "text-white" : "text-[#00C8D4]"}`} />
             Visión General
           </button>
 
@@ -388,8 +388,8 @@ export function Perfil() {
             onClick={() => setActiveTab("calendario")}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === "calendario"
-                ? "bg-[#00C8D4] text-slate-950 shadow-md"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                ? "bg-[#00C8D4] text-white shadow-md"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
             }`}
           >
             <CalendarIcon className="w-4 h-4" />
@@ -401,7 +401,7 @@ export function Perfil() {
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === "favoritos"
                 ? "bg-[#FF0096] text-white shadow-md"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
             }`}
           >
             <Heart className="w-4 h-4" />
@@ -413,7 +413,7 @@ export function Perfil() {
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === "paquetes"
                 ? "bg-[#9B00CC] text-white shadow-md"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
             }`}
           >
             <Luggage className="w-4 h-4" />
@@ -424,8 +424,8 @@ export function Perfil() {
             onClick={() => setActiveTab("cupones")}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === "cupones"
-                ? "bg-emerald-600 text-white shadow-md"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                ? "bg-emerald-500 text-white shadow-md"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
             }`}
           >
             <Ticket className="w-4 h-4" />
@@ -436,8 +436,8 @@ export function Perfil() {
             onClick={() => setActiveTab("presupuesto")}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === "presupuesto"
-                ? "bg-amber-500 text-slate-950 shadow-md"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                ? "bg-amber-500 text-white shadow-md"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
             }`}
           >
             <Calculator className="w-4 h-4" />
@@ -448,8 +448,8 @@ export function Perfil() {
             onClick={() => setActiveTab("perfil")}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === "perfil"
-                ? "bg-slate-800 text-white shadow-md"
-                : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                ? "bg-[#9B00CC] text-white shadow-md"
+                : "bg-slate-100 text-slate-500 hover:bg-slate-200/80"
             }`}
           >
             <Settings className="w-4 h-4" />
@@ -546,7 +546,7 @@ export function Perfil() {
                         </div>
                         <Link
                           href={`/establecimiento/${fav.slug}`}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-[#00C8D4] hover:text-slate-950 transition-colors"
+                          className="px-3.5 py-1.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[11px] font-black shadow-xs transition-colors"
                         >
                           Ver Detalle
                         </Link>
@@ -632,9 +632,9 @@ export function Perfil() {
         <div className="flex justify-center pt-4">
           <button
             onClick={logout}
-            className="px-6 py-2.5 rounded-xl bg-slate-200 hover:bg-red-50 text-slate-600 hover:text-red-600 font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-[#FF0096] hover:bg-[#e00084] text-white font-black text-xs uppercase tracking-wider shadow-sm transition-all flex items-center gap-2 cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4 text-white" />
             Cerrar Sesión de Turista
           </button>
         </div>

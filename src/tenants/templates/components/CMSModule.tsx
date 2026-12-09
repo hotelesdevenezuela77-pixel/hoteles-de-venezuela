@@ -429,9 +429,9 @@ export function CMSModule({ config, onConfigChange, primaryColor, secondaryColor
             href={`/establecimiento/${config.slug}`} 
             target="_blank" 
             rel="noreferrer" 
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-xs font-black transition-all shadow-xs cursor-pointer"
           >
-            <Eye className="w-4 h-4 text-[#00C8D4]" />
+            <Eye className="w-4 h-4 text-white" />
             <span>Ver Web en Vivo</span>
           </a>
         </div>
@@ -506,7 +506,7 @@ export function CMSModule({ config, onConfigChange, primaryColor, secondaryColor
                   type="file" 
                   accept="image/*" 
                   onChange={e => handleImageUpload(e, "logo")} 
-                  className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#00C8D4]/15 file:text-[#00C8D4] hover:file:bg-[#00C8D4]/25 cursor-pointer" 
+                  className="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-[#00C8D4] file:text-white hover:file:bg-[#00b0bd] cursor-pointer" 
                   disabled={isUploading} 
                 />
               </div>
@@ -600,8 +600,8 @@ export function CMSModule({ config, onConfigChange, primaryColor, secondaryColor
               return (
                 <div key={area.key} className="p-4 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-3 shadow-xs">
                   <div className="flex justify-between items-center">
-                    <span className="text-xs font-bold text-slate-900">{area.title}</span>
-                    <span className="text-[10px] font-bold text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">{list.length} fotos</span>
+                    <span className="text-xs font-bold text-slate-500">{area.title}</span>
+                    <span className="text-[10px] font-black text-white bg-[#9B00CC] px-2.5 py-0.5 rounded-full shadow-2xs">{list.length} fotos</span>
                   </div>
 
                   {/* Grid de Fotos Existentes */}
@@ -622,8 +622,8 @@ export function CMSModule({ config, onConfigChange, primaryColor, secondaryColor
 
                   {/* Opciones para Añadir Foto (Subir Archivo o URL) */}
                   <div className="space-y-2 pt-1 border-t border-slate-200/60">
-                    <label className="flex items-center justify-center gap-2 w-full py-2 px-3 bg-[#00C8D4]/10 hover:bg-[#00C8D4]/20 border border-[#00C8D4]/30 rounded-xl text-xs font-black text-[#00C8D4] cursor-pointer transition-all">
-                      <Upload className="w-3.5 h-3.5" />
+                    <label className="flex items-center justify-center gap-2 w-full py-2 px-3 bg-[#00C8D4] hover:bg-[#00b0bd] rounded-xl text-xs font-black text-white shadow-xs cursor-pointer transition-all">
+                      <Upload className="w-3.5 h-3.5 text-white" />
                       <span>Subir Foto desde Archivos</span>
                       <input
                         type="file"
@@ -640,12 +640,12 @@ export function CMSModule({ config, onConfigChange, primaryColor, secondaryColor
                         placeholder="O pega URL: https://imagen.jpg"
                         value={newAreaInput[area.key] || ""}
                         onChange={e => setNewAreaInput(prev => ({ ...prev, [area.key]: e.target.value }))}
-                        className="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1 text-[11px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#00C8D4]"
+                        className="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1 text-[11px] text-slate-500 placeholder:text-slate-400 focus:outline-none focus:border-[#00C8D4]"
                       />
                       <button
                         type="button"
                         onClick={() => handleAddAreaPhoto(area.key)}
-                        className="px-3 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+                        className="px-3.5 py-1.5 bg-[#9B00CC] hover:bg-[#8200ad] text-white rounded-xl text-xs font-black shadow-xs cursor-pointer transition-colors"
                       >
                         + Añadir
                       </button>

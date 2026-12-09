@@ -193,21 +193,24 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
   };
 
   return (
-    <div id="pos" className="bg-[#1a0533] border border-[#FF0096]/20 rounded-3xl p-6 md:p-8 text-white shadow-2xl">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+    <div id="pos" className="bg-white border border-slate-200/90 rounded-[28px] p-6 md:p-8 text-slate-500 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.12)] text-left">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-slate-200/80">
         <div>
-          <span className="text-[10px] tracking-[0.2em] font-extrabold text-[#FF0096] uppercase block mb-1">
+          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[10px] tracking-widest font-black bg-[#FF0096] text-white uppercase shadow-xs mb-2">
             MÓDULO PREMIUM INTEGRADO
           </span>
-          <h3 className="text-2xl font-bold font-serif">Punto de Venta Club POS</h3>
+          <h3 className="text-2xl font-bold font-serif text-slate-500">Punto de Venta Club POS</h3>
           <p className="text-slate-400 text-xs mt-1">
             Simulador de consumos de alta gama para cargos directos a la suite.
           </p>
         </div>
-        <div className="flex items-center gap-2 bg-[#0e011f]/60 px-4 py-2.5 border border-[#9B00CC]/20 rounded-2xl">
-          <ShoppingCart className="w-4 h-4 text-[#00C8D4]" />
-          <span className="text-xs font-bold text-slate-200">Carrito:</span>
-          <span className="text-xs font-black text-[#FF0096]">${totalCartPrice} USD</span>
+        <div
+          className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl text-white shadow-sm shrink-0"
+          style={{ background: "linear-gradient(135deg, #9B00CC 0%, #6D28D9 100%)" }}
+        >
+          <ShoppingCart className="w-4 h-4 text-white" />
+          <span className="text-xs font-bold text-white/90">Carrito:</span>
+          <span className="text-xs font-black text-white tabular-nums">${totalCartPrice} USD</span>
         </div>
       </div>
 
@@ -222,24 +225,25 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
             {POS_MENU_ITEMS.map((item) => (
               <div 
                 key={item.id} 
-                className="bg-[#0e011f]/60 border border-[#9B00CC]/10 hover:border-[#00C8D4]/40 rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between"
+                className="bg-[#F8FAFC] border border-slate-200/90 hover:border-[#00C8D4] rounded-2xl p-4 transition-all duration-200 flex flex-col justify-between shadow-2xs hover:shadow-sm"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between mb-2.5">
                     {/* Caja unicolor sólida con vector blanco */}
-                    <div className={`p-1.5 rounded-lg ${categoryColors[item.category]} flex items-center justify-center`}>
+                    <div className={`p-2 rounded-xl ${categoryColors[item.category]} flex items-center justify-center shadow-xs`}>
                       {categoryIcons[item.category]}
                     </div>
-                    <span className="text-xs font-black text-[#00C8D4]">${item.price} USD</span>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#00C8D4] text-white shadow-2xs tabular-nums">${item.price} USD</span>
                   </div>
-                  <h5 className="text-xs font-bold font-serif text-slate-200 line-clamp-1">{item.name}</h5>
-                  <p className="text-slate-400 text-[10px] mt-1 line-clamp-2 leading-relaxed">
+                  <h5 className="text-xs font-bold font-serif text-slate-500 line-clamp-1">{item.name}</h5>
+                  <p className="text-slate-400 text-[11px] mt-1 line-clamp-2 leading-relaxed">
                     {item.description}
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => addToCart(item)}
-                  className="mt-4 w-full py-2 bg-gradient-to-r from-[#0e011f] to-[#1a0533] border border-[#9B00CC]/20 hover:border-[#00C8D4] rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-all"
+                  className="mt-4 w-full py-2 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1 shadow-xs transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> Agregar
                 </button>
@@ -250,16 +254,16 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
 
         {/* Facturación y Cargo a Habitación */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-[#0e011f]/80 border border-[#9B00CC]/20 rounded-2xl p-5 space-y-4">
+          <div className="bg-[#F8FAFC] border border-slate-200/90 rounded-2xl p-5 space-y-4">
             <h4 className="text-xs uppercase font-extrabold tracking-widest text-[#FF0096] flex items-center gap-2">
               <Receipt className="w-4 h-4" /> Resumen de Cuenta
             </h4>
 
             {success ? (
-              <div className="bg-[#00C8D4]/10 border border-[#00C8D4]/30 rounded-xl p-4 text-center py-8">
-                <CheckCircle className="w-8 h-8 text-[#00C8D4] mx-auto mb-2 animate-bounce" />
-                <h5 className="text-sm font-bold text-white">Cargo Registrado</h5>
-                <p className="text-slate-400 text-[10px] mt-1">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center py-8">
+                <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto mb-2 animate-bounce" />
+                <h5 className="text-sm font-bold text-slate-500">Cargo Registrado</h5>
+                <p className="text-slate-400 text-[11px] mt-1">
                   Los consumos han sido vinculados a la suite de forma exitosa.
                 </p>
               </div>
@@ -268,29 +272,29 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
                 {/* Ítems del Carrito */}
                 <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                   {cart.length === 0 ? (
-                    <p className="text-[10px] text-slate-500 text-center py-6">
+                    <p className="text-[11px] text-slate-400 text-center py-6">
                       El carrito de consumos está vacío.
                     </p>
                   ) : (
                     cart.map(({ item, quantity }) => (
-                      <div key={item.id} className="flex items-center justify-between text-xs bg-[#1a0533]/50 p-2 rounded-xl border border-[#9B00CC]/10">
-                        <div className="max-w-[70%]">
-                          <p className="font-bold text-slate-200 line-clamp-1">{item.name}</p>
-                          <p className="text-slate-500 text-[9px]">${item.price} USD x {quantity}</p>
+                      <div key={item.id} className="flex items-center justify-between text-xs bg-white p-2.5 rounded-xl border border-slate-200/80 shadow-2xs">
+                        <div className="max-w-[65%]">
+                          <p className="font-bold text-slate-500 line-clamp-1">{item.name}</p>
+                          <p className="text-slate-400 text-[10px]">${item.price} USD x {quantity}</p>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => removeFromCart(item.id)}
-                            className="p-1 rounded bg-[#0e011f] border border-[#FF0096]/20 hover:border-[#FF0096] text-white"
+                            className="p-1.5 rounded-lg bg-[#FF0096] hover:bg-[#e00084] text-white cursor-pointer"
                           >
                             <Minus className="w-3 h-3" />
                           </button>
-                          <span className="text-xs font-bold px-1.5">{quantity}</span>
+                          <span className="text-xs font-black text-slate-500 px-1.5 tabular-nums">{quantity}</span>
                           <button
                             type="button"
                             onClick={() => addToCart(item)}
-                            className="p-1 rounded bg-[#0e011f] border border-[#00C8D4]/20 hover:border-[#00C8D4] text-white"
+                            className="p-1.5 rounded-lg bg-[#00C8D4] hover:bg-[#00b0bd] text-white cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
                           </button>
@@ -300,9 +304,9 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
                   )}
                 </div>
 
-                <div className="border-t border-[#9B00CC]/10 pt-4 space-y-3">
+                <div className="border-t border-slate-200/80 pt-4 space-y-3">
                   <div>
-                    <label className="block text-[9px] uppercase font-bold tracking-wider text-slate-400 mb-1.5">
+                    <label className="block text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5">
                       Número de Habitación / Suite
                     </label>
                     <input
@@ -311,12 +315,12 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
                       placeholder="Ej. Suite 501"
                       value={roomNumber}
                       onChange={(e) => setRoomNumber(e.target.value)}
-                      className="w-full bg-[#1a0533] border border-[#9B00CC]/30 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#00C8D4]"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-500 placeholder-slate-400 focus:outline-none focus:border-[#00C8D4]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[9px] uppercase font-bold tracking-wider text-slate-400 mb-1.5">
+                    <label className="block text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1.5">
                       Nombre del Huésped Titular
                     </label>
                     <input
@@ -325,20 +329,21 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
                       placeholder="Ej. Carlos Mendoza"
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
-                      className="w-full bg-[#1a0533] border border-[#9B00CC]/30 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#00C8D4]"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-500 placeholder-slate-400 focus:outline-none focus:border-[#00C8D4]"
                     />
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center bg-[#1a0533] p-3 rounded-xl border border-[#9B00CC]/10">
+                <div className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-200/80">
                   <span className="text-xs font-bold text-slate-400">Total a Cargar:</span>
-                  <span className="text-sm font-black text-[#FF0096]">${totalCartPrice} USD</span>
+                  <span className="px-3 py-0.5 rounded-full text-xs font-black bg-[#FF0096] text-white tabular-nums">${totalCartPrice} USD</span>
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting || cart.length === 0}
-                  className="w-full py-3 bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white text-xs font-bold uppercase tracking-widest rounded-xl hover:scale-102 active:scale-98 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-lg shadow-[#FF0096]/10"
+                  style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+                  className="w-full py-3 text-white text-xs font-black uppercase tracking-widest rounded-xl hover:brightness-110 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-md"
                 >
                   {isSubmitting ? "Procesando cargo..." : "Cargar a Habitación"}
                 </button>
@@ -356,23 +361,23 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
                 <Loader2 className="w-5 h-5 text-[#00C8D4] animate-spin" />
               </div>
             ) : recentCharges.length === 0 ? (
-              <p className="text-[9px] text-slate-500 italic">No hay cargos de POS registrados para este establecimiento.</p>
+              <p className="text-[11px] text-slate-400 italic">No hay cargos de POS registrados para este establecimiento.</p>
             ) : (
               <div className="space-y-2">
                 {recentCharges.map((charge) => (
                   <div 
                     key={charge.id} 
-                    className="bg-[#0e011f]/40 border border-[#9B00CC]/10 rounded-xl p-3 text-[10px] flex justify-between items-center"
+                    className="bg-[#F8FAFC] border border-slate-200/80 rounded-xl p-3 text-[11px] flex justify-between items-center"
                   >
                     <div>
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className="font-bold text-white">{charge.room_number || "Suite"}</span>
-                        <span className="text-slate-500">|</span>
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <span className="font-bold text-slate-500">{charge.room_number || "Suite"}</span>
+                        <span className="text-slate-300">|</span>
                         <span className="text-slate-400 truncate max-w-[120px]">{charge.guest_name}</span>
                       </div>
-                      <p className="text-slate-500 text-[9px] line-clamp-1">{charge.details}</p>
+                      <p className="text-slate-400 text-[10px] line-clamp-1">{charge.details}</p>
                     </div>
-                    <span className="font-bold text-[#00C8D4] shrink-0">${charge.total_amount} USD</span>
+                    <span className="px-2.5 py-0.5 rounded-full font-black bg-[#00C8D4] text-white text-[10px] shrink-0 tabular-nums">${charge.total_amount} USD</span>
                   </div>
                 ))}
               </div>

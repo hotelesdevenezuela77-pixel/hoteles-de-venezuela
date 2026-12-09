@@ -126,14 +126,21 @@ export function OwnerPerformanceRadar({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200/80 shrink-0 self-start">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <div
+          className="flex items-center gap-2.5 px-4 py-2 rounded-2xl text-white shrink-0 self-start shadow-sm"
+          style={{
+            background:
+              averageScore >= 70
+                ? "linear-gradient(135deg, #00C8D4 0%, #0EA5E9 100%)"
+                : averageScore >= 40
+                  ? "linear-gradient(135deg, #9B00CC 0%, #6D28D9 100%)"
+                  : "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)",
+          }}
+        >
+          <span className="text-[10px] font-black uppercase tracking-wider text-white/90">
             Índice Global
           </span>
-          <span
-            className="text-lg font-black tabular-nums leading-none"
-            style={{ color: averageScore >= 70 ? "#00C8D4" : averageScore >= 40 ? "#9B00CC" : "#FF0096" }}
-          >
+          <span className="text-lg font-black tabular-nums leading-none text-white">
             {Math.round(averageScore * animProgress)}%
           </span>
         </div>
@@ -359,10 +366,11 @@ export function OwnerPerformanceRadar({
             <button
               type="button"
               onClick={() => onNavigateTab(activeAxis.targetTab)}
-              className="inline-flex items-center gap-1.5 text-xs font-black text-[#FF0096] hover:text-[#9B00CC] cursor-pointer shrink-0"
+              style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black text-white hover:brightness-110 transition-all shadow-xs cursor-pointer shrink-0"
             >
               <span>{activeAxis.actionLabel}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 text-white" />
             </button>
           </>
         ) : (

@@ -105,73 +105,84 @@ export function AnalyticsModule({ establishmentId, primaryColor, secondaryColor,
 
   if (loading || !data) {
     return (
-      <div className="bg-[#121620] border border-white/5 rounded-3xl p-12 flex items-center justify-center text-slate-500">
+      <div className="bg-white border border-slate-200/90 rounded-[28px] p-12 flex items-center justify-center text-slate-400 shadow-xs">
         <Loader2 className="w-8 h-8 text-[#00C8D4] animate-spin mr-3" />
-        <span className="text-xs">Sincronizando datos de analíticas en vivo...</span>
+        <span className="text-xs font-semibold">Sincronizando datos de analíticas en vivo...</span>
       </div>
     );
   }
 
   return (
-    <div className="bg-[#121620] border border-white/5 rounded-3xl p-6 shadow-xl space-y-6">
+    <div className="bg-white border border-slate-200/90 rounded-[28px] p-6 md:p-8 shadow-[0_18px_40px_-24px_rgba(15,23,42,0.12)] space-y-6 text-left">
       
       {/* Header del Módulo */}
-      <div className="flex items-center justify-between border-b border-white/5 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/15 flex items-center justify-center">
-            <BarChart3 className="w-5 h-5 text-indigo-400" />
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center shadow-sm">
+            <BarChart3 className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h3 className="text-base font-bold font-serif text-white tracking-wide">Analíticas y Tráfico Web</h3>
-            <p className="text-[10px] uppercase font-bold text-gray-500 tracking-widest mt-0.5">PMS - Monitoreo Comercial de Rendimiento Real</p>
+            <h3 className="text-base font-bold font-serif text-slate-500 tracking-wide">Analíticas y Tráfico Web</h3>
+            <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest mt-0.5">PMS - Monitoreo Comercial de Rendimiento Real</p>
           </div>
         </div>
+        <span className="px-3 py-1 rounded-full bg-[#00C8D4] text-white text-[10px] font-black uppercase tracking-wider shadow-xs">
+          Datos Reales en Vivo
+        </span>
       </div>
 
       {/* KPI Cards (Cero Cifras de Ejemplo) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-slate-950/30 border border-white/5 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-gray-500">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400">
             <span className="text-[9px] font-bold uppercase tracking-wider">Tasa Ocupación</span>
-            <Percent className="w-3.5 h-3.5 text-[#00C8D4]" />
+            <div className="w-7 h-7 rounded-lg bg-[#00C8D4] text-white flex items-center justify-center shadow-2xs">
+              <Percent className="w-3.5 h-3.5 text-white" />
+            </div>
           </div>
-          <p className="text-xl font-black text-white mt-1 font-mono">{data.monthlyOcupation}%</p>
-          <div className="flex items-center gap-1 text-[9px] text-slate-400 font-bold mt-1">
-            <span>En espera de actividad</span>
-          </div>
+          <p className="text-xl font-black text-slate-500 mt-1.5 font-mono tabular-nums">{data.monthlyOcupation}%</p>
+          <span className="inline-block mt-2 px-2 py-0.5 rounded-full bg-[#00C8D4] text-white text-[9px] font-bold">
+            En espera de actividad
+          </span>
         </div>
 
-        <div className="bg-slate-950/30 border border-white/5 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-gray-500">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400">
             <span className="text-[9px] font-bold uppercase tracking-wider">Visitas Web</span>
-            <Users className="w-3.5 h-3.5 text-[#FF0096]" />
+            <div className="w-7 h-7 rounded-lg bg-[#FF0096] text-white flex items-center justify-center shadow-2xs">
+              <Users className="w-3.5 h-3.5 text-white" />
+            </div>
           </div>
-          <p className="text-xl font-black text-white mt-1 font-mono">{data.totalViews.toLocaleString()}</p>
-          <div className="flex items-center gap-1 text-[9px] text-slate-400 font-bold mt-1">
-            <span>Inicio de operaciones</span>
-          </div>
+          <p className="text-xl font-black text-slate-500 mt-1.5 font-mono tabular-nums">{data.totalViews.toLocaleString()}</p>
+          <span className="inline-block mt-2 px-2 py-0.5 rounded-full bg-[#FF0096] text-white text-[9px] font-bold">
+            Inicio de operaciones
+          </span>
         </div>
 
-        <div className="bg-slate-950/30 border border-white/5 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-gray-500">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400">
             <span className="text-[9px] font-bold uppercase tracking-wider">Reservas Exitosas</span>
-            <Calendar className="w-3.5 h-3.5 text-[#9B00CC]" />
+            <div className="w-7 h-7 rounded-lg bg-[#9B00CC] text-white flex items-center justify-center shadow-2xs">
+              <Calendar className="w-3.5 h-3.5 text-white" />
+            </div>
           </div>
-          <p className="text-xl font-black text-white mt-1 font-mono">{data.totalBookings}</p>
-          <div className="flex items-center gap-1 text-[9px] text-slate-400 font-bold mt-1">
-            <span>Conteo en vivo</span>
-          </div>
+          <p className="text-xl font-black text-slate-500 mt-1.5 font-mono tabular-nums">{data.totalBookings}</p>
+          <span className="inline-block mt-2 px-2 py-0.5 rounded-full bg-[#9B00CC] text-white text-[9px] font-bold">
+            Conteo en vivo
+          </span>
         </div>
 
-        <div className="bg-slate-950/30 border border-white/5 rounded-2xl p-4">
-          <div className="flex items-center justify-between text-gray-500">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4">
+          <div className="flex items-center justify-between text-slate-400">
             <span className="text-[9px] font-bold uppercase tracking-wider">Tasa Conversión</span>
-            <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+            <div className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center shadow-2xs">
+              <TrendingUp className="w-3.5 h-3.5 text-white" />
+            </div>
           </div>
-          <p className="text-xl font-black text-white mt-1 font-mono">{data.conversionRate}%</p>
-          <div className="flex items-center gap-1 text-[9px] text-slate-400 font-bold mt-1">
-            <span>En espera de tráfico</span>
-          </div>
+          <p className="text-xl font-black text-slate-500 mt-1.5 font-mono tabular-nums">{data.conversionRate}%</p>
+          <span className="inline-block mt-2 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-bold">
+            En espera de tráfico
+          </span>
         </div>
       </div>
 
@@ -179,19 +190,19 @@ export function AnalyticsModule({ establishmentId, primaryColor, secondaryColor,
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
         {/* Gráfico 1: Histórico de Ingresos */}
-        <div className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 md:col-span-2 space-y-4">
-          <div className="flex justify-between items-center">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 md:col-span-2 space-y-4">
+          <div className="flex justify-between items-center flex-wrap gap-2">
             <h4 className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Historial de Ingresos Mensuales</h4>
-            <span className="text-[9px] text-[#00C8D4] font-bold uppercase">Balance actual: ${topMonth?.amount || 0}</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#00C8D4] text-white text-[10px] font-black uppercase shadow-2xs tabular-nums">Balance actual: ${topMonth?.amount || 0}</span>
           </div>
           
-          <div className="h-44 flex items-end justify-between gap-2.5 pt-4 px-2 border-b border-l border-white/5 relative">
+          <div className="h-44 flex items-end justify-between gap-2.5 pt-4 px-2 border-b border-l border-slate-200 relative">
             {data.monthlyRevenue.map((r, i) => {
               const heightPercent = r.amount > 0 ? Math.min((r.amount / 5000) * 100, 100) : 4;
               return (
                 <div key={i} className="flex-1 flex flex-col items-center group relative cursor-pointer">
                   {/* Tooltip */}
-                  <div className="absolute bottom-full mb-2 bg-[#1a0533] border border-white/10 text-white font-mono text-[9px] font-bold py-1 px-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity z-10 whitespace-nowrap shadow-xl">
+                  <div className="absolute bottom-full mb-2 bg-[#9B00CC] text-white font-mono text-[9px] font-bold py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity z-10 whitespace-nowrap shadow-md">
                     ${r.amount.toLocaleString()}
                   </div>
                   
@@ -200,11 +211,11 @@ export function AnalyticsModule({ establishmentId, primaryColor, secondaryColor,
                     className="w-full rounded-t-lg transition-all duration-300 hover:brightness-110"
                     style={{ 
                       height: `${heightPercent}%`, 
-                      background: r.amount > 0 ? `linear-gradient(180deg, ${accentColor} 0%, ${secondaryColor} 100%)` : '#1e293b' 
+                      background: r.amount > 0 ? `linear-gradient(180deg, ${accentColor} 0%, ${secondaryColor} 100%)` : '#CBD5E1' 
                     }}
                   ></div>
                   
-                  <span className="text-[9.5px] font-semibold text-gray-500 mt-2 font-mono">{r.month}</span>
+                  <span className="text-[9.5px] font-semibold text-slate-400 mt-2 font-mono">{r.month}</span>
                 </div>
               );
             })}
@@ -212,14 +223,14 @@ export function AnalyticsModule({ establishmentId, primaryColor, secondaryColor,
         </div>
 
         {/* Gráfico 2: Fuentes de Reserva */}
-        <div className="bg-slate-950/30 border border-white/5 rounded-2xl p-4 space-y-4 flex flex-col justify-between">
+        <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 space-y-4 flex flex-col justify-between">
           <h4 className="text-[10px] uppercase font-bold tracking-wider text-slate-400">Canales de Adquisición</h4>
           
           <div className="space-y-3.5 py-4">
             {data.bookingSources.map((s, i) => (
               <div key={i} className="space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] font-bold">
-                  <span className="text-white flex items-center gap-1">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="text-slate-500 flex items-center gap-1.5">
                     {s.source === "Directo Web" ? (
                       <Globe className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
                     ) : (
@@ -227,15 +238,17 @@ export function AnalyticsModule({ establishmentId, primaryColor, secondaryColor,
                     )}
                     {s.source}
                   </span>
-                  <span className="font-mono text-slate-400">{s.percentage}%</span>
+                  <span className="px-2 py-0.5 rounded-full font-mono text-[10px] font-black text-white tabular-nums" style={{ backgroundColor: i === 0 ? "#00C8D4" : i === 1 ? "#FF0096" : "#9B00CC" }}>
+                    {s.percentage}%
+                  </span>
                 </div>
                 {/* Barra de porcentaje */}
-                <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-white/5">
+                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                   <div 
                     className="h-full rounded-full"
                     style={{ 
                       width: `${s.percentage}%`,
-                      backgroundColor: s.percentage > 0 ? (i === 0 ? primaryColor : i === 1 ? accentColor : secondaryColor) : '#1e293b'
+                      backgroundColor: s.percentage > 0 ? (i === 0 ? primaryColor : i === 1 ? accentColor : secondaryColor) : '#CBD5E1'
                     }}
                   ></div>
                 </div>
@@ -243,7 +256,7 @@ export function AnalyticsModule({ establishmentId, primaryColor, secondaryColor,
             ))}
           </div>
 
-          <div className="text-[9px] text-gray-500 font-semibold leading-relaxed border-t border-white/5 pt-2.5">
+          <div className="text-[10px] text-slate-400 font-semibold leading-relaxed border-t border-slate-200/80 pt-2.5">
             Monitoreo en tiempo real listo para el registro de tus ventas sin comisiones.
           </div>
         </div>

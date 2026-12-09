@@ -240,7 +240,7 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
     case 'park':
       return {
         label: "Parque Acuático & Complejo",
-        badgeClass: "bg-cyan-50 text-cyan-800 border border-cyan-200",
+        badgeClass: "bg-[#00C8D4] text-white shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white hover:opacity-95 shadow-md",
         icon: Waves,
         actionLabel: "Abrir Dashboard Parque Acuático"
@@ -248,7 +248,7 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
     case 'agency':
       return {
         label: "Agencia de Viajes / DMC",
-        badgeClass: "bg-purple-50 text-purple-800 border border-purple-200",
+        badgeClass: "bg-[#9B00CC] text-white shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#9B00CC] to-[#00C8D4] text-white hover:opacity-95 shadow-md",
         icon: Compass,
         actionLabel: "Abrir Dashboard Agencia / DMC"
@@ -256,7 +256,7 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
     case 'creator':
       return {
         label: "Creador de Contenido / Desk Hub",
-        badgeClass: "bg-pink-50 text-pink-800 border border-pink-200",
+        badgeClass: "bg-[#FF0096] text-white shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#FF0096] to-[#00C8D4] text-white hover:opacity-95 shadow-md",
         icon: Camera,
         actionLabel: "Abrir Desk Hub Creador"
@@ -264,7 +264,7 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
     case 'restaurant':
       return {
         label: "Restaurante & Beach Club",
-        badgeClass: "bg-pink-50 text-pink-800 border border-pink-200",
+        badgeClass: "bg-[#FF0096] text-white shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white hover:opacity-95 shadow-md",
         icon: Utensils,
         actionLabel: "Abrir Dashboard Restaurante"
@@ -272,15 +272,15 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
     case 'marina':
       return {
         label: "Marina & Club Náutico",
-        badgeClass: "bg-cyan-50 text-cyan-800 border border-cyan-200",
-        btnClass: "bg-gradient-to-r from-[#00C8D4] to-[#0e011f] text-white hover:opacity-95 shadow-md",
+        badgeClass: "bg-[#00C8D4] text-white shadow-2xs",
+        btnClass: "bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white hover:opacity-95 shadow-md",
         icon: Anchor,
         actionLabel: "Abrir Dashboard Marina"
       };
     case 'car_rental':
       return {
         label: "Rent-a-Car & Flota",
-        badgeClass: "bg-cyan-50 text-cyan-800 border border-cyan-200",
+        badgeClass: "bg-[#00C8D4] text-white shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#00C8D4] to-[#FF0096] text-white hover:opacity-95 shadow-md",
         icon: Car,
         actionLabel: "Abrir Dashboard Rent-a-Car"
@@ -288,7 +288,7 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
     case 'yacht_charter':
       return {
         label: "Alquiler de Yates & Embarcaciones",
-        badgeClass: "bg-cyan-50 text-cyan-800 border border-cyan-200",
+        badgeClass: "bg-[#00C8D4] text-white shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white hover:opacity-95 shadow-md",
         icon: Ship,
         actionLabel: "Abrir Dashboard Alquiler de Yates"
@@ -297,7 +297,7 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
     default:
       return {
         label: est.category_name || "Hotel / Posada / Camping",
-        badgeClass: "bg-pink-50 text-pink-800 border border-pink-200",
+        badgeClass: "bg-[#FF0096] text-white shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white hover:opacity-95 shadow-md",
         icon: Building2,
         actionLabel: "Abrir Panel Hotelero"
@@ -2792,29 +2792,29 @@ export function OwnerDashboard() {
     switch (status) {
       case "approved":
         return (
-          <span className="inline-flex items-center gap-1 bg-green-50 border border-green-200 text-green-700 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">
-            <CheckCircle className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1 bg-emerald-500 text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs">
+            <CheckCircle className="w-3.5 h-3.5 text-white" />
             Verificado & Aprobado
           </span>
         );
       case "under_review":
         return (
-          <span className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">
-            <Clock className="w-3.5 h-3.5 animate-pulse" />
+          <span className="inline-flex items-center gap-1 bg-[#00C8D4] text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs">
+            <Clock className="w-3.5 h-3.5 text-white animate-pulse" />
             En Revisión Legal
           </span>
         );
       case "rejected":
         return (
-          <span className="inline-flex items-center gap-1 bg-red-50 border border-red-200 text-red-700 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">
-            <XCircle className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1 bg-[#FF0096] text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs">
+            <XCircle className="w-3.5 h-3.5 text-white" />
             Documentación Requerida
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-sm">
-            <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+          <span className="inline-flex items-center gap-1 bg-amber-500 text-white text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-xs">
+            <AlertCircle className="w-3.5 h-3.5 text-white" />
             Pre-Aprobado (Pendiente Verificación)
           </span>
         );
@@ -3736,8 +3736,8 @@ export function OwnerDashboard() {
                                 active
                                   ? "bg-white/25 text-white"
                                   : tab.id === "wizard_v15"
-                                    ? "bg-[#FF0096]/10 text-[#FF0096]"
-                                    : "bg-cyan-50 text-[#008C96]"
+                                    ? "bg-[#FF0096] text-white"
+                                    : "bg-[#00C8D4] text-white"
                               }`}
                             >
                               {tab.badge}
@@ -3804,8 +3804,8 @@ export function OwnerDashboard() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-black shadow-xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
                       <span>0% Comisiones HDV</span>
                     </span>
 
@@ -3814,9 +3814,9 @@ export function OwnerDashboard() {
                         href={`/establecimiento/${activeEstablishment.slug}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-500 text-[11px] font-bold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[11px] font-black shadow-xs transition-all"
                       >
-                        <ExternalLink className="w-3.5 h-3.5 text-[#00C8D4]" />
+                        <ExternalLink className="w-3.5 h-3.5 text-white" />
                         <span>Ver Ficha Pública</span>
                       </a>
                     )}
@@ -3976,7 +3976,7 @@ export function OwnerDashboard() {
           <div className="space-y-6">
             <div className="flex justify-between items-center">
               <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Mis Establecimientos Registrados</h3>
-              <span className="text-xs font-bold text-gray-400">{establishments.length} Negocios</span>
+              <span className="px-3 py-1 rounded-full bg-[#9B00CC] text-white text-xs font-black shadow-xs">{establishments.length} Negocios</span>
             </div>
 
             {establishments.length === 0 ? (
@@ -4031,7 +4031,7 @@ export function OwnerDashboard() {
                               </span>
                               <span className="text-[9px] text-green-700 block font-semibold mt-0.5">Sello de garantía y ficha pública activos en plataforma.</span>
                             </div>
-                            <span className="text-[9px] font-black uppercase text-green-700 bg-green-200/60 px-2 py-1 rounded-lg">Oficial</span>
+                            <span className="text-[9px] font-black uppercase text-white bg-emerald-500 px-2.5 py-1 rounded-full shadow-2xs">Oficial</span>
                           </div>
                         ) : est.status === "under_review" ? (
                           <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 mb-5 flex items-center justify-between gap-3">
@@ -4086,22 +4086,22 @@ export function OwnerDashboard() {
                         <div className="flex gap-2 flex-wrap">
                           <button
                             onClick={() => handleOpenEditEstModal(est)}
-                            className="px-3.5 bg-[#00C8D4]/10 hover:bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30 font-extrabold text-xs py-2 rounded-xl cursor-pointer flex items-center gap-1.5"
+                            className="px-3.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white font-black text-xs py-2 rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
                           >
-                            <Edit3 className="w-3.5 h-3.5" />
+                            <Edit3 className="w-3.5 h-3.5 text-white" />
                             <span>Editar</span>
                           </button>
                           <Link href={`/establecimiento/${est.slug}`} className="flex-1 min-w-[110px]">
-                            <button className="w-full bg-white border border-gray-200 text-slate-400 font-bold text-xs py-2 rounded-xl hover:bg-gray-50 cursor-pointer">
+                            <button className="w-full bg-[#9B00CC] hover:bg-[#8200ad] text-white font-black text-xs py-2 rounded-xl shadow-xs transition-colors cursor-pointer">
                               Ficha Pública
                             </button>
                           </Link>
                           <button
                             onClick={() => handleOpenVerificationModal(est)}
-                            className="px-3 bg-brand-magenta/10 hover:bg-brand-magenta/20 text-brand-magenta border border-brand-magenta/20 font-bold text-xs py-2 rounded-xl cursor-pointer"
+                            className="px-3 bg-[#FF0096] hover:bg-[#e00084] text-white font-bold text-xs py-2 rounded-xl shadow-xs transition-colors cursor-pointer"
                             title="Consignación de Documentos y Verificación"
                           >
-                            <FileText className="w-4 h-4" />
+                            <FileText className="w-4 h-4 text-white" />
                           </button>
                         </div>
                       </div>
@@ -4184,7 +4184,7 @@ export function OwnerDashboard() {
                             <tr key={res.id} className="hover:bg-gray-50/50">
                               <td className="p-4 pl-6">
                                 {res.confirmation_code && (
-                                  <span className="inline-block px-2 py-0.5 mb-1 rounded bg-[#0e011f] text-[#00C8D4] font-mono text-[10px] font-black">
+                                  <span className="inline-block px-2.5 py-0.5 mb-1 rounded-full bg-[#9B00CC] text-white font-mono text-[10px] font-black shadow-2xs">
                                     {res.confirmation_code}
                                   </span>
                                 )}
@@ -4204,9 +4204,9 @@ export function OwnerDashboard() {
                               <td className="p-4 font-black text-brand-magenta">{res.total_price > 0 ? `$${res.total_price}` : "A consultar"}</td>
                               <td className="p-4 pr-6">
                                 <div className="flex flex-col gap-2">
-                                  <span className={`inline-block w-fit px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${res.status === "confirmed" ? "bg-green-50 text-green-700 border border-green-150" :
-                                      res.status === "cancelled" ? "bg-red-50 text-red-700 border border-red-150" :
-                                        "bg-amber-50 text-amber-800 border border-amber-200"
+                                  <span className={`inline-block w-fit px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-2xs ${res.status === "confirmed" ? "bg-emerald-500" :
+                                      res.status === "cancelled" ? "bg-[#FF0096]" :
+                                        "bg-amber-500"
                                     }`}>
                                     {res.status === "confirmed" ? "Reserva Oficial (Confirmada)" : res.status === "cancelled" ? "Solicitud Descartada" : "Solicitud (Pendiente Confirmación)"}
                                   </span>
@@ -4214,13 +4214,13 @@ export function OwnerDashboard() {
                                     <div className="flex gap-1.5 mt-1">
                                       <button
                                         onClick={() => handleUpdateReservationStatus(res.id, 'confirmed')}
-                                        className="px-2.5 py-1 bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition-colors"
+                                        className="px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[9px] font-black uppercase tracking-wider shadow-xs cursor-pointer transition-colors"
                                       >
                                         Confirmar Reserva Oficial
                                       </button>
                                       <button
                                         onClick={() => handleUpdateReservationStatus(res.id, 'cancelled')}
-                                        className="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-lg text-[9px] font-black uppercase tracking-wider cursor-pointer transition-colors"
+                                        className="px-3 py-1 bg-[#FF0096] hover:bg-[#e00084] text-white rounded-lg text-[9px] font-black uppercase tracking-wider shadow-xs cursor-pointer transition-colors"
                                       >
                                         Descartar
                                       </button>
@@ -4341,11 +4341,11 @@ export function OwnerDashboard() {
                       <div className="space-y-3">
                         <div className="flex justify-between items-center text-xs">
                           <span className="font-bold text-slate-400">Booking.com</span>
-                          <span className="text-green-600 font-extrabold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Sincronizado</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
                         </div>
                         <div className="flex justify-between items-center text-xs">
                           <span className="font-bold text-slate-400">Airbnb</span>
-                          <span className="text-green-600 font-extrabold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Sincronizado</span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
                         </div>
                       </div>
                     </div>
@@ -4369,7 +4369,7 @@ export function OwnerDashboard() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setTimelineMonth(new Date(timelineMonth.getFullYear(), timelineMonth.getMonth() - 1, 1))}
-                      className="p-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                      className="px-3 py-2 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer"
                     >
                       ← Anterior
                     </button>
@@ -4378,7 +4378,7 @@ export function OwnerDashboard() {
                     </span>
                     <button
                       onClick={() => setTimelineMonth(new Date(timelineMonth.getFullYear(), timelineMonth.getMonth() + 1, 1))}
-                      className="p-2 bg-gray-100 hover:bg-gray-200 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                      className="px-3 py-2 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer"
                     >
                       Siguiente →
                     </button>
@@ -4623,14 +4623,14 @@ export function OwnerDashboard() {
                           <div>
                             <h4 className="font-black text-slate-500 text-lg leading-tight font-serif">{room.name}</h4>
                             {isExample && (
-                              <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 border border-purple-200">
+                              <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#9B00CC] text-white shadow-2xs">
                                 Unidad de Ejemplo (Solo Lectura)
                               </span>
                             )}
                           </div>
 
                           {/* 4. Estado de Activo o Desactivado */}
-                          <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shrink-0 ${room.is_active ? "bg-green-50 text-green-700 border border-green-200" : "bg-red-50 text-red-600 border border-red-200"}`}>
+                          <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-2xs shrink-0 ${room.is_active ? "bg-emerald-500" : "bg-[#FF0096]"}`}>
                             {room.is_active ? "Activa" : "Desactivada"}
                           </span>
                         </div>
@@ -4669,7 +4669,7 @@ export function OwnerDashboard() {
                                 const trimmed = String(am || "").trim();
                                 if (!trimmed) return null;
                                 return (
-                                  <span key={trimmed} className="px-2 py-0.5 bg-brand-turquesa/10 text-brand-turquesa border border-brand-turquesa/10 rounded-full text-[9px] font-black uppercase">
+                                  <span key={trimmed} className="px-2.5 py-0.5 bg-[#00C8D4] text-white rounded-full text-[9px] font-black uppercase shadow-2xs">
                                     {getRoomAmenityLabel(trimmed)}
                                   </span>
                                 );
@@ -4685,19 +4685,19 @@ export function OwnerDashboard() {
                               {/* 4. Botón Activar / Desactivar */}
                               <button
                                 onClick={() => handleToggleRoomActive(room)}
-                                className={`flex-1 min-w-[120px] px-3 py-2.5 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer border ${room.is_active
-                                    ? "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200"
-                                    : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300 shadow-xs"
+                                className={`flex-1 min-w-[120px] px-3 py-2.5 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer text-white shadow-xs ${room.is_active
+                                    ? "bg-amber-500 hover:bg-amber-600"
+                                    : "bg-emerald-500 hover:bg-emerald-600"
                                   }`}
                               >
                                 {room.is_active ? (
                                   <>
-                                    <XCircle className="w-3.5 h-3.5" />
+                                    <XCircle className="w-3.5 h-3.5 text-white" />
                                     <span>Desactivar</span>
                                   </>
                                 ) : (
                                   <>
-                                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
+                                    <CheckCircle className="w-3.5 h-3.5 text-white" />
                                     <span>Activar Unidad</span>
                                   </>
                                 )}
@@ -4706,18 +4706,18 @@ export function OwnerDashboard() {
                               {/* 3. Botón Editar (Solo para unidades creadas por el propietario) */}
                               <button
                                 onClick={() => handleOpenEditRoomModal(room)}
-                                className="px-3.5 py-2.5 bg-gray-100 hover:bg-gray-200 text-slate-400 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-gray-200"
+                                className="px-3.5 py-2.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                               >
-                                <FileText className="w-3.5 h-3.5 text-brand-turquesa" />
+                                <FileText className="w-3.5 h-3.5 text-white" />
                                 <span>Editar</span>
                               </button>
 
                               {/* Botón Eliminar */}
                               <button
                                 onClick={() => handleDeleteRoom(room.id)}
-                                className="px-3 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-red-200"
+                                className="px-3 py-2.5 bg-[#FF0096] hover:bg-[#e00084] text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5 text-white" />
                                 <span>Eliminar</span>
                               </button>
                             </>
@@ -4827,7 +4827,7 @@ export function OwnerDashboard() {
                     </h3>
                     <p className="text-xs text-gray-400 mt-1">Carga fotos clasificadas de tu piscina, restaurante, parques, fachada y áreas comunes para que los visitantes las vean ordenadas en la ficha pública.</p>
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 bg-brand-magenta/10 text-brand-magenta rounded-full border border-brand-magenta/20 shrink-0 self-start sm:self-center">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 bg-[#FF0096] text-white rounded-full shadow-xs shrink-0 self-start sm:self-center">
                     Visualización Organizada en Ficha
                   </span>
                 </div>
@@ -4845,14 +4845,14 @@ export function OwnerDashboard() {
                         type="button"
                         onClick={() => setSelectedAreaCategory(cat.id)}
                         className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${isSelected
-                            ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                            : "bg-gray-50 text-slate-400 border-gray-200 hover:bg-gray-100"
+                            ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white border-transparent shadow-sm"
+                            : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100"
                           }`}
                       >
                         <span>{cat.icon}</span>
                         <span>{cat.label}</span>
                         {currentPhotosCount > 0 && (
-                          <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${isSelected ? "bg-brand-magenta text-white" : "bg-gray-200 text-slate-400"}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-black ${isSelected ? "bg-white/25 text-white" : "bg-[#9B00CC] text-white"}`}>
                             {currentPhotosCount}
                           </span>
                         )}
@@ -4907,7 +4907,7 @@ export function OwnerDashboard() {
                             <span>💾 Guardar & Publicar Instalaciones</span>
                           </button>
 
-                          <span className="text-[10px] font-extrabold text-gray-500 bg-gray-200/80 px-2.5 py-1 rounded-lg">
+                          <span className="text-[10px] font-black text-white bg-[#9B00CC] px-3 py-1 rounded-full shadow-2xs">
                             {currentPhotos.length} {currentPhotos.length === 1 ? "foto" : "fotos"}
                           </span>
                         </div>
@@ -5029,9 +5029,9 @@ export function OwnerDashboard() {
                             <td className="p-4 pr-6 text-right">
                               <button
                                 onClick={() => handleDownloadInvoicePDF(inv)}
-                                className="px-3.5 py-1.5 bg-gray-100 hover:bg-brand-turquesa hover:text-white text-slate-400 border border-gray-200 rounded-xl text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all inline-flex items-center gap-1"
+                                className="px-3.5 py-1.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-xs cursor-pointer transition-all inline-flex items-center gap-1"
                               >
-                                <FileText className="w-3.5 h-3.5" />
+                                <FileText className="w-3.5 h-3.5 text-white" />
                                 <span>Descargar PDF</span>
                               </button>
                             </td>
@@ -5078,7 +5078,7 @@ export function OwnerDashboard() {
                             <td className="p-4 font-semibold text-gray-500">{liq.account}</td>
                             <td className="p-4 font-semibold text-gray-500">{new Date(liq.date).toLocaleDateString("es-VE")}</td>
                             <td className="p-4 pr-6">
-                              <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-green-50 text-green-700 border border-green-150">
+                              <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-white shadow-2xs">
                                 Transferido
                               </span>
                             </td>
@@ -5173,9 +5173,9 @@ export function OwnerDashboard() {
                         <div className="flex items-center gap-3 w-full md:w-auto">
                           <button
                             onClick={() => handleReplyWithScript(lead)}
-                            className="flex-1 md:flex-none px-4 py-2 bg-brand-turquesa/10 hover:bg-brand-turquesa/20 text-brand-turquesa border border-brand-turquesa/10 rounded-xl text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all flex items-center justify-center gap-1.5"
+                            className="flex-1 md:flex-none px-4 py-2 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-xs cursor-pointer transition-all flex items-center justify-center gap-1.5"
                           >
-                            <Sparkles className="w-4 h-4" />
+                            <Sparkles className="w-4 h-4 text-white" />
                             <span>Responder con Guion</span>
                           </button>
 
@@ -5254,9 +5254,9 @@ export function OwnerDashboard() {
                               <td className="p-4">
                                 <button
                                   onClick={() => handleToggleDiscountActive(code.id, code.is_active)}
-                                  className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider transition-colors cursor-pointer ${code.is_active
-                                      ? "bg-green-50 text-green-700 border border-green-150"
-                                      : "bg-red-50 text-red-700 border border-red-150"
+                                  className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-2xs transition-colors cursor-pointer ${code.is_active
+                                      ? "bg-emerald-500 hover:bg-emerald-600"
+                                      : "bg-[#FF0096] hover:bg-[#e00084]"
                                     }`}
                                 >
                                   {code.is_active ? "Activo" : "Inactivo"}
@@ -5265,7 +5265,7 @@ export function OwnerDashboard() {
                               <td className="p-4 pr-6 text-right">
                                 <button
                                   onClick={() => handleDeleteDiscount(code.id)}
-                                  className="text-red-500 hover:text-red-700 p-1.5 hover:bg-red-50 rounded-xl transition-all cursor-pointer inline-flex"
+                                  className="bg-[#FF0096] hover:bg-[#e00084] text-white p-1.5 rounded-xl shadow-xs transition-all cursor-pointer inline-flex"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -5372,7 +5372,7 @@ export function OwnerDashboard() {
                             <span className="font-bold text-slate-400 block">{log.channel}</span>
                             <span className="text-[10px] text-gray-400 font-semibold">{log.timestamp}</span>
                           </div>
-                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-green-50 text-green-700 border border-green-150">
+                          <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-white shadow-2xs">
                             Exitoso
                           </span>
                         </div>
@@ -5389,77 +5389,6 @@ export function OwnerDashboard() {
         {/* ASISTENTE DE GUIONES TAB */}
         {activeTab === "guiones" && (
           <ScriptGenerator establishments={establishments} />
-        )}
-
-        {/* SAAS MODULE: WEB APP & CMS BUILDER */}
-        {activeTab === "webapp_cms" && (
-          currentTenantConfig ? (
-            <div className="space-y-8 animate-in fade-in duration-200">
-              <div className="bg-gradient-to-r from-slate-900 via-[#1a0533] to-[#0e011f] border border-[#00C8D4]/30 rounded-3xl p-6 text-white shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                  <span className="px-3 py-1 bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30 rounded-full text-[10px] font-black uppercase tracking-wider">
-                    Módulo SaaS Activo: CMS & Creador Web
-                  </span>
-                  <h2 className="text-xl font-black font-serif mt-2">Personalizador de Aplicación Web Standalone</h2>
-                  <p className="text-xs text-slate-300 font-medium mt-1">
-                    Modifica colores, imágenes de portada, tipografía, enlaces de contacto y secciones de tu sitio web oficial.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2.5 shrink-0">
-                  <a
-                    href={`/establecimiento/${currentTenantConfig.slug}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-4 py-2.5 bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-black rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                    <span>🚀 Abrir Mi Web App Standalone</span>
-                  </a>
-                </div>
-              </div>
-
-              <CMSModule
-                config={currentTenantConfig}
-                onConfigChange={(updated) => {
-                  setCurrentTenantConfig(updated);
-                  const localKey = "hdv_tenants_configurations";
-                  const saved = localStorage.getItem(localKey);
-                  let list: TenantConfig[] = saved ? JSON.parse(saved) : [];
-                  const idx = list.findIndex(t => t.establishment_id === updated.establishment_id);
-                  if (idx !== -1) list[idx] = updated; else list.push(updated);
-                  localStorage.setItem(localKey, JSON.stringify(list));
-                }}
-                primaryColor="#00C8D4"
-                secondaryColor="#9B00CC"
-                accentColor="#FF0096"
-              />
-            </div>
-          ) : (
-            <div className="text-center py-20 bg-white border border-slate-200 rounded-3xl p-8 shadow-sm">
-              <Loader2 className="w-10 h-10 text-[#00C8D4] animate-spin mx-auto mb-4" />
-              <h4 className="text-base font-bold text-slate-400">Cargando Configuración de la Aplicación Web...</h4>
-            </div>
-          )
-        )}
-
-        {/* SAAS MODULE: CLUB POS */}
-        {activeTab === "pos" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <POSModule />
-          </div>
-        )}
-
-        {/* SAAS MODULE: ANALÍTICAS SAAS */}
-        {activeTab === "analiticas_saas" && activeEstablishment && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <AnalyticsModule
-              establishmentId={activeEstablishment.id}
-              primaryColor="#00C8D4"
-              secondaryColor="#9B00CC"
-              accentColor="#FF0096"
-            />
-          </div>
         )}
 
               </main>

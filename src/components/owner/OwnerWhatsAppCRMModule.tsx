@@ -254,8 +254,8 @@ export function OwnerWhatsAppCRMModule({
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#00C8D4]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#FF0096]/20 border border-[#FF0096]/40 rounded-full text-xs font-bold text-[#FF0096] uppercase tracking-wider mb-3">
-              <MessageSquare className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#FF0096] rounded-full text-xs font-bold text-white uppercase tracking-wider mb-3 shadow-xs">
+              <MessageSquare className="w-3.5 h-3.5 text-white" />
               <span>CRM Conversacional Exclusivo</span>
             </div>
             <h2 className="text-2xl md:text-3xl font-bold font-serif tracking-tight">
@@ -276,7 +276,7 @@ export function OwnerWhatsAppCRMModule({
             </button>
             <button
               onClick={loadLeads}
-              className="p-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition-all cursor-pointer"
+              className="p-2.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
               title="Actualizar lista"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
@@ -355,8 +355,8 @@ export function OwnerWhatsAppCRMModule({
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
                   statusFilter === tab.id
-                    ? "bg-[#0e011f] text-white shadow-sm font-black"
-                    : "text-slate-600 hover:bg-slate-200"
+                    ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white shadow-sm font-black"
+                    : "text-slate-500 hover:bg-slate-200/70"
                 }`}
               >
                 {tab.label}
@@ -366,10 +366,10 @@ export function OwnerWhatsAppCRMModule({
 
           <button
             onClick={exportToCSV}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ml-auto"
+            className="px-3.5 py-2 bg-[#9B00CC] hover:bg-[#8200ad] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ml-auto"
             title="Exportar lista a CSV"
           >
-            <Download className="w-3.5 h-3.5 text-slate-600" />
+            <Download className="w-3.5 h-3.5 text-white" />
             <span>Exportar CSV</span>
           </button>
         </div>
@@ -395,9 +395,9 @@ export function OwnerWhatsAppCRMModule({
               filteredLeads.map(lead => {
                 const isSelected = selectedLead?.id === lead.id;
                 const statusBg = 
-                  lead.status === "reservado" ? "bg-emerald-100 text-emerald-700" :
-                  lead.status === "en_gestion" ? "bg-amber-100 text-amber-700" :
-                  lead.status === "descartado" ? "bg-slate-100 text-slate-600" : "bg-pink-100 text-pink-700";
+                  lead.status === "reservado" ? "bg-emerald-500 text-white" :
+                  lead.status === "en_gestion" ? "bg-amber-500 text-white" :
+                  lead.status === "descartado" ? "bg-[#9B00CC] text-white" : "bg-[#FF0096] text-white";
 
                 const statusLabel = 
                   lead.status === "reservado" ? "Reserva Oficial (Confirmada)" :
@@ -475,16 +475,16 @@ export function OwnerWhatsAppCRMModule({
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {[
-                    { id: "nuevo", label: "Solicitud Recibida", color: "hover:border-pink-500 text-pink-700 bg-pink-50" },
-                    { id: "en_gestion", label: "Solicitud en Gestión", color: "hover:border-amber-500 text-amber-700 bg-amber-50" },
-                    { id: "reservado", label: "Confirmar Reserva Oficial", color: "hover:border-emerald-500 text-emerald-700 bg-emerald-50" },
-                    { id: "descartado", label: "Solicitud Descartada", color: "hover:border-slate-400 text-slate-700 bg-slate-100" }
+                    { id: "nuevo", label: "Solicitud Recibida", color: "bg-[#FF0096] hover:bg-[#e00084] text-white" },
+                    { id: "en_gestion", label: "Solicitud en Gestión", color: "bg-[#00C8D4] hover:bg-[#00b0bd] text-white" },
+                    { id: "reservado", label: "Confirmar Reserva Oficial", color: "bg-emerald-500 hover:bg-emerald-600 text-white" },
+                    { id: "descartado", label: "Solicitud Descartada", color: "bg-[#9B00CC] hover:bg-[#8200ad] text-white" }
                   ].map(st => (
                     <button
                       key={st.id}
                       onClick={() => handleUpdateStatus(selectedLead.id, st.id as any)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${st.color} ${
-                        selectedLead.status === st.id ? "ring-2 ring-offset-1 ring-[#00C8D4] border-transparent font-black" : "border-slate-200"
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer ${st.color} ${
+                        selectedLead.status === st.id ? "ring-2 ring-offset-2 ring-[#00C8D4] font-black scale-[1.02]" : "opacity-85 hover:opacity-100"
                       }`}
                     >
                       {st.label}
@@ -598,7 +598,7 @@ export function OwnerWhatsAppCRMModule({
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="w-1/2 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                  className="w-1/2 py-2.5 bg-[#9B00CC] hover:bg-[#8200ad] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
                 >
                   Cancelar
                 </button>

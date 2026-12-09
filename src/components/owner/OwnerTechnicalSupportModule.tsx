@@ -62,10 +62,10 @@ const CATEGORY_OPTIONS = [
 ];
 
 const PRIORITY_OPTIONS = [
-  { value: "baja", label: "Baja", color: "#64748B", bg: "bg-slate-100 text-slate-700" },
-  { value: "media", label: "Media", color: "#3B82F6", bg: "bg-blue-100 text-blue-800" },
-  { value: "alta", label: "Alta", color: "#F59E0B", bg: "bg-amber-100 text-amber-800 font-bold" },
-  { value: "critica", label: "Crítica ⚡", color: "#FF0096", bg: "bg-pink-100 text-pink-800 font-black animate-pulse" }
+  { value: "baja", label: "Baja", color: "#00C8D4", bg: "bg-[#00C8D4] text-white font-bold" },
+  { value: "media", label: "Media", color: "#9B00CC", bg: "bg-[#9B00CC] text-white font-bold" },
+  { value: "alta", label: "Alta", color: "#F59E0B", bg: "bg-amber-500 text-white font-bold" },
+  { value: "critica", label: "Crítica", color: "#FF0096", bg: "bg-[#FF0096] text-white font-black animate-pulse" }
 ];
 
 interface OwnerTechnicalSupportModuleProps {
@@ -468,35 +468,35 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
           </select>
 
           {/* Vistas Selector Pills */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 gap-1">
             <button
               type="button"
               onClick={() => setViewMode("kanban")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                viewMode === "kanban" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                viewMode === "kanban" ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white shadow-sm" : "text-slate-500 hover:bg-slate-200/70"
               }`}
             >
-              <Kanban className="w-3.5 h-3.5 text-[#00C8D4]" />
+              <Kanban className={`w-3.5 h-3.5 ${viewMode === "kanban" ? "text-white" : "text-[#00C8D4]"}`} />
               <span>Kanban</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("calendar")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                viewMode === "calendar" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                viewMode === "calendar" ? "bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white shadow-sm" : "text-slate-500 hover:bg-slate-200/70"
               }`}
             >
-              <CalendarIcon className="w-3.5 h-3.5 text-[#FF0096]" />
+              <CalendarIcon className={`w-3.5 h-3.5 ${viewMode === "calendar" ? "text-white" : "text-[#FF0096]"}`} />
               <span>Calendario</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("list")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                viewMode === "list" ? "bg-white text-slate-900 shadow-xs" : "text-slate-500 hover:text-slate-900"
+                viewMode === "list" ? "bg-[#9B00CC] text-white shadow-sm" : "text-slate-500 hover:bg-slate-200/70"
               }`}
             >
-              <ListFilter className="w-3.5 h-3.5 text-[#9B00CC]" />
+              <ListFilter className={`w-3.5 h-3.5 ${viewMode === "list" ? "text-white" : "text-[#9B00CC]"}`} />
               <span>Lista</span>
             </button>
           </div>
@@ -521,7 +521,7 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                   <span>En Proceso / Pendientes</span>
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#00C8D4]/10 text-[#00C8D4] border border-[#00C8D4]/20">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#00C8D4] text-white shadow-2xs">
                 {filteredTickets.filter(t => t.status === "en_proceso").length}
               </span>
             </div>
@@ -563,7 +563,7 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                   <span>Solucionados</span>
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 border border-emerald-200">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white shadow-2xs">
                 {filteredTickets.filter(t => t.status === "solucionado").length}
               </span>
             </div>
@@ -605,7 +605,7 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                   <span>Cerrados & Archivados</span>
                 </h3>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-200 text-slate-700">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#9B00CC] text-white shadow-2xs">
                 {filteredTickets.filter(t => t.status === "cerrado").length}
               </span>
             </div>
@@ -646,21 +646,21 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
               <button
                 type="button"
                 onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
-                className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 transition-colors cursor-pointer"
+                className="p-2 bg-[#00C8D4] hover:bg-[#00b0bd] rounded-xl text-white transition-colors shadow-xs cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setCurrentDate(new Date())}
-                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 rounded-xl transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 bg-[#9B00CC] hover:bg-[#8200ad] text-xs font-bold text-white rounded-xl transition-colors shadow-xs cursor-pointer"
               >
                 Hoy
               </button>
               <button
                 type="button"
                 onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
-                className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 transition-colors cursor-pointer"
+                className="p-2 bg-[#00C8D4] hover:bg-[#00b0bd] rounded-xl text-white transition-colors shadow-xs cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -788,30 +788,30 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                           <span className="text-[10px] text-slate-500 block truncate mt-0.5">{t.client_name}</span>
                         </td>
                         <td className="p-4">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold" style={{ backgroundColor: `${catObj?.color}15`, color: catObj?.color }}>
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-bold text-white shadow-2xs" style={{ backgroundColor: catObj?.color || "#00C8D4" }}>
                             {catObj?.label}
                           </span>
                         </td>
                         <td className="p-4">
-                          <span className={`px-2 py-0.5 rounded text-[10px] ${prioObj?.bg}`}>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] shadow-2xs ${prioObj?.bg}`}>
                             {prioObj?.label}
                           </span>
                         </td>
                         <td className="p-4">
                           {t.status === "en_proceso" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-[#00C8D4]/10 text-[#00C8D4] border border-[#00C8D4]/20">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4] animate-ping" />
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-[#00C8D4] text-white shadow-xs">
+                              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                               En Proceso
                             </span>
                           )}
                           {t.status === "solucionado" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 border border-emerald-200">
-                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-emerald-500 text-white shadow-xs">
+                              <CheckCircle2 className="w-3 h-3 text-white" />
                               Solucionado
                             </span>
                           )}
                           {t.status === "cerrado" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-slate-100 text-slate-600 border border-slate-200">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black bg-[#9B00CC] text-white shadow-xs">
                               Cerrado
                             </span>
                           )}
@@ -820,7 +820,7 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(t)}
-                            className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-lg shadow-xs transition-colors cursor-pointer"
                             title="Editar ticket"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -828,7 +828,7 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                           <button
                             type="button"
                             onClick={() => handleDeleteTicket(t.id)}
-                            className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg transition-colors cursor-pointer"
+                            className="p-1.5 bg-[#FF0096] hover:bg-[#e00084] text-white rounded-lg shadow-xs transition-colors cursor-pointer"
                             title="Eliminar ticket"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -993,7 +993,7 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                  className="px-4 py-2.5 bg-[#9B00CC] hover:bg-[#8200ad] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -1040,11 +1040,11 @@ function RenderKanbanCard({
       className="bg-white border border-slate-200/80 hover:border-slate-300 rounded-2xl p-4 shadow-2xs hover:shadow-md transition-all cursor-grab active:cursor-grabbing text-left space-y-3 group"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="px-2 py-0.5 bg-slate-900 text-white rounded text-[10px] font-mono font-bold tracking-wider shadow-xs">
+        <span className="px-2.5 py-0.5 bg-[#9B00CC] text-white rounded-full text-[10px] font-mono font-bold tracking-wider shadow-xs">
           {ticket.code}
         </span>
 
-        <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${prioObj?.bg}`}>
+        <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold shadow-2xs ${prioObj?.bg}`}>
           {prioObj?.label}
         </span>
       </div>
@@ -1078,15 +1078,15 @@ function RenderKanbanCard({
 
       {/* Botones Rápidos de la Tarjeta */}
       <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           {onQuickResolve && (
             <button
               type="button"
               onClick={onQuickResolve}
-              className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[9px] font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] font-bold rounded-lg shadow-xs transition-colors cursor-pointer flex items-center gap-1"
               title="Marcar como Solucionado"
             >
-              <Check className="w-3 h-3 text-emerald-600" />
+              <Check className="w-3 h-3 text-white" />
               <span>Solucionar</span>
             </button>
           )}
@@ -1095,20 +1095,20 @@ function RenderKanbanCard({
             <button
               type="button"
               onClick={onQuickReopen}
-              className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[9px] font-bold rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+              className="px-2.5 py-1 bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[9px] font-bold rounded-lg shadow-xs transition-colors cursor-pointer flex items-center gap-1"
               title="Reabrir a En Proceso"
             >
-              <Clock className="w-3 h-3 text-blue-600" />
+              <Clock className="w-3 h-3 text-white" />
               <span>Reabrir</span>
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onEdit}
-            className="p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer"
+            className="p-1.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-lg shadow-xs transition-colors cursor-pointer"
             title="Editar ticket"
           >
             <Edit3 className="w-3.5 h-3.5" />
@@ -1116,7 +1116,7 @@ function RenderKanbanCard({
           <button
             type="button"
             onClick={onDelete}
-            className="p-1 text-slate-400 hover:text-red-600 rounded cursor-pointer"
+            className="p-1.5 bg-[#FF0096] hover:bg-[#e00084] text-white rounded-lg shadow-xs transition-colors cursor-pointer"
             title="Eliminar ticket"
           >
             <Trash2 className="w-3.5 h-3.5" />

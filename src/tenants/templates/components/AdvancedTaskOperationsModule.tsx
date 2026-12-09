@@ -223,8 +223,8 @@ export function AdvancedTaskOperationsModule({
             <ClipboardList className="w-6 h-6 text-white" />
           </div>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#FF0096]/10 text-[#FF0096] border border-[#FF0096]/25 mb-1.5">
-              <Sparkles className="w-3 h-3" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#FF0096] text-white shadow-xs mb-1.5">
+              <Sparkles className="w-3 h-3 text-white" />
               <span>V2 Enterprise FSM Engine · IndexedDB Outbox</span>
             </div>
             <h2 className="text-xl font-bold font-serif text-slate-500 tracking-tight">
@@ -276,12 +276,12 @@ export function AdvancedTaskOperationsModule({
               </div>
               <span>{t.label}</span>
               {typeof t.count === "number" && (
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${isActive ? "bg-white/25 text-white" : "bg-slate-100 text-slate-400"}`}>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${isActive ? "bg-white/25 text-white" : "bg-[#9B00CC] text-white"}`}>
                   {t.count}
                 </span>
               )}
               {t.badge && (
-                <span className={`px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase ${isActive ? "bg-white/25 text-white" : "bg-[#FF0096] text-white"}`}>
+                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${isActive ? "bg-white/25 text-white" : "bg-[#FF0096] text-white"}`}>
                   {t.badge}
                 </span>
               )}
@@ -306,20 +306,20 @@ export function AdvancedTaskOperationsModule({
             </div>
 
             <div className="flex items-center gap-2 text-[10px] font-bold flex-wrap">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500 text-white shadow-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
                 Limpia &amp; Lista
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-600 border border-amber-200">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500 text-white shadow-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                 En Limpieza
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200">
-                <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF0096] text-white shadow-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
                 Sucia Post Checkout
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-50 text-[#9B00CC] border border-purple-200">
-                <span className="w-2 h-2 rounded-full bg-[#9B00CC]"></span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#9B00CC] text-white shadow-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
                 Out of Order
               </span>
             </div>
@@ -367,26 +367,16 @@ export function AdvancedTaskOperationsModule({
                   </div>
 
                   <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-white shadow-xs ${
                       isClean
-                        ? "bg-emerald-50 text-emerald-600 border-emerald-200"
+                        ? "bg-emerald-500"
                         : isInProgress
-                        ? "bg-amber-50 text-amber-600 border-amber-200"
+                        ? "bg-amber-500"
                         : isOutOfOrder
-                        ? "bg-purple-50 text-[#9B00CC] border-purple-200"
-                        : "bg-rose-50 text-rose-600 border-rose-200"
+                        ? "bg-[#9B00CC]"
+                        : "bg-[#FF0096]"
                     }`}>
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          isClean
-                            ? "bg-emerald-500"
-                            : isInProgress
-                            ? "bg-amber-500"
-                            : isOutOfOrder
-                            ? "bg-[#9B00CC]"
-                            : "bg-rose-500"
-                        }`}
-                      />
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
                       {isClean ? "Operativa" : isInProgress ? "En Limpieza" : isOutOfOrder ? "Blocked / OOO" : "Sucia"}
                     </span>
 
@@ -395,7 +385,7 @@ export function AdvancedTaskOperationsModule({
                         <button
                           type="button"
                           onClick={() => executeFSMTransition(s.code, OperationalEvent.SUPERVISOR_APPROVE)}
-                          className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-200 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
+                          className="px-2.5 py-1 bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[10px] font-bold rounded-lg shadow-xs transition-colors cursor-pointer"
                         >
                           Limpiar
                         </button>
@@ -404,7 +394,7 @@ export function AdvancedTaskOperationsModule({
                         <button
                           type="button"
                           onClick={() => executeFSMTransition(s.code, OperationalEvent.CHECK_OUT)}
-                          className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
+                          className="px-2.5 py-1 bg-[#FF0096] hover:bg-[#e00084] text-white text-[10px] font-bold rounded-lg shadow-xs transition-colors cursor-pointer"
                         >
                           Check-out
                         </button>
@@ -412,7 +402,7 @@ export function AdvancedTaskOperationsModule({
                       <button
                         type="button"
                         onClick={() => executeFSMTransition(s.code, OperationalEvent.REPORT_CRITICAL_ISSUE, "Inspección FSM")}
-                        className="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-[#9B00CC] border border-purple-200 text-[10px] font-bold rounded-lg transition-colors cursor-pointer"
+                        className="px-2.5 py-1 bg-[#9B00CC] hover:bg-[#8200ad] text-white text-[10px] font-bold rounded-lg shadow-xs transition-colors cursor-pointer"
                       >
                         Bloquear
                       </button>
@@ -452,10 +442,10 @@ export function AdvancedTaskOperationsModule({
                     list.map(t => (
                       <div key={t.id} className="bg-white border border-slate-200/80 rounded-2xl p-4 space-y-2 shadow-xs hover:shadow-sm transition-shadow">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase bg-[#FF0096]/10 text-[#FF0096] border border-[#FF0096]/25">
+                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#FF0096] text-white shadow-2xs">
                             {t.priority}
                           </span>
-                          {t.space_code && <span className="font-mono text-[10px] font-bold text-[#00C8D4]">{t.space_code}</span>}
+                          {t.space_code && <span className="px-2 py-0.5 rounded-full font-mono text-[9px] font-black bg-[#00C8D4] text-white">{t.space_code}</span>}
                         </div>
                         <h5 className="text-xs font-bold text-slate-500">{t.title}</h5>
                         <p className="text-[11px] text-slate-400 line-clamp-2">{t.description}</p>
@@ -482,7 +472,7 @@ export function AdvancedTaskOperationsModule({
                 <p className="text-[10px] text-slate-400">Sincronización IndexedDB Outbox</p>
               </div>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">IndexedDB Ready</span>
+            <span className="px-3 py-1 rounded-full text-[9px] font-black bg-emerald-500 text-white shadow-xs shrink-0">IndexedDB Ready</span>
           </div>
 
           <div className="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 space-y-3">
@@ -555,11 +545,11 @@ export function AdvancedTaskOperationsModule({
             {customFields.map(cf => (
               <div key={cf.id} className="p-5 bg-white border border-slate-200/80 rounded-2xl space-y-2.5 shadow-xs hover:shadow-sm transition-shadow">
                 <div className="flex justify-between items-start gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-purple-50 text-[#9B00CC] border border-purple-200 uppercase">
+                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-[#9B00CC] text-white uppercase shadow-2xs">
                     Tipo: {cf.field_type}
                   </span>
                   {cf.is_required && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-rose-50 text-rose-600 border border-rose-200">
+                    <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black bg-[#FF0096] text-white shadow-2xs">
                       Obligatorio
                     </span>
                   )}
@@ -589,8 +579,8 @@ export function AdvancedTaskOperationsModule({
             {tickets.map(t => (
               <div key={t.id} className="p-5 bg-white border border-purple-200/90 rounded-2xl space-y-2.5 shadow-xs hover:shadow-sm transition-shadow">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#00C8D4]">{t.space_code}</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-purple-50 text-[#9B00CC] border border-purple-200">
+                  <span className="px-2.5 py-0.5 rounded-full font-mono text-[10px] font-black bg-[#00C8D4] text-white shadow-2xs">{t.space_code}</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-[#9B00CC] text-white shadow-2xs">
                     {t.severity}
                   </span>
                 </div>
