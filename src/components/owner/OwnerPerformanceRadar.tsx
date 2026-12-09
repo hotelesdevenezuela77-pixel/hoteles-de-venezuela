@@ -117,7 +117,7 @@ export function OwnerPerformanceRadar({
             <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
               Radar de Rendimiento del Propietario
             </span>
-            <h3 className="text-base sm:text-lg font-black text-[#5b697d] leading-tight mt-0.5">
+            <h3 className="text-base sm:text-lg font-bold text-slate-500 leading-tight mt-0.5">
               Estado Operativo · {establishmentName}
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
@@ -272,7 +272,7 @@ export function OwnerPerformanceRadar({
                     textAnchor={textAnchor}
                     dominantBaseline="middle"
                     className={`text-[10.5px] font-extrabold transition-colors ${
-                      isHovered ? "fill-[#5b697d]" : "fill-slate-500"
+                      isHovered ? "fill-slate-500" : "fill-slate-400"
                     }`}
                   >
                     {m.shortLabel}
@@ -319,7 +319,7 @@ export function OwnerPerformanceRadar({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-[#5b697d] leading-tight">
+                    <span className="text-xs font-bold text-slate-500 leading-tight">
                       {m.label}
                     </span>
                     <span
@@ -352,7 +352,7 @@ export function OwnerPerformanceRadar({
       <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
         {activeAxis ? (
           <>
-            <span className="text-slate-700 font-semibold">
+            <span className="text-slate-400 font-semibold">
               <strong style={{ color: activeAxis.accentColor }}>{activeAxis.label}:</strong>{" "}
               {activeAxis.detail} (<span className="font-black tabular-nums">{activeAxis.score}%</span>)
             </span>

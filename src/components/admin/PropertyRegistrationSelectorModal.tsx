@@ -148,7 +148,7 @@ export function PropertyRegistrationSelectorModal({
                         <div className="w-13 h-13 rounded-2xl bg-[#009fb0] flex items-center justify-center shrink-0 shadow-md">
                           {renderCategoryIcon(card.iconType)}
                         </div>
-                        <h3 className="text-lg font-black text-[#5b697d] font-serif leading-snug">
+                        <h3 className="text-lg font-bold text-slate-500 font-serif leading-snug">
                           {card.frontTitle}
                         </h3>
                       </div>
@@ -161,19 +161,19 @@ export function PropertyRegistrationSelectorModal({
                       </div>
 
                       {/* Descripción */}
-                      <p className="text-xs text-[#5b697d] leading-relaxed mb-4">
+                      <p className="text-xs text-slate-400 leading-relaxed mb-4">
                         {card.description}
                       </p>
 
                       {/* Bloque INCLUYE: sin códigos SCS-XX */}
                       <div className="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80 space-y-2 mb-6">
-                        <div className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-1">
+                        <div className="text-[10px] font-bold uppercase text-slate-400 tracking-wider mb-1">
                           INCLUYE:
                         </div>
                         {card.includesList.map((item, idx) => (
                           <div
                             key={idx}
-                            className="flex items-start gap-2 text-xs text-[#5b697d] font-bold leading-tight"
+                            className="flex items-start gap-2 text-xs text-slate-400 font-semibold leading-tight"
                           >
                             <CheckCircle2 className="w-4 h-4 text-[#00C8D4] shrink-0 mt-0.5" />
                             <span>{item}</span>
@@ -199,16 +199,16 @@ export function PropertyRegistrationSelectorModal({
               </div>
 
               {/* Nota Informativa al Pie — Superficie Clara HDV */}
-              <div className="mt-6 bg-white rounded-2xl p-4 text-[#5b697d] flex items-center justify-between flex-col sm:flex-row gap-3 border border-slate-200/90 shadow-xs">
+              <div className="mt-6 bg-white rounded-2xl p-4 text-slate-400 flex items-center justify-between flex-col sm:flex-row gap-3 border border-slate-200/90 shadow-xs">
                 <div className="flex items-center gap-3 text-left">
                   <div className="w-8 h-8 rounded-lg bg-[#00C8D4] text-white flex items-center justify-center shrink-0 shadow-xs">
                     <Sparkles className="w-4 h-4 text-white" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-[#5b697d]">
+                    <p className="text-xs font-bold text-slate-500">
                       Guardado Progresivo por Pasos y Almacenamiento Nativo JSONB (`rooms_distribution`)
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-400">
                       Cada paso se guarda en la base de datos para que puedas completar la ficha de tu propiedad a tu propio ritmo.
                     </p>
                   </div>
@@ -226,7 +226,7 @@ export function PropertyRegistrationSelectorModal({
                   </button>
                   <button
                     onClick={onClose}
-                    className="px-4 py-2 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-bold text-[#5b697d] transition-all cursor-pointer shrink-0"
+                    className="px-4 py-2 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-400 hover:text-slate-500 transition-all cursor-pointer shrink-0"
                   >
                     Cerrar
                   </button>

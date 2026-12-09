@@ -541,7 +541,7 @@ export function ClusterAuthorityCtaBlock({
       <div
         className={`rounded-3xl p-8 md:p-10 relative overflow-hidden ${
           isLight
-            ? "bg-white text-[#5b697d] border border-slate-200/90 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)]"
+            ? "bg-white text-slate-400 border border-slate-200/90 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)]"
             : "text-white shadow-2xl border border-white/10"
         }`}
         style={
@@ -596,7 +596,7 @@ export function ClusterAuthorityCtaBlock({
           {/* Título Principal en Tipografía Serif Elegante (Playfair Display) */}
           <h2
             className={`text-2xl md:text-3xl font-black tracking-tight leading-snug mb-4 playfair ${
-              isLight ? "text-[#5b697d]" : "text-white"
+              isLight ? "text-slate-500" : "text-white"
             }`}
           >
             Reserva Directo en los Mejores Hospedajes de Venezuela sin Intermediarios
@@ -605,7 +605,7 @@ export function ClusterAuthorityCtaBlock({
           {/* Párrafo Editorial con Inyección Determinística de Anchor Text (30% Exact / 40% LSI / 30% Brand) y rel="dofollow" */}
           <p
             className={`text-sm md:text-base leading-relaxed mb-8 font-medium ${
-              isLight ? "text-slate-600" : "text-slate-200"
+              isLight ? "text-slate-400" : "text-slate-200"
             }`}
           >
             {anchorConfig.leadText}
@@ -639,14 +639,14 @@ export function ClusterAuthorityCtaBlock({
               <div>
                 <h3
                   className={`text-xs font-black uppercase tracking-wider ${
-                    isLight ? "text-[#5b697d]" : "text-white"
+                    isLight ? "text-slate-500" : "text-white"
                   }`}
                 >
                   0% Comisiones Ocultas
                 </h3>
                 <p
                   className={`text-[11px] mt-1 leading-relaxed ${
-                    isLight ? "text-slate-600" : "text-slate-300"
+                    isLight ? "text-slate-400" : "text-slate-300"
                   }`}
                 >
                   Trato directo por WhatsApp con propietarios de hoteles, posadas boutique y campamentos.
@@ -667,14 +667,14 @@ export function ClusterAuthorityCtaBlock({
               <div>
                 <h3
                   className={`text-xs font-black uppercase tracking-wider ${
-                    isLight ? "text-[#5b697d]" : "text-white"
+                    isLight ? "text-slate-500" : "text-white"
                   }`}
                 >
                   Auditoría en Sitio
                 </h3>
                 <p
                   className={`text-[11px] mt-1 leading-relaxed ${
-                    isLight ? "text-slate-600" : "text-slate-300"
+                    isLight ? "text-slate-400" : "text-slate-300"
                   }`}
                 >
                   Hospedajes verificados con métricas reales de planta eléctrica, conectividad Starlink y seguridad.
@@ -695,14 +695,14 @@ export function ClusterAuthorityCtaBlock({
               <div>
                 <h3
                   className={`text-xs font-black uppercase tracking-wider ${
-                    isLight ? "text-[#5b697d]" : "text-white"
+                    isLight ? "text-slate-500" : "text-white"
                   }`}
                 >
                   Cobertura Nacional
                 </h3>
                 <p
                   className={`text-[11px] mt-1 leading-relaxed ${
-                    isLight ? "text-slate-600" : "text-slate-300"
+                    isLight ? "text-slate-400" : "text-slate-300"
                   }`}
                 >
                   Los Roques, Canaima, Morrocoy, Margarita, Mérida, Caracas y más de 25 destinos turísticos.
@@ -734,7 +734,7 @@ export function ClusterAuthorityCtaBlock({
                 rel="dofollow"
                 className={`inline-flex items-center justify-center gap-2 font-bold text-xs px-5 py-3.5 rounded-2xl border transition-all cursor-pointer w-full sm:w-auto ${
                   isLight
-                    ? "bg-[#F8FAFC] hover:bg-slate-100 text-slate-800 border-slate-200"
+                    ? "bg-[#F8FAFC] hover:bg-slate-100 text-slate-500 border-slate-200"
                     : "bg-white/10 hover:bg-white/15 text-white border-white/15"
                 }`}
               >

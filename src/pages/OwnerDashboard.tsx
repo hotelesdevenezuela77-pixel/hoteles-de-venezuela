@@ -2996,7 +2996,7 @@ export function OwnerDashboard() {
 
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#5b697d] pb-20 overflow-x-clip">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-500 pb-20 overflow-x-clip">
 
       {/* Modal de Bienvenida para que el Influencer configure su Nombre Oficial tras iniciar sesión con su Gmail */}
       {influencerOnboardingOpen && (
@@ -3010,19 +3010,19 @@ export function OwnerDashboard() {
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
                   ACTIVACIÓN DE PERFIL OFICIAL POR GMAIL
                 </span>
-                <h3 className="text-xl font-serif font-bold text-slate-900">
+                <h3 className="text-xl font-serif font-bold text-slate-500">
                   Configura tu Nombre de Influencer
                 </h3>
               </div>
             </div>
 
-            <p className="text-xs text-slate-600 leading-relaxed">
+            <p className="text-xs text-slate-400 leading-relaxed">
               Tu correo <strong>{user?.email}</strong> ha sido verificado. Escribe el <strong>Nombre Oficial</strong> con el que deseas aparecer en tu Web App Pública y en tu Panel de Creador de Hoteles de Venezuela:
             </p>
 
             <form onSubmit={handleSaveInfluencerOnboarding} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
                   Tu Nombre Oficial / Artístico de Influencer *
                 </label>
                 <input
@@ -3031,13 +3031,13 @@ export function OwnerDashboard() {
                   value={onboardingInfluencerForm.name}
                   onChange={e => setOnboardingInfluencerForm({ ...onboardingInfluencerForm, name: e.target.value })}
                   placeholder="Ej: Tu Nombre o Marca Personal"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-[#00C8D4] focus:outline-none"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-500 focus:ring-2 focus:ring-[#00C8D4] focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
                     Usuario Instagram / TikTok
                   </label>
                   <input
@@ -3050,7 +3050,7 @@ export function OwnerDashboard() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
                     WhatsApp de Contacto
                   </label>
                   <input
@@ -3064,7 +3064,7 @@ export function OwnerDashboard() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
                   Presentación / Especialidad
                 </label>
                 <textarea
@@ -3426,7 +3426,7 @@ export function OwnerDashboard() {
           {/* Sub-banner contextual si estamos en Vista Hotel / Posadas */}
           {viewModeOverride === 'hotel' && (
             <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-1">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl p-4 text-slate-800 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.12)]">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl p-4 text-slate-500 shadow-[0_10px_28px_-18px_rgba(15,23,42,0.12)]">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#FF0096] to-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-sm">
                     <Building2 className="w-5 h-5 text-white" />
@@ -3438,7 +3438,7 @@ export function OwnerDashboard() {
                       </span>
                       <span className="text-[10px] text-slate-500 font-semibold">{activeEstablishment?.category_name || "Alojamiento"}</span>
                     </div>
-                    <h2 className="text-lg font-black text-[#5b697d] font-serif">{activeEstablishment?.name}</h2>
+                    <h2 className="text-lg font-black text-slate-500 font-serif">{activeEstablishment?.name}</h2>
                   </div>
                 </div>
                 <button
@@ -3455,7 +3455,7 @@ export function OwnerDashboard() {
       {/* Main Content Area — Light Mode Shell inspirado en dashboard-copia.png */}
       {!isOwnerOrAdmin && establishments.length === 0 && !loading ? (
         <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
-          <div className="bg-white p-8 md:p-12 rounded-[28px] border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] space-y-6 text-slate-800 text-left relative overflow-hidden font-sans">
+          <div className="bg-white p-8 md:p-12 rounded-[28px] border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] space-y-6 text-slate-500 text-left relative overflow-hidden font-sans">
             <div className="flex items-center gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-md">
                 <ShieldAlert className="w-6 h-6 text-white" />
@@ -3464,14 +3464,14 @@ export function OwnerDashboard() {
                 <span className="text-[11px] font-black uppercase text-[#00C8D4] tracking-widest block">
                   Acceso Exclusivo para Socios Hoteleros & Turísticos
                 </span>
-                <h2 className="text-xl md:text-2xl font-black text-[#5b697d] tracking-tight font-serif">
+                <h2 className="text-xl md:text-2xl font-black text-slate-500 tracking-tight font-serif">
                   Panel de Control Ejecutivo de Propietarios
                 </h2>
               </div>
             </div>
 
-            <p className="text-sm text-slate-600 font-medium leading-relaxed">
-              Has iniciado sesión con la cuenta de Turista (<strong className="text-[#5b697d]">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados para los propietarios de establecimientos afiliados a Hoteles de Venezuela.
+            <p className="text-sm text-slate-400 font-medium leading-relaxed">
+              Has iniciado sesión con la cuenta de Turista (<strong className="text-slate-500">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados para los propietarios de establecimientos afiliados a Hoteles de Venezuela.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
@@ -3495,7 +3495,7 @@ export function OwnerDashboard() {
 
               <Link
                 href="/panel-turista"
-                className="bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold px-6 py-4 rounded-xl flex items-center justify-center gap-2 border border-slate-200 transition-all cursor-pointer uppercase tracking-wider text-center"
+                className="bg-slate-100 hover:bg-slate-200/80 text-slate-500 text-xs font-bold px-6 py-4 rounded-xl flex items-center justify-center gap-2 border border-slate-200 transition-all cursor-pointer uppercase tracking-wider text-center"
               >
                 <User className="w-4 h-4 text-[#00C8D4]" />
                 <span>Ir a mi Panel de Turista</span>
@@ -3657,7 +3657,7 @@ export function OwnerDashboard() {
                           <select
                             value={selectedCalendarEst}
                             onChange={(e) => setSelectedCalendarEst(Number(e.target.value))}
-                            className="w-full px-3 py-2 bg-white/95 text-slate-800 border border-white/60 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-white cursor-pointer shadow-sm"
+                            className="w-full px-3 py-2 bg-white/95 text-slate-500 border border-white/60 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-white cursor-pointer shadow-sm"
                           >
                             {establishments.map(est => (
                               <option key={est.id} value={est.id}>
@@ -3715,14 +3715,14 @@ export function OwnerDashboard() {
                           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer ${
                             active
                               ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white shadow-[0_10px_24px_-10px_rgba(0,200,212,0.75)]"
-                              : "text-[#5b697d] hover:bg-slate-50 hover:text-[#475569]"
+                              : "text-slate-500 hover:bg-slate-50 hover:text-slate-500"
                           }`}
                         >
                           <div
                             className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                               active
                                 ? "bg-white/20 text-white"
-                                : "bg-slate-100 text-slate-600"
+                                : "bg-slate-100 text-slate-400"
                             }`}
                           >
                             <Icon className="w-4 h-4" />
@@ -3751,7 +3751,7 @@ export function OwnerDashboard() {
                     <div className="pt-3 mt-3 border-t border-slate-100 space-y-2">
                       <Link
                         href="/perfil?tab=perfil"
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-[#5b697d] hover:bg-slate-50 hover:text-[#475569] transition-colors text-left"
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-slate-500 hover:bg-slate-50 hover:text-slate-500 transition-colors text-left"
                       >
                         <div className="w-8 h-8 rounded-xl bg-[#9B00CC]/10 text-[#9B00CC] flex items-center justify-center shrink-0">
                           <User className="w-4 h-4" />
@@ -3797,7 +3797,7 @@ export function OwnerDashboard() {
                       <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#00C8D4]">
                         {activeEstablishment?.name || "Panel de Propietario"}
                       </p>
-                      <h2 className="text-lg sm:text-xl font-serif font-bold text-[#5b697d] leading-tight">
+                      <h2 className="text-lg sm:text-xl font-serif font-bold text-slate-500 leading-tight">
                         {currentTabMeta?.label || "Dashboard Ejecutivo"}
                       </h2>
                     </div>
@@ -3814,7 +3814,7 @@ export function OwnerDashboard() {
                         href={`/establecimiento/${activeEstablishment.slug}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-500 text-[11px] font-bold transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5 text-[#00C8D4]" />
                         <span>Ver Ficha Pública</span>
@@ -3973,14 +3973,14 @@ export function OwnerDashboard() {
         {activeTab === "portafolio" && (
           <div className="space-y-6">
             <div className="flex justify-between items-center">
-              <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Mis Establecimientos Registrados</h3>
+              <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Mis Establecimientos Registrados</h3>
               <span className="text-xs font-bold text-gray-400">{establishments.length} Negocios</span>
             </div>
 
             {establishments.length === 0 ? (
               <div className="text-center py-20 bg-white border border-slate-200/80 rounded-3xl shadow-sm p-6">
                 <Building2 className="w-16 h-16 text-slate-200 mx-auto mb-4" />
-                <h4 className="text-lg font-bold text-slate-700">Aún no tienes establecimientos vinculados</h4>
+                <h4 className="text-lg font-bold text-slate-400">Aún no tienes establecimientos vinculados</h4>
                 {isInternalHdvTeam ? (
                   <button onClick={() => setShowAddModal(true)} className="mt-6 btn-magenta-gradient text-xs font-bold px-8 py-3 rounded-xl cursor-pointer">
                     Registrar Establecimiento (Interno)
@@ -4001,7 +4001,7 @@ export function OwnerDashboard() {
                       <div>
                         <div className="flex justify-between items-start gap-4 mb-2">
                           <div>
-                            <h4 className="font-black text-gray-800 text-lg leading-tight font-serif">{est.name}</h4>
+                            <h4 className="font-black text-slate-500 text-lg leading-tight font-serif">{est.name}</h4>
                             <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                               <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${badgeInfo.badgeClass}`}>
                                 <IconComponent className="w-3 h-3" />
@@ -4090,7 +4090,7 @@ export function OwnerDashboard() {
                             <span>Editar</span>
                           </button>
                           <Link href={`/establecimiento/${est.slug}`} className="flex-1 min-w-[110px]">
-                            <button className="w-full bg-white border border-gray-200 text-gray-600 font-bold text-xs py-2 rounded-xl hover:bg-gray-50 cursor-pointer">
+                            <button className="w-full bg-white border border-gray-200 text-slate-400 font-bold text-xs py-2 rounded-xl hover:bg-gray-50 cursor-pointer">
                               Ficha Pública
                             </button>
                           </Link>
@@ -4151,7 +4151,7 @@ export function OwnerDashboard() {
               <div className="space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left">
                   <div>
-                    <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Bandeja de Solicitudes Recibidas & Reservas Confirmadas</h3>
+                    <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Bandeja de Solicitudes Recibidas & Reservas Confirmadas</h3>
                     <p className="text-xs text-gray-500 mt-0.5">
                       Toda orden enviada desde la ficha pública o por WhatsApp ingresa estrictamente como <strong>Solicitud Pendiente</strong> y solo pasa a <strong>Reserva Oficial</strong> cuando la confirmas explícitamente.
                     </p>
@@ -4186,11 +4186,11 @@ export function OwnerDashboard() {
                                     {res.confirmation_code}
                                   </span>
                                 )}
-                                <span className="font-bold text-gray-700 block">{res.guest_name}</span>
+                                <span className="font-bold text-slate-400 block">{res.guest_name}</span>
                                 <span className="text-[10px] text-gray-400 font-mono block">{res.guest_phone || res.guest_email}</span>
                               </td>
                               <td className="p-4">
-                                <span className="font-semibold text-gray-700 block">{res.establishment_name}</span>
+                                <span className="font-semibold text-slate-400 block">{res.establishment_name}</span>
                                 {res.room_type && (
                                   <span className="text-[11px] text-[#00C8D4] font-bold block mt-0.5">{res.room_type}</span>
                                 )}
@@ -4198,7 +4198,7 @@ export function OwnerDashboard() {
                               <td className="p-4 font-semibold text-gray-500">
                                 {new Date(res.check_in_date).toLocaleDateString("es-VE")} al {new Date(res.check_out_date).toLocaleDateString("es-VE")}
                               </td>
-                              <td className="p-4 font-extrabold text-gray-600">{res.guests_count}</td>
+                              <td className="p-4 font-extrabold text-slate-400">{res.guests_count}</td>
                               <td className="p-4 font-black text-brand-magenta">{res.total_price > 0 ? `$${res.total_price}` : "A consultar"}</td>
                               <td className="p-4 pr-6">
                                 <div className="flex flex-col gap-2">
@@ -4243,7 +4243,7 @@ export function OwnerDashboard() {
 
                   {/* Calendar view */}
                   <div className="lg:col-span-2 space-y-4">
-                    <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Planilla de Disponibilidad</h3>
+                    <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Planilla de Disponibilidad</h3>
                     {selectedCalendarEst ? (
                       <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
                         <AvailabilityCalendar establishmentId={Number(selectedCalendarEst)} />
@@ -4267,9 +4267,9 @@ export function OwnerDashboard() {
                             onChange={(e: any) => setBulkAction(e.target.value)}
                             className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
                           >
-                            <option value="rate" className="text-slate-800">Actualizar Tarifa (USD)</option>
-                            <option value="lock" className="text-slate-800">Bloquear Fechas</option>
-                            <option value="unlock" className="text-slate-800">Desbloquear Fechas</option>
+                            <option value="rate" className="text-slate-500">Actualizar Tarifa (USD)</option>
+                            <option value="lock" className="text-slate-500">Bloquear Fechas</option>
+                            <option value="unlock" className="text-slate-500">Desbloquear Fechas</option>
                           </select>
                         </div>
 
@@ -4317,16 +4317,16 @@ export function OwnerDashboard() {
                             onChange={e => setBulkRoom(e.target.value)}
                             className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
                           >
-                            <option value="" className="text-slate-800">Todas las habitaciones</option>
+                            <option value="" className="text-slate-500">Todas las habitaciones</option>
                             {rooms.map(room => (
-                              <option key={room.id} value={room.id} className="text-slate-800">{room.name}</option>
+                              <option key={room.id} value={room.id} className="text-slate-500">{room.name}</option>
                             ))}
                           </select>
                         </div>
 
                         <button
                           type="submit"
-                          className="w-full py-2.5 bg-brand-turquesa hover:bg-brand-turquesa/90 text-[#0e011f] font-black text-[10px] uppercase tracking-wider rounded-xl transition-colors cursor-pointer"
+                          className="w-full py-2.5 bg-brand-turquesa hover:bg-brand-turquesa/90 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-colors cursor-pointer"
                         >
                           Aplicar en Canales y Guardar
                         </button>
@@ -4338,11 +4338,11 @@ export function OwnerDashboard() {
                       <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-3">Canales de Reserva Conectados</h4>
                       <div className="space-y-3">
                         <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-gray-600">Booking.com</span>
+                          <span className="font-bold text-slate-400">Booking.com</span>
                           <span className="text-green-600 font-extrabold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Sincronizado</span>
                         </div>
                         <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-gray-600">Airbnb</span>
+                          <span className="font-bold text-slate-400">Airbnb</span>
                           <span className="text-green-600 font-extrabold flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Sincronizado</span>
                         </div>
                       </div>
@@ -4359,7 +4359,7 @@ export function OwnerDashboard() {
               <div className="space-y-6 text-left animate-in fade-in duration-200">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
-                    <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Calendario Timeline PMS & Asignador</h3>
+                    <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Calendario Timeline PMS & Asignador</h3>
                     <p className="text-xs text-gray-400 mt-1">Arrastra y suelta reservaciones horizontalmente para cambiar fechas, o verticalmente para reasignar habitaciones.</p>
                   </div>
 
@@ -4371,7 +4371,7 @@ export function OwnerDashboard() {
                     >
                       ← Anterior
                     </button>
-                    <span className="text-xs font-black uppercase text-gray-700 min-w-[120px] text-center">
+                    <span className="text-xs font-black uppercase text-slate-400 min-w-[120px] text-center">
                       {timelineMonth.toLocaleDateString("es-VE", { month: "long", year: "numeric" })}
                     </span>
                     <button
@@ -4423,7 +4423,7 @@ export function OwnerDashboard() {
 
                                 {/* Room Label Left */}
                                 <div className="pr-4 py-2 border-r border-gray-100 min-h-[56px] flex flex-col justify-center bg-gray-50/30">
-                                  <span className="font-extrabold text-xs text-gray-700 block truncate">{room.name}</span>
+                                  <span className="font-extrabold text-xs text-slate-400 block truncate">{room.name}</span>
                                   <span className="text-[9px] text-gray-400 font-bold font-mono">${room.price_per_night} USD</span>
                                 </div>
 
@@ -4513,7 +4513,7 @@ export function OwnerDashboard() {
                   <AlertCircle className="w-5 h-5 animate-pulse" />
                 </div>
                 <div>
-                  <h4 className="text-xs font-black text-gray-800 uppercase tracking-wider">Aviso de Operatividad y Publicación</h4>
+                  <h4 className="text-xs font-black text-slate-500 uppercase tracking-wider">Aviso de Operatividad y Publicación</h4>
                   <p className="text-xs font-extrabold text-brand-magenta mt-0.5">
                     Recuerda activar la unidad OPERATIVA para que se refleje públicamente.
                   </p>
@@ -4523,7 +4523,7 @@ export function OwnerDashboard() {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Unidades Operativas y Catálogo de Habitaciones</h3>
+                <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Unidades Operativas y Catálogo de Habitaciones</h3>
                 <p className="text-xs text-gray-400 mt-1">Crea, activa/desactiva y gestiona las especificaciones y galerías fotográficas por unidad.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -4619,7 +4619,7 @@ export function OwnerDashboard() {
 
                         <div className="flex justify-between items-start gap-2">
                           <div>
-                            <h4 className="font-black text-gray-800 text-lg leading-tight font-serif">{room.name}</h4>
+                            <h4 className="font-black text-slate-500 text-lg leading-tight font-serif">{room.name}</h4>
                             {isExample && (
                               <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 border border-purple-200">
                                 Unidad de Ejemplo (Solo Lectura)
@@ -4635,22 +4635,22 @@ export function OwnerDashboard() {
 
                         <p className="text-xs text-gray-500 font-medium leading-relaxed">{room.description}</p>
 
-                        <div className="grid grid-cols-2 gap-4 text-xs font-semibold text-gray-600">
+                        <div className="grid grid-cols-2 gap-4 text-xs font-semibold text-slate-400">
                           <div className="p-3 bg-gray-50 rounded-xl">
                             <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Tarifa Base</span>
                             <span className="text-md font-black text-brand-magenta">${room.price_per_night} USD</span>
                           </div>
                           <div className="p-3 bg-gray-50 rounded-xl">
                             <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Capacidad Máx</span>
-                            <span className="text-md font-black text-gray-700">{room.capacity} Personas</span>
+                            <span className="text-md font-black text-slate-400">{room.capacity} Personas</span>
                           </div>
                           <div className="p-3 bg-gray-50 rounded-xl">
                             <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Cantidad Total</span>
-                            <span className="text-md font-black text-gray-700">{room.quantity} Unidades</span>
+                            <span className="text-md font-black text-slate-400">{room.quantity} Unidades</span>
                           </div>
                           <div className="p-3 bg-gray-50 rounded-xl">
                             <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Código / Núm</span>
-                            <span className="text-md font-black text-gray-700">{room.room_number || "A-101"}</span>
+                            <span className="text-md font-black text-slate-400">{room.room_number || "A-101"}</span>
                           </div>
                         </div>
 
@@ -4704,7 +4704,7 @@ export function OwnerDashboard() {
                               {/* 3. Botón Editar (Solo para unidades creadas por el propietario) */}
                               <button
                                 onClick={() => handleOpenEditRoomModal(room)}
-                                className="px-3.5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-gray-200"
+                                className="px-3.5 py-2.5 bg-gray-100 hover:bg-gray-200 text-slate-400 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-gray-200"
                               >
                                 <FileText className="w-3.5 h-3.5 text-brand-turquesa" />
                                 <span>Editar</span>
@@ -4819,7 +4819,7 @@ export function OwnerDashboard() {
               <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm space-y-6 mt-8">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
                   <div>
-                    <h3 className="text-md font-black text-gray-800 tracking-tight font-serif flex items-center gap-2">
+                    <h3 className="text-md font-black text-slate-500 tracking-tight font-serif flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-brand-turquesa" />
                       Galerías Fotográficas de Instalaciones y Otras Áreas
                     </h3>
@@ -4844,13 +4844,13 @@ export function OwnerDashboard() {
                         onClick={() => setSelectedAreaCategory(cat.id)}
                         className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${isSelected
                             ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                            : "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100"
+                            : "bg-gray-50 text-slate-400 border-gray-200 hover:bg-gray-100"
                           }`}
                       >
                         <span>{cat.icon}</span>
                         <span>{cat.label}</span>
                         {currentPhotosCount > 0 && (
-                          <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${isSelected ? "bg-brand-magenta text-white" : "bg-gray-200 text-gray-700"}`}>
+                          <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${isSelected ? "bg-brand-magenta text-white" : "bg-gray-200 text-slate-400"}`}>
                             {currentPhotosCount}
                           </span>
                         )}
@@ -4869,7 +4869,7 @@ export function OwnerDashboard() {
                     <div className="bg-gray-50/50 border border-gray-150 rounded-2xl p-5 space-y-4">
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-gray-150">
                         <div>
-                          <h4 className="text-xs font-black text-gray-800 uppercase tracking-wider flex items-center gap-2">
+                          <h4 className="text-xs font-black text-slate-500 uppercase tracking-wider flex items-center gap-2">
                             <span className="text-base">{activeCatObj.icon}</span>
                             <span>{activeCatObj.label}</span>
                           </h4>
@@ -4977,12 +4977,12 @@ export function OwnerDashboard() {
         {/* FINANZAS Y FACTURACION TAB */}
         {activeTab === "finanzas" && (
           <div className="space-y-8 text-left">
-            <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Facturación & Membresía de Socio</h3>
+            <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Facturación & Membresía de Socio</h3>
 
             {/* Membership plans details card */}
             <div className="bg-[#0e011f] border border-white/5 rounded-3xl p-6 md:p-8 text-white grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
               <div className="md:col-span-2 space-y-4">
-                <span className="px-3.5 py-1 bg-brand-turquesa text-[#0e011f] rounded-full text-[9px] font-black uppercase tracking-wider">Plan Socio Activo</span>
+                <span className="px-3.5 py-1 bg-brand-turquesa text-white rounded-full text-[9px] font-black uppercase tracking-wider">Plan Socio Activo</span>
                 <h4 className="text-2xl font-black font-serif">Suscripción Institucional Premium</h4>
                 <p className="text-xs text-gray-300 leading-relaxed max-w-xl">
                   Su hotel cuenta con reservas en línea habilitadas de forma automática, pasarela de pago internacional sincronizada y posicionamiento destacado en los destinos turísticos.
@@ -5001,7 +5001,7 @@ export function OwnerDashboard() {
 
             {/* Invoices List */}
             <div className="space-y-4">
-              <h4 className="text-sm font-black text-gray-800 uppercase tracking-wider font-serif">Historial de Cobros y Facturas</h4>
+              <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider font-serif">Historial de Cobros y Facturas</h4>
               <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
@@ -5019,15 +5019,15 @@ export function OwnerDashboard() {
                       {invoices.length > 0 ? (
                         invoices.map(inv => (
                           <tr key={inv.id} className="hover:bg-gray-50/50">
-                            <td className="p-4 pl-6 font-bold text-gray-700">#MEMB-{inv.id}</td>
+                            <td className="p-4 pl-6 font-bold text-slate-400">#MEMB-{inv.id}</td>
                             <td className="p-4 font-semibold text-gray-500">{inv.notes || "Mensualidad de Afiliación Directa"}</td>
-                            <td className="p-4 font-black text-slate-800">${inv.amount} USD</td>
+                            <td className="p-4 font-black text-slate-500">${inv.amount} USD</td>
                             <td className="p-4 font-semibold text-gray-500">{new Date(inv.payment_date).toLocaleDateString("es-VE")}</td>
                             <td className="p-4 font-mono text-gray-400 uppercase">{inv.payment_reference}</td>
                             <td className="p-4 pr-6 text-right">
                               <button
                                 onClick={() => handleDownloadInvoicePDF(inv)}
-                                className="px-3.5 py-1.5 bg-gray-100 hover:bg-brand-turquesa hover:text-white text-gray-600 border border-gray-200 rounded-xl text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all inline-flex items-center gap-1"
+                                className="px-3.5 py-1.5 bg-gray-100 hover:bg-brand-turquesa hover:text-white text-slate-400 border border-gray-200 rounded-xl text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all inline-flex items-center gap-1"
                               >
                                 <FileText className="w-3.5 h-3.5" />
                                 <span>Descargar PDF</span>
@@ -5050,7 +5050,7 @@ export function OwnerDashboard() {
 
             {/* Liquidations Reports list */}
             <div className="space-y-4">
-              <h4 className="text-sm font-black text-gray-800 uppercase tracking-wider font-serif">Reportes de Liquidaciones de Reservas</h4>
+              <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider font-serif">Reportes de Liquidaciones de Reservas</h4>
               <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
@@ -5069,8 +5069,8 @@ export function OwnerDashboard() {
                       {liquidations.length > 0 ? (
                         liquidations.map(liq => (
                           <tr key={liq.id} className="hover:bg-gray-50/50">
-                            <td className="p-4 pl-6 font-bold text-gray-700">{liq.period}</td>
-                            <td className="p-4 font-semibold text-gray-600">${liq.gross} USD</td>
+                            <td className="p-4 pl-6 font-bold text-slate-400">{liq.period}</td>
+                            <td className="p-4 font-semibold text-slate-400">${liq.gross} USD</td>
                             <td className="p-4 font-semibold text-red-500">-${liq.commission} USD</td>
                             <td className="p-4 font-black text-emerald-600">${liq.net} USD</td>
                             <td className="p-4 font-semibold text-gray-500">{liq.account}</td>
@@ -5145,7 +5145,7 @@ export function OwnerDashboard() {
             {/* LEADS SUB-TAB */}
             {marketingSubTab === "leads" && (
               <div className="space-y-6">
-                <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Bandeja CRM de Mensajes Recibidos</h3>
+                <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Bandeja CRM de Mensajes Recibidos</h3>
 
                 {leads.length === 0 ? (
                   <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
@@ -5158,10 +5158,10 @@ export function OwnerDashboard() {
                       <div key={lead.id} className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <div>
                           <div className="flex items-center gap-2 mb-1">
-                            <h4 className="font-bold text-gray-700 text-sm">{lead.visitor_name}</h4>
+                            <h4 className="font-bold text-slate-400 text-sm">{lead.visitor_name}</h4>
                             <span className="text-[10px] text-gray-400 font-semibold">de {lead.establishment_name}</span>
                           </div>
-                          <p className="text-xs text-gray-600 font-bold mb-2">Pregunta: "{lead.message}"</p>
+                          <p className="text-xs text-slate-400 font-bold mb-2">Pregunta: "{lead.message}"</p>
                           <p className="text-[10px] text-slate-400 font-mono flex items-center gap-1">
                             <Phone className="w-3.5 h-3.5 text-brand-turquesa shrink-0" />
                             <span>{lead.visitor_phone}</span>
@@ -5198,7 +5198,7 @@ export function OwnerDashboard() {
             {marketingSubTab === "descuentos" && (
               <div className="space-y-6">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Cupones de Descuento Promocionales</h3>
+                  <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Cupones de Descuento Promocionales</h3>
                   <button
                     onClick={() => setShowAddDiscountModal(true)}
                     className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-md cursor-pointer uppercase font-sans tracking-wide"
@@ -5237,7 +5237,7 @@ export function OwnerDashboard() {
                                 <span className="text-[10px] text-gray-400 font-semibold block mt-0.5">{code.establishments?.name || "Establecimiento"}</span>
                               </td>
                               <td className="p-4 text-gray-500 font-medium">{code.description || "-"}</td>
-                              <td className="p-4 font-black text-gray-700">
+                              <td className="p-4 font-black text-slate-400">
                                 {code.discount_type === "percentage" ? `${code.discount_value}%` : `$${code.discount_value} USD`}
                               </td>
                               <td className="p-4 font-bold text-gray-500">{code.min_nights} noches</td>
@@ -5281,13 +5281,13 @@ export function OwnerDashboard() {
             {/* REVIEWS SUB-TAB */}
             {marketingSubTab === "reviews" && (
               <div className="space-y-6">
-                <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">Reseñas de Huéspedes</h3>
+                <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Reseñas de Huéspedes</h3>
                 <div className="space-y-4">
                   {reviews.map(rev => (
                     <div key={rev.id} className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs text-left space-y-3">
                       <div className="flex justify-between items-center">
                         <div>
-                          <h4 className="font-bold text-gray-700">{rev.guest_name}</h4>
+                          <h4 className="font-bold text-slate-400">{rev.guest_name}</h4>
                           <span className="text-[10px] text-gray-400 font-semibold">Enviado el {new Date(rev.date).toLocaleDateString()}</span>
                         </div>
                         <div className="flex gap-0.5">
@@ -5296,12 +5296,12 @@ export function OwnerDashboard() {
                           ))}
                         </div>
                       </div>
-                      <p className="text-xs text-gray-600 font-medium italic">"{rev.comment}"</p>
+                      <p className="text-xs text-slate-400 font-medium italic">"{rev.comment}"</p>
 
                       {rev.reply ? (
                         <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
                           <p className="text-[10px] text-gray-400 uppercase font-black tracking-wider mb-1">Tu Respuesta:</p>
-                          <p className="text-xs text-gray-600 font-semibold">{rev.reply}</p>
+                          <p className="text-xs text-slate-400 font-semibold">{rev.reply}</p>
                         </div>
                       ) : (
                         <div className="pt-2">
@@ -5313,7 +5313,7 @@ export function OwnerDashboard() {
                                 handleReplyReview(rev.id, e.currentTarget.value);
                               }
                             }}
-                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-brand-magenta"
+                            className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs text-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-magenta"
                           />
                           <p className="text-[9px] text-gray-400 mt-1">Presiona Enter para enviar la respuesta.</p>
                         </div>
@@ -5328,7 +5328,7 @@ export function OwnerDashboard() {
             {marketingSubTab === "channel-manager" && (
               <div className="space-y-6">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-md font-black text-gray-800 tracking-tight font-serif">OTA Channel Manager & Distribución</h3>
+                  <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">OTA Channel Manager & Distribución</h3>
                   <button
                     onClick={handleSyncOTAs}
                     disabled={otaSyncing}
@@ -5341,7 +5341,7 @@ export function OwnerDashboard() {
 
                 <div className="bg-[#0e011f] border border-white/5 rounded-3xl p-6 text-white grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
                   <div className="md:col-span-2 space-y-2">
-                    <span className="px-2.5 py-0.5 bg-brand-turquesa text-[#0e011f] rounded-full text-[9px] font-black uppercase tracking-wider">Channel Manager Activo</span>
+                    <span className="px-2.5 py-0.5 bg-brand-turquesa text-white rounded-full text-[9px] font-black uppercase tracking-wider">Channel Manager Activo</span>
                     <h4 className="text-xl font-black font-serif">Conexión de Calendarios Bidireccional</h4>
                     <p className="text-xs text-gray-300 leading-relaxed">
                       Sincronice sus tarifas base y el inventario disponible en tiempo real con canales mundiales a través del formato estándar iCal.
@@ -5367,7 +5367,7 @@ export function OwnerDashboard() {
                       {otaLogs.map(log => (
                         <div key={log.id} className="p-4 flex justify-between items-center text-xs">
                           <div>
-                            <span className="font-bold text-gray-700 block">{log.channel}</span>
+                            <span className="font-bold text-slate-400 block">{log.channel}</span>
                             <span className="text-[10px] text-gray-400 font-semibold">{log.timestamp}</span>
                           </div>
                           <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-green-50 text-green-700 border border-green-150">
@@ -5436,7 +5436,7 @@ export function OwnerDashboard() {
           ) : (
             <div className="text-center py-20 bg-white border border-slate-200 rounded-3xl p-8 shadow-sm">
               <Loader2 className="w-10 h-10 text-[#00C8D4] animate-spin mx-auto mb-4" />
-              <h4 className="text-base font-bold text-slate-700">Cargando Configuración de la Aplicación Web...</h4>
+              <h4 className="text-base font-bold text-slate-400">Cargando Configuración de la Aplicación Web...</h4>
             </div>
           )
         )}
@@ -5520,7 +5520,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: Suite Deluxe frente al Mar con Balcón Privado"
                     value={roomFormData.name}
                     onChange={e => setRoomFormData(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5533,7 +5533,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: Room 101-105 / Hab 2A"
                     value={roomFormData.room_number}
                     onChange={e => setRoomFormData(prev => ({ ...prev, room_number: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5550,7 +5550,7 @@ export function OwnerDashboard() {
                       placeholder="Ej: 90"
                       value={roomFormData.price_per_night}
                       onChange={e => setRoomFormData(prev => ({ ...prev, price_per_night: Number(e.target.value) }))}
-                      className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -5566,7 +5566,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: 2"
                     value={roomFormData.capacity}
                     onChange={e => setRoomFormData(prev => ({ ...prev, capacity: Number(e.target.value) }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5581,7 +5581,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: 5"
                     value={roomFormData.quantity}
                     onChange={e => setRoomFormData(prev => ({ ...prev, quantity: Number(e.target.value) }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5593,7 +5593,7 @@ export function OwnerDashboard() {
                     placeholder="Detalles sobre tipo de camas, vistas al exterior, lencería de algodón, baño privado o comodidades exclusivas..."
                     value={roomFormData.description}
                     onChange={e => setRoomFormData(prev => ({ ...prev, description: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 resize-none font-sans"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500 resize-none font-sans"
                     rows={3}
                   />
                 </div>
@@ -5601,7 +5601,7 @@ export function OwnerDashboard() {
 
               {/* Fotografía Principal de la Habitación */}
               <div className="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                <label className="block text-[10px] uppercase font-extrabold text-slate-700 tracking-wider">
+                <label className="block text-[10px] uppercase font-extrabold text-slate-400 tracking-wider">
                   Fotografía Principal de la Habitación
                 </label>
 
@@ -5628,14 +5628,14 @@ export function OwnerDashboard() {
                     placeholder="O pega URL de imagen..."
                     value={(roomFormData.primary_image || "").startsWith("data:") ? "" : (roomFormData.primary_image || "")}
                     onChange={e => setRoomFormData(prev => ({ ...prev, primary_image: e.target.value }))}
-                    className="px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-[#00C8D4]"
+                    className="px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-400 focus:outline-none focus:border-[#00C8D4]"
                   />
                 </div>
               </div>
 
               {/* Servicios y Amenities en Cuadrícula Ancha de 3 Columnas */}
               <div>
-                <label className="block text-[10px] uppercase font-black text-slate-700 tracking-wider mb-2 font-bold">
+                <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-2 font-bold">
                   Equipamiento, Servicios y Comodidades Incluidas
                 </label>
                 <div className="space-y-5 max-h-72 overflow-y-auto p-5 bg-slate-50 border border-slate-200 rounded-2xl custom-scrollbar">
@@ -5648,7 +5648,7 @@ export function OwnerDashboard() {
                         {cat.items.map(item => {
                           const active = (typeof roomFormData.amenities === "string" ? roomFormData.amenities : "").split(",").map(s => s.trim()).includes(item.key);
                           return (
-                            <label key={item.key} className="flex items-center gap-2.5 p-2.5 bg-white rounded-xl border border-slate-200/80 hover:border-[#00C8D4]/50 transition-all text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                            <label key={item.key} className="flex items-center gap-2.5 p-2.5 bg-white rounded-xl border border-slate-200/80 hover:border-[#00C8D4]/50 transition-all text-xs font-semibold text-slate-400 cursor-pointer select-none">
                               <input
                                 type="checkbox"
                                 checked={active}
@@ -5676,7 +5676,7 @@ export function OwnerDashboard() {
                   onClick={() => setRoomFormData(prev => ({ ...prev, is_active: !prev.is_active }))}
                   className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${roomFormData.is_active
                       ? "bg-green-600 text-white"
-                      : "bg-slate-200 text-slate-700"
+                      : "bg-slate-200 text-slate-400"
                     }`}
                 >
                   {roomFormData.is_active ? "Activa" : "Desactivada"}
@@ -5687,7 +5687,7 @@ export function OwnerDashboard() {
                 <button
                   type="button"
                   onClick={() => setNewRoomModalOpen(false)}
-                  className="flex-1 bg-white border border-slate-250 hover:bg-slate-100 text-slate-700 text-xs font-bold py-3.5 rounded-xl cursor-pointer"
+                  className="flex-1 bg-white border border-slate-250 hover:bg-slate-100 text-slate-400 text-xs font-bold py-3.5 rounded-xl cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -5739,7 +5739,7 @@ export function OwnerDashboard() {
                     required
                     value={roomFormData.name}
                     onChange={e => setRoomFormData(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5751,7 +5751,7 @@ export function OwnerDashboard() {
                     type="text"
                     value={roomFormData.room_number}
                     onChange={e => setRoomFormData(prev => ({ ...prev, room_number: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5767,7 +5767,7 @@ export function OwnerDashboard() {
                       min={1}
                       value={roomFormData.price_per_night}
                       onChange={e => setRoomFormData(prev => ({ ...prev, price_per_night: Number(e.target.value) }))}
-                      className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                      className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -5782,7 +5782,7 @@ export function OwnerDashboard() {
                     min={1}
                     value={roomFormData.capacity}
                     onChange={e => setRoomFormData(prev => ({ ...prev, capacity: Number(e.target.value) }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5796,7 +5796,7 @@ export function OwnerDashboard() {
                     min={1}
                     value={roomFormData.quantity}
                     onChange={e => setRoomFormData(prev => ({ ...prev, quantity: Number(e.target.value) }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
                   />
                 </div>
 
@@ -5807,7 +5807,7 @@ export function OwnerDashboard() {
                   <textarea
                     value={roomFormData.description}
                     onChange={e => setRoomFormData(prev => ({ ...prev, description: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 resize-none font-sans"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-500 resize-none font-sans"
                     rows={3}
                   />
                 </div>
@@ -5815,7 +5815,7 @@ export function OwnerDashboard() {
 
               {/* Fotografía Principal de la Habitación */}
               <div className="p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                <label className="block text-[10px] uppercase font-extrabold text-slate-700 tracking-wider">
+                <label className="block text-[10px] uppercase font-extrabold text-slate-400 tracking-wider">
                   Fotografía Principal de la Habitación
                 </label>
 
@@ -5842,14 +5842,14 @@ export function OwnerDashboard() {
                     placeholder="O pega URL de imagen..."
                     value={(roomFormData.primary_image || "").startsWith("data:") ? "" : (roomFormData.primary_image || "")}
                     onChange={e => setRoomFormData(prev => ({ ...prev, primary_image: e.target.value }))}
-                    className="px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-[#00C8D4]"
+                    className="px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-400 focus:outline-none focus:border-[#00C8D4]"
                   />
                 </div>
               </div>
 
               {/* Servicios y Amenities en Cuadrícula Ancha de 3-4 Columnas */}
               <div>
-                <label className="block text-[10px] uppercase font-black text-slate-700 tracking-wider mb-2 font-bold">
+                <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-2 font-bold">
                   Equipamiento, Servicios y Comodidades Incluidas
                 </label>
                 <div className="space-y-5 max-h-72 overflow-y-auto p-5 bg-slate-50 border border-slate-200 rounded-2xl custom-scrollbar">
@@ -5862,7 +5862,7 @@ export function OwnerDashboard() {
                         {cat.items.map(item => {
                           const active = (typeof roomFormData.amenities === "string" ? roomFormData.amenities : "").split(",").map(s => s.trim()).includes(item.key);
                           return (
-                            <label key={item.key} className="flex items-center gap-2.5 p-2.5 bg-white rounded-xl border border-slate-200/80 hover:border-[#00C8D4]/50 transition-all text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                            <label key={item.key} className="flex items-center gap-2.5 p-2.5 bg-white rounded-xl border border-slate-200/80 hover:border-[#00C8D4]/50 transition-all text-xs font-semibold text-slate-400 cursor-pointer select-none">
                               <input
                                 type="checkbox"
                                 checked={active}
@@ -5881,7 +5881,7 @@ export function OwnerDashboard() {
 
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-4">
                 <div className="text-left">
-                  <span className="text-xs font-black text-slate-800 uppercase block">Estado de Publicación: {roomFormData.is_active ? "Activa" : "Desactivada"}</span>
+                  <span className="text-xs font-black text-slate-500 uppercase block">Estado de Publicación: {roomFormData.is_active ? "Activa" : "Desactivada"}</span>
                   <span className="text-[11px] text-slate-500 block font-semibold">Las unidades activas son visibles públicamente en la ficha del establecimiento.</span>
                 </div>
                 <button
@@ -5889,7 +5889,7 @@ export function OwnerDashboard() {
                   onClick={() => setRoomFormData(prev => ({ ...prev, is_active: !prev.is_active }))}
                   className={`px-4 py-2 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${roomFormData.is_active
                       ? "bg-green-600 text-white"
-                      : "bg-slate-300 text-slate-700"
+                      : "bg-slate-300 text-slate-400"
                     }`}
                 >
                   {roomFormData.is_active ? "Activa" : "Desactivada"}
@@ -5900,7 +5900,7 @@ export function OwnerDashboard() {
                 <button
                   type="button"
                   onClick={() => setEditingRoomModalOpen(false)}
-                  className="flex-1 bg-white border border-slate-250 hover:bg-slate-100 text-slate-700 text-xs font-bold py-3.5 rounded-xl cursor-pointer"
+                  className="flex-1 bg-white border border-slate-250 hover:bg-slate-100 text-slate-400 text-xs font-bold py-3.5 rounded-xl cursor-pointer"
                 >
                   Cancelar
                 </button>
@@ -5949,7 +5949,7 @@ export function OwnerDashboard() {
                   placeholder="Ej: J-12345678-9"
                   value={verificationForm.rif}
                   onChange={e => setVerificationForm(prev => ({ ...prev, rif: e.target.value }))}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700 font-mono focus:outline-none focus:ring-2 focus:ring-brand-turquesa/20"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400 font-mono focus:outline-none focus:ring-2 focus:ring-brand-turquesa/20"
                 />
               </div>
 
@@ -5961,7 +5961,7 @@ export function OwnerDashboard() {
                   placeholder="Ej: Inversiones Turísticas 2 Aguas, C.A."
                   value={verificationForm.razon_social}
                   onChange={e => setVerificationForm(prev => ({ ...prev, razon_social: e.target.value }))}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-turquesa/20"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-turquesa/20"
                 />
               </div>
 
@@ -5973,7 +5973,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: RTN-09823"
                     value={verificationForm.rtn_licencia}
                     onChange={e => setVerificationForm(prev => ({ ...prev, rtn_licencia: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400"
                   />
                 </div>
                 <div>
@@ -5984,7 +5984,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: V-14234567"
                     value={verificationForm.cedula_representante}
                     onChange={e => setVerificationForm(prev => ({ ...prev, cedula_representante: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400"
                   />
                 </div>
               </div>
@@ -5997,7 +5997,7 @@ export function OwnerDashboard() {
                   placeholder="Ej: +58 414 1234567"
                   value={verificationForm.telefono_verificacion}
                   onChange={e => setVerificationForm(prev => ({ ...prev, telefono_verificacion: e.target.value }))}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400"
                 />
               </div>
 
@@ -6007,7 +6007,7 @@ export function OwnerDashboard() {
                   placeholder="Pegue aquí el enlace de Google Drive o Dropbox con la copia digital del RIF, Registro y Cédula..."
                   value={verificationForm.document_notes}
                   onChange={e => setVerificationForm(prev => ({ ...prev, document_notes: e.target.value }))}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700 resize-none font-sans mb-3"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400 resize-none font-sans mb-3"
                   rows={2}
                 />
               </div>
@@ -6027,7 +6027,7 @@ export function OwnerDashboard() {
                   <select
                     value={selectedDocTypeTag}
                     onChange={e => setSelectedDocTypeTag(e.target.value)}
-                    className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-turquesa/20"
+                    className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-turquesa/20"
                   >
                     <option value="RIF Comercial">RIF Comercial</option>
                     <option value="Registro Mercantil">Registro Mercantil</option>
@@ -6052,7 +6052,7 @@ export function OwnerDashboard() {
                 {/* Zona para ver los documentos guardados */}
                 <div className="mt-4">
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-[11px] font-extrabold uppercase text-slate-700 tracking-wide flex items-center gap-1.5">
+                    <h4 className="text-[11px] font-extrabold uppercase text-slate-400 tracking-wide flex items-center gap-1.5">
                       <FileCheck className="w-3.5 h-3.5 text-brand-turquesa" />
                       Zona de Documentos Consignados ({verificationDocs.length})
                     </h4>
@@ -6086,12 +6086,12 @@ export function OwnerDashboard() {
 
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-brand-turquesa/15 text-slate-800 tracking-wider">
+                                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-md bg-brand-turquesa/15 text-slate-500 tracking-wider">
                                   {doc.docTypeTag || "Respaldo"}
                                 </span>
                                 <span className="text-[9px] text-slate-400 font-semibold">{doc.size}</span>
                               </div>
-                              <p className="text-xs font-bold text-slate-800 truncate mt-0.5">{doc.name}</p>
+                              <p className="text-xs font-bold text-slate-500 truncate mt-0.5">{doc.name}</p>
                               <p className="text-[9px] text-slate-400 font-medium">Cargado: {doc.uploadedAt}</p>
                             </div>
                           </div>
@@ -6100,7 +6100,7 @@ export function OwnerDashboard() {
                             <button
                               type="button"
                               onClick={() => setViewingDocModal(doc)}
-                              className="px-2.5 py-1.5 bg-brand-turquesa/15 hover:bg-brand-turquesa hover:text-white text-slate-800 rounded-xl text-[10px] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1.5 bg-brand-turquesa/15 hover:bg-brand-turquesa hover:text-white text-slate-500 rounded-xl text-[10px] font-black uppercase transition-all flex items-center gap-1 cursor-pointer"
                               title="Visualizar documento guardado"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -6124,7 +6124,7 @@ export function OwnerDashboard() {
               </div>
 
               <div className="flex gap-3 pt-4 border-t border-gray-100">
-                <button type="button" onClick={() => setShowVerificationModal(false)} className="flex-1 bg-white border border-gray-250 hover:bg-gray-50 text-gray-600 text-xs font-bold py-3.5 rounded-xl cursor-pointer">
+                <button type="button" onClick={() => setShowVerificationModal(false)} className="flex-1 bg-white border border-gray-250 hover:bg-gray-50 text-slate-400 text-xs font-bold py-3.5 rounded-xl cursor-pointer">
                   Cancelar
                 </button>
                 <button type="submit" className="flex-1 btn-cyan-gradient text-white text-xs font-bold py-3.5 rounded-xl cursor-pointer shadow-md uppercase">
@@ -6163,7 +6163,7 @@ export function OwnerDashboard() {
                   required
                   value={discountFormData.establishment_id}
                   onChange={e => setDiscountFormData(prev => ({ ...prev, establishment_id: e.target.value }))}
-                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20 focus:border-brand-magenta cursor-pointer"
+                  className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-magenta/20 focus:border-brand-magenta cursor-pointer"
                 >
                   <option value="">Selecciona el negocio</option>
                   {establishments.map(est => (
@@ -6181,7 +6181,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: BIENVENIDA10"
                     value={discountFormData.code}
                     onChange={e => setDiscountFormData(prev => ({ ...prev, code: e.target.value.toUpperCase() }))}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700 uppercase"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400 uppercase"
                   />
                 </div>
 
@@ -6190,7 +6190,7 @@ export function OwnerDashboard() {
                   <select
                     value={discountFormData.discount_type}
                     onChange={e => setDiscountFormData(prev => ({ ...prev, discount_type: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-600 cursor-pointer"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400 cursor-pointer"
                   >
                     <option value="percentage">Porcentaje (%)</option>
                     <option value="fixed">Monto Fijo (USD)</option>
@@ -6205,7 +6205,7 @@ export function OwnerDashboard() {
                     placeholder="Ej: 10"
                     value={discountFormData.discount_value}
                     onChange={e => setDiscountFormData(prev => ({ ...prev, discount_value: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400"
                   />
                 </div>
 
@@ -6215,7 +6215,7 @@ export function OwnerDashboard() {
                     type="number"
                     value={discountFormData.min_nights}
                     onChange={e => setDiscountFormData(prev => ({ ...prev, min_nights: e.target.value }))}
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-gray-700"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-150 rounded-xl text-xs text-slate-400"
                   />
                 </div>
               </div>
@@ -6224,7 +6224,7 @@ export function OwnerDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowAddDiscountModal(false)}
-                  className="flex-1 bg-white border border-gray-250 hover:bg-gray-50 text-gray-600 text-xs font-bold py-3.5 rounded-xl cursor-pointer text-center"
+                  className="flex-1 bg-white border border-gray-250 hover:bg-gray-50 text-slate-400 text-xs font-bold py-3.5 rounded-xl cursor-pointer text-center"
                 >
                   Cancelar
                 </button>
@@ -6272,7 +6272,7 @@ export function OwnerDashboard() {
                     <select
                       value={newPOI.category}
                       onChange={e => setNewPOI(prev => ({ ...prev, category: e.target.value }))}
-                      className="w-full px-3 py-2 bg-white border border-gray-250 rounded-xl text-xs text-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-turquesa cursor-pointer"
+                      className="w-full px-3 py-2 bg-white border border-gray-250 rounded-xl text-xs text-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-turquesa cursor-pointer"
                     >
                       {POI_CATEGORIES.map(cat => (
                         <option key={cat.id} value={cat.id}>{cat.label}</option>
@@ -6287,7 +6287,7 @@ export function OwnerDashboard() {
                       placeholder="Ej: Plaza Bolívar o Parque El Ávila"
                       value={newPOI.name}
                       onChange={e => setNewPOI(prev => ({ ...prev, name: e.target.value }))}
-                      className="w-full px-3 py-2 bg-white border border-gray-250 rounded-xl text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
+                      className="w-full px-3 py-2 bg-white border border-gray-250 rounded-xl text-xs text-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
                     />
                   </div>
                   <div>
@@ -6298,13 +6298,13 @@ export function OwnerDashboard() {
                       placeholder="Ej: 100 m o 1.3 km"
                       value={newPOI.distance}
                       onChange={e => setNewPOI(prev => ({ ...prev, distance: e.target.value }))}
-                      className="w-full px-3 py-2 bg-white border border-gray-250 rounded-xl text-xs text-gray-700 focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
+                      className="w-full px-3 py-2 bg-white border border-gray-250 rounded-xl text-xs text-slate-400 focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-2 bg-brand-turquesa hover:bg-brand-turquesa/90 text-[#0e011f] font-black text-[10px] uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
+                  className="w-full py-2 bg-brand-turquesa hover:bg-brand-turquesa/90 text-white font-black text-[10px] uppercase tracking-wider rounded-xl cursor-pointer transition-colors"
                 >
                   Agregar Lugar
                 </button>
@@ -6318,7 +6318,7 @@ export function OwnerDashboard() {
                   const items = surroundings.filter(s => s.category === cat.id);
                   return (
                     <div key={cat.id} className="space-y-1.5">
-                      <span className="text-[10px] font-black text-slate-800 uppercase tracking-wider block border-b border-gray-100 pb-1">{cat.label}</span>
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider block border-b border-gray-100 pb-1">{cat.label}</span>
                       {items.length === 0 ? (
                         <p className="text-[10px] text-gray-400 italic">No hay lugares registrados en esta categoría.</p>
                       ) : (
@@ -6328,7 +6328,7 @@ export function OwnerDashboard() {
                             return (
                               <div key={idx} className="flex justify-between items-center bg-gray-50 border border-gray-150 p-2.5 rounded-xl text-xs text-left">
                                 <div>
-                                  <span className="font-bold text-gray-700 block">{item.name}</span>
+                                  <span className="font-bold text-slate-400 block">{item.name}</span>
                                   <span className="text-[10px] text-gray-400 font-semibold">{item.distance}</span>
                                 </div>
                                 <button
@@ -6413,7 +6413,7 @@ export function OwnerDashboard() {
             </div>
 
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
-              <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-green-600" />
                 Respaldo verificado para garantía legal en Hoteles de Venezuela LLC
               </span>
@@ -6421,7 +6421,7 @@ export function OwnerDashboard() {
                 <a
                   href={viewingDocModal.url}
                   download={viewingDocModal.name}
-                  className="px-4 py-2 bg-brand-turquesa hover:bg-cyan-500 text-slate-900 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="px-4 py-2 bg-brand-turquesa hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   <Download className="w-4 h-4" />
                   <span>Descargar</span>
@@ -6429,7 +6429,7 @@ export function OwnerDashboard() {
                 <button
                   type="button"
                   onClick={() => setViewingDocModal(null)}
-                  className="px-4 py-2 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                  className="px-4 py-2 bg-white border border-gray-300 hover:bg-gray-100 text-slate-400 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                 >
                   Cerrar
                 </button>
@@ -6446,7 +6446,7 @@ export function OwnerDashboard() {
             <div className="p-6 text-white text-left relative overflow-hidden" style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}>
               <div className="flex items-center justify-between gap-3 relative z-10">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-[#00C8D4] text-slate-950 font-black shrink-0 shadow-md">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-[#00C8D4] text-white font-black shrink-0 shadow-md">
                     <Edit3 className="w-5 h-5" />
                   </div>
                   <div>
@@ -6468,7 +6468,7 @@ export function OwnerDashboard() {
                   required
                   value={editEstForm.name}
                   onChange={e => setEditEstForm(prev => ({ ...prev, name: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none focus:border-[#00C8D4]"
+                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-slate-500 outline-none focus:border-[#00C8D4]"
                 />
               </div>
 
@@ -6479,7 +6479,7 @@ export function OwnerDashboard() {
                     type="text"
                     value={editEstForm.phone}
                     onChange={e => setEditEstForm(prev => ({ ...prev, phone: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none focus:border-[#00C8D4]"
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-slate-500 outline-none focus:border-[#00C8D4]"
                   />
                 </div>
                 <div>
@@ -6488,7 +6488,7 @@ export function OwnerDashboard() {
                     type="text"
                     value={editEstForm.whatsapp}
                     onChange={e => setEditEstForm(prev => ({ ...prev, whatsapp: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none focus:border-[#00C8D4]"
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-slate-500 outline-none focus:border-[#00C8D4]"
                   />
                 </div>
               </div>
@@ -6500,7 +6500,7 @@ export function OwnerDashboard() {
                     type="text"
                     value={editEstForm.website}
                     onChange={e => setEditEstForm(prev => ({ ...prev, website: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none focus:border-[#00C8D4]"
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-slate-500 outline-none focus:border-[#00C8D4]"
                   />
                 </div>
                 <div>
@@ -6509,7 +6509,7 @@ export function OwnerDashboard() {
                     type="text"
                     value={editEstForm.rif}
                     onChange={e => setEditEstForm(prev => ({ ...prev, rif: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none focus:border-[#00C8D4]"
+                    className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-slate-500 outline-none focus:border-[#00C8D4]"
                   />
                 </div>
               </div>
@@ -6520,7 +6520,7 @@ export function OwnerDashboard() {
                   type="text"
                   value={editEstForm.address}
                   onChange={e => setEditEstForm(prev => ({ ...prev, address: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 outline-none focus:border-[#00C8D4]"
+                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-slate-500 outline-none focus:border-[#00C8D4]"
                 />
               </div>
 
@@ -6530,7 +6530,7 @@ export function OwnerDashboard() {
                   rows={3}
                   value={editEstForm.description}
                   onChange={e => setEditEstForm(prev => ({ ...prev, description: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 outline-none focus:border-[#00C8D4] resize-none"
+                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-slate-500 outline-none focus:border-[#00C8D4] resize-none"
                 />
               </div>
 
@@ -6538,7 +6538,7 @@ export function OwnerDashboard() {
                 <button
                   type="button"
                   onClick={() => setShowEditEstModal(false)}
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold py-3 rounded-xl cursor-pointer"
+                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-slate-400 text-xs font-bold py-3 rounded-xl cursor-pointer"
                 >
                   Cancelar
                 </button>
