@@ -3829,7 +3829,7 @@ export function OwnerDashboard() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 max-w-full">
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-black shadow-xs">
                       <span className="w-1.5 h-1.5 rounded-full bg-white" />
                       <span>0% Comisiones HDV</span>
@@ -3845,6 +3845,17 @@ export function OwnerDashboard() {
                         <ExternalLink className="w-3.5 h-3.5 text-white" />
                         <span>Ver Ficha Pública</span>
                       </a>
+                    )}
+
+                    {isInternalHdvTeam && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddModal(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-[11px] font-black shadow-xs transition-all cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5] text-white" />
+                        <span>Agregar Establecimiento</span>
+                      </button>
                     )}
                   </div>
                 </div>
