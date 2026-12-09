@@ -67,39 +67,45 @@ export function PropertyRegistrationSelectorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#0e011f]/85 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-6xl overflow-hidden my-6 border border-slate-200 max-h-[92vh] flex flex-col">
-        {/* Cabecera Corporativa HDV V15 */}
-        <div className="bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] px-6 sm:px-8 py-6 flex items-start sm:items-center justify-between text-white border-b border-[#00C8D4]/30 relative overflow-hidden shrink-0">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[#FF0096]/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#00C8D4]/10 rounded-full blur-3xl pointer-events-none" />
+        {/* Cabecera Luminosa Modo Claro HDV V15 */}
+        <div className="bg-gradient-to-r from-[#FFFFFF] via-[#F8FAFC] to-[#FFFFFF] px-6 sm:px-8 py-6 flex items-start sm:items-center justify-between text-slate-700 border-b border-slate-200/90 relative overflow-hidden shrink-0">
+          <div className="h-1 w-full bg-gradient-to-r from-[#00C8D4] via-[#9B00CC] to-[#FF0096] absolute top-0 left-0" />
+          <div className="absolute -top-16 right-0 w-64 h-64 bg-[#FF0096]/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-16 left-0 w-64 h-64 bg-[#00C8D4]/10 rounded-full blur-3xl pointer-events-none" />
 
-          <div className="relative z-10">
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest text-[#00C8D4] bg-[#00C8D4]/15 border border-[#00C8D4]/30 flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3 text-[#00C8D4]" />
-                Documento 77 V15 Oficial · Arquitectura JSONB
-              </span>
-              <span className="text-[11px] font-semibold text-white/60">
-                Asistente Dinámico por Pasos
-              </span>
+          <div className="relative z-10 flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center text-white shrink-0 shadow-sm mt-0.5">
+              <Sparkles className="w-5 h-5 text-white" />
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight font-serif">
-              {activeCategoryIdForWizard
-                ? "Asistente de Configuración de la Propiedad (Wizard V15)"
-                : "¿Qué tipo de propiedad deseas registrar o configurar?"}
-            </h2>
-            <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-              Selecciona una de las 4 categorías oficiales de alojamiento para abrir el asistente especializado por pasos con guardado progresivo.
-            </p>
+            <div>
+              <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                <span className="px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest text-[#008f99] bg-cyan-50 border border-[#00C8D4]/35 flex items-center gap-1.5">
+                  <Sparkles className="w-3 h-3 text-[#00C8D4]" />
+                  Documento 77 V15 Oficial · Arquitectura JSONB
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Asistente Dinámico por Pasos
+                </span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-700 tracking-tight font-serif">
+                {activeCategoryIdForWizard
+                  ? "Asistente de Configuración de la Propiedad (Wizard V15)"
+                  : "¿Qué tipo de propiedad deseas registrar o configurar?"}
+              </h2>
+              <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+                Selecciona una de las 4 categorías oficiales de alojamiento para abrir el asistente especializado por pasos con guardado progresivo.
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 ml-4">
+          <div className="flex items-center gap-2 shrink-0 ml-4 relative z-10">
             {activeCategoryIdForWizard && (
               <button
                 type="button"
                 onClick={() => setActiveCategoryIdForWizard(null)}
-                className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-black text-[#00C8D4] flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[#F8FAFC] hover:bg-cyan-50 border border-slate-200 hover:border-[#00C8D4]/50 text-xs font-black text-[#008f99] flex items-center gap-1.5 cursor-pointer transition-all"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Ver las 4 Tarjetas</span>
@@ -107,7 +113,7 @@ export function PropertyRegistrationSelectorModal({
             )}
             <button
               onClick={onClose}
-              className="w-10 h-10 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-all cursor-pointer hover:scale-105"
+              className="w-10 h-10 rounded-2xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#FF0096] transition-all cursor-pointer hover:scale-105"
               title="Cerrar"
             >
               <X className="w-5 h-5" />
@@ -140,7 +146,7 @@ export function PropertyRegistrationSelectorModal({
                         <div className="w-13 h-13 rounded-2xl bg-[#009fb0] flex items-center justify-center shrink-0 shadow-md">
                           {renderCategoryIcon(card.iconType)}
                         </div>
-                        <h3 className="text-lg font-black text-[#0f172a] font-serif leading-snug">
+                        <h3 className="text-lg font-black text-slate-700 font-serif leading-snug">
                           {card.frontTitle}
                         </h3>
                       </div>
@@ -165,7 +171,7 @@ export function PropertyRegistrationSelectorModal({
                         {card.includesList.map((item, idx) => (
                           <div
                             key={idx}
-                            className="flex items-start gap-2 text-xs text-[#0f172a] font-bold leading-tight"
+                            className="flex items-start gap-2 text-xs text-slate-600 font-bold leading-tight"
                           >
                             <CheckCircle2 className="w-4 h-4 text-[#00C8D4] shrink-0 mt-0.5" />
                             <span>{item}</span>
@@ -190,17 +196,17 @@ export function PropertyRegistrationSelectorModal({
                 ))}
               </div>
 
-              {/* Nota Informativa al Pie */}
-              <div className="mt-6 bg-[#0e011f] rounded-2xl p-4 text-white flex items-center justify-between flex-col sm:flex-row gap-3 border border-[#00C8D4]/20 shadow-md">
+              {/* Nota Informativa al Pie — Superficie Clara HDV */}
+              <div className="mt-6 bg-white rounded-2xl p-4 text-slate-700 flex items-center justify-between flex-col sm:flex-row gap-3 border border-slate-200/90 shadow-xs">
                 <div className="flex items-center gap-3 text-left">
-                  <div className="w-8 h-8 rounded-lg bg-[#00C8D4] text-[#0e011f] flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4" />
+                  <div className="w-8 h-8 rounded-lg bg-[#00C8D4] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Sparkles className="w-4 h-4 text-white" />
                   </div>
                   <div>
-                    <p className="text-xs font-bold text-white">
+                    <p className="text-xs font-bold text-slate-700">
                       Guardado Progresivo por Pasos y Almacenamiento Nativo JSONB (`rooms_distribution`)
                     </p>
-                    <p className="text-[11px] text-slate-300">
+                    <p className="text-[11px] text-slate-500">
                       Cada paso se guarda en la base de datos para que puedas completar la ficha de tu propiedad a tu propio ritmo.
                     </p>
                   </div>
@@ -212,13 +218,13 @@ export function PropertyRegistrationSelectorModal({
                       setLocation("/admin/establecimientos/nuevo?btn=boton1");
                       onClose();
                     }}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#00C8D4] transition-all cursor-pointer shrink-0"
+                    className="px-4 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-[#00C8D4]/30 text-xs font-bold text-[#008f99] transition-all cursor-pointer shrink-0"
                   >
                     Formulario Completo Clásico
                   </button>
                   <button
                     onClick={onClose}
-                    className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-all cursor-pointer shrink-0"
+                    className="px-4 py-2 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 transition-all cursor-pointer shrink-0"
                   >
                     Cerrar
                   </button>

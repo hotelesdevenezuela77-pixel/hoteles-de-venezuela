@@ -387,7 +387,7 @@ export function PropertyWizardV15({
     );
 
     return (
-      <div className="space-y-8 font-sans text-[#1e293b]">
+      <div className="space-y-8 font-sans text-slate-700">
         {/* Cabecera Corporativa V15 — Superficie Clara HDV */}
         <div className="rounded-3xl p-7 md:p-9 bg-white text-slate-800 relative overflow-hidden shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)] border border-slate-200/90">
           <div className="h-1 w-full bg-gradient-to-r from-[#00C8D4] via-[#9B00CC] to-[#FF0096] absolute top-0 left-0" />
@@ -404,7 +404,7 @@ export function PropertyWizardV15({
                   SISTEMA DE CONFIGURACIÓN DE PROPIEDADES · DOCUMENTO 77 V15
                 </span>
               </div>
-              <h2 className="text-2xl md:text-4xl font-black text-slate-900 playfair leading-tight">
+              <h2 className="text-2xl md:text-4xl font-black text-slate-700 playfair leading-tight">
                 Panel de Configuración del Establecimiento
               </h2>
               <p className="text-slate-600 text-xs md:text-sm mt-2 leading-relaxed">
@@ -425,16 +425,14 @@ export function PropertyWizardV15({
                       key={c.id}
                       type="button"
                       onClick={() => setCountryIso(c.iso)}
-                      className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer flex items-center gap-2 border ${
-                        active
+                      className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer flex items-center gap-2 border ${active
                           ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/20"
                           : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-[#00C8D4]/50"
-                      }`}
+                        }`}
                     >
                       <CheckCircle2
-                        className={`w-4 h-4 ${
-                          active ? "text-white" : "text-slate-400"
-                        }`}
+                        className={`w-4 h-4 ${active ? "text-white" : "text-slate-400"
+                          }`}
                       />
                       <span>{c.name}</span>
                     </button>
@@ -456,7 +454,7 @@ export function PropertyWizardV15({
             <span className="text-[11px] font-black uppercase tracking-widest text-[#00C8D4] block">
               2. ELIGE UNA CATEGORÍA DE ALOJAMIENTO (SERVICE_CATEGORY)
             </span>
-            <h3 className="text-xl md:text-2xl font-black text-[#0f172a] playfair mt-1">
+            <h3 className="text-xl md:text-2xl font-black text-slate-700 playfair mt-1">
               Selecciona el Tipo de Propiedad para Abrir el Asistente
             </h3>
           </div>
@@ -474,11 +472,10 @@ export function PropertyWizardV15({
                     );
                     if (firstSub) setSelectedSubcategoryId(firstSub.id);
                   }}
-                  className={`bg-white rounded-3xl p-6 flex flex-col justify-between transition-all cursor-pointer border-2 shadow-lg hover:shadow-xl ${
-                    isSelected
+                  className={`bg-white rounded-3xl p-6 flex flex-col justify-between transition-all cursor-pointer border-2 shadow-lg hover:shadow-xl ${isSelected
                       ? "border-[#00C8D4] ring-4 ring-[#00C8D4]/15"
                       : "border-slate-200/80 hover:border-[#00C8D4]/50"
-                  }`}
+                    }`}
                 >
                   <div>
                     {/* Cabecera: Ícono en caja sólida Turquesa + Título en Serif al lado (Sin códigos CS/SCS) */}
@@ -486,7 +483,7 @@ export function PropertyWizardV15({
                       <div className="w-13 h-13 rounded-2xl bg-[#009fb0] flex items-center justify-center shrink-0 shadow-md">
                         {renderCategoryIcon(card.iconType)}
                       </div>
-                      <h4 className="text-lg font-black text-[#0f172a] playfair leading-snug">
+                      <h4 className="text-lg font-black text-slate-700 playfair leading-snug">
                         {card.frontTitle}
                       </h4>
                     </div>
@@ -512,7 +509,7 @@ export function PropertyWizardV15({
                         {card.includesList.map((itemText, idx) => (
                           <li
                             key={idx}
-                            className="flex items-start gap-2 text-xs font-bold text-[#0f172a]"
+                            className="flex items-start gap-2 text-xs font-bold text-slate-600"
                           >
                             <CheckCircle2 className="w-4 h-4 text-[#00C8D4] shrink-0 mt-0.5" />
                             <span>{itemText}</span>
@@ -556,7 +553,7 @@ export function PropertyWizardV15({
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#FF0096] block">
                   3. SUBCATEGORÍA ESPECÍFICA (SUBCATEGORY_ID)
                 </span>
-                <h4 className="text-lg font-black text-[#0f172a] playfair mt-0.5">
+                <h4 className="text-lg font-black text-slate-700 playfair mt-0.5">
                   Afina la Tipología Exacta de tu Alojamiento
                 </h4>
               </div>
@@ -585,17 +582,15 @@ export function PropertyWizardV15({
                     key={sub.id}
                     type="button"
                     onClick={() => setSelectedSubcategoryId(sub.id)}
-                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                      active
-                        ? "bg-cyan-50/70 text-slate-900 border-[#00C8D4] ring-2 ring-[#00C8D4]/20 shadow-sm"
-                        : "bg-[#F8FAFC] hover:bg-white text-[#1e293b] border-slate-200 hover:border-[#00C8D4]/40"
-                    }`}
+                    className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${active
+                        ? "bg-cyan-50/70 text-slate-700 border-[#00C8D4] ring-2 ring-[#00C8D4]/20 shadow-sm"
+                        : "bg-[#F8FAFC] hover:bg-white text-slate-600 border-slate-200 hover:border-[#00C8D4]/40"
+                      }`}
                   >
                     <div>
                       <span
-                        className={`text-[10px] font-black uppercase tracking-wider block ${
-                          active ? "text-[#008f99]" : "text-slate-400"
-                        }`}
+                        className={`text-[10px] font-black uppercase tracking-wider block ${active ? "text-[#008f99]" : "text-slate-400"
+                          }`}
                       >
                         {sub.code}
                       </span>
@@ -604,9 +599,8 @@ export function PropertyWizardV15({
                       </span>
                     </div>
                     <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                        active ? "bg-[#00C8D4] text-white" : "bg-slate-200 text-slate-500"
-                      }`}
+                      className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${active ? "bg-[#00C8D4] text-white" : "bg-slate-200 text-slate-500"
+                        }`}
                     >
                       <Check className="w-3.5 h-3.5" />
                     </div>
@@ -631,7 +625,7 @@ export function PropertyWizardV15({
   );
 
   return (
-    <div className="space-y-6 font-sans text-[#1e293b]">
+    <div className="space-y-6 font-sans text-slate-700">
       {/* Barra Superior del Wizard con Progreso y Selector Rápido de Subcategoría — Modo Claro HDV */}
       <div className="rounded-3xl p-6 md:p-7 bg-white text-slate-800 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)] border border-slate-200/90 relative overflow-hidden">
         <div className="h-1 w-full bg-gradient-to-r from-[#00C8D4] via-[#9B00CC] to-[#FF0096] absolute top-0 left-0" />
@@ -676,13 +670,12 @@ export function PropertyWizardV15({
                 key={step.id}
                 type="button"
                 onClick={() => setCurrentStepIdx(idx)}
-                className={`p-3 rounded-2xl text-left transition-all cursor-pointer border ${
-                  isCurrent
+                className={`p-3 rounded-2xl text-left transition-all cursor-pointer border ${isCurrent
                     ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/20 font-black"
                     : isCompleted
-                    ? "bg-emerald-50 text-emerald-800 border-emerald-200 font-bold"
-                    : "bg-[#F8FAFC] text-slate-600 border-slate-200 hover:bg-white hover:border-[#00C8D4]/50"
-                }`}
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200 font-bold"
+                      : "bg-[#F8FAFC] text-slate-600 border-slate-200 hover:bg-white hover:border-[#00C8D4]/50"
+                  }`}
               >
                 <div className="flex items-center justify-between gap-1 mb-1">
                   <span className="text-[10px] uppercase tracking-wider font-black">
@@ -727,7 +720,7 @@ export function PropertyWizardV15({
                 <Zap className="w-3.5 h-3.5" />
                 DIFERENCIADOR CRÍTICO EN VENEZUELA · PESO DE BÚSQUEDA 100/100
               </span>
-              <h3 className="text-xl md:text-2xl font-black text-slate-900 playfair">
+              <h3 className="text-xl md:text-2xl font-black text-slate-700 playfair">
                 C01.4 · Autonomía Energética e Hídrica 24/7
               </h3>
               <p className="text-slate-600 text-xs mt-1">
@@ -738,11 +731,10 @@ export function PropertyWizardV15({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label
-              className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-4 ${
-                tagValues["C01.4.1"]
-                  ? "bg-cyan-50/70 border-[#00C8D4] text-slate-900 shadow-xs"
-                  : "bg-white border-slate-200 text-slate-700 hover:border-[#00C8D4]/50"
-              }`}
+              className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-4 ${tagValues["C01.4.1"]
+                  ? "bg-cyan-50/70 border-[#00C8D4] text-slate-700 shadow-xs"
+                  : "bg-white border-slate-200 text-slate-600 hover:border-[#00C8D4]/50"
+                }`}
             >
               <input
                 type="checkbox"
@@ -755,7 +747,7 @@ export function PropertyWizardV15({
                   <span className="w-7 h-7 rounded-lg bg-[#00C8D4] text-white flex items-center justify-center">
                     <Zap className="w-4 h-4" />
                   </span>
-                  <span className="text-sm font-black text-slate-900">
+                  <span className="text-sm font-black text-slate-700">
                     Planta Eléctrica 24/7 (Full Power) · C01.4.1
                   </span>
                 </div>
@@ -766,11 +758,10 @@ export function PropertyWizardV15({
             </label>
 
             <label
-              className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-4 ${
-                tagValues["C01.4.2"]
-                  ? "bg-pink-50/60 border-[#FF0096] text-slate-900 shadow-xs"
-                  : "bg-white border-slate-200 text-slate-700 hover:border-[#FF0096]/50"
-              }`}
+              className={`p-5 rounded-2xl border-2 transition-all cursor-pointer flex items-start gap-4 ${tagValues["C01.4.2"]
+                  ? "bg-pink-50/60 border-[#FF0096] text-slate-700 shadow-xs"
+                  : "bg-white border-slate-200 text-slate-600 hover:border-[#FF0096]/50"
+                }`}
             >
               <input
                 type="checkbox"
@@ -783,7 +774,7 @@ export function PropertyWizardV15({
                   <span className="w-7 h-7 rounded-lg bg-[#FF0096] text-white flex items-center justify-center">
                     <Droplets className="w-4 h-4" />
                   </span>
-                  <span className="text-sm font-black text-slate-900">
+                  <span className="text-sm font-black text-slate-700">
                     Tanque de Agua Continuo 24/7 · C01.4.2
                   </span>
                 </div>
@@ -803,7 +794,7 @@ export function PropertyWizardV15({
             <span className="text-[10px] font-black uppercase tracking-widest text-[#FF0096] block">
               {activeSubcategoryObj?.code} · {activeSubcategoryObj?.name}
             </span>
-            <h3 className="text-xl md:text-2xl font-black text-[#0f172a] playfair mt-1">
+            <h3 className="text-xl md:text-2xl font-black text-slate-700 playfair mt-1">
               {currentStep?.title}
             </h3>
             <p className="text-slate-500 text-xs mt-1">{currentStep?.subtitle}</p>
@@ -812,7 +803,7 @@ export function PropertyWizardV15({
           <button
             type="button"
             onClick={() => handleSaveStepProgress(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-[#00C8D4]/15 text-[#0f172a] border border-slate-200 font-black text-xs transition-all cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-[#00C8D4]/15 text-slate-700 border border-slate-200 font-black text-xs transition-all cursor-pointer shrink-0"
           >
             <Save className="w-4 h-4 text-[#00C8D4]" />
             <span>Guardar Paso</span>
@@ -833,7 +824,7 @@ export function PropertyWizardV15({
                   <span className="px-2.5 py-1 rounded-lg bg-cyan-50 border border-[#00C8D4]/30 text-[#008f99] text-[10px] font-black uppercase tracking-wider">
                     {group.code}
                   </span>
-                  <h4 className="text-sm md:text-base font-black text-[#0f172a]">
+                  <h4 className="text-sm md:text-base font-black text-slate-700">
                     {group.name}
                   </h4>
                 </div>
@@ -986,11 +977,10 @@ export function PropertyWizardV15({
                     return (
                       <label
                         key={tag.tagId}
-                        className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
-                          checked
-                            ? "bg-[#00C8D4]/10 border-[#00C8D4] text-[#0f172a]"
+                        className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${checked
+                            ? "bg-[#00C8D4]/10 border-[#00C8D4] text-slate-700"
                             : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
-                        }`}
+                          }`}
                       >
                         <input
                           type="checkbox"
@@ -1025,10 +1015,10 @@ export function PropertyWizardV15({
           <div className="border-2 border-[#00C8D4]/40 rounded-2xl p-6 bg-[#00C8D4]/5 space-y-5">
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div>
-                <span className="px-2.5 py-1 rounded-lg bg-[#00C8D4] text-[#0e011f] text-[10px] font-black uppercase tracking-wider">
+                <span className="px-2.5 py-1 rounded-lg bg-[#00C8D4] text-white text-[10px] font-black uppercase tracking-wider">
                   C00.6 · SISTEMA DINÁMICO DE ALREDEDORES
                 </span>
-                <h4 className="text-base font-black text-[#0f172a] mt-1.5">
+                <h4 className="text-base font-black text-slate-700 mt-1.5">
                   Distancia desde el Establecimiento a Lugares de Interés (C00.6.1, C00.6.2 y C00.6.3)
                 </h4>
                 <p className="text-xs text-slate-600">
@@ -1085,7 +1075,7 @@ export function PropertyWizardV15({
                 <button
                   type="button"
                   onClick={handleAddPoi}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bc] text-[#0e011f] font-black text-xs flex items-center justify-center gap-1 cursor-pointer shadow-sm"
+                  className="w-full py-2.5 px-3 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bc] text-white font-black text-xs flex items-center justify-center gap-1 cursor-pointer shadow-sm"
                   title="Agregar Punto de Interés"
                 >
                   <Plus className="w-4 h-4" />
@@ -1139,7 +1129,7 @@ export function PropertyWizardV15({
               <span className="px-2.5 py-1 rounded-lg bg-[#9B00CC] text-white text-[10px] font-black uppercase tracking-wider">
                 TABLA PIVOTE 1 · SUBCATEGORY_PARENTS (SCS-17 A SCS-30)
               </span>
-              <h4 className="text-base font-black text-[#0f172a] mt-1.5">
+              <h4 className="text-base font-black text-slate-700 mt-1.5">
                 Tipos de Unidades de Alojamiento Disponibles Dentro del Complejo
               </h4>
               <p className="text-xs text-slate-600">
@@ -1155,11 +1145,10 @@ export function PropertyWizardV15({
                 return (
                   <label
                     key={`${child.parentId}-${child.childSubcategoryId}`}
-                    className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center gap-3 ${
-                      isSelected
+                    className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center gap-3 ${isSelected
                         ? "bg-[#9B00CC] text-white border-[#9B00CC] shadow-sm"
                         : "bg-white text-slate-700 border-slate-200 hover:border-[#9B00CC]/40"
-                    }`}
+                      }`}
                   >
                     <input
                       type="checkbox"
@@ -1183,9 +1172,8 @@ export function PropertyWizardV15({
                         {child.name}
                       </span>
                       <span
-                        className={`text-[10px] font-semibold ${
-                          isSelected ? "text-purple-200" : "text-slate-400"
-                        }`}
+                        className={`text-[10px] font-semibold ${isSelected ? "text-purple-200" : "text-slate-400"
+                          }`}
                       >
                         {child.code} · {child.description}
                       </span>
@@ -1206,7 +1194,7 @@ export function PropertyWizardV15({
                   <Database className="w-3.5 h-3.5 text-[#00C8D4]" />
                   <span>ARQUITECTURA POSTGRESQL + JSONB NATIVO (`rooms_distribution`)</span>
                 </div>
-                <h4 className="text-lg md:text-xl font-black text-slate-900 playfair">
+                <h4 className="text-lg md:text-xl font-black text-slate-700 playfair">
                   Unidades de Alojamiento Configuradas en `rooms_distribution` (C05 & C06)
                 </h4>
                 <p className="text-xs text-slate-600 mt-1">
@@ -1220,10 +1208,10 @@ export function PropertyWizardV15({
                     selectedCategoryId === 4
                       ? "Camarote / Charter"
                       : selectedCategoryId === 3
-                      ? "Alquiler Íntegro"
-                      : selectedCategoryId === 2
-                      ? "Bungalow / Cabaña"
-                      : "Habitación / Suite";
+                        ? "Alquiler Íntegro"
+                        : selectedCategoryId === 2
+                          ? "Bungalow / Cabaña"
+                          : "Habitación / Suite";
                   setRoomsDistribution((prev) => [
                     ...prev,
                     {
@@ -1267,7 +1255,7 @@ export function PropertyWizardV15({
                         <span className="text-[10px] font-black uppercase tracking-widest text-[#008f99] block">
                           UNIDAD JSONB #{uIdx + 1} · ID: {unit.id}
                         </span>
-                        <span className="text-sm font-black text-slate-900">
+                        <span className="text-sm font-black text-slate-700">
                           {unit.unitName || "Unidad sin nombre"}
                         </span>
                       </div>
@@ -1304,7 +1292,7 @@ export function PropertyWizardV15({
                             )
                           );
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
 
@@ -1324,7 +1312,7 @@ export function PropertyWizardV15({
                             )
                           );
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
 
@@ -1344,7 +1332,7 @@ export function PropertyWizardV15({
                             )
                           );
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
 
@@ -1364,7 +1352,7 @@ export function PropertyWizardV15({
                             )
                           );
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
 
@@ -1384,7 +1372,7 @@ export function PropertyWizardV15({
                             )
                           );
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
 
@@ -1404,7 +1392,7 @@ export function PropertyWizardV15({
                             )
                           );
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
 
@@ -1424,7 +1412,7 @@ export function PropertyWizardV15({
                             )
                           );
                         }}
-                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
 
@@ -1475,7 +1463,7 @@ export function PropertyWizardV15({
             <button
               type="button"
               onClick={() => handleSaveStepProgress(true)}
-              className="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[#0f172a] font-black text-xs flex items-center gap-2 cursor-pointer"
+              className="px-5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs flex items-center gap-2 cursor-pointer"
             >
               <Save className="w-4 h-4 text-[#00C8D4]" />
               <span>Guardar y Continuar Después</span>

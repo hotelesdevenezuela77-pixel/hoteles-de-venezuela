@@ -310,7 +310,7 @@ export function OwnerOverviewRedesign({
             Resumen General · Modelo 0% Comisiones
           </span>
           <h2
-            className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-0.5"
+            className="text-2xl sm:text-3xl font-black text-slate-700 tracking-tight mt-0.5"
             style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
           >
             {activeEstablishment?.name || "Mi Establecimiento"}
@@ -439,7 +439,7 @@ export function OwnerOverviewRedesign({
               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
                 Ficha & Rendimiento
               </span>
-              <h3 className="text-base font-black text-slate-800 mt-0.5">
+              <h3 className="text-base font-black text-slate-700 mt-0.5">
                 Salud del Establecimiento
               </h3>
             </div>
@@ -481,7 +481,7 @@ export function OwnerOverviewRedesign({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-3xl font-black text-slate-900 tabular-nums leading-none">
+                <span className="text-3xl font-black text-slate-700 tabular-nums leading-none">
                   {readinessPercent}%
                 </span>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mt-1">
@@ -523,7 +523,7 @@ export function OwnerOverviewRedesign({
                   <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
                     Estado de Publicación
                   </p>
-                  <p className="text-xs font-black text-slate-800">
+                  <p className="text-xs font-black text-slate-700">
                     {isSuspendedForDelinquency
                       ? "Fuera del Aire · Morosidad"
                       : isPublished
@@ -552,7 +552,7 @@ export function OwnerOverviewRedesign({
                   <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
                     Verificación / Sello HDV
                   </p>
-                  <p className="text-xs font-black text-slate-800">
+                  <p className="text-xs font-black text-slate-700">
                     {isVerifiedHdvSeal ? "Verificado con Sello HDV" : "Sin Sello HDV Activo"}
                   </p>
                 </div>
@@ -592,7 +592,7 @@ export function OwnerOverviewRedesign({
               <span className="text-[10px] font-black uppercase tracking-widest text-[#9B00CC] block">
                 Reportes de Actividad Real
               </span>
-              <h3 className="text-base sm:text-lg font-black text-slate-800 mt-0.5">
+              <h3 className="text-base sm:text-lg font-black text-slate-700 mt-0.5">
                 Tendencia de Ingresos Directos y Consultas WhatsApp
               </h3>
             </div>
@@ -618,7 +618,7 @@ export function OwnerOverviewRedesign({
                 <TrendingUp className="w-6 h-6 text-white" />
               </div>
               <div className="space-y-1 max-w-md">
-                <p className="text-sm font-black text-slate-800">
+                <p className="text-sm font-black text-slate-700">
                   Aún no se registran ingresos ni consultas en este período
                 </p>
                 <p className="text-xs text-slate-500 font-medium leading-relaxed">
@@ -677,15 +677,15 @@ export function OwnerOverviewRedesign({
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#0e011f",
-                      borderColor: "#9B00CC",
+                      backgroundColor: "#FFFFFF",
+                      borderColor: "#E2E8F0",
                       borderRadius: "14px",
-                      color: "#FFFFFF",
+                      color: "#334155",
                       fontSize: "12px",
                       fontWeight: 700,
-                      boxShadow: "0 12px 30px rgba(14,1,31,0.25)",
+                      boxShadow: "0 12px 30px rgba(15,23,42,0.12)",
                     }}
-                    labelStyle={{ color: "#00C8D4", marginBottom: "4px" }}
+                    labelStyle={{ color: "#008f99", marginBottom: "4px" }}
                   />
                   <Area
                     type="monotone"
@@ -716,8 +716,8 @@ export function OwnerOverviewRedesign({
           {currentTenantConfig && (
             <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-7 h-7 rounded-xl bg-[#0e011f] flex items-center justify-center shrink-0">
-                  <Globe className="w-3.5 h-3.5 text-[#00C8D4]" />
+                <span className="w-7 h-7 rounded-xl bg-[#00C8D4] flex items-center justify-center shrink-0 shadow-xs">
+                  <Globe className="w-3.5 h-3.5 text-white" />
                 </span>
                 <div className="min-w-0">
                   <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
@@ -759,7 +759,7 @@ export function OwnerOverviewRedesign({
               <span className="text-[10px] font-black uppercase tracking-widest text-[#FF0096] block">
                 Atajos del Propietario
               </span>
-              <h3 className="text-base font-black text-slate-800 mt-0.5">
+              <h3 className="text-base font-black text-slate-700 mt-0.5">
                 Acciones Rápidas
               </h3>
             </div>
@@ -800,7 +800,7 @@ export function OwnerOverviewRedesign({
                   label: "Finanzas y Pagos",
                   onClick: () => onNavigateTab("finanzas"),
                   icon: FileText,
-                  bg: "#0e011f",
+                  bg: "#9B00CC",
                 },
                 {
                   label: "Soporte 24/7",
@@ -828,23 +828,20 @@ export function OwnerOverviewRedesign({
               ))}
             </div>
 
-            {/* Tarjeta informativa real sin alertas fabricadas */}
-            <div
-              className="rounded-2xl p-4 text-white space-y-1.5"
-              style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}
-            >
+            {/* Tarjeta informativa real sin alertas fabricadas — Superficie Clara HDV */}
+            <div className="rounded-2xl p-4 bg-[#F8FAFC] border border-slate-200/90 text-slate-700 space-y-1.5 shadow-2xs">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-[#00C8D4] flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-[#00C8D4] flex items-center justify-center shrink-0 shadow-2xs">
                   <ListFilter className="w-3.5 h-3.5 text-white" />
                 </span>
-                <span className="text-xs font-black tracking-wide text-white">
+                <span className="text-xs font-black tracking-wide text-slate-700">
                   Resumen Real de Operación
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300 leading-relaxed font-medium">
-                Unidades activas: <strong className="text-white tabular-nums">{rooms.length}</strong> · Reservas totales:{" "}
-                <strong className="text-white tabular-nums">{reservations.length}</strong> · Leads WhatsApp:{" "}
-                <strong className="text-white tabular-nums">{leads.length}</strong>. Toda gestión es directa sin comisiones por intermediación.
+              <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                Unidades activas: <strong className="text-slate-700 tabular-nums">{rooms.length}</strong> · Reservas totales:{" "}
+                <strong className="text-slate-700 tabular-nums">{reservations.length}</strong> · Leads WhatsApp:{" "}
+                <strong className="text-slate-700 tabular-nums">{leads.length}</strong>. Toda gestión es directa sin comisiones por intermediación.
               </p>
             </div>
           </div>

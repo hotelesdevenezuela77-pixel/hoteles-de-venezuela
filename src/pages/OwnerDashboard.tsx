@@ -3158,7 +3158,7 @@ export function OwnerDashboard() {
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center text-white shrink-0 shadow-sm">
                   <BarChart3 className="w-5 h-5" />
                 </div>
-                <h1 className="text-lg md:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5 flex-wrap font-sans uppercase">
+                <h1 className="text-lg md:text-2xl font-black text-slate-700 tracking-tight flex items-center gap-2.5 flex-wrap font-sans uppercase">
                   <span>
                     {isInternalHdvTeam
                       ? "PANEL ADMINISTRATIVO · HOTELES DE VENEZUELA LLC"
@@ -3203,9 +3203,9 @@ export function OwnerDashboard() {
                   </span>
                 </h1>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-600 font-semibold tracking-wide">
+              <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold tracking-wide">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                <span>Consola de Propietarios · Conexión Encriptada · <strong className="text-slate-800">{user?.email || "Propietario Verificado"}</strong></span>
+                <span>Consola de Propietarios · Conexión Encriptada · <strong className="text-slate-700">{user?.email || "Propietario Verificado"}</strong></span>
               </div>
             </div>
 
@@ -3371,7 +3371,7 @@ export function OwnerDashboard() {
               <div className="flex items-center gap-2.5 bg-[#F8FAFC] border border-slate-200/90 rounded-2xl px-3 py-1.5 text-xs text-slate-800 shrink-0 shadow-2xs ml-auto sm:ml-0">
                 <div className="text-right hidden sm:block">
                   <p className="text-[9px] uppercase font-black text-[#008f99] tracking-wider">CONECTADO</p>
-                  <p className="font-bold text-slate-800 text-xs truncate max-w-[150px]">{user?.email || "hotelesdevenezuela"}</p>
+                  <p className="font-bold text-slate-700 text-xs truncate max-w-[150px]">{user?.email || "hotelesdevenezuela"}</p>
                 </div>
                 <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-[#FF0096] to-[#9B00CC] flex items-center justify-center text-white font-black text-xs uppercase shadow-sm">
                   {(user?.email || "H").charAt(0)}
@@ -3435,7 +3435,7 @@ export function OwnerDashboard() {
                       </span>
                       <span className="text-[10px] text-slate-500 font-semibold">{activeEstablishment?.category_name || "Alojamiento"}</span>
                     </div>
-                    <h2 className="text-lg font-black text-slate-900 font-serif">{activeEstablishment?.name}</h2>
+                    <h2 className="text-lg font-black text-slate-700 font-serif">{activeEstablishment?.name}</h2>
                   </div>
                 </div>
                 <button
@@ -3461,14 +3461,14 @@ export function OwnerDashboard() {
                 <span className="text-[11px] font-black uppercase text-[#00C8D4] tracking-widest block">
                   Acceso Exclusivo para Socios Hoteleros & Turísticos
                 </span>
-                <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight font-serif">
+                <h2 className="text-xl md:text-2xl font-black text-slate-700 tracking-tight font-serif">
                   Panel de Control Ejecutivo de Propietarios
                 </h2>
               </div>
             </div>
 
             <p className="text-sm text-slate-600 font-medium leading-relaxed">
-              Has iniciado sesión con la cuenta de Turista (<strong className="text-slate-900">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados para los propietarios de establecimientos afiliados a Hoteles de Venezuela.
+              Has iniciado sesión con la cuenta de Turista (<strong className="text-slate-700">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados para los propietarios de establecimientos afiliados a Hoteles de Venezuela.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
@@ -3712,7 +3712,7 @@ export function OwnerDashboard() {
                           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer ${
                             active
                               ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white shadow-[0_10px_24px_-10px_rgba(0,200,212,0.75)]"
-                              : "text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                              : "text-slate-600 hover:bg-slate-50 hover:text-slate-700"
                           }`}
                         >
                           <div
@@ -3748,7 +3748,7 @@ export function OwnerDashboard() {
                     <div className="pt-3 mt-3 border-t border-slate-100 space-y-2">
                       <Link
                         href="/perfil?tab=perfil"
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors text-left"
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-700 transition-colors text-left"
                       >
                         <div className="w-8 h-8 rounded-xl bg-[#9B00CC]/10 text-[#9B00CC] flex items-center justify-center shrink-0">
                           <User className="w-4 h-4" />
@@ -3794,7 +3794,7 @@ export function OwnerDashboard() {
                       <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#00C8D4]">
                         {activeEstablishment?.name || "Panel de Propietario"}
                       </p>
-                      <h2 className="text-lg sm:text-xl font-serif font-bold text-slate-900 leading-tight">
+                      <h2 className="text-lg sm:text-xl font-serif font-bold text-slate-700 leading-tight">
                         {currentTabMeta?.label || "Dashboard Ejecutivo"}
                       </h2>
                     </div>

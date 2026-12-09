@@ -117,7 +117,7 @@ export function OwnerPerformanceRadar({
             <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
               Radar de Rendimiento del Propietario
             </span>
-            <h3 className="text-base sm:text-lg font-black text-slate-800 leading-tight mt-0.5">
+            <h3 className="text-base sm:text-lg font-black text-slate-700 leading-tight mt-0.5">
               Estado Operativo · {establishmentName}
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
@@ -272,7 +272,7 @@ export function OwnerPerformanceRadar({
                     textAnchor={textAnchor}
                     dominantBaseline="middle"
                     className={`text-[10.5px] font-extrabold transition-colors ${
-                      isHovered ? "fill-[#0e011f]" : "fill-slate-600"
+                      isHovered ? "fill-slate-700" : "fill-slate-500"
                     }`}
                   >
                     {m.shortLabel}
@@ -319,7 +319,7 @@ export function OwnerPerformanceRadar({
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-slate-800 leading-tight">
+                    <span className="text-xs font-extrabold text-slate-700 leading-tight">
                       {m.label}
                     </span>
                     <span
