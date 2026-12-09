@@ -521,7 +521,7 @@ export function PropertyWizardV15({
                     </div>
                   </div>
 
-                  {/* Botón Abrir Asistente -> */}
+                  {/* Botón Abrir Asistente -> (Magenta/Fucsia Reservas Confirmadas HDV) */}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -536,7 +536,8 @@ export function PropertyWizardV15({
                       setWizardStarted(true);
                       handleSaveStepProgress(false, card.id, nextSubId);
                     }}
-                    className="w-full py-3.5 px-5 rounded-2xl bg-[#009fb0] hover:bg-[#008896] text-white font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                    style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+                    className="w-full py-3.5 px-5 rounded-2xl hover:brightness-110 active:scale-[0.99] text-white font-black text-xs flex items-center justify-center gap-2 shadow-[0_12px_24px_-10px_rgba(255,0,150,0.55)] hover:shadow-[0_16px_28px_-10px_rgba(255,0,150,0.68)] transition-all cursor-pointer"
                   >
                     <span>Abrir Asistente</span>
                     <ArrowRight className="w-4 h-4" />

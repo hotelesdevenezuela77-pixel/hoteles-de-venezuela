@@ -3601,9 +3601,9 @@ export function OwnerDashboard() {
         return (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
             <div className="flex flex-col lg:flex-row items-start gap-6">
-              {/* LEFT SIDEBAR — Light Mode Luminoso estilo dashboard-copia.png */}
-              <aside className="w-full lg:w-[280px] shrink-0 lg:sticky lg:top-[76px] z-30">
-                <div className="rounded-[28px] overflow-hidden bg-white border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)]">
+              {/* LEFT SIDEBAR — Light Mode Luminoso con scroll independiente en escritorio */}
+              <aside className="w-full lg:w-[280px] shrink-0 overflow-hidden lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain z-30 rounded-[28px] bg-white border border-slate-200/80 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] [scrollbar-width:thin]">
+                <div>
                   {/* Cabecera del Sidebar con degradado vibrante oficial HDV */}
                   <div
                     className="p-5 text-white text-left relative overflow-hidden"
