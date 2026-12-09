@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
 import {
@@ -421,6 +421,35 @@ export function OwnerDashboard() {
     }
     return 'matriz';
   });
+
+  const workspaceTopRef = useRef<HTMLElement | null>(null);
+  const hasMountedModuleNavRef = useRef(false);
+
+  const scrollToModuleTop = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const performScroll = () => {
+      const isDesktop = window.innerWidth >= 1024;
+      if (!isDesktop && workspaceTopRef.current) {
+        const targetTop = Math.max(
+          0,
+          workspaceTopRef.current.getBoundingClientRect().top + window.scrollY - 76
+        );
+        window.scrollTo({ top: targetTop, behavior: "instant" as ScrollBehavior });
+      } else {
+        window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      }
+    };
+    performScroll();
+    window.requestAnimationFrame(performScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!hasMountedModuleNavRef.current) {
+      hasMountedModuleNavRef.current = true;
+      return;
+    }
+    scrollToModuleTop();
+  }, [activeTab, viewModeOverride, operacionesSubTab, marketingSubTab, scrollToModuleTop]);
 
   const [selectedCalendarEst, setSelectedCalendarEst] = useState<number | "">("");
   const [currentTenantConfig, setCurrentTenantConfig] = useState<TenantConfig | null>(null);
@@ -3704,6 +3733,7 @@ export function OwnerDashboard() {
                           onClick={() => {
                             setActiveTab(tab.id as any);
                             setMobileNavOpen(false);
+                            scrollToModuleTop();
                           }}
                           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer ${
                             active
@@ -3782,7 +3812,7 @@ export function OwnerDashboard() {
               </aside>
 
               {/* RIGHT WORKSPACE — Área Principal Luminosa */}
-              <main className="flex-1 min-w-0 w-full space-y-6">
+              <main ref={workspaceTopRef} className="flex-1 min-w-0 w-full space-y-6 scroll-mt-20">
                 {/* Barra superior contextual limpia (estilo dashboard-copia.png) */}
                 <div className="bg-white rounded-[24px] border border-slate-200/80 px-5 py-4 shadow-[0_12px_32px_-20px_rgba(15,23,42,0.12)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
                   <div className="flex items-center gap-3 min-w-0">
