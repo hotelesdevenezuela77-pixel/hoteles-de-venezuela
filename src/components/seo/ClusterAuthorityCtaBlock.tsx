@@ -541,7 +541,7 @@ export function ClusterAuthorityCtaBlock({
       <div
         className={`rounded-3xl p-8 md:p-10 relative overflow-hidden ${
           isLight
-            ? "bg-white text-slate-800 border border-slate-200/90 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)]"
+            ? "bg-white text-[#5b697d] border border-slate-200/90 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.08)]"
             : "text-white shadow-2xl border border-white/10"
         }`}
         style={
@@ -596,7 +596,7 @@ export function ClusterAuthorityCtaBlock({
           {/* Título Principal en Tipografía Serif Elegante (Playfair Display) */}
           <h2
             className={`text-2xl md:text-3xl font-black tracking-tight leading-snug mb-4 playfair ${
-              isLight ? "text-slate-900" : "text-white"
+              isLight ? "text-[#5b697d]" : "text-white"
             }`}
           >
             Reserva Directo en los Mejores Hospedajes de Venezuela sin Intermediarios
@@ -639,7 +639,7 @@ export function ClusterAuthorityCtaBlock({
               <div>
                 <h3
                   className={`text-xs font-black uppercase tracking-wider ${
-                    isLight ? "text-slate-900" : "text-white"
+                    isLight ? "text-[#5b697d]" : "text-white"
                   }`}
                 >
                   0% Comisiones Ocultas
@@ -667,7 +667,7 @@ export function ClusterAuthorityCtaBlock({
               <div>
                 <h3
                   className={`text-xs font-black uppercase tracking-wider ${
-                    isLight ? "text-slate-900" : "text-white"
+                    isLight ? "text-[#5b697d]" : "text-white"
                   }`}
                 >
                   Auditoría en Sitio
@@ -695,7 +695,7 @@ export function ClusterAuthorityCtaBlock({
               <div>
                 <h3
                   className={`text-xs font-black uppercase tracking-wider ${
-                    isLight ? "text-slate-900" : "text-white"
+                    isLight ? "text-[#5b697d]" : "text-white"
                   }`}
                 >
                   Cobertura Nacional

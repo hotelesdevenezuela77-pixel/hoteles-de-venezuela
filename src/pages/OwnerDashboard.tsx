@@ -2996,7 +2996,7 @@ export function OwnerDashboard() {
 
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 pb-20 overflow-x-clip">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#5b697d] pb-20 overflow-x-clip">
 
       {/* Modal de Bienvenida para que el Influencer configure su Nombre Oficial tras iniciar sesión con su Gmail */}
       {influencerOnboardingOpen && (
@@ -3129,19 +3129,22 @@ export function OwnerDashboard() {
         </div>
       )}
 
-      {/* Top Header Banner — Franja Luminosa Modo Claro HDV para Propietarios */}
-      <div className="relative overflow-hidden py-7 md:py-8 bg-gradient-to-r from-[#FFFFFF] via-[#F8FAFC] to-[#FFFFFF] text-slate-800 w-full border-b border-slate-200/90 shadow-[0_8px_28px_-20px_rgba(15,23,42,0.12)]">
-        <div className="pointer-events-none absolute -top-20 right-10 w-64 h-64 rounded-full blur-3xl opacity-15 bg-[#FF0096]" />
-        <div className="pointer-events-none absolute -bottom-20 left-10 w-56 h-56 rounded-full blur-3xl opacity-15 bg-[#00C8D4]" />
+      {/* Top Header Banner — Franja Cian/Turquesa Oficial HDV (Ingresos Directos) */}
+      <div
+        className="relative overflow-hidden py-7 md:py-8 text-white w-full border-b border-white/20 shadow-[0_14px_34px_-18px_rgba(0,200,212,0.45)]"
+        style={{ background: "linear-gradient(135deg, #00C8D4 0%, #0EA5E9 100%)" }}
+      >
+        <div className="pointer-events-none absolute -top-20 right-10 w-64 h-64 rounded-full blur-3xl opacity-25 bg-white" />
+        <div className="pointer-events-none absolute -bottom-24 left-10 w-64 h-64 rounded-full blur-3xl opacity-20 bg-[#9B00CC]" />
 
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               {/* Breadcrumb institucional */}
-              <div className="flex items-center gap-2 text-[10px] uppercase font-bold tracking-widest text-slate-500 mb-2 flex-wrap">
+              <div className="flex items-center gap-2 text-[10px] uppercase font-bold tracking-widest text-white/85 mb-2 flex-wrap">
                 <span>PANEL DE PROPIETARIOS</span>
-                <span className="text-slate-300">/</span>
-                <span className="text-[#008f99]">
+                <span className="text-white/50">/</span>
+                <span className="text-white font-black">
                   {viewModeOverride === 'matriz' ? (activeEstablishment?.name ? `GESTIÓN DIRECTA · ${activeEstablishment.name}` : 'DASHBOARD DE PROPIETARIOS') :
                    viewModeOverride === 'hotel' ? `PANEL HOTELERO & POSADAS · ${activeEstablishment?.name || ''}` :
                    viewModeOverride === 'park' ? `SUITE PARQUE ACUÁTICO · ${activeEstablishment?.name || ''}` :
@@ -3155,10 +3158,10 @@ export function OwnerDashboard() {
               </div>
 
               <div className="flex items-center gap-3 mb-1.5">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#00C8D4] to-[#9B00CC] flex items-center justify-center text-white shrink-0 shadow-sm">
-                  <BarChart3 className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/30 backdrop-blur-xs flex items-center justify-center text-white shrink-0 shadow-xs">
+                  <BarChart3 className="w-5 h-5 text-white" />
                 </div>
-                <h1 className="text-lg md:text-2xl font-black text-slate-700 tracking-tight flex items-center gap-2.5 flex-wrap font-sans uppercase">
+                <h1 className="text-lg md:text-2xl font-black text-white tracking-tight flex items-center gap-2.5 flex-wrap font-sans uppercase drop-shadow-2xs">
                   <span>
                     {isInternalHdvTeam
                       ? "PANEL ADMINISTRATIVO · HOTELES DE VENEZUELA LLC"
@@ -3166,7 +3169,7 @@ export function OwnerDashboard() {
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
                     {/* USA Flag */}
-                    <svg className="w-7 h-4.5 rounded-xs shadow-xs inline-block object-cover border border-slate-200 align-middle" viewBox="0 0 7410 3900" xmlns="http://www.w3.org/2000/svg">
+                    <svg className="w-7 h-4.5 rounded-xs shadow-sm inline-block object-cover border border-white/40 align-middle" viewBox="0 0 7410 3900" xmlns="http://www.w3.org/2000/svg">
                       <rect width="7410" height="3900" fill="#b22234" />
                       <path d="M0,300h7410M0,900h7410M0,1500h7410M0,2100h7410M0,2700h7410M0,3300h7410" stroke="#fff" strokeWidth="300" />
                       <rect width="2964" height="2100" fill="#3c3b6e" />
@@ -3185,7 +3188,7 @@ export function OwnerDashboard() {
                       </g>
                     </svg>
                     {/* Venezuela Flag */}
-                    <svg className="w-7 h-4.5 rounded-xs shadow-xs inline-block object-cover border border-slate-200 align-middle" viewBox="0 0 900 600" xmlns="http://www.w3.org/2000/svg">
+                    <svg className="w-7 h-4.5 rounded-xs shadow-sm inline-block object-cover border border-white/40 align-middle" viewBox="0 0 900 600" xmlns="http://www.w3.org/2000/svg">
                       <rect width="900" height="200" fill="#ffcc00" />
                       <rect y="200" width="900" height="200" fill="#00247d" />
                       <rect y="400" width="900" height="200" fill="#cf142b" />
@@ -3203,9 +3206,9 @@ export function OwnerDashboard() {
                   </span>
                 </h1>
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold tracking-wide">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                <span>Consola de Propietarios · Conexión Encriptada · <strong className="text-slate-700">{user?.email || "Propietario Verificado"}</strong></span>
+              <div className="flex items-center gap-2 text-xs text-white/95 font-semibold tracking-wide">
+                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse shrink-0"></span>
+                <span>Consola de Propietarios · Conexión Encriptada · <strong className="text-white">{user?.email || "Propietario Verificado"}</strong></span>
               </div>
             </div>
 
@@ -3215,8 +3218,8 @@ export function OwnerDashboard() {
                 onClick={() => setViewModeOverride('matriz')}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all border cursor-pointer shrink-0 ${
                   viewModeOverride === 'matriz'
-                    ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/25"
-                    : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#00C8D4]/50"
+                    ? "bg-white text-[#008f99] border-white shadow-md"
+                    : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                 }`}
                 title="Ir al Dashboard Matriz Multinegocio"
               >
@@ -3233,8 +3236,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'hotel'
-                      ? "bg-[#FF0096] text-white border-[#FF0096] shadow-md shadow-pink-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#FF0096]/50"
+                      ? "bg-[#FF0096] text-white border-white/50 shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Building2 className="w-4 h-4" />
@@ -3251,8 +3254,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'park'
-                      ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#00C8D4]/50"
+                      ? "bg-white text-[#008f99] border-white shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Waves className="w-4 h-4" />
@@ -3269,8 +3272,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'agency'
-                      ? "bg-[#9B00CC] text-white border-[#9B00CC] shadow-md shadow-purple-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#9B00CC]/50"
+                      ? "bg-[#9B00CC] text-white border-white/50 shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Compass className="w-4 h-4" />
@@ -3287,8 +3290,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'creator'
-                      ? "bg-[#FF0096] text-white border-[#FF0096] shadow-md shadow-pink-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#FF0096]/50"
+                      ? "bg-[#FF0096] text-white border-white/50 shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Camera className="w-4 h-4" />
@@ -3305,8 +3308,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'restaurant'
-                      ? "bg-[#FF0096] text-white border-[#FF0096] shadow-md shadow-pink-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#FF0096]/50"
+                      ? "bg-[#FF0096] text-white border-white/50 shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Utensils className="w-4 h-4" />
@@ -3323,8 +3326,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'marina'
-                      ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#00C8D4]/50"
+                      ? "bg-white text-[#008f99] border-white shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Anchor className="w-4 h-4" />
@@ -3341,8 +3344,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'car_rental'
-                      ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#00C8D4]/50"
+                      ? "bg-white text-[#008f99] border-white shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Car className="w-4 h-4" />
@@ -3359,8 +3362,8 @@ export function OwnerDashboard() {
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'yacht_charter'
-                      ? "bg-[#00C8D4] text-white border-[#00C8D4] shadow-md shadow-cyan-500/25 font-black"
-                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border-slate-200 hover:border-[#00C8D4]/50"
+                      ? "bg-white text-[#008f99] border-white shadow-md font-black"
+                      : "bg-white/15 hover:bg-white/25 text-white border-white/25"
                   }`}
                 >
                   <Ship className="w-4 h-4" />
@@ -3368,12 +3371,12 @@ export function OwnerDashboard() {
                 </button>
               )}
 
-              <div className="flex items-center gap-2.5 bg-[#F8FAFC] border border-slate-200/90 rounded-2xl px-3 py-1.5 text-xs text-slate-800 shrink-0 shadow-2xs ml-auto sm:ml-0">
+              <div className="flex items-center gap-2.5 bg-white/15 border border-white/25 backdrop-blur-xs rounded-2xl px-3 py-1.5 text-xs text-white shrink-0 shadow-xs ml-auto sm:ml-0">
                 <div className="text-right hidden sm:block">
-                  <p className="text-[9px] uppercase font-black text-[#008f99] tracking-wider">CONECTADO</p>
-                  <p className="font-bold text-slate-700 text-xs truncate max-w-[150px]">{user?.email || "hotelesdevenezuela"}</p>
+                  <p className="text-[9px] uppercase font-black text-white/85 tracking-wider">CONECTADO</p>
+                  <p className="font-bold text-white text-xs truncate max-w-[150px]">{user?.email || "hotelesdevenezuela"}</p>
                 </div>
-                <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-[#FF0096] to-[#9B00CC] flex items-center justify-center text-white font-black text-xs uppercase shadow-sm">
+                <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-[#FF0096] to-[#9B00CC] flex items-center justify-center text-white font-black text-xs uppercase shadow-sm border border-white/25">
                   {(user?.email || "H").charAt(0)}
                 </div>
               </div>
@@ -3435,7 +3438,7 @@ export function OwnerDashboard() {
                       </span>
                       <span className="text-[10px] text-slate-500 font-semibold">{activeEstablishment?.category_name || "Alojamiento"}</span>
                     </div>
-                    <h2 className="text-lg font-black text-slate-700 font-serif">{activeEstablishment?.name}</h2>
+                    <h2 className="text-lg font-black text-[#5b697d] font-serif">{activeEstablishment?.name}</h2>
                   </div>
                 </div>
                 <button
@@ -3461,14 +3464,14 @@ export function OwnerDashboard() {
                 <span className="text-[11px] font-black uppercase text-[#00C8D4] tracking-widest block">
                   Acceso Exclusivo para Socios Hoteleros & Turísticos
                 </span>
-                <h2 className="text-xl md:text-2xl font-black text-slate-700 tracking-tight font-serif">
+                <h2 className="text-xl md:text-2xl font-black text-[#5b697d] tracking-tight font-serif">
                   Panel de Control Ejecutivo de Propietarios
                 </h2>
               </div>
             </div>
 
             <p className="text-sm text-slate-600 font-medium leading-relaxed">
-              Has iniciado sesión con la cuenta de Turista (<strong className="text-slate-700">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados para los propietarios de establecimientos afiliados a Hoteles de Venezuela.
+              Has iniciado sesión con la cuenta de Turista (<strong className="text-[#5b697d]">{user?.email}</strong>). Los paneles de gestión ejecutiva, control de tarifas, disponibilidad y reservaciones directas están reservados para los propietarios de establecimientos afiliados a Hoteles de Venezuela.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
@@ -3712,7 +3715,7 @@ export function OwnerDashboard() {
                           className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-left transition-all cursor-pointer ${
                             active
                               ? "bg-gradient-to-r from-[#00C8D4] to-[#00A8C8] text-white shadow-[0_10px_24px_-10px_rgba(0,200,212,0.75)]"
-                              : "text-slate-600 hover:bg-slate-50 hover:text-slate-700"
+                              : "text-[#5b697d] hover:bg-slate-50 hover:text-[#475569]"
                           }`}
                         >
                           <div
@@ -3748,7 +3751,7 @@ export function OwnerDashboard() {
                     <div className="pt-3 mt-3 border-t border-slate-100 space-y-2">
                       <Link
                         href="/perfil?tab=perfil"
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-slate-600 hover:bg-slate-50 hover:text-slate-700 transition-colors text-left"
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-[#5b697d] hover:bg-slate-50 hover:text-[#475569] transition-colors text-left"
                       >
                         <div className="w-8 h-8 rounded-xl bg-[#9B00CC]/10 text-[#9B00CC] flex items-center justify-center shrink-0">
                           <User className="w-4 h-4" />
@@ -3794,7 +3797,7 @@ export function OwnerDashboard() {
                       <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#00C8D4]">
                         {activeEstablishment?.name || "Panel de Propietario"}
                       </p>
-                      <h2 className="text-lg sm:text-xl font-serif font-bold text-slate-700 leading-tight">
+                      <h2 className="text-lg sm:text-xl font-serif font-bold text-[#5b697d] leading-tight">
                         {currentTabMeta?.label || "Dashboard Ejecutivo"}
                       </h2>
                     </div>
