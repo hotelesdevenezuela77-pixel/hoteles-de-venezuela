@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import {
   Building2,
@@ -18,17 +18,34 @@ interface PropertyRegistrationSelectorModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectGroup?: (groupId: string) => void;
+  establishmentId?: number | string;
+  initialName?: string;
+  onSaveComplete?: (payload: Record<string, any>) => void;
 }
 
 export function PropertyRegistrationSelectorModal({
   isOpen,
   onClose,
   onSelectGroup,
+  establishmentId = "default",
+  initialName = "",
+  onSaveComplete,
 }: PropertyRegistrationSelectorModalProps) {
   const [, setLocation] = useLocation();
   const [activeCategoryIdForWizard, setActiveCategoryIdForWizard] = useState<
     number | null
   >(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setActiveCategoryIdForWizard(null);
+    }
+  }, [isOpen]);
+
+  const handleClose = () => {
+    setActiveCategoryIdForWizard(null);
+    onClose();
+  };
 
   if (!isOpen) return null;
 
@@ -114,7 +131,8 @@ export function PropertyRegistrationSelectorModal({
               </button>
             )}
             <button
-              onClick={onClose}
+              type="button"
+              onClick={handleClose}
               className="w-10 h-10 rounded-2xl bg-white/20 hover:bg-white/30 border border-white/30 flex items-center justify-center text-white transition-all cursor-pointer hover:scale-105"
               title="Cerrar"
             >
@@ -124,14 +142,16 @@ export function PropertyRegistrationSelectorModal({
         </div>
 
         {/* Contenido Principal: Las 4 Tarjetas Oficiales V15 o el Wizard V15 Activo */}
-        <div className="p-6 sm:p-8 bg-slate-50 overflow-y-auto flex-1">
+        <div className="p-6 sm:p-8 bg-slate-50 overflow-y-auto flex-1 hdv-owner-sidebar-scroll">
           {activeCategoryIdForWizard ? (
             <PropertyWizardV15
+              key={`wizard-cat-${activeCategoryIdForWizard}`}
+              establishmentId={establishmentId}
+              initialName={initialName}
               initialCategoryId={activeCategoryIdForWizard}
               autoStartWizard={true}
-              onSaveComplete={() => {
-                // Mantiene al usuario informado sin cerrar abruptamente
-              }}
+              onBackToCategories={() => setActiveCategoryIdForWizard(null)}
+              onSaveComplete={onSaveComplete}
             />
           ) : (
             <>
@@ -229,7 +249,8 @@ export function PropertyRegistrationSelectorModal({
                     Formulario Completo Clásico
                   </button>
                   <button
-                    onClick={onClose}
+                    type="button"
+                    onClick={handleClose}
                     className="px-4 py-2 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-400 hover:text-slate-500 transition-all cursor-pointer shrink-0"
                   >
                     Cerrar

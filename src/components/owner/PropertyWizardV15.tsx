@@ -68,14 +68,24 @@ interface PropertyWizardV15Props {
   initialName?: string;
   initialCategoryId?: number;
   autoStartWizard?: boolean;
+  onBackToCategories?: () => void;
   onSaveComplete?: (payload: Record<string, any>) => void;
 }
+
+const getDefaultSubcategoryIdForCategory = (catId?: number | null): number => {
+  const targetCat = catId || 1;
+  const firstSub = SERVICE_SUBCATEGORIES_V15.find(
+    (s) => s.serviceCategoryId === targetCat && s.isParent
+  );
+  return firstSub ? firstSub.id : 1;
+};
 
 export function PropertyWizardV15({
   establishmentId = "default",
   initialName = "",
   initialCategoryId,
   autoStartWizard = false,
+  onBackToCategories,
   onSaveComplete,
 }: PropertyWizardV15Props) {
   const storageKey = `hdv_wizard_v15_${establishmentId}`;
@@ -85,7 +95,9 @@ export function PropertyWizardV15({
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
     initialCategoryId || 1
   );
-  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<number>(1);
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<number>(() =>
+    getDefaultSubcategoryIdForCategory(initialCategoryId)
+  );
   const [wizardStarted, setWizardStarted] = useState<boolean>(autoStartWizard);
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
 
@@ -139,15 +151,42 @@ export function PropertyWizardV15({
   const [saveBanner, setSaveBanner] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Cargar borrador guardado en localStorage al iniciar
+  // Sincronizar categoría y subcategoría cuando se abre desde una tarjeta específica
+  useEffect(() => {
+    if (initialCategoryId) {
+      setSelectedCategoryId(initialCategoryId);
+      setSelectedSubcategoryId(getDefaultSubcategoryIdForCategory(initialCategoryId));
+      setCurrentStepIdx(0);
+    }
+    if (autoStartWizard) {
+      setWizardStarted(true);
+    }
+  }, [initialCategoryId, autoStartWizard]);
+
+  // Cargar borrador guardado en localStorage al iniciar (sin pisar la categoría recién elegida)
   useEffect(() => {
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.countryIso) setCountryIso(parsed.countryIso);
-        if (parsed.selectedCategoryId) setSelectedCategoryId(parsed.selectedCategoryId);
-        if (parsed.selectedSubcategoryId) setSelectedSubcategoryId(parsed.selectedSubcategoryId);
+        if (!initialCategoryId && parsed.selectedCategoryId) {
+          setSelectedCategoryId(parsed.selectedCategoryId);
+        }
+        const effectiveCatId = initialCategoryId || parsed.selectedCategoryId || 1;
+        if (parsed.selectedSubcategoryId) {
+          const validForCat = SERVICE_SUBCATEGORIES_V15.some(
+            (s) =>
+              s.id === parsed.selectedSubcategoryId &&
+              s.serviceCategoryId === effectiveCatId &&
+              s.isParent
+          );
+          if (validForCat) {
+            setSelectedSubcategoryId(parsed.selectedSubcategoryId);
+          } else {
+            setSelectedSubcategoryId(getDefaultSubcategoryIdForCategory(effectiveCatId));
+          }
+        }
         if (parsed.tagValues) {
           setTagValues((prev) => ({
             ...prev,
@@ -168,7 +207,7 @@ export function PropertyWizardV15({
     } catch (e) {
       console.warn("Error leyendo borrador Wizard V15:", e);
     }
-  }, [storageKey, initialName]);
+  }, [storageKey, initialName, initialCategoryId]);
 
   // Subcategorías padre disponibles para la categoría seleccionada
   const availableSubcategories = useMemo(() => {
@@ -638,7 +677,13 @@ export function PropertyWizardV15({
         <div className="flex flex-wrap items-center justify-between gap-4 mb-5 pt-1">
           <button
             type="button"
-            onClick={() => setWizardStarted(false)}
+            onClick={() => {
+              if (onBackToCategories) {
+                onBackToCategories();
+              } else {
+                setWizardStarted(false);
+              }
+            }}
             className="inline-flex items-center gap-2 text-xs font-black text-[#008f99] hover:text-[#FF0096] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />

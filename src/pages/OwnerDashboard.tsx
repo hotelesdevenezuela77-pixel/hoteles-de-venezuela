@@ -3587,13 +3587,6 @@ export function OwnerDashboard() {
           { id: "marketing", label: "Marketing y Canales", icon: Tag, enabled: true },
           { id: "seguridad_forense", label: "Seguridad y Auditoría", icon: ShieldCheck, enabled: true },
           { id: "soporte", label: "Soporte Técnico 24/7", icon: Wrench, enabled: true },
-          {
-            id: "wizard_v15",
-            label: "Configuración Propiedad V15",
-            icon: Sparkles,
-            enabled: isInternalHdvTeam,
-            badge: "Interno",
-          },
         ].filter(tab => tab.enabled);
 
         const currentTabMeta = navTabs.find(t => t.id === activeTab) || navTabs[0];
@@ -3764,7 +3757,10 @@ export function OwnerDashboard() {
                       {isInternalHdvTeam && (
                         <button
                           type="button"
-                          onClick={() => setShowAddModal(true)}
+                          onClick={() => {
+                            setMobileNavOpen(false);
+                            setShowAddModal(true);
+                          }}
                           className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer"
                         >
                           <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -5402,6 +5398,11 @@ export function OwnerDashboard() {
         <PropertyRegistrationSelectorModal
           isOpen={showAddModal}
           onClose={() => setShowAddModal(false)}
+          establishmentId={activeEstablishment?.id || "default"}
+          initialName={activeEstablishment?.name || ""}
+          onSaveComplete={() => {
+            fetchDashboardData();
+          }}
         />
       )}
 
