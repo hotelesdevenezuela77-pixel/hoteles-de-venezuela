@@ -66,6 +66,12 @@ import {
 
 type QuickModeFilter = "ALL" | "ALERTS_AND_BLOCKS" | "EXCLUDE_ROUTINE_LOGINS" | "CRITICAL_ONLY";
 
+function formatDisplayDomain(domain?: string | null): string {
+  const clean = (domain || "").trim();
+  if (!clean) return "hotelesdevenezuela.com";
+  return clean.replace(/\.con$/i, ".com");
+}
+
 export function AdminSecurityForensics() {
   const { user, profile, loading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -720,7 +726,7 @@ export function AdminSecurityForensics() {
               </h1>
 
               <p className="text-slate-300 text-xs md:text-sm mt-2 max-w-3xl leading-relaxed font-medium">
-                Centro de Comando de Seguridad de <strong className="text-[#00C8D4]">hotelesdevenezuela.com</strong> y nodos SaaS con dominio propio (<strong className="text-[#FF0096]">apartoposadadelmar.net</strong>, <strong className="text-white">posadaperlanegra.com</strong>, <strong className="text-white">oleajerestaurantbeach.club</strong>, <strong className="text-white">bocetoswebmasterpro.store</strong>). Monitoreo de intentos bloqueados en líneas en pausa preventiva, candados quirúrgicos y auditoría criptográfica en tiempo real.
+                Centro de Comando de Seguridad de <strong className="text-[#00C8D4]">hotelesdevenezuela.com</strong> y nodos SaaS con dominio propio (<strong className="text-[#FF0096]">apartoposadadelmar.net</strong>, <strong className="text-white">posadaperlanegra.com</strong>, <strong className="text-white">oleajerestaurantbeach.club</strong>, <strong className="text-white">bocetoswebmasterpro.store</strong>, <strong className="text-white">hostalentre2aguas.com</strong>). Monitoreo de intentos bloqueados en líneas en pausa preventiva, candados quirúrgicos y auditoría criptográfica en tiempo real.
               </p>
             </div>
 
@@ -860,27 +866,27 @@ export function AdminSecurityForensics() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
-              <div>
-                <span className="text-slate-400 block font-bold">Accesos Rutinarios:</span>
-                <span className="font-mono font-bold text-slate-200 text-xs">
+            <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-3 text-[10px]">
+              <div className="min-w-0">
+                <span className="text-slate-400 block font-bold truncate">Accesos Rutinarios:</span>
+                <span className="font-mono font-bold text-slate-200 text-xs block truncate">
                   {stats.routineLoginsCount} logins
                 </span>
               </div>
-              <div>
-                <span className="text-slate-400 block font-bold">Integridad SQL:</span>
-                <span className="font-mono font-bold text-emerald-400 text-xs">Verificada</span>
+              <div className="min-w-0">
+                <span className="text-slate-400 block font-bold truncate">Integridad SQL:</span>
+                <span className="font-mono font-bold text-emerald-400 text-xs block truncate">Verificada</span>
               </div>
             </div>
           </div>
 
           {/* CARD 2: ALERTAS CRÍTICAS & INTENTOS BLOQUEADOS EN CANALES SUSPENDIDOS */}
           <div className="bg-[#0e011f] border border-[#FF0096]/40 rounded-3xl p-6 text-white shadow-xl space-y-4 hover:border-[#FF0096] transition-all">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-[#FF0096] flex items-center justify-center text-white shadow-md">
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-2xl bg-[#FF0096] flex items-center justify-center text-white shadow-md shrink-0">
                 <AlertTriangle className="w-5 h-5 text-white" />
               </div>
-              <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#FF0096]/15 text-[#FF0096] border border-[#FF0096]/30">
+              <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#FF0096]/15 text-[#FF0096] border border-[#FF0096]/30 truncate">
                 ALERTAS & BLOQUEOS
               </span>
             </div>
@@ -889,7 +895,7 @@ export function AdminSecurityForensics() {
               <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
                 Incidencias & Clics Contenidos
               </span>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1">
                 <span className="text-3xl font-black text-[#FF0096]">
                   {stats.criticalAndWarningsCount}
                 </span>
@@ -899,16 +905,16 @@ export function AdminSecurityForensics() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
-              <div>
-                <span className="text-slate-400 block font-bold">Nivel CRITICAL:</span>
-                <span className="font-mono font-bold text-[#FF0096] text-xs">
+            <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-3 text-[10px]">
+              <div className="min-w-0">
+                <span className="text-slate-400 block font-bold truncate">Nivel CRITICAL:</span>
+                <span className="font-mono font-bold text-[#FF0096] text-xs block truncate">
                   {stats.criticalEvents} alertas
                 </span>
               </div>
-              <div>
-                <span className="text-slate-400 block font-bold">Nivel WARNING:</span>
-                <span className="font-mono font-bold text-amber-400 text-xs">
+              <div className="min-w-0">
+                <span className="text-slate-400 block font-bold truncate">Nivel WARNING:</span>
+                <span className="font-mono font-bold text-amber-400 text-xs block truncate">
                   {stats.warningEvents} avisos
                 </span>
               </div>
@@ -916,21 +922,21 @@ export function AdminSecurityForensics() {
           </div>
 
           {/* CARD 3: CANALES WHATSAPP EN PAUSA PREVENTIVA */}
-          <div className="bg-[#0e011f] border border-amber-500/40 rounded-3xl p-6 text-white shadow-xl space-y-4 hover:border-amber-400 transition-all">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-amber-500 flex items-center justify-center text-white shadow-md">
+          <div className="bg-[#0e011f] border border-amber-500/40 rounded-3xl p-6 text-white shadow-xl space-y-4 hover:border-amber-400 transition-all min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500 flex items-center justify-center text-white shadow-md shrink-0">
                 <PhoneOff className="w-5 h-5 text-white" />
               </div>
-              <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 truncate">
                 CONTENCIÓN DE LÍNEA
               </span>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
                 Canales en Pausa Preventiva
               </span>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1">
                 <span className="text-3xl font-black text-amber-400">
                   {stats.suspendedChannels}
                 </span>
@@ -940,36 +946,41 @@ export function AdminSecurityForensics() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
-              <div>
+            <div className="pt-3 border-t border-white/10 space-y-2 text-[10px]">
+              <div className="min-w-0">
                 <span className="text-slate-400 block font-bold">Línea Resguardada:</span>
-                <span className="font-mono font-bold text-amber-300 text-xs">
+                <span
+                  className="font-mono font-bold text-amber-300 text-[11px] leading-snug block truncate break-all mt-0.5"
+                  title="apartoposadadelmar.net"
+                >
                   apartoposadadelmar.net
                 </span>
               </div>
-              <div>
-                <span className="text-slate-400 block font-bold">Cortafuegos DOM:</span>
-                <span className="font-mono font-bold text-emerald-400 text-xs">Interceptando</span>
+              <div className="flex items-center justify-between gap-2 min-w-0 pt-0.5">
+                <span className="text-slate-400 font-bold shrink-0">Cortafuegos DOM:</span>
+                <span className="font-mono font-bold text-emerald-400 text-xs truncate">
+                  Interceptando
+                </span>
               </div>
             </div>
           </div>
 
           {/* CARD 4: CANDADOS QUIRÚRGICOS & TENANTS BAJO VIGILANCIA */}
-          <div className="bg-[#0e011f] border border-[#9B00CC]/40 rounded-3xl p-6 text-white shadow-xl space-y-4 hover:border-[#9B00CC] transition-all">
-            <div className="flex items-center justify-between">
-              <div className="w-10 h-10 rounded-2xl bg-[#9B00CC] flex items-center justify-center text-white shadow-md">
+          <div className="bg-[#0e011f] border border-[#9B00CC]/40 rounded-3xl p-6 text-white shadow-xl space-y-4 hover:border-[#9B00CC] transition-all min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-10 h-10 rounded-2xl bg-[#9B00CC] flex items-center justify-center text-white shadow-md shrink-0">
                 <Lock className="w-5 h-5 text-white" />
               </div>
-              <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#9B00CC]/20 text-purple-300 border border-[#9B00CC]/40">
+              <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-[#9B00CC]/20 text-purple-300 border border-[#9B00CC]/40 truncate">
                 CANDADOS QUIRÚRGICOS
               </span>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
-                Candados Activos (`security_lock`)
+                Candados Activos (security_lock)
               </span>
-              <div className="flex items-baseline gap-2 mt-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1">
                 <span className="text-3xl font-black text-white">{stats.lockedTenants}</span>
                 <span className="text-xs font-bold text-[#00C8D4]">
                   {controls.length || 1} tenants en matriz
@@ -977,14 +988,14 @@ export function AdminSecurityForensics() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-2 text-[10px]">
-              <div>
-                <span className="text-slate-400 block font-bold">País de Confianza:</span>
-                <span className="font-mono font-bold text-[#00C8D4] text-xs">VE (Venezuela)</span>
+            <div className="pt-3 border-t border-white/10 grid grid-cols-2 gap-3 text-[10px]">
+              <div className="min-w-0">
+                <span className="text-slate-400 block font-bold truncate">País de Confianza:</span>
+                <span className="font-mono font-bold text-[#00C8D4] text-xs block truncate">VE (Venezuela)</span>
               </div>
-              <div>
-                <span className="text-slate-400 block font-bold">Aislamiento:</span>
-                <span className="font-mono font-bold text-emerald-400 text-xs">Cero Fricción</span>
+              <div className="min-w-0">
+                <span className="text-slate-400 block font-bold truncate">Aislamiento:</span>
+                <span className="font-mono font-bold text-emerald-400 text-xs block truncate">Cero Fricción</span>
               </div>
             </div>
           </div>
@@ -1001,7 +1012,7 @@ export function AdminSecurityForensics() {
                   <span>Telemetría de Eventos Forenses & Bloqueos por Franja Horaria</span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5 font-medium">
-                  Comparativa entre alertas/bloqueos de canales en pausa (`#FF0096`), cambios sensibles (`#9B00CC`) y accesos normales (`#00C8D4`).
+                  Comparativa entre alertas/bloqueos de canales en pausa (#FF0096), cambios sensibles (#9B00CC) y accesos normales (#00C8D4).
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full text-[10px] font-mono font-bold text-[#FF0096] bg-[#FF0096]/15 border border-[#FF0096]/30 self-start sm:self-center">
@@ -1073,7 +1084,7 @@ export function AdminSecurityForensics() {
           </div>
 
           {/* GRÁFICA 2: RADAR DE VECTORES Y CATEGORÍAS DE SEGURIDAD */}
-          <div className="bg-[#0e011f] border border-white/10 rounded-3xl p-6 text-white shadow-xl space-y-4">
+          <div className="bg-[#0e011f] border border-white/10 rounded-3xl p-6 text-white shadow-xl space-y-4 flex flex-col">
             <div className="border-b border-white/10 pb-4">
               <h3 className="text-base font-serif font-black text-white flex items-center gap-2">
                 <Globe className="w-5 h-5 text-[#FF0096]" />
@@ -1084,11 +1095,21 @@ export function AdminSecurityForensics() {
               </p>
             </div>
 
-            <div className="h-72 w-full">
+            <div className="h-80 w-full px-3 sm:px-4 py-2">
               <ResponsiveContainer width="100%" height="100%">
-                <RadarChart cx="50%" cy="50%" outerRadius="68%" data={categoryRadarData}>
+                <RadarChart
+                  cx="50%"
+                  cy="50%"
+                  outerRadius="58%"
+                  margin={{ top: 20, right: 36, bottom: 20, left: 36 }}
+                  data={categoryRadarData}
+                >
                   <PolarGrid stroke="#334155" />
-                  <PolarAngleAxis dataKey="categoria" stroke="#CBD5E1" fontSize={9} />
+                  <PolarAngleAxis
+                    dataKey="categoria"
+                    stroke="#CBD5E1"
+                    tick={{ fill: "#CBD5E1", fontSize: 10 }}
+                  />
                   <PolarRadiusAxis angle={30} stroke="#475569" fontSize={8} />
                   <Radar
                     name="Total Eventos"
@@ -1439,7 +1460,7 @@ export function AdminSecurityForensics() {
                   Control Quirúrgico de Canales & Candados por Establecimiento / Dominio SaaS
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Persistencia verificada en `public.tenant_security_controls` y trazabilidad en `public.security_audit_logs`.
+                  Persistencia verificada en <span className="font-mono text-slate-300">public.tenant_security_controls</span> y trazabilidad en <span className="font-mono text-slate-300">public.security_audit_logs</span>.
                 </p>
               </div>
             </div>
@@ -1459,9 +1480,9 @@ export function AdminSecurityForensics() {
                       : "bg-[#1a0533] text-slate-200 border-white/10 hover:border-[#00C8D4]/50"
                   }`}
                 >
-                  <Globe className="w-3 h-3" />
-                  <span>{d.domain}</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-black/30 text-white">
+                  <Globe className="w-3 h-3 shrink-0" />
+                  <span className="break-all">{formatDisplayDomain(d.domain)}</span>
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-black/30 text-white shrink-0">
                     {d.total}
                   </span>
                 </button>
@@ -1480,9 +1501,9 @@ export function AdminSecurityForensics() {
                     <span className="text-sm sm:text-base font-black text-white">
                       {ctrl.tenant_name} (ID #{ctrl.tenant_id})
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#0e011f] border border-[#00C8D4]/40 text-[#00C8D4]">
-                      <Globe className="w-3 h-3 text-[#00C8D4]" />
-                      {ctrl.source_domain}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#0e011f] border border-[#00C8D4]/40 text-[#00C8D4] break-all">
+                      <Globe className="w-3 h-3 text-[#00C8D4] shrink-0" />
+                      {formatDisplayDomain(ctrl.source_domain)}
                     </span>
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
@@ -1599,7 +1620,7 @@ export function AdminSecurityForensics() {
               </div>
               <div>
                 <h2 className="text-base md:text-lg font-mono font-black text-white flex items-center gap-2">
-                  <span>TERMINAL FORENSE INMUTABLE (`public.security_audit_logs`)</span>
+                  <span>TERMINAL FORENSE INMUTABLE (public.security_audit_logs)</span>
                 </h2>
                 <p className="text-xs text-slate-400 font-mono">
                   Mostrando {filteredLogs.length} de {logs.length} eventos registrados • Los logins rutinarios se filtran por defecto para priorizar alertas.
@@ -1708,7 +1729,7 @@ export function AdminSecurityForensics() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
-                Dominio al Aire (`source_domain`)
+                Dominio al Aire (source_domain)
               </label>
               <select
                 value={domainFilter}
@@ -1718,7 +1739,7 @@ export function AdminSecurityForensics() {
                 <option value="ALL">Todos los Dominios</option>
                 {uniqueDomains.map(dom => (
                   <option key={dom} value={dom}>
-                    {dom}
+                    {formatDisplayDomain(dom)}
                   </option>
                 ))}
               </select>
@@ -1867,8 +1888,8 @@ export function AdminSecurityForensics() {
                             >
                               {log.severity} • {human.badgeLabel}
                             </span>
-                            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#0e011f] border border-[#00C8D4]/40 text-[#00C8D4]">
-                              {log.source_domain}
+                            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#0e011f] border border-[#00C8D4]/40 text-[#00C8D4] break-all">
+                              {formatDisplayDomain(log.source_domain)}
                             </span>
                             {log.tenant_id && (
                               <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-white/10 text-slate-200">
@@ -1938,10 +1959,10 @@ export function AdminSecurityForensics() {
                               {details.ipAddress} ({details.city}, {details.country})
                             </span>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[9px] uppercase text-slate-400 block">Dominio & Tenant</span>
-                            <span className="font-bold text-white">
-                              {log.source_domain} {log.tenant_id ? `• ID #${log.tenant_id}` : "• Matriz HDV"}
+                            <span className="font-bold text-white break-all">
+                              {formatDisplayDomain(log.source_domain)} {log.tenant_id ? `• ID #${log.tenant_id}` : "• Matriz HDV"}
                             </span>
                           </div>
                           <div>
