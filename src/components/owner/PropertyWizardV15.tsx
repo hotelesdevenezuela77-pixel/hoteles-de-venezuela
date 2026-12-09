@@ -475,14 +475,17 @@ export function PropertyWizardV15({
                     if (firstSub) setSelectedSubcategoryId(firstSub.id);
                   }}
                   className={`bg-white rounded-3xl p-6 flex flex-col justify-between transition-all cursor-pointer border-2 shadow-lg hover:shadow-xl ${isSelected
-                      ? "border-[#00C8D4] ring-4 ring-[#00C8D4]/15"
-                      : "border-slate-200/80 hover:border-[#00C8D4]/50"
+                      ? "border-[#FF0096] ring-4 ring-[#FF0096]/15"
+                      : "border-slate-200/80 hover:border-[#FF0096]/50"
                     }`}
                 >
                   <div>
-                    {/* Cabecera: Ícono en caja sólida Turquesa + Título en Serif al lado (Sin códigos CS/SCS) */}
+                    {/* Cabecera: Ícono en caja sólida Rosa/Magenta HDV + Título en Serif al lado (Sin códigos CS/SCS) */}
                     <div className="flex items-start gap-3.5 mb-3">
-                      <div className="w-13 h-13 rounded-2xl bg-[#009fb0] flex items-center justify-center shrink-0 shadow-md">
+                      <div
+                        style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+                        className="w-13 h-13 rounded-2xl flex items-center justify-center shrink-0 shadow-[0_10px_22px_-8px_rgba(255,0,150,0.5)]"
+                      >
                         {renderCategoryIcon(card.iconType)}
                       </div>
                       <h4 className="text-lg font-black text-slate-500 playfair leading-snug">
@@ -492,7 +495,7 @@ export function PropertyWizardV15({
 
                     {/* Insignia "DISPONIBLE" debajo del título antes del bloque explicativo */}
                     <div className="mb-3">
-                      <span className="inline-block px-3 py-1 rounded-full bg-[#00C8D4]/15 border border-[#00C8D4]/30 text-[#008c9b] text-[10px] font-black uppercase tracking-widest">
+                      <span className="inline-block px-3 py-1 rounded-full bg-[#FF0096]/10 border border-[#FF0096]/25 text-[#FF0096] text-[10px] font-black uppercase tracking-widest">
                         {card.badgeText}
                       </span>
                     </div>
@@ -513,7 +516,7 @@ export function PropertyWizardV15({
                             key={idx}
                             className="flex items-start gap-2 text-xs font-bold text-slate-500"
                           >
-                            <CheckCircle2 className="w-4 h-4 text-[#00C8D4] shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-4 h-4 text-[#FF0096] shrink-0 mt-0.5" />
                             <span>{itemText}</span>
                           </li>
                         ))}

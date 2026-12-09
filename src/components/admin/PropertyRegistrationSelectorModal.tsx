@@ -140,12 +140,15 @@ export function PropertyRegistrationSelectorModal({
                   <div
                     key={card.id}
                     onClick={() => handleOpenAssistant(card.id)}
-                    className="bg-white rounded-3xl p-6 border-2 border-slate-200/80 hover:border-[#00C8D4] transition-all text-left flex flex-col justify-between shadow-lg hover:shadow-xl cursor-pointer hover:-translate-y-1"
+                    className="bg-white rounded-3xl p-6 border-2 border-slate-200/80 hover:border-[#FF0096]/60 transition-all text-left flex flex-col justify-between shadow-lg hover:shadow-xl cursor-pointer hover:-translate-y-1"
                   >
                     <div>
-                      {/* Cabecera: Ícono en caja sólida Turquesa + Título en Serif al lado */}
+                      {/* Cabecera: Ícono en caja sólida Rosa/Magenta HDV + Título en Serif al lado */}
                       <div className="flex items-start gap-3.5 mb-3">
-                        <div className="w-13 h-13 rounded-2xl bg-[#009fb0] flex items-center justify-center shrink-0 shadow-md">
+                        <div
+                          style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+                          className="w-13 h-13 rounded-2xl flex items-center justify-center shrink-0 shadow-[0_10px_22px_-8px_rgba(255,0,150,0.5)]"
+                        >
                           {renderCategoryIcon(card.iconType)}
                         </div>
                         <h3 className="text-lg font-bold text-slate-500 font-serif leading-snug">
@@ -155,7 +158,7 @@ export function PropertyRegistrationSelectorModal({
 
                       {/* Insignia DISPONIBLE debajo del título y antes de la descripción */}
                       <div className="mb-3">
-                        <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-[#008c9b] bg-[#00C8D4]/15 border border-[#00C8D4]/30">
+                        <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-[#FF0096] bg-[#FF0096]/10 border border-[#FF0096]/25">
                           {card.badgeText}
                         </span>
                       </div>
@@ -175,7 +178,7 @@ export function PropertyRegistrationSelectorModal({
                             key={idx}
                             className="flex items-start gap-2 text-xs text-slate-400 font-semibold leading-tight"
                           >
-                            <CheckCircle2 className="w-4 h-4 text-[#00C8D4] shrink-0 mt-0.5" />
+                            <CheckCircle2 className="w-4 h-4 text-[#FF0096] shrink-0 mt-0.5" />
                             <span>{item}</span>
                           </div>
                         ))}
