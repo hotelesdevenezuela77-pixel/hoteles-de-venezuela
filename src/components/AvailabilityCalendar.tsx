@@ -323,6 +323,17 @@ export function AvailabilityCalendar({
         confirmedLocks = [];
       }
 
+      let deletedResIds = new Set<number>();
+      try {
+        const rawDeleted = localStorage.getItem("hdv_deleted_reservations_v1");
+        const parsedDeleted = rawDeleted ? JSON.parse(rawDeleted) : [];
+        if (Array.isArray(parsedDeleted)) {
+          deletedResIds = new Set(parsedDeleted.map(Number).filter((n) => !Number.isNaN(n)));
+        }
+      } catch {
+        deletedResIds = new Set<number>();
+      }
+
       const combinedWithLocks = [
         ...combinedReservations,
         ...confirmedLocks
@@ -340,7 +351,7 @@ export function AvailabilityCalendar({
             check_out_date: lock.check_out_date,
             status: "confirmed"
           }))
-      ];
+      ].filter((r) => !deletedResIds.has(Number(r.id)));
 
       const tempCalendar: CalendarDay[] = [];
       const currentDate = new Date(startOfMonth);

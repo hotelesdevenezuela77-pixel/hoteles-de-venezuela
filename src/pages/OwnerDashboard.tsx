@@ -168,6 +168,33 @@ function removeConfirmedAvailabilityLock(establishmentId: number, reservationId:
   }
 }
 
+const DELETED_RESERVATIONS_STORAGE_KEY = "hdv_deleted_reservations_v1";
+
+function getDeletedReservationIds(): number[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DELETED_RESERVATIONS_STORAGE_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.map(Number).filter(n => !Number.isNaN(n)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function markReservationDeletedLocally(reservationId: number) {
+  if (typeof window === "undefined") return;
+  try {
+    const existing = getDeletedReservationIds();
+    if (!existing.includes(Number(reservationId))) {
+      localStorage.setItem(
+        DELETED_RESERVATIONS_STORAGE_KEY,
+        JSON.stringify([Number(reservationId), ...existing].slice(0, 500))
+      );
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function buildReservationWhatsAppSummary(res: Reservation): string {
   const nights = Math.max(1, calculateNightsBetween(res.check_in_date, res.check_out_date));
   const statusLabel =
@@ -894,6 +921,9 @@ export function OwnerDashboard() {
   const [manualResFeedback, setManualResFeedback] = useState<string | null>(null);
   const [lastActionReservation, setLastActionReservation] = useState<Reservation | null>(null);
   const [copiedSummaryKey, setCopiedSummaryKey] = useState<string | null>(null);
+  const [selectedTimelineRes, setSelectedTimelineRes] = useState<Reservation | null>(null);
+  const [confirmDeleteTimelineRes, setConfirmDeleteTimelineRes] = useState(false);
+  const [deletingResId, setDeletingResId] = useState<number | null>(null);
   const [submittingManualRes, setSubmittingManualRes] = useState(false);
   const [manualResCustomTotal, setManualResCustomTotal] = useState(false);
   const [manualResForm, setManualResForm] = useState<{
@@ -1999,7 +2029,8 @@ export function OwnerDashboard() {
         };
       });
 
-      const combinedRes = [...mappedRes, ...mappedLocalRes];
+      const deletedResIds = new Set(getDeletedReservationIds());
+      const combinedRes = [...mappedRes, ...mappedLocalRes].filter(r => !deletedResIds.has(Number(r.id)));
       combinedRes.sort((a: any, b: any) => {
         const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
         const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
@@ -3533,6 +3564,76 @@ export function OwnerDashboard() {
     }
   };
 
+  // Eliminar reserva directamente (desde Timeline o Bandeja) y liberar disponibilidad
+  const handleDeleteReservation = async (res: Reservation, skipBrowserConfirm = false) => {
+    if (!skipBrowserConfirm) {
+      const ok = window.confirm(
+        `¿Eliminar la reserva de ${res.guest_name} (${res.room_type || "Unidad"} · ${res.check_in_date} al ${res.check_out_date}) y liberar la disponibilidad en el calendario?`
+      );
+      if (!ok) return;
+    }
+
+    const estId = Number(res.establishment_id || selectedCalendarEst || activeEstablishment?.id || 0);
+    setDeletingResId(res.id);
+
+    try {
+      // 1. Liberar bloqueo de disponibilidad confirmada
+      if (estId) {
+        removeConfirmedAvailabilityLock(estId, res.id);
+      }
+
+      // 2. Remover del almacenamiento local de reservas si existe
+      try {
+        const localResKey = "hdv_mock_reservations";
+        const localRes = JSON.parse(localStorage.getItem(localResKey) || "[]");
+        const filteredLocal = localRes.filter(
+          (r: any) =>
+            Number(r.id) !== Number(res.id) &&
+            (!res.confirmation_code || r.confirmation_code !== res.confirmation_code)
+        );
+        localStorage.setItem(localResKey, JSON.stringify(filteredLocal));
+      } catch {
+        // ignore storage errors
+      }
+
+      // 3. Eliminar en Supabase (con respaldo seguro a status='cancelled' si RLS restringe DELETE)
+      if (res.id < 10000) {
+        const { error: deleteErr } = await supabase
+          .from("reservations")
+          .delete()
+          .eq("id", res.id);
+        if (deleteErr) {
+          await supabase
+            .from("reservations")
+            .update({ status: "cancelled" })
+            .eq("id", res.id);
+        }
+      }
+
+      markReservationDeletedLocally(res.id);
+
+      // 4. Actualizar estado inmediato en bandeja, timeline y calendario
+      setReservations(prev => prev.filter(r => r.id !== res.id));
+      if (selectedTimelineRes?.id === res.id) {
+        setSelectedTimelineRes(null);
+        setConfirmDeleteTimelineRes(false);
+      }
+      if (lastActionReservation?.id === res.id) {
+        setLastActionReservation(null);
+      }
+      setManualResFeedback(
+        `Reserva de ${res.guest_name} (${res.room_type || "Unidad"} · ${res.check_in_date} al ${res.check_out_date}) eliminada. Disponibilidad liberada en calendario y timeline.`
+      );
+      window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
+      void fetchDashboardData();
+    } catch (err) {
+      console.error("Error deleting reservation:", err);
+      alert("No se pudo eliminar la reservación. Intenta nuevamente.");
+    } finally {
+      setDeletingResId(null);
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "approved":
@@ -5056,29 +5157,41 @@ export function OwnerDashboard() {
                                       </button>
                                     </div>
                                   )}
-                                  {res.status !== "cancelled" && (
-                                    <div className="flex flex-wrap gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCopyReservationSummary(res, `row-${res.id}`)}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[9px] font-black uppercase tracking-wider shadow-2xs transition-colors cursor-pointer"
-                                        title="Copiar resumen estructurado para WhatsApp"
-                                      >
-                                        <Copy className="w-3 h-3 text-white" />
-                                        <span>{copiedSummaryKey === `row-${res.id}` ? "¡Copiado!" : "Copiar Resumen"}</span>
-                                      </button>
-                                      <a
-                                        href={buildReservationWhatsAppUrl(res)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider shadow-2xs transition-colors"
-                                        title="Abrir mensaje resumen en WhatsApp"
-                                      >
-                                        <MessageSquare className="w-3 h-3 text-white" />
-                                        <span>Resumen WhatsApp</span>
-                                      </a>
-                                    </div>
-                                  )}
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {res.status !== "cancelled" && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCopyReservationSummary(res, `row-${res.id}`)}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[9px] font-black uppercase tracking-wider shadow-2xs transition-colors cursor-pointer"
+                                          title="Copiar resumen estructurado para WhatsApp"
+                                        >
+                                          <Copy className="w-3 h-3 text-white" />
+                                          <span>{copiedSummaryKey === `row-${res.id}` ? "¡Copiado!" : "Copiar Resumen"}</span>
+                                        </button>
+                                        <a
+                                          href={buildReservationWhatsAppUrl(res)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider shadow-2xs transition-colors"
+                                          title="Abrir mensaje resumen en WhatsApp"
+                                        >
+                                          <MessageSquare className="w-3 h-3 text-white" />
+                                          <span>Resumen WhatsApp</span>
+                                        </a>
+                                      </>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={deletingResId === res.id}
+                                      onClick={() => handleDeleteReservation(res)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[9px] font-black uppercase tracking-wider shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
+                                      title="Eliminar reserva y liberar disponibilidad"
+                                    >
+                                      <Trash2 className="w-3 h-3 text-white" />
+                                      <span>{deletingResId === res.id ? "Eliminando..." : "Eliminar"}</span>
+                                    </button>
+                                  </div>
                                 </div>
                               </td>
                             </tr>
@@ -5379,6 +5492,11 @@ export function OwnerDashboard() {
                                     <div
                                       key={res.id}
                                       draggable
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        setConfirmDeleteTimelineRes(false);
+                                        setSelectedTimelineRes(res);
+                                      }}
                                       onDragStart={e => {
                                         e.dataTransfer.setData("text/plain", res.id.toString());
                                         e.dataTransfer.effectAllowed = "move";
@@ -5394,7 +5512,7 @@ export function OwnerDashboard() {
                                         height: "42px",
                                         top: "7px"
                                       }}
-                                      title={`Huésped: ${res.guest_name}\nOrigen: ${sourceMeta.label}\nEstado: ${isPending ? "Pendiente" : "Confirmada"}\nHabitación: ${room.name}\nEntrada: ${res.check_in_date}\nSalida: ${res.check_out_date}\nTotal: ${nights} noches - $${res.total_price} USD`}
+                                      title={`Clic para ver detalle o eliminar · Arrastra para mover\nHuésped: ${res.guest_name}\nOrigen: ${sourceMeta.label}\nEstado: ${isPending ? "Pendiente" : "Confirmada"}\nHabitación: ${room.name}\nEntrada: ${res.check_in_date}\nSalida: ${res.check_out_date}\nTotal: ${nights} noches - $${res.total_price} USD`}
                                     >
                                       <span className="truncate font-serif font-black block">{res.guest_name}</span>
                                       <span className="text-[8px] text-white/90 font-bold block truncate">
@@ -6325,6 +6443,178 @@ export function OwnerDashboard() {
           }}
         />
       )}
+
+      {/* Modal Detalle Rápido de Reserva desde Timeline (Ver datos / Confirmar / Eliminar) */}
+      {selectedTimelineRes && (() => {
+        const res = selectedTimelineRes;
+        const sourceMeta = getReservationSourceMeta(res.source);
+        const nights = Math.max(1, calculateNightsBetween(res.check_in_date, res.check_out_date));
+        return (
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+            onClick={() => {
+              setSelectedTimelineRes(null);
+              setConfirmDeleteTimelineRes(false);
+            }}
+          >
+            <div
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 text-left"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                    {res.confirmation_code && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#9B00CC] text-white font-mono text-[10px] font-black">
+                        {res.confirmation_code}
+                      </span>
+                    )}
+                    <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${sourceMeta.badgeClass}`}>
+                      {sourceMeta.label}
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider text-white ${
+                        res.status === "confirmed" ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                    >
+                      {res.status === "confirmed" ? "Confirmada" : "Pendiente"}
+                    </span>
+                  </div>
+                  <h3 className="font-serif font-black text-base text-slate-500 truncate">
+                    {res.guest_name}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedTimelineRes(null);
+                    setConfirmDeleteTimelineRes(false);
+                  }}
+                  className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  title="Cerrar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-3 bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 text-xs">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Unidad / Habitación</span>
+                    <span className="font-black text-[#00C8D4]">{res.room_type || "Por asignar"}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Contacto</span>
+                    <span className="font-bold text-slate-500 font-mono">{res.guest_phone || res.guest_email || "Sin teléfono"}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Entrada / Salida</span>
+                    <span className="font-bold text-slate-500">
+                      {res.check_in_date} → {res.check_out_date} ({nights} {nights === 1 ? "noche" : "noches"})
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">PAX / Total</span>
+                    <span className="font-black text-[#FF0096]">
+                      {res.guests_count} pax · {res.total_price > 0 ? `$${res.total_price} USD` : "A consultar"}
+                    </span>
+                  </div>
+                  {res.notes && (
+                    <div className="col-span-2 pt-2 border-t border-slate-200/70">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Nota</span>
+                      <span className="text-xs text-slate-500 font-medium">{res.notes}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Acciones rápidas */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {res.status === "pending" && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await handleUpdateReservationStatus(res.id, "confirmed");
+                        setSelectedTimelineRes(prev => (prev ? { ...prev, status: "confirmed" } : null));
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5 text-white" />
+                      <span>Confirmar Reserva</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyReservationSummary(res, `modal-${res.id}`)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[10px] font-black uppercase tracking-wider shadow-xs transition-colors cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-white" />
+                    <span>{copiedSummaryKey === `modal-${res.id}` ? "¡Copiado!" : "Copiar Resumen"}</span>
+                  </button>
+
+                  <a
+                    href={buildReservationWhatsAppUrl(res)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider shadow-xs transition-colors"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-white" />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
+
+                {/* Zona de Eliminación Rápida con Confirmación */}
+                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  {!confirmDeleteTimelineRes ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteTimelineRes(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-black uppercase tracking-wider shadow-xs transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-white" />
+                      <span>Eliminar reserva</span>
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 w-full bg-rose-50 border border-rose-200 rounded-2xl p-3">
+                      <span className="text-[11px] font-bold text-rose-700 flex-1">
+                        ¿Confirmas eliminar esta reserva y liberar los días en el calendario?
+                      </span>
+                      <button
+                        type="button"
+                        disabled={deletingResId === res.id}
+                        onClick={() => handleDeleteReservation(res, true)}
+                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer disabled:opacity-60"
+                      >
+                        {deletingResId === res.id ? "Eliminando..." : "Sí, eliminar"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteTimelineRes(false)}
+                        className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-500 text-[10px] font-bold uppercase tracking-wider cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+
+                  {!confirmDeleteTimelineRes && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTimelineRes(null);
+                        setConfirmDeleteTimelineRes(false);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer ml-auto"
+                    >
+                      Cerrar
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal Ágil: + Nueva Reserva Manual (Teléfono, WhatsApp o Recepción) */}
       {manualResModalOpen && (
