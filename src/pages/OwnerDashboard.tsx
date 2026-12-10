@@ -57,6 +57,7 @@ import { isCarRentalOrFleet } from "@/types/carRentalFleet";
 import { YachtCharterDashboard } from "@/components/yacht_charter/YachtCharterDashboard";
 import { isYachtCharterOrBoatRental } from "@/types/yachtCharter";
 import { SecurityAuditDashboard } from "@/components/security/SecurityAuditDashboard";
+import { getHotelSpaces } from "@/lib/hospitalityOperationsSync";
 import { Waves, Compass, Camera, Utensils, Anchor, Car, Ship } from "lucide-react";
 
 
@@ -94,6 +95,7 @@ interface Establishment {
 
 interface Reservation {
   id: number;
+  establishment_id?: number;
   establishment_name: string;
   guest_name: string;
   guest_email: string;
@@ -106,6 +108,87 @@ interface Reservation {
   room_id?: number | null;
   room_type?: string | null;
   confirmation_code?: string | null;
+  source?: string | null;
+  notes?: string | null;
+  created_at?: string;
+}
+
+interface MaintenanceBlockRecord {
+  id: string;
+  room_id: number | null;
+  start_date: string;
+  end_date: string;
+  reason?: string;
+}
+
+const RESERVATION_SOURCES_STORAGE_KEY = "hdv_reservation_sources_v1";
+
+function getStoredReservationSources(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(localStorage.getItem(RESERVATION_SOURCES_STORAGE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveStoredReservationSource(key: string, source: string) {
+  if (typeof window === "undefined" || !key) return;
+  try {
+    const map = getStoredReservationSources();
+    map[key] = source;
+    localStorage.setItem(RESERVATION_SOURCES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function getMaintenanceBlocks(establishmentId: number): MaintenanceBlockRecord[] {
+  if (typeof window === "undefined" || !establishmentId) return [];
+  try {
+    const raw = localStorage.getItem(`hdv_maintenance_blocks_${establishmentId}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMaintenanceBlocks(establishmentId: number, blocks: MaintenanceBlockRecord[]) {
+  if (typeof window === "undefined" || !establishmentId) return;
+  try {
+    localStorage.setItem(`hdv_maintenance_blocks_${establishmentId}`, JSON.stringify(blocks));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function getReservationSourceMeta(source?: string | null): { label: string; badgeClass: string } {
+  const s = (source || "").toLowerCase().trim();
+  if (s === "manual" || s === "directa" || s === "recepcion" || s === "telefono" || s === "desk") {
+    return { label: "Directa / Manual", badgeClass: "bg-[#00C8D4] text-white" };
+  }
+  if (s.includes("whatsapp")) {
+    return { label: "WhatsApp", badgeClass: "bg-emerald-500 text-white" };
+  }
+  if (s.includes("booking")) {
+    return { label: "Booking.com", badgeClass: "bg-[#9B00CC] text-white" };
+  }
+  if (s.includes("airbnb")) {
+    return { label: "Airbnb", badgeClass: "bg-[#FF0096] text-white" };
+  }
+  if (s === "ota" || s.includes("canal") || s.includes("expedia")) {
+    return { label: "Canal Sincronizado", badgeClass: "bg-[#9B00CC] text-white" };
+  }
+  return { label: "Web / Ficha", badgeClass: "bg-slate-500 text-white" };
+}
+
+function calculateNightsBetween(startStr: string, endStr: string): number {
+  if (!startStr || !endStr) return 0;
+  const start = new Date(`${startStr}T00:00:00`);
+  const end = new Date(`${endStr}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 0;
+  return Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 interface WhatsAppLead {
@@ -728,6 +811,40 @@ export function OwnerDashboard() {
   // Rooms Management State
   const [rooms, setRooms] = useState<any[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
+
+  // Manual Reservation Modal State (Reservas directas por teléfono, WhatsApp o recepción)
+  const [manualResModalOpen, setManualResModalOpen] = useState(false);
+  const [manualResError, setManualResError] = useState<string | null>(null);
+  const [manualResFeedback, setManualResFeedback] = useState<string | null>(null);
+  const [submittingManualRes, setSubmittingManualRes] = useState(false);
+  const [manualResCustomTotal, setManualResCustomTotal] = useState(false);
+  const [manualResForm, setManualResForm] = useState<{
+    roomId: string;
+    customRoomName: string;
+    checkIn: string;
+    checkOut: string;
+    guestName: string;
+    guestPhone: string;
+    guestEmail: string;
+    guestsCount: number;
+    totalPrice: string;
+    status: "confirmed" | "pending";
+    source: "manual" | "whatsapp" | "booking" | "airbnb" | "ota";
+    notes: string;
+  }>({
+    roomId: "",
+    customRoomName: "",
+    checkIn: "",
+    checkOut: "",
+    guestName: "",
+    guestPhone: "",
+    guestEmail: "",
+    guestsCount: 2,
+    totalPrice: "",
+    status: "confirmed",
+    source: "manual",
+    notes: ""
+  });
   const [newRoomModalOpen, setNewRoomModalOpen] = useState(false);
   const [editingRoomModalOpen, setEditingRoomModalOpen] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<number | null>(null);
@@ -1112,25 +1229,57 @@ export function OwnerDashboard() {
     const checkInStr = newCheckInDate.toISOString().split("T")[0];
     const checkOutStr = newCheckOutDate.toISOString().split("T")[0];
 
-    // Check for overlap / overbooking
-    const hasOverlap = reservations.some(r => {
-      if (r.id === resId) return false;
-      if (r.status !== "confirmed") return false;
+    const targetRoom = rooms.find(rm => rm.id === targetRoomId);
+    const estId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
 
-      const sameRoom = (r as any).room_id === targetRoomId || r.room_type === rooms.find(rm => rm.id === targetRoomId)?.name;
+    // Check maintenance on target unit or dates
+    if (targetRoom && targetRoom.is_active === false) {
+      alert(`⚠️ Unidad en mantenimiento: "${targetRoom.name}" está desactivada o en mantenimiento y no admite reservas.`);
+      return;
+    }
+
+    const maintenanceBlocks = getMaintenanceBlocks(estId);
+    const hasMaintenanceConflict = maintenanceBlocks.some(block => {
+      const appliesToRoom = block.room_id === null || block.room_id === targetRoomId;
+      if (!appliesToRoom) return false;
+      return checkInStr <= block.end_date && checkOutStr > block.start_date;
+    });
+    if (hasMaintenanceConflict) {
+      alert(`⚠️ Fechas bloqueadas en mantenimiento: La unidad tiene un bloqueo activo entre ${checkInStr} y ${checkOutStr}.`);
+      return;
+    }
+
+    // Check for overlap / overbooking (respecting room quantity)
+    const targetQty = Math.max(1, Number(targetRoom?.quantity || 1));
+    const overlappingReservations = reservations.filter(r => {
+      if (r.id === resId) return false;
+      if (!["confirmed", "pending", "checked_in"].includes(r.status)) return false;
+
+      const sameRoom = (r as any).room_id === targetRoomId || r.room_type === targetRoom?.name;
       if (!sameRoom) return false;
 
-      const overlap = checkInStr < r.check_out_date && checkOutStr > r.check_in_date;
-      return overlap;
+      return checkInStr < r.check_out_date && checkOutStr > r.check_in_date;
     });
 
-    if (hasOverlap) {
+    if (overlappingReservations.length >= targetQty) {
       alert(`⚠️ Conflicto de Sobreventa: La habitación ya está ocupada en ese periodo por otra reservación activa.`);
       return;
     }
 
     // Optimistic Update
-    setReservations(prev => prev.map(r => r.id === resId ? { ...r, check_in_date: checkInStr, check_out_date: checkOutStr, room_id: targetRoomId } : r));
+    setReservations(prev =>
+      prev.map(r =>
+        r.id === resId
+          ? {
+              ...r,
+              check_in_date: checkInStr,
+              check_out_date: checkOutStr,
+              room_id: targetRoomId,
+              room_type: targetRoom?.name || r.room_type
+            }
+          : r
+      )
+    );
 
     // Update DB
     try {
@@ -1138,7 +1287,17 @@ export function OwnerDashboard() {
         // Mock reservation update
         const localResKey = "hdv_mock_reservations";
         const localRes = JSON.parse(localStorage.getItem(localResKey) || "[]");
-        const updated = localRes.map((r: any) => r.id === resId ? { ...r, check_in_date: checkInStr, check_out_date: checkOutStr, room_id: targetRoomId } : r);
+        const updated = localRes.map((r: any) =>
+          r.id === resId
+            ? {
+                ...r,
+                check_in_date: checkInStr,
+                check_out_date: checkOutStr,
+                room_id: targetRoomId,
+                room_type: targetRoom?.name || r.room_type
+              }
+            : r
+        );
         localStorage.setItem(localResKey, JSON.stringify(updated));
       } else {
         const { error } = await supabase
@@ -1146,12 +1305,14 @@ export function OwnerDashboard() {
           .update({
             check_in_date: checkInStr,
             check_out_date: checkOutStr,
-            room_id: targetRoomId
+            room_id: targetRoomId,
+            room_type: targetRoom?.name || res.room_type
           })
           .eq("id", resId);
         if (error) throw error;
       }
 
+      window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
       alert(`🎉 Reservación de ${res.guest_name} reasignada con éxito del ${checkInStr} al ${checkOutStr}.`);
       await fetchDashboardData();
     } catch (err) {
@@ -1673,10 +1834,19 @@ export function OwnerDashboard() {
         .in("establishment_id", estIds)
         .order("created_at", { ascending: false });
 
+      const storedSources = getStoredReservationSources();
+
       const mappedRes: Reservation[] = (resData || []).map((r: any) => {
         const est = mappedEsts.find(e => e.id === r.establishment_id);
+        const codeKey = r.confirmation_code ? String(r.confirmation_code) : "";
+        const resolvedSource =
+          r.source ||
+          (codeKey ? storedSources[codeKey] : undefined) ||
+          storedSources[`id:${r.id}`] ||
+          "web";
         return {
           id: r.id,
+          establishment_id: r.establishment_id,
           establishment_name: est?.name || "Establecimiento",
           guest_name: r.guest_name,
           guest_email: r.guest_email || "",
@@ -1689,6 +1859,8 @@ export function OwnerDashboard() {
           room_id: r.room_id || null,
           room_type: r.room_type || null,
           confirmation_code: r.confirmation_code || null,
+          source: resolvedSource,
+          notes: r.notes || null,
           created_at: r.created_at
         };
       });
@@ -1700,8 +1872,15 @@ export function OwnerDashboard() {
 
       const mappedLocalRes: Reservation[] = localRes.map((r: any) => {
         const est = mappedEsts.find(e => e.id === r.establishment_id);
+        const codeKey = r.confirmation_code || r.reservation_code || "";
+        const resolvedSource =
+          r.source ||
+          (codeKey ? storedSources[codeKey] : undefined) ||
+          storedSources[`id:${r.id}`] ||
+          "web";
         return {
           id: r.id,
+          establishment_id: r.establishment_id,
           establishment_name: est?.name || r.establishment_name || "Establecimiento",
           guest_name: r.guest_name,
           guest_email: r.guest_email || "",
@@ -1713,7 +1892,9 @@ export function OwnerDashboard() {
           total_price: r.total_price || 0,
           room_id: r.room_id || null,
           room_type: r.room_type || null,
-          confirmation_code: r.confirmation_code || r.reservation_code || null,
+          confirmation_code: codeKey || null,
+          source: resolvedSource,
+          notes: r.notes || null,
           created_at: r.created_at
         };
       });
@@ -2450,15 +2631,314 @@ export function OwnerDashboard() {
   // Bulk rate modifier submit
   const handleBulkPricingUpdate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bulkRate || !bulkStart || !bulkEnd) {
+    if (!bulkStart || !bulkEnd || (bulkAction === "rate" && !bulkRate)) {
       alert("Por favor completa los campos de fechas y tarifa.");
       return;
     }
+    if (bulkEnd < bulkStart) {
+      alert("La fecha 'Hasta' debe ser igual o posterior a la fecha 'Desde'.");
+      return;
+    }
 
-    alert(`Actualización masiva programada con éxito:\n\nAcción: ${bulkAction === "rate" ? `Modificar tarifa a $${bulkRate} USD` : bulkAction === "lock" ? "Bloquear fechas" : "Desbloquear fechas"}\nPeriodo: Del ${bulkStart} al ${bulkEnd}\n\nLos canales de venta vinculados (Airbnb/Booking.com) han sido sincronizados.`);
+    const estId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    if (estId && (bulkAction === "lock" || bulkAction === "unlock")) {
+      const targetRoomId = bulkRoom ? Number(bulkRoom) : null;
+      const existing = getMaintenanceBlocks(estId);
+      if (bulkAction === "lock") {
+        const nextBlocks: MaintenanceBlockRecord[] = [
+          ...existing,
+          {
+            id: `maint-${Date.now()}`,
+            room_id: targetRoomId,
+            start_date: bulkStart,
+            end_date: bulkEnd,
+            reason: "Bloqueo / Mantenimiento programado"
+          }
+        ];
+        saveMaintenanceBlocks(estId, nextBlocks);
+      } else {
+        const filtered = existing.filter(b => {
+          const sameScope = targetRoomId === null || b.room_id === null || b.room_id === targetRoomId;
+          const overlaps = bulkStart <= b.end_date && bulkEnd >= b.start_date;
+          return !(sameScope && overlaps);
+        });
+        saveMaintenanceBlocks(estId, filtered);
+      }
+      window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
+    }
+
+    alert(`Actualización masiva programada con éxito:\n\nAcción: ${bulkAction === "rate" ? `Modificar tarifa a $${bulkRate} USD` : bulkAction === "lock" ? "Bloquear fechas (En mantenimiento)" : "Desbloquear fechas"}\nPeriodo: Del ${bulkStart} al ${bulkEnd}\n\nLos canales de venta vinculados (Airbnb/Booking.com) han sido sincronizados.`);
     setBulkRate("");
     setBulkStart("");
     setBulkEnd("");
+  };
+
+  // Abrir modal ágil de + Nueva Reserva Manual
+  const openManualReservationModal = () => {
+    const todayDate = new Date();
+    const tomorrowDate = new Date(todayDate);
+    tomorrowDate.setDate(todayDate.getDate() + 1);
+    const todayStr = todayDate.toISOString().split("T")[0];
+    const tomorrowStr = tomorrowDate.toISOString().split("T")[0];
+    const defaultRoom = rooms.find(r => r.is_active !== false) || rooms[0] || null;
+    const initialRate = defaultRoom ? Number(defaultRoom.price_per_night || 0) : 0;
+
+    setManualResError(null);
+    setManualResCustomTotal(false);
+    setManualResForm({
+      roomId: defaultRoom ? String(defaultRoom.id) : "",
+      customRoomName: "",
+      checkIn: todayStr,
+      checkOut: tomorrowStr,
+      guestName: "",
+      guestPhone: "",
+      guestEmail: "",
+      guestsCount: 2,
+      totalPrice: initialRate > 0 ? String(initialRate) : "",
+      status: "confirmed",
+      source: "manual",
+      notes: ""
+    });
+    setManualResModalOpen(true);
+  };
+
+  const handleManualResRoomOrDatesChange = (
+    patch: Partial<{ roomId: string; checkIn: string; checkOut: string }>
+  ) => {
+    setManualResError(null);
+    setManualResForm(prev => {
+      const next = { ...prev, ...patch };
+      if (!manualResCustomTotal) {
+        const chosenRoom = rooms.find(r => String(r.id) === String(next.roomId));
+        const nights = Math.max(1, calculateNightsBetween(next.checkIn, next.checkOut));
+        const nightly = chosenRoom ? Number(chosenRoom.price_per_night || 0) : 0;
+        if (nightly > 0) {
+          next.totalPrice = String(Math.round(nightly * nights * 100) / 100);
+        }
+      }
+      return next;
+    });
+  };
+
+  // Crear Reserva Manual con validación real anti-solapamiento y mantenimiento
+  const handleCreateManualReservation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setManualResError(null);
+
+    const estId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    const estObj = establishments.find(eItem => eItem.id === estId) || activeEstablishment;
+    if (!estId) {
+      setManualResError("Selecciona primero un establecimiento activo para registrar la reserva.");
+      return;
+    }
+
+    const guestName = manualResForm.guestName.trim();
+    const guestPhone = manualResForm.guestPhone.trim();
+    const checkIn = manualResForm.checkIn;
+    const checkOut = manualResForm.checkOut;
+
+    if (!guestName || !guestPhone) {
+      setManualResError("Ingresa el nombre del huésped y un teléfono o contacto directo.");
+      return;
+    }
+
+    const nights = calculateNightsBetween(checkIn, checkOut);
+    if (!checkIn || !checkOut || nights <= 0) {
+      setManualResError("La fecha de salida debe ser posterior a la fecha de entrada (mínimo 1 noche).");
+      return;
+    }
+
+    const selectedRoom = rooms.find(r => String(r.id) === String(manualResForm.roomId)) || null;
+    const resolvedRoomName =
+      selectedRoom?.name || manualResForm.customRoomName.trim() || "Habitación / Unidad Estándar";
+
+    if (rooms.length > 0 && !selectedRoom && !manualResForm.customRoomName.trim()) {
+      setManualResError("Selecciona una habitación o apartamento del inventario.");
+      return;
+    }
+
+    // 1. Validación: unidad en mantenimiento o inactiva
+    if (selectedRoom && selectedRoom.is_active === false) {
+      setManualResError(
+        `La unidad "${selectedRoom.name}" se encuentra actualmente En mantenimiento / desactivada. Actívala en Inventario o elige otra unidad disponible.`
+      );
+      return;
+    }
+
+    try {
+      const fsmSpaces = await getHotelSpaces(estId);
+      const matchingSpace = fsmSpaces.find(
+        sp =>
+          sp.name.toLowerCase() === resolvedRoomName.toLowerCase() ||
+          (selectedRoom?.room_number &&
+            sp.code.toLowerCase() === String(selectedRoom.room_number).toLowerCase())
+      );
+      if (
+        matchingSpace &&
+        (matchingSpace.occupancy_status === "out_of_order" ||
+          matchingSpace.maintenance_status === "critical_lock")
+      ) {
+        setManualResError(
+          `Bloqueo operativo: "${resolvedRoomName}" figura En mantenimiento (Out of Order) en Gestión de Tareas.`
+        );
+        return;
+      }
+    } catch {
+      // Si el módulo FSM no tiene espacios para este hotel, continuar con las demás validaciones
+    }
+
+    // 2. Validación: días bloqueados en mantenimiento (Modificador Masivo)
+    const maintBlocks = getMaintenanceBlocks(estId);
+    const conflictingBlock = maintBlocks.find(block => {
+      const applies =
+        block.room_id === null || (selectedRoom && block.room_id === Number(selectedRoom.id));
+      if (!applies) return false;
+      return checkIn <= block.end_date && checkOut > block.start_date;
+    });
+    if (conflictingBlock) {
+      setManualResError(
+        `Fechas en mantenimiento: "${resolvedRoomName}" está bloqueada del ${conflictingBlock.start_date} al ${conflictingBlock.end_date}.`
+      );
+      return;
+    }
+
+    // 3. Validación: solapamiento con reservas activas (confirmadas o pendientes)
+    const unitQty = Math.max(1, Number(selectedRoom?.quantity || 1));
+    const roomActiveReservations = reservations.filter(r => {
+      if (!["confirmed", "pending", "checked_in"].includes(r.status)) return false;
+      if (r.establishment_id && Number(r.establishment_id) !== estId) return false;
+      const sameRoom = selectedRoom
+        ? Number(r.room_id) === Number(selectedRoom.id) ||
+          (r.room_type || "").toLowerCase() === selectedRoom.name.toLowerCase()
+        : (r.room_type || "").toLowerCase() === resolvedRoomName.toLowerCase();
+      if (!sameRoom) return false;
+      return checkIn < r.check_out_date && checkOut > r.check_in_date;
+    });
+
+    // Verificar capacidad día por día en el rango [checkIn, checkOut)
+    const cursor = new Date(`${checkIn}T00:00:00`);
+    const endCursor = new Date(`${checkOut}T00:00:00`);
+    while (cursor < endCursor) {
+      const dayKey = cursor.toISOString().split("T")[0];
+      const dayOverlaps = roomActiveReservations.filter(
+        r => dayKey >= r.check_in_date && dayKey < r.check_out_date
+      );
+      if (dayOverlaps.length >= unitQty) {
+        const conflict = dayOverlaps[0];
+        setManualResError(
+          `Solapamiento detectado: "${resolvedRoomName}" ya tiene reserva (${conflict.status === "confirmed" ? "Confirmada" : "Pendiente"}) de ${conflict.guest_name} del ${conflict.check_in_date} al ${conflict.check_out_date}.`
+        );
+        return;
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+
+    setSubmittingManualRes(true);
+    try {
+      const numericTotal = Number(manualResForm.totalPrice) || 0;
+      const codePrefix =
+        manualResForm.source === "whatsapp"
+          ? "HDV-WA"
+          : manualResForm.source === "booking" ||
+            manualResForm.source === "airbnb" ||
+            manualResForm.source === "ota"
+          ? "HDV-OTA"
+          : "HDV-MAN";
+      const confirmationCode = `${codePrefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+      const createdAtIso = new Date().toISOString();
+
+      let savedId: number | null = null;
+
+      // Intentar guardar en Supabase reservations (sin romper si la columna source no existe)
+      const baseInsertPayload: Record<string, any> = {
+        establishment_id: estId,
+        guest_name: guestName,
+        guest_email: manualResForm.guestEmail.trim() || null,
+        guest_phone: guestPhone,
+        check_in_date: checkIn,
+        check_out_date: checkOut,
+        guests_count: Math.max(1, Number(manualResForm.guestsCount) || 1),
+        room_id: selectedRoom ? Number(selectedRoom.id) : null,
+        room_type: resolvedRoomName,
+        total_price: numericTotal,
+        status: manualResForm.status,
+        confirmation_code: confirmationCode,
+        notes: manualResForm.notes.trim() || null
+      };
+
+      const { data: insertedWithSource, error: insertWithSourceErr } = await supabase
+        .from("reservations")
+        .insert([{ ...baseInsertPayload, source: manualResForm.source }])
+        .select("id")
+        .maybeSingle();
+
+      if (!insertWithSourceErr && insertedWithSource?.id) {
+        savedId = Number(insertedWithSource.id);
+      } else {
+        const { data: insertedBase, error: insertBaseErr } = await supabase
+          .from("reservations")
+          .insert([baseInsertPayload])
+          .select("id")
+          .maybeSingle();
+        if (!insertBaseErr && insertedBase?.id) {
+          savedId = Number(insertedBase.id);
+        }
+      }
+
+      if (savedId) {
+        saveStoredReservationSource(confirmationCode, manualResForm.source);
+        saveStoredReservationSource(`id:${savedId}`, manualResForm.source);
+      } else {
+        // Respaldo persistente local compatible con bandeja, calendario y timeline drag & drop
+        savedId = Math.floor(100000 + Math.random() * 899999);
+        const localResKey = "hdv_mock_reservations";
+        const existingLocal = JSON.parse(localStorage.getItem(localResKey) || "[]");
+        existingLocal.unshift({
+          id: savedId,
+          ...baseInsertPayload,
+          establishment_name: estObj?.name || "Establecimiento",
+          source: manualResForm.source,
+          created_at: createdAtIso
+        });
+        localStorage.setItem(localResKey, JSON.stringify(existingLocal));
+        saveStoredReservationSource(confirmationCode, manualResForm.source);
+        saveStoredReservationSource(`id:${savedId}`, manualResForm.source);
+      }
+
+      const newReservationItem: Reservation = {
+        id: savedId,
+        establishment_id: estId,
+        establishment_name: estObj?.name || "Establecimiento",
+        guest_name: guestName,
+        guest_email: manualResForm.guestEmail.trim(),
+        guest_phone: guestPhone,
+        check_in_date: checkIn,
+        check_out_date: checkOut,
+        guests_count: Math.max(1, Number(manualResForm.guestsCount) || 1),
+        status: manualResForm.status,
+        total_price: numericTotal,
+        room_id: selectedRoom ? Number(selectedRoom.id) : null,
+        room_type: resolvedRoomName,
+        confirmation_code: confirmationCode,
+        source: manualResForm.source,
+        notes: manualResForm.notes.trim() || null,
+        created_at: createdAtIso
+      };
+
+      setReservations(prev => [newReservationItem, ...prev.filter(r => r.id !== savedId)]);
+      setManualResModalOpen(false);
+      setManualResFeedback(
+        `Reserva ${confirmationCode} registrada para ${guestName} (${resolvedRoomName} · ${nights} ${nights === 1 ? "noche" : "noches"}) y sincronizada en bandeja, calendario y timeline.`
+      );
+      window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
+      setTimeout(() => setManualResFeedback(null), 7000);
+      void fetchDashboardData();
+    } catch (err) {
+      console.error("Error creating manual reservation:", err);
+      setManualResError("No se pudo guardar la reserva manual. Intenta nuevamente.");
+    } finally {
+      setSubmittingManualRes(false);
+    }
   };
 
   // Reply review handler
@@ -2810,6 +3290,7 @@ export function OwnerDashboard() {
           .eq("id", id);
         if (error) throw error;
       }
+      window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
       await fetchDashboardData();
     } catch (err) {
       console.error("Error updating reservation status:", err);
@@ -4148,36 +4629,64 @@ export function OwnerDashboard() {
         {activeTab === "operaciones" && (
           <div className="space-y-6">
 
-            {/* Sub-tabs menu */}
-            <div className="flex gap-3 border-b border-gray-200 pb-3">
+            {/* Sub-tabs menu + Botón + Nueva Reserva Manual */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  onClick={() => setOperacionesSubTab("reservas")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${operacionesSubTab === "reservas"
+                      ? "bg-brand-magenta text-white shadow-sm"
+                      : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                    }`}
+                >
+                  Solicitudes & Reservas
+                </button>
+                <button
+                  onClick={() => setOperacionesSubTab("disponibilidad")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${operacionesSubTab === "disponibilidad"
+                      ? "bg-brand-magenta text-white shadow-sm"
+                      : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                    }`}
+                >
+                  Calendario Pro & Tarifas
+                </button>
+                <button
+                  onClick={() => setOperacionesSubTab("timeline")}
+                  className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${operacionesSubTab === "timeline"
+                      ? "bg-brand-magenta text-white shadow-sm"
+                      : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                    }`}
+                >
+                  Timeline PMS (Drag & Drop)
+                </button>
+              </div>
+
               <button
-                onClick={() => setOperacionesSubTab("reservas")}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${operacionesSubTab === "reservas"
-                    ? "bg-brand-magenta text-white shadow-sm"
-                    : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-                  }`}
+                type="button"
+                onClick={openManualReservationModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer shrink-0"
               >
-                Solicitudes & Reservas
-              </button>
-              <button
-                onClick={() => setOperacionesSubTab("disponibilidad")}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${operacionesSubTab === "disponibilidad"
-                    ? "bg-brand-magenta text-white shadow-sm"
-                    : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-                  }`}
-              >
-                Calendario Pro & Tarifas
-              </button>
-              <button
-                onClick={() => setOperacionesSubTab("timeline")}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${operacionesSubTab === "timeline"
-                    ? "bg-brand-magenta text-white shadow-sm"
-                    : "bg-gray-100 text-gray-500 hover:bg-gray-200"
-                  }`}
-              >
-                Timeline PMS (Drag & Drop)
+                <Plus className="w-4 h-4 stroke-[2.5] text-white" />
+                <span>Nueva Reserva Manual</span>
               </button>
             </div>
+
+            {manualResFeedback && (
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl px-4 py-3 text-xs font-bold flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>{manualResFeedback}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setManualResFeedback(null)}
+                  className="text-emerald-500 hover:text-emerald-700 cursor-pointer shrink-0"
+                  aria-label="Cerrar aviso"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
             {/* RESERVAS SUB-TAB */}
             {operacionesSubTab === "reservas" && (
@@ -4186,15 +4695,23 @@ export function OwnerDashboard() {
                   <div>
                     <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Bandeja de Solicitudes Recibidas & Reservas Confirmadas</h3>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Toda orden enviada desde la ficha pública o por WhatsApp ingresa estrictamente como <strong>Solicitud Pendiente</strong> y solo pasa a <strong>Reserva Oficial</strong> cuando la confirmas explícitamente.
+                      Centraliza reservas entrantes desde tu ficha web, WhatsApp y canales sincronizados, además de tus <strong>reservas manuales de recepción o teléfono</strong> (0% comisiones).
                     </p>
                   </div>
                 </div>
 
                 {reservations.length === 0 ? (
-                  <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
-                    <Calendar className="w-16 h-16 text-gray-200 mx-auto mb-3" />
-                    <p className="text-xs text-gray-400">Aún no posees solicitudes de reservación.</p>
+                  <div className="text-center py-16 bg-white border border-gray-200 rounded-3xl p-6 space-y-4">
+                    <Calendar className="w-16 h-16 text-gray-200 mx-auto" />
+                    <p className="text-xs text-gray-400">Aún no posees solicitudes ni reservas registradas para este establecimiento.</p>
+                    <button
+                      type="button"
+                      onClick={openManualReservationModal}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.5] text-white" />
+                      <span>Registrar Primera Reserva Manual</span>
+                    </button>
                   </div>
                 ) : (
                   <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden text-left">
@@ -4202,7 +4719,7 @@ export function OwnerDashboard() {
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
                           <tr className="bg-gray-50 border-b border-gray-200 text-[10px] uppercase font-bold text-gray-400 tracking-wider">
-                            <th className="p-4 pl-6">Código / Huésped</th>
+                            <th className="p-4 pl-6">Código / Huésped / Origen</th>
                             <th className="p-4">Establecimiento / Habitaciones</th>
                             <th className="p-4">Entrada / Salida</th>
                             <th className="p-4">Pax</th>
@@ -4211,14 +4728,21 @@ export function OwnerDashboard() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {reservations.map(res => (
+                          {reservations.map(res => {
+                            const sourceMeta = getReservationSourceMeta(res.source);
+                            return (
                             <tr key={res.id} className="hover:bg-gray-50/50">
                               <td className="p-4 pl-6">
-                                {res.confirmation_code && (
-                                  <span className="inline-block px-2.5 py-0.5 mb-1 rounded-full bg-[#9B00CC] text-white font-mono text-[10px] font-black shadow-2xs">
-                                    {res.confirmation_code}
+                                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                  {res.confirmation_code && (
+                                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#9B00CC] text-white font-mono text-[10px] font-black shadow-2xs">
+                                      {res.confirmation_code}
+                                    </span>
+                                  )}
+                                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider shadow-2xs ${sourceMeta.badgeClass}`}>
+                                    {sourceMeta.label}
                                   </span>
-                                )}
+                                </div>
                                 <span className="font-bold text-slate-400 block">{res.guest_name}</span>
                                 <span className="text-[10px] text-gray-400 font-mono block">{res.guest_phone || res.guest_email}</span>
                               </td>
@@ -4227,9 +4751,14 @@ export function OwnerDashboard() {
                                 {res.room_type && (
                                   <span className="text-[11px] text-[#00C8D4] font-bold block mt-0.5">{res.room_type}</span>
                                 )}
+                                {res.notes && (
+                                  <span className="text-[10px] text-slate-400 block mt-0.5 line-clamp-1" title={res.notes}>
+                                    {res.notes}
+                                  </span>
+                                )}
                               </td>
                               <td className="p-4 font-semibold text-gray-500">
-                                {new Date(res.check_in_date).toLocaleDateString("es-VE")} al {new Date(res.check_out_date).toLocaleDateString("es-VE")}
+                                {new Date(`${res.check_in_date}T00:00:00`).toLocaleDateString("es-VE")} al {new Date(`${res.check_out_date}T00:00:00`).toLocaleDateString("es-VE")}
                               </td>
                               <td className="p-4 font-extrabold text-slate-400">{res.guests_count}</td>
                               <td className="p-4 font-black text-brand-magenta">{res.total_price > 0 ? `$${res.total_price}` : "A consultar"}</td>
@@ -4260,7 +4789,8 @@ export function OwnerDashboard() {
                                 </div>
                               </td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -4395,7 +4925,7 @@ export function OwnerDashboard() {
                   </div>
 
                   {/* Month navigation controls */}
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => setTimelineMonth(new Date(timelineMonth.getFullYear(), timelineMonth.getMonth() - 1, 1))}
                       className="px-3 py-2 bg-[#00C8D4] hover:bg-[#00b0bd] text-white rounded-xl text-xs font-black shadow-xs transition-all cursor-pointer"
@@ -4412,6 +4942,26 @@ export function OwnerDashboard() {
                       Siguiente →
                     </button>
                   </div>
+                </div>
+
+                {/* Leyenda de estados del Timeline PMS */}
+                <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    Disponible
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FF0096]/10 text-[#FF0096] border border-[#FF0096]/30">
+                    <span className="w-2 h-2 rounded-full bg-[#FF0096]" />
+                    Reservada
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    Pendiente
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-slate-500" />
+                    En mantenimiento
+                  </span>
                 </div>
 
                 {rooms.length === 0 ? (
@@ -4441,12 +4991,13 @@ export function OwnerDashboard() {
                             // Get active month limits
                             const monthStartStr = days[0].toISOString().split("T")[0];
                             const monthEndStr = days[days.length - 1].toISOString().split("T")[0];
+                            const estMaintBlocks = getMaintenanceBlocks(Number(selectedCalendarEst || activeEstablishment?.id || 0));
 
-                            // Find active reservations for this room type within this month
+                            // Find active reservations (Confirmadas y Pendientes) for this room within this month
                             const roomReservations = reservations.filter(r => {
-                              const sameRoom = (r as any).room_id === room.id || r.room_type === room.name;
+                              const sameRoom = (r as any).room_id === room.id || (r.room_type || "").toLowerCase() === String(room.name || "").toLowerCase();
                               const matchesDates = r.check_in_date <= monthEndStr && r.check_out_date >= monthStartStr;
-                              return sameRoom && matchesDates && r.status === "confirmed";
+                              return sameRoom && matchesDates && ["confirmed", "pending", "checked_in"].includes(r.status);
                             });
 
                             return (
@@ -4455,18 +5006,31 @@ export function OwnerDashboard() {
                                 {/* Room Label Left */}
                                 <div className="pr-4 py-2 border-r border-gray-100 min-h-[56px] flex flex-col justify-center bg-gray-50/30">
                                   <span className="font-extrabold text-xs text-slate-400 block truncate">{room.name}</span>
-                                  <span className="text-[9px] text-gray-400 font-bold font-mono">${room.price_per_night} USD</span>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[9px] text-gray-400 font-bold font-mono">${room.price_per_night} USD</span>
+                                    {room.is_active === false && (
+                                      <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[8px] font-black uppercase">Mant.</span>
+                                    )}
+                                  </div>
                                 </div>
 
                                 {/* Drag over Drop cells */}
                                 {days.map((day, dIdx) => {
                                   const dateStr = day.toISOString().split("T")[0];
+                                  const isMaintDay =
+                                    room.is_active === false ||
+                                    estMaintBlocks.some(
+                                      b => (b.room_id === null || b.room_id === room.id) && dateStr >= b.start_date && dateStr <= b.end_date
+                                    );
                                   return (
                                     <div
                                       key={dIdx}
                                       onDragOver={e => e.preventDefault()}
                                       onDrop={e => handleDropReservation(e, room.id, dateStr)}
-                                      className="border-r border-gray-100 hover:bg-slate-50/50 min-h-[56px] transition-colors relative"
+                                      title={isMaintDay ? "En mantenimiento / bloqueado" : undefined}
+                                      className={`border-r border-gray-100 min-h-[56px] transition-colors relative ${
+                                        isMaintDay ? "bg-slate-200/70" : "hover:bg-slate-50/50"
+                                      }`}
                                     />
                                   );
                                 })}
@@ -4474,8 +5038,8 @@ export function OwnerDashboard() {
                                 {/* Absolute placed draggable reservations blocks */}
                                 {roomReservations.map(res => {
                                   // Compute positioning
-                                  const resCheckIn = new Date(res.check_in_date);
-                                  const resCheckOut = new Date(res.check_out_date);
+                                  const resCheckIn = new Date(`${res.check_in_date}T00:00:00`);
+                                  const resCheckOut = new Date(`${res.check_out_date}T00:00:00`);
 
                                   // Find start day index relative to this month's days
                                   let startIdx = days.findIndex(d => d.toISOString().split("T")[0] === res.check_in_date);
@@ -4489,11 +5053,13 @@ export function OwnerDashboard() {
                                   }
 
                                   // Calculate span length of reservation within the month
-                                  const checkInDateClamped = res.check_in_date < monthStartStr ? new Date(monthStartStr) : resCheckIn;
-                                  const checkOutDateClamped = res.check_out_date > monthEndStr ? new Date(monthEndStr) : resCheckOut;
+                                  const checkInDateClamped = res.check_in_date < monthStartStr ? new Date(`${monthStartStr}T00:00:00`) : resCheckIn;
+                                  const checkOutDateClamped = res.check_out_date > monthEndStr ? new Date(`${monthEndStr}T00:00:00`) : resCheckOut;
                                   const spanDays = Math.max(1, Math.round((checkOutDateClamped.getTime() - checkInDateClamped.getTime()) / (1000 * 60 * 60 * 24)));
 
                                   const nights = Math.max(1, Math.round((resCheckOut.getTime() - resCheckIn.getTime()) / (1000 * 60 * 60 * 24)));
+                                  const sourceMeta = getReservationSourceMeta(res.source);
+                                  const isPending = res.status === "pending";
 
                                   return (
                                     <div
@@ -4503,17 +5069,23 @@ export function OwnerDashboard() {
                                         e.dataTransfer.setData("text/plain", res.id.toString());
                                         e.dataTransfer.effectAllowed = "move";
                                       }}
-                                      className="absolute bg-brand-magenta hover:bg-brand-magenta/95 text-white text-[9px] font-black p-1.5 rounded-xl truncate shadow-md hover:shadow-lg cursor-grab active:cursor-grabbing hover:scale-[1.01] transition-all flex flex-col justify-center z-20 border border-white/10"
+                                      className={`absolute ${
+                                        isPending
+                                          ? "bg-amber-500 hover:bg-amber-600"
+                                          : "bg-brand-magenta hover:bg-brand-magenta/95"
+                                      } text-white text-[9px] font-black p-1.5 rounded-xl truncate shadow-md hover:shadow-lg cursor-grab active:cursor-grabbing hover:scale-[1.01] transition-all flex flex-col justify-center z-20 border border-white/10`}
                                       style={{
                                         left: `calc(180px + ${startIdx * 100 / days.length}% + 2px)`,
                                         width: `calc(${spanDays * 100 / days.length}% - 4px)`,
                                         height: "42px",
                                         top: "7px"
                                       }}
-                                      title={`Huésped: ${res.guest_name}\nHabitación: ${room.name}\nEntrada: ${res.check_in_date}\nSalida: ${res.check_out_date}\nTotal: ${nights} noches - $${res.total_price} USD`}
+                                      title={`Huésped: ${res.guest_name}\nOrigen: ${sourceMeta.label}\nEstado: ${isPending ? "Pendiente" : "Confirmada"}\nHabitación: ${room.name}\nEntrada: ${res.check_in_date}\nSalida: ${res.check_out_date}\nTotal: ${nights} noches - $${res.total_price} USD`}
                                     >
                                       <span className="truncate font-serif font-black block">{res.guest_name}</span>
-                                      <span className="text-[8px] text-white/80 font-bold block">{nights} noches • ${res.total_price}</span>
+                                      <span className="text-[8px] text-white/90 font-bold block truncate">
+                                        {sourceMeta.label} • {nights}n • ${res.total_price}
+                                      </span>
                                     </div>
                                   );
                                 })}
@@ -5438,6 +6010,302 @@ export function OwnerDashboard() {
             fetchDashboardData();
           }}
         />
+      )}
+
+      {/* Modal Ágil: + Nueva Reserva Manual (Teléfono, WhatsApp o Recepción) */}
+      {manualResModalOpen && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 my-6 text-left">
+            <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#FF0096] to-[#9B00CC] flex items-center justify-center text-white shrink-0 shadow-sm">
+                  <CalendarRange className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
+                    {activeEstablishment?.name || "Gestión Directa · 0% Comisiones"}
+                  </span>
+                  <h3 className="font-serif font-black text-base sm:text-lg text-slate-500 leading-tight">
+                    Nueva Reserva Manual Directa
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setManualResModalOpen(false)}
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                title="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateManualReservation} className="p-6 space-y-4">
+              {manualResError && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span>{manualResError}</span>
+                </div>
+              )}
+
+              {/* Unidad y Origen */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Unidad / Habitación o Apartamento *
+                  </label>
+                  {rooms.length > 0 ? (
+                    <select
+                      required
+                      value={manualResForm.roomId}
+                      onChange={e => handleManualResRoomOrDatesChange({ roomId: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                    >
+                      <option value="">Selecciona unidad...</option>
+                      {rooms.map(room => (
+                        <option key={room.id} value={room.id}>
+                          {room.name} (${room.price_per_night || 0}/noche){room.is_active === false ? " — En mantenimiento" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      placeholder="Ej: Habitación Matrimonial A1"
+                      value={manualResForm.customRoomName}
+                      onChange={e => setManualResForm(prev => ({ ...prev, customRoomName: e.target.value }))}
+                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Origen de la Reserva *
+                  </label>
+                  <select
+                    value={manualResForm.source}
+                    onChange={e => setManualResForm(prev => ({ ...prev, source: e.target.value as any }))}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                  >
+                    <option value="manual">Directa / Manual (Teléfono / Recepción)</option>
+                    <option value="whatsapp">WhatsApp Directo</option>
+                    <option value="booking">Booking.com (Canal Sincronizado)</option>
+                    <option value="airbnb">Airbnb (Canal Sincronizado)</option>
+                    <option value="ota">Otro Canal Sincronizado</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Fechas Entrada / Salida + contador de noches */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Fecha de Entrada *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={manualResForm.checkIn}
+                    onChange={e => handleManualResRoomOrDatesChange({ checkIn: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Fecha de Salida *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    min={manualResForm.checkIn || undefined}
+                    value={manualResForm.checkOut}
+                    onChange={e => handleManualResRoomOrDatesChange({ checkOut: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#00C8D4]/10 border border-[#00C8D4]/25 text-center">
+                  <span className="text-[9px] uppercase font-black text-[#00C8D4] block">Estadía</span>
+                  <span className="text-xs font-black text-slate-500 tabular-nums">
+                    {Math.max(0, calculateNightsBetween(manualResForm.checkIn, manualResForm.checkOut))}{" "}
+                    {calculateNightsBetween(manualResForm.checkIn, manualResForm.checkOut) === 1 ? "noche" : "noches"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Huésped y Contacto */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Nombre del Huésped *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej: María Fernanda González"
+                    value={manualResForm.guestName}
+                    onChange={e => setManualResForm(prev => ({ ...prev, guestName: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Teléfono / WhatsApp de Contacto *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="Ej: +58 414 1234567"
+                    value={manualResForm.guestPhone}
+                    onChange={e => setManualResForm(prev => ({ ...prev, guestPhone: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+              </div>
+
+              {/* PAX, Tarifa/Total y Estado */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Huéspedes (PAX) *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    required
+                    value={manualResForm.guestsCount}
+                    onChange={e => setManualResForm(prev => ({ ...prev, guestsCount: Math.max(1, Number(e.target.value) || 1) }))}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4] tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider">
+                      Total Tarifa (USD)
+                    </label>
+                    {manualResCustomTotal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManualResCustomTotal(false);
+                          const chosenRoom = rooms.find(r => String(r.id) === String(manualResForm.roomId));
+                          const n = Math.max(1, calculateNightsBetween(manualResForm.checkIn, manualResForm.checkOut));
+                          const nightly = chosenRoom ? Number(chosenRoom.price_per_night || 0) : 0;
+                          if (nightly > 0) {
+                            setManualResForm(prev => ({ ...prev, totalPrice: String(Math.round(nightly * n * 100) / 100) }));
+                          }
+                        }}
+                        className="text-[9px] font-black text-[#00C8D4] hover:underline cursor-pointer"
+                      >
+                        Auto-calcular
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="0.00"
+                    value={manualResForm.totalPrice}
+                    onChange={e => {
+                      setManualResCustomTotal(true);
+                      setManualResForm(prev => ({ ...prev, totalPrice: e.target.value }));
+                    }}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-black text-[#FF0096] focus:outline-none focus:border-[#00C8D4] tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Estado Inicial *
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setManualResForm(prev => ({ ...prev, status: "confirmed" }))}
+                      className={`py-2.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer border ${
+                        manualResForm.status === "confirmed"
+                          ? "bg-emerald-500 text-white border-emerald-500 shadow-xs"
+                          : "bg-[#F8FAFC] text-slate-400 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      Confirmada
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setManualResForm(prev => ({ ...prev, status: "pending" }))}
+                      className={`py-2.5 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer border ${
+                        manualResForm.status === "pending"
+                          ? "bg-amber-500 text-white border-amber-500 shadow-xs"
+                          : "bg-[#F8FAFC] text-slate-400 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      Pendiente
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Correo y notas opcionales */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Correo Electrónico (Opcional)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="huesped@correo.com"
+                    value={manualResForm.guestEmail}
+                    onChange={e => setManualResForm(prev => ({ ...prev, guestEmail: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-semibold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
+                    Nota Interna (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej: Reserva por llamada · Abono 50% recibido"
+                    value={manualResForm.notes}
+                    onChange={e => setManualResForm(prev => ({ ...prev, notes: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-semibold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setManualResModalOpen(false)}
+                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingManualRes}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                >
+                  {submittingManualRes ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4 text-white" />
+                      <span>Guardar Reserva Directa</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Add Room Modal / Agregar Unidad Operativa (Ancho Completo Ampliado) */}

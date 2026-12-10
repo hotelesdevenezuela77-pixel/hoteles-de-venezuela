@@ -26,6 +26,9 @@ interface CalendarDay {
     total: number;
     price: number;
     is_available: boolean;
+    pending_count?: number;
+    confirmed_count?: number;
+    is_maintenance?: boolean;
   }[];
   has_availability: boolean;
   season?: string;
@@ -296,6 +299,15 @@ export function AvailabilityCalendar({
 
       if (seasonsErr) throw seasonsErr;
 
+      let maintenanceBlocks: { room_id: number | null; start_date: string; end_date: string }[] = [];
+      try {
+        const rawBlocks = localStorage.getItem(`hdv_maintenance_blocks_${establishmentId}`);
+        const parsedBlocks = rawBlocks ? JSON.parse(rawBlocks) : [];
+        if (Array.isArray(parsedBlocks)) maintenanceBlocks = parsedBlocks;
+      } catch {
+        maintenanceBlocks = [];
+      }
+
       const tempCalendar: CalendarDay[] = [];
       const currentDate = new Date(startOfMonth);
       const end = new Date(endOfMonth);
@@ -311,11 +323,25 @@ export function AvailabilityCalendar({
         const seasonName = activeSeason ? activeSeason.season_name : undefined;
 
         const roomsData = finalRooms.map((room) => {
-          const bookedCount = (combinedReservations || []).filter((r) => {
-            return r.room_id === room.id && dateStr >= r.check_in_date && dateStr < r.check_out_date;
-          }).length;
+          const matchingRes = (combinedReservations || []).filter((r) => {
+            const sameRoom =
+              r.room_id === room.id ||
+              (r.room_type && String(r.room_type).toLowerCase() === String(room.name || "").toLowerCase());
+            return sameRoom && dateStr >= r.check_in_date && dateStr < r.check_out_date;
+          });
+          const confirmedCount = matchingRes.filter((r) => r.status === "confirmed" || r.status === "checked_in").length;
+          const pendingCount = matchingRes.filter((r) => r.status === "pending").length;
+          const bookedCount = matchingRes.length;
+          const isMaintenance =
+            room.is_active === false ||
+            maintenanceBlocks.some(
+              (b) =>
+                (b.room_id === null || b.room_id === room.id) &&
+                dateStr >= b.start_date &&
+                dateStr <= b.end_date
+            );
 
-          const available = Math.max(0, room.quantity - bookedCount);
+          const available = isMaintenance ? 0 : Math.max(0, room.quantity - bookedCount);
           const price = Math.round(room.price_per_night * multiplier * 100) / 100;
 
           return {
@@ -324,7 +350,10 @@ export function AvailabilityCalendar({
             available,
             total: room.quantity,
             price,
-            is_available: available > 0
+            is_available: !isMaintenance && available > 0,
+            pending_count: pendingCount,
+            confirmed_count: confirmedCount,
+            is_maintenance: isMaintenance
           };
         });
 
@@ -354,11 +383,15 @@ export function AvailabilityCalendar({
     }
   }, [establishmentId, currentMonth, isCreatorCategory]);
 
-  // Escuchar actualizaciones en tiempo real si el influencer aprueba/rechaza desde su panel
+  // Escuchar actualizaciones en tiempo real (reservas manuales, drag & drop, bloqueos y aprobaciones)
   useEffect(() => {
     const handleUpdate = () => fetchCalendar();
     window.addEventListener("hdv_influencer_booking_updated", handleUpdate);
-    return () => window.removeEventListener("hdv_influencer_booking_updated", handleUpdate);
+    window.addEventListener("hdv_reservations_updated", handleUpdate);
+    return () => {
+      window.removeEventListener("hdv_influencer_booking_updated", handleUpdate);
+      window.removeEventListener("hdv_reservations_updated", handleUpdate);
+    };
   }, [establishmentId, currentMonth, isCreatorCategory]);
 
   const prevMonth = () => {
@@ -786,7 +819,12 @@ export function AvailabilityCalendar({
 
                 // Renderizado tradicional para Hoteles
                 const roomData = getRoomAvailability(day);
+                const isMaintenance = Boolean(roomData?.is_maintenance);
+                const pendingCount = roomData?.pending_count || 0;
+                const confirmedCount = roomData?.confirmed_count || 0;
                 const hasAvailability = roomData ? roomData.is_available : day.has_availability;
+                const isPendingState = !isMaintenance && !hasAvailability && pendingCount > 0 && confirmedCount < (roomData?.total || 1);
+                const isPartiallyPending = compactRooms && !isMaintenance && hasAvailability && pendingCount > 0;
 
                 return (
                   <div
@@ -794,22 +832,38 @@ export function AvailabilityCalendar({
                     className={`${compactRooms ? "min-h-[76px] sm:min-h-[86px] p-2" : "aspect-square p-1.5"} rounded-2xl border transition-all ${
                       isPast
                         ? "bg-slate-100/50 border-transparent opacity-40 select-none"
+                        : isMaintenance
+                        ? "bg-slate-100 border-slate-300 text-slate-600"
+                        : isPendingState || isPartiallyPending
+                        ? "bg-amber-50/90 border-amber-200 hover:bg-amber-50"
                         : hasAvailability
                         ? "bg-emerald-50/70 border-emerald-200 hover:bg-emerald-50"
-                        : "bg-red-50/70 border-red-200 hover:bg-red-50"
+                        : "bg-rose-50/80 border-rose-200 hover:bg-rose-50"
                     } ${isToday ? "ring-2 ring-[#FF0096] bg-white border-[#FF0096]" : ""}`}
                   >
                     <div className="h-full flex flex-col justify-between text-left">
                       <span
                         className={`text-[10px] font-black ${
-                          isToday ? "text-[#FF0096]" : isPast ? "text-slate-400" : "text-[#00C8D4]"
+                          isToday ? "text-[#FF0096]" : isPast ? "text-slate-400" : isMaintenance ? "text-slate-500" : "text-[#00C8D4]"
                         }`}
                       >
                         {parseInt(day.date.split("-")[2])}
                       </span>
                       {!isPast && roomData && (
                         <div className="flex flex-col items-center justify-center flex-1">
-                          {hasAvailability ? (
+                          {isMaintenance ? (
+                            <>
+                              <span className="w-2 h-2 rounded-full bg-slate-500 mb-0.5" />
+                              <span className="text-[9px] text-slate-600 font-extrabold">Mant.</span>
+                            </>
+                          ) : isPendingState || isPartiallyPending ? (
+                            <>
+                              <Clock className="w-3.5 h-3.5 text-amber-500" />
+                              <span className="text-[9px] text-amber-700 font-extrabold">
+                                {isPendingState ? "Pendiente" : `${pendingCount} pend.`}
+                              </span>
+                            </>
+                          ) : hasAvailability ? (
                             <>
                               <Check className="w-3.5 h-3.5 text-emerald-500" />
                               <span className="text-[9px] text-emerald-600 font-extrabold">
@@ -818,11 +872,13 @@ export function AvailabilityCalendar({
                             </>
                           ) : (
                             <>
-                              <X className="w-3.5 h-3.5 text-red-400" />
-                              <span className="text-[9px] text-red-500 font-extrabold">Agotado</span>
+                              <X className="w-3.5 h-3.5 text-rose-500" />
+                              <span className="text-[9px] text-rose-600 font-extrabold">
+                                {compactRooms ? "Reservada" : "Agotado"}
+                              </span>
                             </>
                           )}
-                          {roomData.price > 0 && roomData.price !== 100 && (
+                          {!isMaintenance && roomData.price > 0 && roomData.price !== 100 && (
                             <span className="text-[9px] text-slate-700 font-black mt-0.5">${roomData.price}</span>
                           )}
                         </div>
