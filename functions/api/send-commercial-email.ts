@@ -608,6 +608,43 @@ export async function onRequestPost(context: any): Promise<Response> {
 
     const rowToInsert = {
       id: recordId,
+      recipient_email: toEmail,
+      sender_email: fromEmail,
+      subject,
+      folio,
+      template_name: templateName,
+      body_text: bodyText,
+      status: sendStatus,
+      provider_message_id: providerMessageId,
+      error_message: errorMessage,
+      metadata: payloadJson,
+      created_by: authCheck.admin.userId,
+      created_at: sentAtIso,
+      // Espejo retrocompatible con migración previa
+      to_email: toEmail,
+      from_email: fromEmail,
+      payload: payloadJson,
+      sent_at: sentAtIso,
+    };
+
+    const canonicalOnlyRow = {
+      id: recordId,
+      recipient_email: toEmail,
+      sender_email: fromEmail,
+      subject,
+      folio,
+      template_name: templateName,
+      body_text: bodyText,
+      status: sendStatus,
+      provider_message_id: providerMessageId,
+      error_message: errorMessage,
+      metadata: payloadJson,
+      created_by: authCheck.admin.userId,
+      created_at: sentAtIso,
+    };
+
+    const legacyOnlyRow = {
+      id: recordId,
       folio,
       to_email: toEmail,
       from_email: fromEmail,
@@ -622,8 +659,8 @@ export async function onRequestPost(context: any): Promise<Response> {
     let persisted = false;
     let persistError: string | null = null;
 
-    try {
-      const insertRes = await fetch(`${supabaseUrl}/rest/v1/email_outbound_logs`, {
+    const tryInsertRow = async (candidateRow: Record<string, unknown>) => {
+      const res = await fetch(`${supabaseUrl}/rest/v1/email_outbound_logs`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -631,11 +668,32 @@ export async function onRequestPost(context: any): Promise<Response> {
           Authorization: dbAuthHeader,
           Prefer: "return=representation",
         },
-        body: JSON.stringify(rowToInsert),
+        body: JSON.stringify(candidateRow),
       });
-      persisted = insertRes.ok;
-      if (!insertRes.ok) {
-        persistError = (await insertRes.text()).slice(0, 300);
+      if (res.ok) return { ok: true, errText: null as string | null };
+      return { ok: false, errText: (await res.text()).slice(0, 350) };
+    };
+
+    try {
+      const primaryAttempt = await tryInsertRow(rowToInsert);
+      persisted = primaryAttempt.ok;
+      persistError = primaryAttempt.errText;
+
+      // Fallback automático si el esquema en BD solo tiene las columnas canónicas o solo las previas
+      if (!persisted && persistError && /column|PGRST204/i.test(persistError)) {
+        const canonicalAttempt = await tryInsertRow(canonicalOnlyRow);
+        if (canonicalAttempt.ok) {
+          persisted = true;
+          persistError = null;
+        } else {
+          const legacyAttempt = await tryInsertRow(legacyOnlyRow);
+          if (legacyAttempt.ok) {
+            persisted = true;
+            persistError = null;
+          } else {
+            persistError = canonicalAttempt.errText || legacyAttempt.errText;
+          }
+        }
       }
     } catch (dbErr: any) {
       persistError = String(dbErr?.message || dbErr);

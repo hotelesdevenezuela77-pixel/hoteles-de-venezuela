@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { isValidCommercialFolio, normalizeCommercialFolio } from "./commercialEmailTemplates";
 
-export type EmailOutboundStatus = "sent" | "failed";
+export type EmailOutboundStatus = "sent" | "failed" | "queued";
 
 export interface EmailOutboundPayload {
   body?: string;
@@ -21,13 +21,75 @@ export interface EmailOutboundPayload {
 
 export interface EmailOutboundLog {
   id: string;
+  recipient_email: string;
+  sender_email: string;
+  subject: string;
   folio: string | null;
+  template_name: string | null;
+  body_text: string | null;
+  status: EmailOutboundStatus;
+  provider_message_id: string | null;
+  error_message: string | null;
+  metadata: EmailOutboundPayload;
+  created_by: string | null;
+  created_at: string;
+  // Alias retrocompatibles para consumidores existentes
   to_email: string;
   from_email: string;
-  subject: string;
-  status: EmailOutboundStatus;
   payload: EmailOutboundPayload;
   sent_at: string;
+}
+
+export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
+  const meta: EmailOutboundPayload =
+    raw?.metadata && typeof raw.metadata === "object"
+      ? raw.metadata
+      : raw?.payload && typeof raw.payload === "object"
+        ? raw.payload
+        : {};
+  const payloadObj: EmailOutboundPayload =
+    raw?.payload && typeof raw.payload === "object" ? raw.payload : meta;
+
+  const recipientEmail = String(raw?.recipient_email || raw?.to_email || "").trim();
+  const senderEmail = String(raw?.sender_email || raw?.from_email || "").trim();
+  const createdAt = String(raw?.created_at || raw?.sent_at || new Date().toISOString());
+  const rawStatus = String(raw?.status || "sent").toLowerCase().trim();
+  const status: EmailOutboundStatus =
+    rawStatus === "failed" ? "failed" : rawStatus === "queued" ? "queued" : "sent";
+  const templateName = raw?.template_name ?? meta.template_name ?? payloadObj.template_name ?? null;
+  const bodyText = raw?.body_text ?? meta.body ?? payloadObj.body ?? null;
+  const providerMessageId =
+    raw?.provider_message_id ?? meta.provider_message_id ?? payloadObj.provider_message_id ?? null;
+  const errorMessage = raw?.error_message ?? meta.error ?? payloadObj.error ?? null;
+
+  const mergedPayload: EmailOutboundPayload = {
+    ...meta,
+    ...payloadObj,
+    body: bodyText ?? payloadObj.body ?? meta.body,
+    template_name: templateName,
+    provider_message_id: providerMessageId,
+    error: errorMessage,
+  };
+
+  return {
+    id: String(raw?.id || ""),
+    recipient_email: recipientEmail,
+    sender_email: senderEmail,
+    subject: String(raw?.subject || ""),
+    folio: raw?.folio ?? null,
+    template_name: templateName,
+    body_text: bodyText,
+    status,
+    provider_message_id: providerMessageId,
+    error_message: errorMessage,
+    metadata: mergedPayload,
+    created_by: raw?.created_by ?? null,
+    created_at: createdAt,
+    to_email: recipientEmail,
+    from_email: senderEmail,
+    payload: mergedPayload,
+    sent_at: createdAt,
+  };
 }
 
 export interface SendCommercialEmailInput {
@@ -68,18 +130,29 @@ export interface ResendEmailStatusResult {
   error?: string;
 }
 
-export async function fetchEmailOutboundLogs(limit = 100): Promise<EmailOutboundLog[]> {
-  const { data, error } = await supabase
+export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutboundLog[]> {
+  let { data, error } = await supabase
     .from("email_outbound_logs")
-    .select("id, folio, to_email, from_email, subject, status, payload, sent_at")
-    .order("sent_at", { ascending: false })
+    .select("*")
+    .order("created_at", { ascending: false })
     .limit(limit);
+
+  // Respaldo transparente si la tabla en BD todavía ordena por sent_at (esquema previo)
+  if (error && /created_at/i.test(error.message || "")) {
+    const legacyRes = await supabase
+      .from("email_outbound_logs")
+      .select("*")
+      .order("sent_at", { ascending: false })
+      .limit(limit);
+    data = legacyRes.data;
+    error = legacyRes.error;
+  }
 
   if (error) {
     throw new Error(error.message || "No se pudo consultar el historial de correos enviados.");
   }
 
-  return (data || []) as EmailOutboundLog[];
+  return (data || []).map(normalizeEmailOutboundLog);
 }
 
 export async function sendCommercialEmail(

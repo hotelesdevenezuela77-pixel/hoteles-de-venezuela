@@ -42,7 +42,7 @@ import {
   sendCommercialEmail,
 } from "@/lib/commercialEmailService";
 
-type StatusFilter = "all" | "sent" | "failed";
+type StatusFilter = "all" | "sent" | "failed" | "queued";
 
 function formatDateTimeVE(iso: string): string {
   try {
@@ -201,11 +201,12 @@ export function CommercialEmailModule() {
         template_name: activeTemplate?.name || "Redacción libre",
       });
     },
-    onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+    onSuccess: async (res) => {
+      await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+      void qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
       setResendStatusLookup(null);
-      const providerId = res.provider_message_id || res.record?.payload?.provider_message_id || null;
-      const fromUsed = res.from_email || res.record?.from_email || null;
+      const providerId = res.provider_message_id || res.record?.provider_message_id || res.record?.payload?.provider_message_id || null;
+      const fromUsed = res.from_email || res.record?.sender_email || res.record?.from_email || null;
       if (res.ok && res.status === "sent") {
         const persistedOk = res.persisted === true;
         setFeedback({
@@ -219,7 +220,7 @@ export function CommercialEmailModule() {
               }. Si no aparece en Recibidos, revisa Spam / Promociones o consulta el estado real del ID en Resend.`
             : `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
                 providerId ? ` (ID: ${providerId})` : ""
-              }, pero falló el guardado en public.email_outbound_logs. Revisa que la migración SQL 20261205_email_outbound_logs.sql esté ejecutada en Supabase (y revisa Spam / Promociones en el buzón destino).`,
+              }, pero falló el guardado en public.email_outbound_logs. Ejecuta la migración SQL 20261210_email_outbound_logs.sql en Supabase (y revisa Spam / Promociones en el buzón destino).`,
           providerId,
           fromUsed,
           persistError: persistedOk ? null : res.persist_error || "No se pudo insertar en public.email_outbound_logs.",
@@ -298,7 +299,8 @@ export function CommercialEmailModule() {
     const total = logs.length;
     const sent = logs.filter((l) => l.status === "sent").length;
     const failed = logs.filter((l) => l.status === "failed").length;
-    return { total, sent, failed };
+    const queued = logs.filter((l) => l.status === "queued").length;
+    return { total, sent, failed, queued };
   }, [logs]);
 
   const filteredLogs = useMemo(() => {
@@ -307,11 +309,11 @@ export function CommercialEmailModule() {
       if (statusFilter !== "all" && log.status !== statusFilter) return false;
       if (!q) return true;
       const haystack = [
-        log.to_email,
-        log.from_email,
+        log.recipient_email || log.to_email,
+        log.sender_email || log.from_email,
         log.subject,
         log.folio || "",
-        log.payload?.template_name || "",
+        log.template_name || log.payload?.template_name || "",
       ]
         .join(" ")
         .toLowerCase();
@@ -813,9 +815,14 @@ export function CommercialEmailModule() {
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
               Fallidos: {stats.failed}
             </span>
+            {stats.queued > 0 && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                En cola: {stats.queued}
+              </span>
+            )}
             <button
               type="button"
-              onClick={() => refetchLogs()}
+              onClick={() => void refetchLogs()}
               disabled={fetchingLogs}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-60"
             >
@@ -848,6 +855,7 @@ export function CommercialEmailModule() {
               <option value="all">Todos los estados</option>
               <option value="sent">Solo enviados (sent)</option>
               <option value="failed">Solo fallidos (failed)</option>
+              <option value="queued">En cola (queued)</option>
             </select>
           </div>
         </div>
@@ -870,7 +878,7 @@ export function CommercialEmailModule() {
               <div className="text-xs leading-relaxed">
                 <p className="font-bold text-sm">No se pudo leer la tabla email_outbound_logs</p>
                 <p className="mt-1">
-                  {logsError?.message || "Verifica que la migración SQL 20261205_email_outbound_logs.sql se haya ejecutado en Supabase."}
+                  {logsError?.message || "Verifica que la migración SQL 20261210_email_outbound_logs.sql se haya ejecutado en Supabase."}
                 </p>
               </div>
             </div>
@@ -910,13 +918,17 @@ export function CommercialEmailModule() {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredLogs.map((log) => {
                   const isSent = log.status === "sent";
+                  const isQueued = log.status === "queued";
+                  const displayRecipient = log.recipient_email || log.to_email;
+                  const displayTemplate = log.template_name || log.payload?.template_name || "Redacción libre";
+                  const displayDate = log.created_at || log.sent_at;
                   return (
                     <tr
                       key={log.id}
                       className="hover:bg-slate-50/80 transition-colors"
                     >
                       <td className="py-3.5 px-4 max-w-[320px]">
-                        <p className="font-bold text-[#0e011f] truncate">{log.to_email}</p>
+                        <p className="font-bold text-[#0e011f] truncate">{displayRecipient}</p>
                         <p className="text-xs text-slate-500 truncate mt-0.5">{log.subject}</p>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -934,6 +946,11 @@ export function CommercialEmailModule() {
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Enviado
                           </span>
+                        ) : isQueued ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            <Clock className="w-3.5 h-3.5" />
+                            En cola
+                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
                             <XCircle className="w-3.5 h-3.5" />
@@ -943,7 +960,7 @@ export function CommercialEmailModule() {
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="text-xs text-slate-700 font-medium">
-                          {log.payload?.template_name || "Redacción libre"}
+                          {displayTemplate}
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
                           Firma: {log.payload?.signature_included ? "Incluida" : "No incluida"}
@@ -952,7 +969,7 @@ export function CommercialEmailModule() {
                       <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-600">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5 text-slate-400" />
-                          {formatDateTimeVE(log.sent_at)}
+                          {formatDateTimeVE(displayDate)}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
@@ -990,7 +1007,12 @@ export function CommercialEmailModule() {
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                   style={{
-                    backgroundColor: selectedLog.status === "sent" ? "#10B981" : "#FF0096",
+                    backgroundColor:
+                      selectedLog.status === "sent"
+                        ? "#10B981"
+                        : selectedLog.status === "queued"
+                          ? "#F59E0B"
+                          : "#FF0096",
                   }}
                 >
                   <FileText className="w-4 h-4 text-white" />
@@ -1025,7 +1047,11 @@ export function CommercialEmailModule() {
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <span className="text-slate-400 font-bold uppercase block">Estado / Folio</span>
                   <span className="text-[#0f172a] font-semibold">
-                    {selectedLog.status === "sent" ? "Enviado (sent)" : "Fallido (failed)"}
+                    {selectedLog.status === "sent"
+                      ? "Enviado (sent)"
+                      : selectedLog.status === "queued"
+                        ? "En cola (queued)"
+                        : "Fallido (failed)"}
                     {selectedLog.folio ? ` · ${selectedLog.folio}` : " · Sin folio"}
                   </span>
                 </div>

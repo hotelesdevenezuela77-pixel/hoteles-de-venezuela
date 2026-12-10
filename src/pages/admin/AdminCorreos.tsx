@@ -9,14 +9,14 @@ import { CommercialEmailModule } from "@/components/admin/CommercialEmailModule"
 import { CORPORATE_EMAIL_DIRECTORY } from "@/config/corporateEmails";
 
 const DEFAULT_TEMPLATES = [
-  { key: "email_tpl_welcome",    name: "Bienvenida al registrarse",      trigger: "Al crear cuenta",                 defaultStatus: "activo"   },
-  { key: "email_tpl_reservation",name: "Confirmación de reserva",         trigger: "Al confirmar reserva",            defaultStatus: "activo"   },
-  { key: "email_tpl_quote",      name: "Cotización enviada",               trigger: "Al enviar cotización",            defaultStatus: "activo"   },
-  { key: "email_tpl_reminder",   name: "Recordatorio de reserva",          trigger: "24h antes del check-in",          defaultStatus: "pendiente"},
-  { key: "email_tpl_review",     name: "Solicitud de reseña",              trigger: "3 días después del check-out",    defaultStatus: "pendiente"},
-  { key: "email_tpl_approval",   name: "Notificación de aprobación",       trigger: "Al aprobar establecimiento",      defaultStatus: "activo"   },
-  { key: "email_tpl_cancelled",  name: "Reserva cancelada",                trigger: "Al cancelar reserva",             defaultStatus: "activo"   },
-  { key: "email_tpl_payment",    name: "Confirmación de pago",             trigger: "Al procesar pago exitoso",        defaultStatus: "pendiente"},
+  { key: "email_tpl_welcome", name: "Bienvenida al registrarse", trigger: "Al crear cuenta", defaultStatus: "activo" },
+  { key: "email_tpl_reservation", name: "Confirmación de reserva", trigger: "Al confirmar reserva", defaultStatus: "activo" },
+  { key: "email_tpl_quote", name: "Cotización enviada", trigger: "Al enviar cotización", defaultStatus: "activo" },
+  { key: "email_tpl_reminder", name: "Recordatorio de reserva", trigger: "24h antes del check-in", defaultStatus: "pendiente" },
+  { key: "email_tpl_review", name: "Solicitud de reseña", trigger: "3 días después del check-out", defaultStatus: "pendiente" },
+  { key: "email_tpl_approval", name: "Notificación de aprobación", trigger: "Al aprobar establecimiento", defaultStatus: "activo" },
+  { key: "email_tpl_cancelled", name: "Reserva cancelada", trigger: "Al cancelar reserva", defaultStatus: "activo" },
+  { key: "email_tpl_payment", name: "Confirmación de pago", trigger: "Al procesar pago exitoso", defaultStatus: "pendiente" },
 ];
 
 const CLOUDFLARE_EMAIL_REQUIREMENTS = [
@@ -193,11 +193,10 @@ export function AdminCorreos() {
               <button
                 type="button"
                 onClick={() => setActiveTab("comercial")}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === "comercial"
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${activeTab === "comercial"
                     ? "bg-[#00C8D4] text-white shadow-xs"
                     : "text-white/80 hover:text-white hover:bg-white/10"
-                }`}
+                  }`}
               >
                 <Send className="w-3.5 h-3.5" />
                 Correo Comercial
@@ -205,11 +204,10 @@ export function AdminCorreos() {
               <button
                 type="button"
                 onClick={() => setActiveTab("automaticos")}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === "automaticos"
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${activeTab === "automaticos"
                     ? "bg-[#FF0096] text-white shadow-xs"
                     : "text-white/80 hover:text-white hover:bg-white/10"
-                }`}
+                  }`}
               >
                 <Mail className="w-3.5 h-3.5" />
                 Correos Automáticos
@@ -225,140 +223,140 @@ export function AdminCorreos() {
             <CommercialEmailModule />
           ) : (
             <>
-          {/* Requisitos Cloudflare Pages + Supabase (API transaccional sin SMTP) */}
-          <div className="bg-cyan-50/70 border border-cyan-200 rounded-xl p-4 mb-6 flex items-start gap-3">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
-              style={{ backgroundColor: "#00C8D4" }}
-            >
-              <AlertCircle className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <p className="text-sm text-[#0e011f] font-bold">
-                Envío transaccional vía Cloudflare Pages + Supabase
-              </p>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Los correos se despachan por API transaccional desde Cloudflare Pages (sin depender de buzones de hosting compartido). Configura en{" "}
-                <strong>Cloudflare Pages → Environment variables</strong>{" "}
-                <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">EMAIL_API_KEY</code> y{" "}
-                <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">DEFAULT_FROM_EMAIL</code>, y asegúrate de tener creada la tabla{" "}
-                <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">public.email_outbound_logs</code>{" "}
-                en Supabase (migración <code className="bg-white border border-cyan-200 px-1 rounded font-mono">20261205_email_outbound_logs.sql</code>).
-              </p>
-            </div>
-          </div>
+              {/* Requisitos Cloudflare Pages + Supabase (API transaccional sin SMTP) */}
+              <div className="bg-cyan-50/70 border border-cyan-200 rounded-xl p-4 mb-6 flex items-start gap-3">
+                <div
+                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
+                  style={{ backgroundColor: "#00C8D4" }}
+                >
+                  <AlertCircle className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm text-[#0e011f] font-bold">
+                    Envío transaccional vía Cloudflare Pages + Supabase
+                  </p>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    Los correos se despachan por API transaccional desde Cloudflare Pages (sin depender de buzones de hosting compartido). Configura en{" "}
+                    <strong>Cloudflare Pages → Environment variables</strong>{" "}
+                    <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">EMAIL_API_KEY</code> y{" "}
+                    <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">DEFAULT_FROM_EMAIL</code>, y asegúrate de tener creada la tabla{" "}
+                    <code className="bg-white border border-cyan-200 px-1.5 py-0.5 rounded font-mono text-[#0e011f]">public.email_outbound_logs</code>{" "}
+                    en Supabase (migración <code className="bg-white border border-cyan-200 px-1 rounded font-mono">20261210_email_outbound_logs.sql</code>).
+                  </p>
+                </div>
+              </div>
 
-          {/* Templates */}
-          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-6">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">Plantillas de correo</h2>
-              <p className="text-xs text-gray-400 mt-0.5">Activa o desactiva cada plantilla — los cambios se guardan en la base de datos</p>
-            </div>
-            {loadingSettings ? (
-              <div className="p-8 text-center text-gray-400 text-sm">Cargando plantillas…</div>
-            ) : (
-              DEFAULT_TEMPLATES.map((tpl) => {
-                const status = getStatus(tpl.key);
-                const isActive = status === "activo";
-                return (
-                  <div key={tpl.key} className="flex items-center gap-4 px-6 py-4 border-b border-gray-50 hover:bg-gray-50 transition-colors last:border-0">
-                    <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-                      style={{ background: isActive ? "rgba(0,200,212,0.1)" : "rgba(156,163,175,0.1)" }}>
-                      <Send className="w-4 h-4" style={{ color: isActive ? "#00C8D4" : "#9CA3AF" }} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-sm text-gray-900">{tpl.name}</p>
-                      <p className="text-xs text-gray-400 mt-0.5 font-semibold">{tpl.trigger}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs px-2.5 py-1 rounded-full font-bold"
-                        style={{
-                          color: isActive ? "#10B981" : "#9CA3AF",
-                          background: isActive ? "rgba(16,185,129,0.1)" : "rgba(156,163,175,0.1)",
-                        }}>
-                        {isActive ? "Activo" : "Pausado"}
+              {/* Templates */}
+              <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-6">
+                <div className="px-6 py-4 border-b border-gray-100">
+                  <h2 className="font-semibold text-gray-900">Plantillas de correo</h2>
+                  <p className="text-xs text-gray-400 mt-0.5">Activa o desactiva cada plantilla — los cambios se guardan en la base de datos</p>
+                </div>
+                {loadingSettings ? (
+                  <div className="p-8 text-center text-gray-400 text-sm">Cargando plantillas…</div>
+                ) : (
+                  DEFAULT_TEMPLATES.map((tpl) => {
+                    const status = getStatus(tpl.key);
+                    const isActive = status === "activo";
+                    return (
+                      <div key={tpl.key} className="flex items-center gap-4 px-6 py-4 border-b border-gray-50 hover:bg-gray-50 transition-colors last:border-0">
+                        <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                          style={{ background: isActive ? "rgba(0,200,212,0.1)" : "rgba(156,163,175,0.1)" }}>
+                          <Send className="w-4 h-4" style={{ color: isActive ? "#00C8D4" : "#9CA3AF" }} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-sm text-gray-900">{tpl.name}</p>
+                          <p className="text-xs text-gray-400 mt-0.5 font-semibold">{tpl.trigger}</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs px-2.5 py-1 rounded-full font-bold"
+                            style={{
+                              color: isActive ? "#10B981" : "#9CA3AF",
+                              background: isActive ? "rgba(16,185,129,0.1)" : "rgba(156,163,175,0.1)",
+                            }}>
+                            {isActive ? "Activo" : "Pausado"}
+                          </span>
+                          <button
+                            onClick={() => toggleTemplate(tpl.key)}
+                            disabled={saveSetting.isPending}
+                            className="transition-opacity disabled:opacity-50 cursor-pointer"
+                            title={isActive ? "Pausar plantilla" : "Activar plantilla"}>
+                            {isActive
+                              ? <ToggleRight className="w-8 h-8" style={{ color: "#FF0096" }} />
+                              : <ToggleLeft className="w-8 h-8 text-gray-300" />
+                            }
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* Buzones corporativos oficiales @hotelesdevenezuela.com */}
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
+                <div className="px-6 py-4 border-b border-slate-100">
+                  <h2 className="font-bold text-[#0e011f]">
+                    Directorio Oficial de Correos Corporativos ({CORPORATE_EMAIL_DIRECTORY.length})
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Cuentas oficiales del dominio @hotelesdevenezuela.com habilitadas para Resend, atención comercial, soporte y privacidad
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-6">
+                  {CORPORATE_EMAIL_DIRECTORY.map((entry) => (
+                    <div
+                      key={entry.key}
+                      className="flex flex-col gap-1 bg-slate-50 rounded-xl px-3.5 py-3 border border-slate-200"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: entry.accentColor }}
+                        />
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                          {entry.area}
+                        </span>
+                      </div>
+                      <a
+                        href={`mailto:${entry.email}`}
+                        className="text-xs font-mono font-bold text-[#0e011f] hover:text-[#FF0096] transition-colors break-all"
+                      >
+                        {entry.email}
+                      </a>
+                      <span className="text-[11px] text-slate-500 leading-snug">
+                        {entry.description}
                       </span>
-                      <button
-                        onClick={() => toggleTemplate(tpl.key)}
-                        disabled={saveSetting.isPending}
-                        className="transition-opacity disabled:opacity-50 cursor-pointer"
-                        title={isActive ? "Pausar plantilla" : "Activar plantilla"}>
-                        {isActive
-                          ? <ToggleRight className="w-8 h-8" style={{ color: "#FF0096" }} />
-                          : <ToggleLeft className="w-8 h-8 text-gray-300" />
-                        }
-                      </button>
                     </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Buzones corporativos oficiales @hotelesdevenezuela.com */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
-            <div className="px-6 py-4 border-b border-slate-100">
-              <h2 className="font-bold text-[#0e011f]">
-                Directorio Oficial de Correos Corporativos ({CORPORATE_EMAIL_DIRECTORY.length})
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Cuentas oficiales del dominio @hotelesdevenezuela.com habilitadas para Resend, atención comercial, soporte y privacidad
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-6">
-              {CORPORATE_EMAIL_DIRECTORY.map((entry) => (
-                <div
-                  key={entry.key}
-                  className="flex flex-col gap-1 bg-slate-50 rounded-xl px-3.5 py-3 border border-slate-200"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: entry.accentColor }}
-                    />
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                      {entry.area}
-                    </span>
-                  </div>
-                  <a
-                    href={`mailto:${entry.email}`}
-                    className="text-xs font-mono font-bold text-[#0e011f] hover:text-[#FF0096] transition-colors break-all"
-                  >
-                    {entry.email}
-                  </a>
-                  <span className="text-[11px] text-slate-500 leading-snug">
-                    {entry.description}
-                  </span>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {/* Variables de entorno Cloudflare Pages y tabla Supabase */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100">
-              <h2 className="font-bold text-[#0e011f]">Requisitos de Despliegue (Cloudflare Pages + Supabase)</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Variables requeridas en Cloudflare Pages y tabla en Supabase para habilitar el envío real y su historial auditable
-              </p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-6">
-              {CLOUDFLARE_EMAIL_REQUIREMENTS.map((item) => (
-                <div
-                  key={item.key}
-                  className="flex flex-col gap-1 bg-slate-50 rounded-xl px-4 py-3 border border-slate-200"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-[#00C8D4] shrink-0" />
-                    <code className="text-xs text-[#0e011f] font-mono font-bold break-all">
-                      {item.key}
-                    </code>
-                  </div>
-                  <span className="text-[11px] text-slate-500">{item.detail}</span>
+              {/* Variables de entorno Cloudflare Pages y tabla Supabase */}
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100">
+                  <h2 className="font-bold text-[#0e011f]">Requisitos de Despliegue (Cloudflare Pages + Supabase)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Variables requeridas en Cloudflare Pages y tabla en Supabase para habilitar el envío real y su historial auditable
+                  </p>
                 </div>
-              ))}
-            </div>
-          </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-6">
+                  {CLOUDFLARE_EMAIL_REQUIREMENTS.map((item) => (
+                    <div
+                      key={item.key}
+                      className="flex flex-col gap-1 bg-slate-50 rounded-xl px-4 py-3 border border-slate-200"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-[#00C8D4] shrink-0" />
+                        <code className="text-xs text-[#0e011f] font-mono font-bold break-all">
+                          {item.key}
+                        </code>
+                      </div>
+                      <span className="text-[11px] text-slate-500">{item.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </>
           )}
         </div>
