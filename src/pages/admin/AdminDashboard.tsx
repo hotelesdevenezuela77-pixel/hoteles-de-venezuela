@@ -73,18 +73,22 @@ function StatCard({
   icon: Icon, label, value, color, loading,
 }: { icon: any; label: string; value: number | string; color: string; loading: boolean }) {
   return (
-    <div className="rounded-2xl bg-white/5 backdrop-blur-md overflow-hidden border border-white/10">
+    <div className="rounded-2xl bg-white/5 backdrop-blur-md overflow-hidden border border-white/10 hover:border-white/20 transition-colors min-w-0">
       <div className="h-1" style={{ background: color }} />
-      <div className="p-5 flex items-center gap-4">
-        <div className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border border-white/5"
-          style={{ background: `${color}18` }}>
-          <Icon className="w-5 h-5" style={{ color }} />
-        </div>
-        <div>
-          <div className="text-2xl font-bold text-white">
-            {loading ? <div className="h-7 w-16 bg-white/10 animate-pulse rounded" /> : value}
+      <div className="p-4 flex flex-col justify-between gap-2.5 min-w-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border border-white/5"
+            style={{ background: `${color}18` }}
+          >
+            <Icon className="w-5 h-5" style={{ color }} />
           </div>
-          <div className="text-xs text-white/50 font-semibold mt-0.5">{label}</div>
+          <div className="text-2xl font-bold text-white tabular-nums leading-none text-right">
+            {loading ? <div className="h-7 w-14 bg-white/10 animate-pulse rounded" /> : value}
+          </div>
+        </div>
+        <div className="text-[11px] sm:text-xs text-white/65 font-semibold leading-snug break-words">
+          {label}
         </div>
       </div>
     </div>
@@ -414,23 +418,23 @@ export function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen pb-24 text-gray-800" style={{ background: "linear-gradient(135deg, #0e0120 0%, #1a0533 60%, #0d1a2e 100%)" }}>
+    <div className="min-h-screen pb-28 text-gray-800" style={{ background: "linear-gradient(135deg, #0e0120 0%, #1a0533 60%, #0d1a2e 100%)" }}>
       {/* ── Header ── */}
-      <header className="relative overflow-hidden py-14 bg-transparent">
+      <header className="relative overflow-hidden py-8 sm:py-10 bg-transparent">
         <div className="pointer-events-none absolute top-0 right-0 w-72 h-72 rounded-full blur-3xl opacity-10" style={{ background: C.fucsia }} />
         <div className="pointer-events-none absolute bottom-0 left-0 w-56 h-56 rounded-full blur-3xl opacity-10" style={{ background: C.teal }} />
         <div className="container mx-auto px-6 relative z-10">
           <div className="flex items-center gap-3 mb-1">
-            <div className="w-10 h-10 rounded-xl bg-brand-magenta/10 flex items-center justify-center text-brand-magenta">
+            <div className="w-10 h-10 rounded-xl bg-brand-magenta/10 flex items-center justify-center text-brand-magenta shrink-0">
               <BarChart3 className="w-5 h-5" />
             </div>
-            <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight flex items-center gap-2.5 flex-wrap leading-tight">
               <span>PANEL ADMINISTRATIVO DE HOTELES DE VENEZUELA LLC</span>
               <span className="flex items-center gap-1.5 shrink-0">
                 {/* USA Flag */}
                 <svg className="w-7 h-4.5 rounded-xs shadow-md inline-block object-cover border border-white/20 align-middle" viewBox="0 0 7410 3900" xmlns="http://www.w3.org/2000/svg">
                   <rect width="7410" height="3900" fill="#b22234"/>
-                  <path d="M0,300h7410M0,900h7410M0,1500h7410M0,2100h7410M0,2700h7410M0,3300h7410" stroke="#fff" stroke-width="300"/>
+                  <path d="M0,300h7410M0,900h7410M0,1500h7410M0,2100h7410M0,2700h7410M0,3300h7410" stroke="#fff" strokeWidth="300"/>
                   <rect width="2964" height="2100" fill="#3c3b6e"/>
                   <g fill="#fff">
                     <circle cx="296" cy="175" r="45"/><circle cx="889" cy="175" r="45"/><circle cx="1482" cy="175" r="45"/><circle cx="2075" cy="175" r="45"/><circle cx="2668" cy="175" r="45"/>
@@ -477,12 +481,12 @@ export function AdminDashboard() {
       {/* ── Dashboard Sub-Tabs ── */}
       <div className="bg-slate-950/20 border-b border-white/5 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6">
-          <div className="flex gap-2">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar">
             {TABS.map((t) => (
               <button
                 key={t.id}
                 onClick={() => handleTabChange(t.id)}
-                className="px-5 py-3.5 text-xs font-bold whitespace-nowrap transition-all border-b-2 cursor-pointer"
+                className="px-4 sm:px-5 py-3.5 text-xs font-bold whitespace-nowrap transition-all border-b-2 cursor-pointer shrink-0"
                 style={{
                   borderColor: activeTab === t.id ? C.fucsia : "transparent",
                   color: activeTab === t.id ? C.fucsia : "rgba(255, 255, 255, 0.6)",
@@ -495,13 +499,13 @@ export function AdminDashboard() {
         </div>
       </div>
 
-      <main className="max-w-7xl mx-auto px-6 mt-8">
+      <main className="max-w-7xl mx-auto px-6 mt-7 pb-16">
         
         {/* ─ Tab: Resumen ─ */}
         {activeTab === "resumen" && (
-          <div className="space-y-8 animate-fade-in">
+          <div className="space-y-8 animate-fade-in pb-4">
             {/* Stats row */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-4">
               <StatCard icon={Building2}  label="Establecimientos" value={counts.establishments} color={C.fucsia} loading={loading} />
               <StatCard icon={CheckCircle} label="Aprobados"         value={counts.approved} color={C.green}  loading={loading} />
               <StatCard icon={Clock}       label="Pendientes"        value={counts.pending} color={C.amber}  loading={loading} />
@@ -512,18 +516,18 @@ export function AdminDashboard() {
 
             {/* ── Monitoreo en Tiempo Real (Telemetría en Vivo) ── */}
             <div className="rounded-2xl border border-white/10 overflow-hidden shadow-xl" style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}>
-              <div className="p-6">
+              <div className="p-6 pb-7">
                 
                 {/* Header de Monitoreo */}
                 <div className="flex items-center justify-between flex-wrap gap-4 mb-6 pb-4 border-b border-white/5">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-lg bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-md">
                       <Activity className="w-5 h-5 text-white" />
                     </div>
-                    <div>
-                      <h2 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-black text-white uppercase tracking-wider flex items-center gap-2 flex-wrap">
                         Monitoreo en Tiempo Real
-                        <span className="relative flex h-2 w-2">
+                        <span className="relative flex h-2 w-2 shrink-0">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                         </span>
@@ -531,54 +535,54 @@ export function AdminDashboard() {
                       <p className="text-[10px] text-white/50 font-bold uppercase mt-0.5">Usuarios conectados en la plataforma actualmente</p>
                     </div>
                   </div>
-                  <div className="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] font-black uppercase tracking-wider text-white flex items-center gap-2">
+                  <div className="px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[11px] font-black uppercase tracking-wider text-white flex items-center gap-2 shrink-0">
                     <span className="text-[#00C8D4] animate-pulse">•</span> {onlineStats.counts.total} personas online
                   </div>
                 </div>
 
                 {/* Grid de Contadores de Conexión */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                   {/* Card 1: Total en Línea */}
-                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all">
+                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all min-w-0">
                     <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-[#00C8D4] shadow-sm">
                       <Globe className="w-5 h-5 text-white" />
                     </div>
-                    <div>
-                      <div className="text-2xl font-black text-white leading-none">{onlineStats.counts.total}</div>
-                      <div className="text-[9px] text-white/50 font-black uppercase tracking-wider mt-1.5">En Línea</div>
+                    <div className="min-w-0">
+                      <div className="text-2xl font-black text-white leading-none tabular-nums">{onlineStats.counts.total}</div>
+                      <div className="text-[10px] text-white/60 font-black uppercase tracking-wider mt-1.5 leading-snug">En Línea</div>
                     </div>
                   </div>
 
                   {/* Card 2: Visitantes Anónimos */}
-                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all">
+                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all min-w-0">
                     <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-[#9B00CC] shadow-sm">
                       <Eye className="w-5 h-5 text-white" />
                     </div>
-                    <div>
-                      <div className="text-2xl font-black text-white leading-none">{onlineStats.counts.visitors}</div>
-                      <div className="text-[9px] text-white/50 font-black uppercase tracking-wider mt-1.5">Visitantes</div>
+                    <div className="min-w-0">
+                      <div className="text-2xl font-black text-white leading-none tabular-nums">{onlineStats.counts.visitors}</div>
+                      <div className="text-[10px] text-white/60 font-black uppercase tracking-wider mt-1.5 leading-snug">Visitantes</div>
                     </div>
                   </div>
 
                   {/* Card 3: Turistas Logeados */}
-                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all">
+                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all min-w-0">
                     <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-[#FF0096] shadow-sm">
                       <Award className="w-5 h-5 text-white" />
                     </div>
-                    <div>
-                      <div className="text-2xl font-black text-white leading-none">{onlineStats.counts.tourist}</div>
-                      <div className="text-[9px] text-white/50 font-black uppercase tracking-wider mt-1.5">Turistas</div>
+                    <div className="min-w-0">
+                      <div className="text-2xl font-black text-white leading-none tabular-nums">{onlineStats.counts.tourist}</div>
+                      <div className="text-[10px] text-white/60 font-black uppercase tracking-wider mt-1.5 leading-snug">Turistas</div>
                     </div>
                   </div>
 
                   {/* Card 4: Propietarios y Admins */}
-                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all">
+                  <div className="rounded-xl p-4 bg-white/5 border border-white/5 flex items-center gap-3 hover:bg-white/8 transition-all min-w-0">
                     <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-emerald-500 shadow-sm">
                       <ShieldCheck className="w-5 h-5 text-white" />
                     </div>
-                    <div>
-                      <div className="text-2xl font-black text-white leading-none">{onlineStats.counts.admin + onlineStats.counts.owner}</div>
-                      <div className="text-[9px] text-white/50 font-black uppercase tracking-wider mt-1.5">Propietarios / Admins</div>
+                    <div className="min-w-0">
+                      <div className="text-2xl font-black text-white leading-none tabular-nums">{onlineStats.counts.admin + onlineStats.counts.owner}</div>
+                      <div className="text-[10px] text-white/60 font-black uppercase tracking-wider mt-1.5 leading-snug">Propietarios / Admins</div>
                     </div>
                   </div>
                 </div>
