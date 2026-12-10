@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import {
+  getLocalActivityLogs,
+  isActivityLogsTableUnavailable,
+  isMissingActivityLogsTableError,
+  markActivityLogsTableUnavailable,
+} from "@/lib/activityLogger";
+import {
   Activity,
   Radio,
   Cpu,
@@ -94,11 +100,19 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
     isFetchingRef.current = true;
     const t0 = performance.now();
     try {
+      const logsPromise = isActivityLogsTableUnavailable()
+        ? Promise.resolve({ data: null as any[] | null, error: null as any })
+        : supabase.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(20);
+
       const [estRes, blogRes, logsRes] = await Promise.all([
         supabase.from("establishments").select("id, created_at", { count: "exact" }),
         supabase.from("blog_posts").select("id, created_at", { count: "exact" }),
-        supabase.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(20)
+        logsPromise
       ]);
+
+      if (logsRes?.error && isMissingActivityLogsTableError(logsRes.error)) {
+        markActivityLogsTableUnavailable();
+      }
 
       setLatencyMs(Math.max(1, Math.round(performance.now() - t0)));
 
@@ -136,8 +150,13 @@ export function AndromedaOperationsCenter({ onNavigateTab }: AndromedaOperations
         setReportajesUltimaSemana(blog7Count);
       }
 
-      if (Array.isArray(logsRes.data) && logsRes.data.length > 0) {
-        const fetchedLogs: SystemLogEntry[] = logsRes.data.map((l: any) => ({
+      const rawLogRows =
+        Array.isArray(logsRes.data) && logsRes.data.length > 0
+          ? logsRes.data
+          : getLocalActivityLogs().slice(0, 20);
+
+      if (rawLogRows.length > 0) {
+        const fetchedLogs: SystemLogEntry[] = rawLogRows.map((l: any) => ({
           id: String(l.id),
           timestamp: new Date(l.created_at || Date.now()).toISOString().slice(11, 19) + " UTC",
           category: "sistema",

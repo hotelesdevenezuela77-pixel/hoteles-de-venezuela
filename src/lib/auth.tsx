@@ -196,16 +196,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const syncPendingLocalEstablishments = async (userId: string) => {
     if (typeof window === "undefined") return;
     const localEstsKey = "hdv_mock_establishments";
-    const localEsts = JSON.parse(localStorage.getItem(localEstsKey) || "[]");
-    if (!localEsts || localEsts.length === 0) return;
+    let localEsts: any[] = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(localEstsKey) || "[]");
+      localEsts = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return;
+    }
+    if (localEsts.length === 0) return;
 
     const remainingLocal: any[] = [];
 
     for (const est of localEsts) {
       try {
+        const cleanSlug = String(
+          est.slug ||
+            String(est.name || "")
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/(^-|-$)+/g, "")
+        ).trim();
+
+        if (!cleanSlug) continue;
+
+        // 1. Verificar primero si el slug ya existe en Supabase para evitar conflictos 409 (establishments_slug_key)
+        const { data: existingRow } = await supabase
+          .from("establishments")
+          .select("id, slug")
+          .eq("slug", cleanSlug)
+          .maybeSingle();
+
+        if (existingRow?.id) {
+          // Ya existe en base de datos: preservar registro productivo sin sobreescribir ni reintentar en bucle
+          continue;
+        }
+
         const payload = {
           name: est.name,
-          slug: est.slug || est.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, ""),
+          slug: cleanSlug,
           description: est.description || "",
           address: est.address || "",
           phone: est.phone || "",
@@ -220,18 +250,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           has_reservations_enabled: false
         };
 
-        const { data, error } = await supabase
+        // 2. Upsert seguro por slug ignorando duplicados en caso de condición de carrera
+        const { error } = await supabase
           .from("establishments")
-          .insert([payload])
-          .select();
+          .upsert([payload], { onConflict: "slug", ignoreDuplicates: true })
+          .select("id, slug");
 
         if (error) {
-          console.warn("Could not sync local establishment to DB:", error.message);
+          const errMsg = String(error.message || "").toLowerCase();
+          const isDuplicateSlug =
+            error.code === "23505" ||
+            errMsg.includes("establishments_slug_key") ||
+            errMsg.includes("duplicate key");
+          if (isDuplicateSlug) {
+            // Ya vinculado en Supabase: no reintentar ni spamear 409
+            continue;
+          }
+          console.warn("Pending local establishment deferred:", error.message);
           remainingLocal.push(est);
-        } else {
-          console.log("Successfully synced local establishment to Supabase DB:", data);
         }
-      } catch (err) {
+      } catch {
         remainingLocal.push(est);
       }
     }

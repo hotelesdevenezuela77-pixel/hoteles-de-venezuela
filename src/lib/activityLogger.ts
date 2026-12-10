@@ -10,6 +10,59 @@ export interface ActivityLog {
   created_at: string;
 }
 
+const ACTIVITY_LOGS_MISSING_KEY = "hdv_activity_logs_table_missing_v1";
+let activityLogsMissingInMemory = false;
+
+export function isMissingActivityLogsTableError(error: any): boolean {
+  if (!error) return false;
+  const code = String(error.code || "").toUpperCase();
+  const status = Number(error.status || 0);
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    code === "PGRST205" ||
+    code === "42P01" ||
+    status === 404 ||
+    msg.includes("could not find the table") ||
+    msg.includes("schema cache") ||
+    msg.includes("activity_logs") && msg.includes("does not exist")
+  );
+}
+
+export function isActivityLogsTableUnavailable(): boolean {
+  if (activityLogsMissingInMemory) return true;
+  if (typeof window === "undefined") return false;
+  try {
+    if (sessionStorage.getItem(ACTIVITY_LOGS_MISSING_KEY) === "1") {
+      activityLogsMissingInMemory = true;
+      return true;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return false;
+}
+
+export function markActivityLogsTableUnavailable(): void {
+  activityLogsMissingInMemory = true;
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(ACTIVITY_LOGS_MISSING_KEY, "1");
+  } catch {
+    // ignore storage access issues
+  }
+}
+
+export function getLocalActivityLogs(): ActivityLog[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem("hdv_activity_logs");
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function logActivity(userId: string | null, email: string, action: string, details: string) {
   const newLog: ActivityLog = {
     id: crypto.randomUUID(),
@@ -50,17 +103,26 @@ export async function logActivity(userId: string | null, email: string, action: 
     }).catch(() => {});
   } catch {}
 
-  try {
-    // 1. Guardar en Supabase (tabla activity_logs si existe)
-    const { error } = await supabase.from("activity_logs").insert([newLog]);
-    if (error) {
-      console.warn("[Auditoría] Falló el registro de log remoto en Supabase:", error);
+  if (!isActivityLogsTableUnavailable()) {
+    try {
+      // 1. Guardar en Supabase (tabla public.activity_logs si existe en el esquema)
+      const { error } = await supabase.from("activity_logs").insert([newLog]);
+      if (error) {
+        if (isMissingActivityLogsTableError(error)) {
+          // Desactivar silenciosamente intentos repetidos en esta sesión (PGRST205 / 404)
+          markActivityLogsTableUnavailable();
+        } else {
+          console.warn("[Auditoría] Falló el registro de log remoto en Supabase:", error.message || error);
+        }
+      }
+    } catch (err) {
+      if (isMissingActivityLogsTableError(err)) {
+        markActivityLogsTableUnavailable();
+      }
     }
-  } catch (err) {
-    console.warn("[Auditoría] Error registrando log en base de datos remota:", err);
   }
 
-  // 2. Guardar en localStorage como simulación/respaldo robusto
+  // 2. Guardar en localStorage como respaldo persistente inmediato
   try {
     const localKey = "hdv_activity_logs";
     const existing = localStorage.getItem(localKey);

@@ -3,12 +3,18 @@ import { useAuth } from "../../lib/auth";
 import { useLocation } from "wouter";
 import { supabase } from "../../lib/supabase";
 import { AdminTabBar } from "../../components/admin/AdminTabBar";
-import { 
-  Shield, Search, Trash2, ShieldAlert, CheckCircle, 
-  Activity, Users, LogIn, Settings, Calendar, Filter, Loader2 
+import {
+  Shield, Search, Trash2, ShieldAlert, CheckCircle,
+  Activity, Users, LogIn, Settings, Calendar, Filter, Loader2
 } from "lucide-react";
 
-import { logActivity, type ActivityLog } from "../../lib/activityLogger";
+import {
+  isActivityLogsTableUnavailable,
+  isMissingActivityLogsTableError,
+  logActivity,
+  markActivityLogsTableUnavailable,
+  type ActivityLog,
+} from "../../lib/activityLogger";
 
 export function AdminLogs() {
   const { user, profile, loading: authLoading } = useAuth();
@@ -30,12 +36,21 @@ export function AdminLogs() {
   const loadLogs = async () => {
     try {
       setLoading(true);
-      
-      // 1. Intentar consultar en base de datos
-      const { data, error } = await supabase
-        .from("activity_logs")
-        .select("*")
-        .order("created_at", { ascending: false });
+
+      // 1. Intentar consultar en base de datos (si la tabla public.activity_logs está disponible)
+      let data: ActivityLog[] | null = null;
+      let error: any = null;
+      if (!isActivityLogsTableUnavailable()) {
+        const res = await supabase
+          .from("activity_logs")
+          .select("*")
+          .order("created_at", { ascending: false });
+        data = (res.data as ActivityLog[] | null) ?? null;
+        error = res.error;
+        if (error && isMissingActivityLogsTableError(error)) {
+          markActivityLogsTableUnavailable();
+        }
+      }
 
       let finalLogs: ActivityLog[] = [];
       const localKey = "hdv_activity_logs";
@@ -70,13 +85,18 @@ export function AdminLogs() {
   // Limpiar historial de logs
   const handleClearLogs = () => {
     if (!confirm("¿Está seguro de que desea limpiar todos los logs de auditoría local?")) return;
-    
+
     try {
       localStorage.removeItem("hdv_activity_logs");
       setLogs([]);
-      supabase.from("activity_logs").delete().then(() => {
-        loadLogs();
-      });
+      if (!isActivityLogsTableUnavailable()) {
+        supabase.from("activity_logs").delete().then(({ error }) => {
+          if (error && isMissingActivityLogsTableError(error)) {
+            markActivityLogsTableUnavailable();
+          }
+          loadLogs();
+        });
+      }
     } catch (e) {
       console.error(e);
     }
@@ -85,13 +105,13 @@ export function AdminLogs() {
   // Filtrar y buscar
   const filteredLogs = useMemo(() => {
     return logs.filter(log => {
-      const matchesSearch = 
+      const matchesSearch =
         log.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
         log.details.toLowerCase().includes(searchQuery.toLowerCase());
-      
+
       const matchesFilter = actionFilter === "all" || log.action === actionFilter;
-      
+
       return matchesSearch && matchesFilter;
     });
   }, [logs, searchQuery, actionFilter]);
@@ -127,7 +147,7 @@ export function AdminLogs() {
 
   return (
     <div className="min-h-screen pb-20 text-slate-100 font-sans" style={{ backgroundColor: "#0b0c10" }}>
-      
+
       {/* Cabecera Principal */}
       <header className="relative w-full border-b border-white/5 py-10 bg-[#121620]/45 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
@@ -155,7 +175,7 @@ export function AdminLogs() {
       <AdminTabBar />
 
       <main className="max-w-7xl mx-auto px-6 mt-8 space-y-8 animate-fade-in">
-        
+
         {/* KPI Cards de Auditoría */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-[#121620] border border-white/5 p-5 rounded-2xl flex items-center gap-4">
@@ -201,12 +221,12 @@ export function AdminLogs() {
 
         {/* Sección de Filtros y Tabla */}
         <div className="bg-[#121620] border border-white/5 rounded-3xl p-6 shadow-2xl">
-          
+
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <h3 className="text-sm font-bold font-serif uppercase tracking-widest text-[#00C8D4] flex items-center gap-2">
               <Shield className="w-4 h-4" /> Historial de Seguridad y Logs
             </h3>
-            
+
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:max-w-xl justify-end">
               {/* Selector de Filtro de Acción */}
               <div className="flex items-center gap-2 bg-slate-950/40 border border-white/10 rounded-xl px-3 py-2 w-full sm:w-auto">

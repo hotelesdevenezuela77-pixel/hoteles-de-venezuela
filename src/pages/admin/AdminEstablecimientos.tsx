@@ -21,6 +21,7 @@ import {
 } from "@/lib/featuredCardPolicy";
 import {
   getPreRegistrationInventoryStatus,
+  getSalesReceipts,
   isReceiptPubliclyListed,
   isReceiptSuspendedForDelinquency,
   republishEstablishmentAfterPayment,
@@ -129,15 +130,12 @@ export function AdminEstablecimientos() {
   const { data: allEsts = [], isLoading } = useQuery<AdminEst[]>({
     queryKey: ["admin-establishments"],
     queryFn: async () => {
-      const [salesState, estRes, profilesRes] = await Promise.all([
+      const [salesState, estJoinRes, profilesRes] = await Promise.all([
         syncSalesStateFromSupabase().catch(() => null),
         supabase
           .from("establishments")
           .select(`
-            id, name, slug, status, is_featured, has_hdv_seal, 
-            has_reservations_enabled, is_ads_enabled, membership_tier, 
-            city, state, phone, whatsapp, owner_user_id, rating_avg, 
-            review_count, created_at, features,
+            *,
             categories (name),
             destinations (name)
           `)
@@ -147,18 +145,38 @@ export function AdminEstablecimientos() {
           .select("user_id, email"),
       ]);
 
-      if (estRes.error) throw estRes.error;
-      const estData = estRes.data || [];
+      let estData: any[] = [];
+      if (!estJoinRes.error && Array.isArray(estJoinRes.data)) {
+        estData = estJoinRes.data;
+      } else {
+        // Respaldo seguro si falla el join relacional o alguna columna opcional en PostgREST
+        const fallbackRes = await supabase
+          .from("establishments")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (!fallbackRes.error && Array.isArray(fallbackRes.data)) {
+          estData = fallbackRes.data;
+        } else {
+          console.warn(
+            "[AdminEstablecimientos] No se pudo consultar establishments en Supabase; mostrando respaldo local y pre-registros:",
+            estJoinRes.error?.message || fallbackRes.error?.message
+          );
+        }
+      }
+
       const profilesData = profilesRes.data || [];
-      const syncedReceipts = Array.isArray(salesState?.receipts) ? salesState.receipts : [];
+      const syncedReceipts =
+        Array.isArray(salesState?.receipts) && salesState.receipts.length > 0
+          ? salesState.receipts
+          : getSalesReceipts();
 
       const emailMap = new Map(profilesData.map(p => [p.user_id, p.email]));
       const matchedReceiptFolios = new Set<string>();
       const matchedSlugs = new Set<string>();
 
       const mappedDb: AdminEst[] = estData.map(est => {
-        const catName = est.categories ? (est.categories as any).name : null;
-        const destName = est.destinations ? (est.destinations as any).name : null;
+        const catName = est.categories ? (est.categories as any).name : (est.category_name || null);
+        const destName = est.destinations ? (est.destinations as any).name : (est.destination_name || null);
         const preRegStatus = getPreRegistrationInventoryStatus(
           { id: est.id, slug: est.slug, name: est.name, status: est.status, features: (est as any).features },
           syncedReceipts
@@ -168,7 +186,7 @@ export function AdminEstablecimientos() {
           matchedReceiptFolios.add(preRegStatus.folio.toUpperCase());
         }
         if (est.slug) {
-          matchedSlugs.add(est.slug.trim().toLowerCase());
+          matchedSlugs.add(String(est.slug).trim().toLowerCase());
         }
 
         const isVerified =
@@ -187,19 +205,19 @@ export function AdminEstablecimientos() {
           name: est.name,
           slug: est.slug,
           status: preRegStatus.isSuspendedForDelinquency ? "suspended_morosidad" : est.status,
-          isFeatured: est.is_featured,
-          hasHdvSeal: est.has_hdv_seal,
-          hasReservationsEnabled: est.has_reservations_enabled,
-          isAdsEnabled: est.is_ads_enabled,
-          membershipTier: est.membership_tier,
+          isFeatured: est.is_featured ?? false,
+          hasHdvSeal: est.has_hdv_seal ?? false,
+          hasReservationsEnabled: est.has_reservations_enabled ?? false,
+          isAdsEnabled: est.is_ads_enabled ?? false,
+          membershipTier: est.membership_tier ?? null,
           city: est.city || destName,
-          state: est.state,
-          phone: est.phone,
-          whatsapp: est.whatsapp,
+          state: est.state ?? null,
+          phone: est.phone ?? null,
+          whatsapp: est.whatsapp ?? null,
           ownerEmail: emailMap.get(est.owner_user_id) || est.owner_user_id || "Propietario",
-          ratingAvg: est.rating_avg,
-          reviewCount: est.review_count,
-          createdAt: est.created_at,
+          ratingAvg: est.rating_avg ?? null,
+          reviewCount: est.review_count ?? null,
+          createdAt: est.created_at ?? null,
           categoryName: catName,
           destinationName: destName,
           inPreRegInventory: preRegStatus.inInventory,
@@ -210,6 +228,79 @@ export function AdminEstablecimientos() {
           lifecycleState,
         };
       });
+
+      // Respaldo adicional: establecimientos locales pendientes (hdv_mock_establishments) no duplicados por slug
+      const localPendingEntries: AdminEst[] = [];
+      try {
+        const rawLocal = localStorage.getItem("hdv_mock_establishments");
+        const parsedLocal = rawLocal ? JSON.parse(rawLocal) : [];
+        if (Array.isArray(parsedLocal)) {
+          parsedLocal.forEach((localEst: any, idx: number) => {
+            if (!localEst || !localEst.name) return;
+            const localSlug = String(
+              localEst.slug ||
+                String(localEst.name)
+                  .toLowerCase()
+                  .normalize("NFD")
+                  .replace(/[\u0300-\u036f]/g, "")
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/(^-|-$)+/g, "")
+            )
+              .trim()
+              .toLowerCase();
+            if (!localSlug || matchedSlugs.has(localSlug)) return;
+            matchedSlugs.add(localSlug);
+
+            const preRegStatus = getPreRegistrationInventoryStatus(
+              { id: localEst.id, slug: localSlug, name: localEst.name, status: localEst.status, features: localEst.features },
+              syncedReceipts
+            );
+            if (preRegStatus.folio) {
+              matchedReceiptFolios.add(preRegStatus.folio.toUpperCase());
+            }
+            const isVerified =
+              preRegStatus.inInventory &&
+              (preRegStatus.workflowStatus === "VERIFICADO" || Boolean(localEst.has_hdv_seal));
+            const lifecycleState: EstLifecycleState = !preRegStatus.inInventory
+              ? "sin_preregistro"
+              : isVerified
+              ? "verificado"
+              : "en_preregistro";
+
+            localPendingEntries.push({
+              id: -(10000 + idx),
+              rowKey: `local-${localSlug}-${idx}`,
+              isPreRegOnly: true,
+              name: localEst.name,
+              slug: localSlug,
+              status: preRegStatus.isSuspendedForDelinquency ? "suspended_morosidad" : localEst.status || "pending",
+              isFeatured: Boolean(localEst.is_featured),
+              hasHdvSeal: Boolean(localEst.has_hdv_seal),
+              hasReservationsEnabled: Boolean(localEst.has_reservations_enabled),
+              isAdsEnabled: Boolean(localEst.is_ads_enabled),
+              membershipTier: localEst.membership_tier || null,
+              city: localEst.city || localEst.destination_name || null,
+              state: localEst.state || null,
+              phone: localEst.phone || null,
+              whatsapp: localEst.whatsapp || null,
+              ownerEmail: emailMap.get(localEst.owner_user_id) || localEst.owner_user_id || "Propietario",
+              ratingAvg: typeof localEst.rating_avg === "number" ? localEst.rating_avg : null,
+              reviewCount: typeof localEst.review_count === "number" ? localEst.review_count : 0,
+              createdAt: localEst.created_at || null,
+              categoryName: localEst.category_name || null,
+              destinationName: localEst.destination_name || null,
+              inPreRegInventory: preRegStatus.inInventory,
+              isPubliclyEnabledByPreReg: preRegStatus.isPubliclyEnabled,
+              isSuspendedForDelinquency: preRegStatus.isSuspendedForDelinquency,
+              preRegFolio: preRegStatus.folio,
+              preRegWorkflowStatus: preRegStatus.workflowStatus,
+              lifecycleState,
+            });
+          });
+        }
+      } catch {
+        // ignore localStorage parse errors
+      }
 
       // Incluir también establecimientos registrados en /pre-registro que aún no tengan fila sincronizada en `establishments`
       const preRegOnlyEntries: AdminEst[] = [];
@@ -269,7 +360,7 @@ export function AdminEstablecimientos() {
         });
       });
 
-      const merged = [...mappedDb, ...preRegOnlyEntries];
+      const merged = [...mappedDb, ...localPendingEntries, ...preRegOnlyEntries];
       merged.sort((a, b) => {
         const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
