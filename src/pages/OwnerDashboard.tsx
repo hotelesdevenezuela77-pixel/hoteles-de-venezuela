@@ -4271,28 +4271,28 @@ export function OwnerDashboard() {
 
             {/* DISPONIBILIDAD SUB-TAB */}
             {operacionesSubTab === "disponibilidad" && (
-              <div className="space-y-6 text-left">
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <div className="space-y-6 text-left w-full">
 
-                  {/* Calendar view */}
-                  <div className="lg:col-span-2 space-y-4">
-                    <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Planilla de Disponibilidad</h3>
-                    {selectedCalendarEst ? (
-                      <div className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
-                        <AvailabilityCalendar establishmentId={Number(selectedCalendarEst)} />
-                      </div>
-                    ) : (
-                      <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
-                        <p className="text-xs text-gray-400">Selecciona un hotel en la barra superior para ver su calendario.</p>
-                      </div>
-                    )}
-                  </div>
+                {/* Calendar view — Ancho completo (100% del área de contenido) */}
+                <div className="w-full space-y-4">
+                  <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Planilla de Disponibilidad</h3>
+                  {selectedCalendarEst ? (
+                    <div className="w-full bg-white border border-gray-200 rounded-3xl p-4 sm:p-6 shadow-sm">
+                      <AvailabilityCalendar establishmentId={Number(selectedCalendarEst)} compactRooms />
+                    </div>
+                  ) : (
+                    <div className="w-full text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
+                      <p className="text-xs text-gray-400">Selecciona un hotel en la barra superior para ver su calendario.</p>
+                    </div>
+                  )}
+                </div>
 
-                  {/* Bulk editor rates (Channel Manager control) */}
-                  <div className="space-y-6">
-                    <div className="bg-[#0e011f] border border-white/5 text-white rounded-3xl p-6 text-left">
-                      <h3 className="text-xs font-black uppercase tracking-wider mb-4 text-brand-turquesa">Modificador Masivo de Tarifas</h3>
-                      <form onSubmit={handleBulkPricingUpdate} className="space-y-4">
+                {/* Controles debajo del calendario: Modificador Masivo de Tarifas + Canales Conectados */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start w-full">
+                  <div className="lg:col-span-2 bg-[#0e011f] border border-white/5 text-white rounded-3xl p-6 text-left">
+                    <h3 className="text-xs font-black uppercase tracking-wider mb-4 text-brand-turquesa">Modificador Masivo de Tarifas</h3>
+                    <form onSubmit={handleBulkPricingUpdate} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div>
                           <label className="block text-[9px] uppercase font-bold text-gray-400 tracking-wider mb-1">Acción</label>
                           <select
@@ -4306,27 +4306,26 @@ export function OwnerDashboard() {
                           </select>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-[9px] uppercase font-bold text-gray-400 tracking-wider mb-1">Desde</label>
-                            <input
-                              type="date"
-                              required
-                              value={bulkStart}
-                              onChange={e => setBulkStart(e.target.value)}
-                              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[9px] uppercase font-bold text-gray-400 tracking-wider mb-1">Hasta</label>
-                            <input
-                              type="date"
-                              required
-                              value={bulkEnd}
-                              onChange={e => setBulkEnd(e.target.value)}
-                              className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
-                            />
-                          </div>
+                        <div>
+                          <label className="block text-[9px] uppercase font-bold text-gray-400 tracking-wider mb-1">Desde</label>
+                          <input
+                            type="date"
+                            required
+                            value={bulkStart}
+                            onChange={e => setBulkStart(e.target.value)}
+                            className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[9px] uppercase font-bold text-gray-400 tracking-wider mb-1">Hasta</label>
+                          <input
+                            type="date"
+                            required
+                            value={bulkEnd}
+                            onChange={e => setBulkEnd(e.target.value)}
+                            className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
+                          />
                         </div>
 
                         {bulkAction === "rate" && (
@@ -4343,7 +4342,7 @@ export function OwnerDashboard() {
                           </div>
                         )}
 
-                        <div>
+                        <div className={bulkAction === "rate" ? "sm:col-span-2" : "sm:col-span-2 lg:col-span-3"}>
                           <label className="block text-[9px] uppercase font-bold text-gray-400 tracking-wider mb-1">Tipo de Habitación</label>
                           <select
                             value={bulkRoom}
@@ -4356,34 +4355,33 @@ export function OwnerDashboard() {
                             ))}
                           </select>
                         </div>
-
-                        <button
-                          type="submit"
-                          className="w-full py-2.5 bg-brand-turquesa hover:bg-brand-turquesa/90 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-colors cursor-pointer"
-                        >
-                          Aplicar en Canales y Guardar
-                        </button>
-                      </form>
-                    </div>
-
-                    {/* Sync logs */}
-                    <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-sm text-left">
-                      <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-3">Canales de Reserva Conectados</h4>
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-slate-400">Booking.com</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
-                        </div>
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-slate-400">Airbnb</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
-                        </div>
                       </div>
-                    </div>
 
+                      <button
+                        type="submit"
+                        className="w-full sm:w-auto px-6 py-2.5 bg-brand-turquesa hover:bg-brand-turquesa/90 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-colors cursor-pointer"
+                      >
+                        Aplicar en Canales y Guardar
+                      </button>
+                    </form>
                   </div>
 
+                  {/* Sync logs */}
+                  <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-sm text-left">
+                    <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-3">Canales de Reserva Conectados</h4>
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-400">Booking.com</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
+                      </div>
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-slate-400">Airbnb</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
+
               </div>
             )}
 

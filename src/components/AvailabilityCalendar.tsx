@@ -87,6 +87,7 @@ interface AvailabilityCalendarProps {
   isCreatorCategory?: boolean;
   whatsapp?: string;
   preselectedServiceId?: string;
+  compactRooms?: boolean;
 }
 
 export function getInfluencerStorageKeys(establishmentId: number): string[] {
@@ -113,7 +114,8 @@ export function AvailabilityCalendar({
   establishmentName = "Creador Oficial",
   isCreatorCategory = false,
   whatsapp,
-  preselectedServiceId
+  preselectedServiceId,
+  compactRooms = false
 }: AvailabilityCalendarProps) {
   const [calendar, setCalendar] = useState<CalendarDay[]>([]);
   const [loading, setLoading] = useState(true);
@@ -562,21 +564,23 @@ export function AvailabilityCalendar({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 self-end sm:self-center">
+          <div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
             <button
               type="button"
               onClick={prevMonth}
-              className="w-9 h-9 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-full flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+              className="w-9 h-9 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-full flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
+              aria-label="Mes anterior"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="font-extrabold text-xs sm:text-sm text-slate-800 min-w-[130px] text-center">
+            <span className="font-extrabold text-xs sm:text-sm text-slate-800 min-w-[136px] text-center whitespace-nowrap">
               {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
             </span>
             <button
               type="button"
               onClick={nextMonth}
-              className="w-9 h-9 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-full flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+              className="w-9 h-9 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-full flex items-center justify-center transition-colors cursor-pointer shadow-2xs shrink-0"
+              aria-label="Mes siguiente"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -623,17 +627,31 @@ export function AvailabilityCalendar({
 
         {/* Selector de Habitaciones para Hoteles */}
         {!isCreatorCategory && rooms.length > 1 && (
-          <div className="flex gap-1.5 flex-wrap">
+          <div
+            className={
+              compactRooms
+                ? "flex flex-wrap gap-1.5 pt-1"
+                : "flex gap-1.5 flex-wrap"
+            }
+          >
             {rooms.map((room) => (
               <button
                 key={room.id}
                 type="button"
                 onClick={() => setSelectedRoom(room.id)}
-                className={`px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                  selectedRoom === room.id
-                    ? "bg-[#FF0096] text-white shadow-sm"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-600"
-                }`}
+                className={
+                  compactRooms
+                    ? `px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-tight leading-tight transition-all cursor-pointer whitespace-nowrap border ${
+                        selectedRoom === room.id
+                          ? "bg-[#FF0096] text-white border-[#FF0096] shadow-xs"
+                          : "bg-white hover:bg-slate-100 text-slate-600 border-slate-200"
+                      }`
+                    : `px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                        selectedRoom === room.id
+                          ? "bg-[#FF0096] text-white shadow-sm"
+                          : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                      }`
+                }
               >
                 {room.name}
               </button>
@@ -683,7 +701,7 @@ export function AvailabilityCalendar({
             <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
               {getCalendarGrid().map((day, index) => {
                 if (!day) {
-                  return <div key={index} className="aspect-square" />;
+                  return <div key={index} className={compactRooms ? "min-h-[76px] sm:min-h-[86px]" : "aspect-square"} />;
                 }
 
                 const isPast = day.date < today;
@@ -773,7 +791,7 @@ export function AvailabilityCalendar({
                 return (
                   <div
                     key={index}
-                    className={`aspect-square p-1.5 rounded-2xl border transition-all ${
+                    className={`${compactRooms ? "min-h-[76px] sm:min-h-[86px] p-2" : "aspect-square p-1.5"} rounded-2xl border transition-all ${
                       isPast
                         ? "bg-slate-100/50 border-transparent opacity-40 select-none"
                         : hasAvailability
@@ -823,14 +841,14 @@ export function AvailabilityCalendar({
         )}
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center justify-center gap-5 mt-6 pt-5 border-t border-slate-100 text-[10px] font-bold">
+        <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 mt-6 pt-5 border-t border-slate-100 text-[10px] font-bold">
           <div className="flex items-center gap-1.5 text-emerald-700">
             <div className="w-4 h-4 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center">
               <Check className="w-2.5 h-2.5 text-emerald-600" />
             </div>
             <span>Disponible</span>
           </div>
-          {isCreatorCategory && (
+          {isCreatorCategory ? (
             <>
               <div className="flex items-center gap-1.5 text-[#009fb0]">
                 <div className="w-4 h-4 rounded-lg bg-[#00C8D4] flex items-center justify-center">
@@ -844,14 +862,42 @@ export function AvailabilityCalendar({
                 </div>
                 <span>Solicitud Pendiente</span>
               </div>
+              <div className="flex items-center gap-1.5 text-rose-600">
+                <div className="w-4 h-4 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center">
+                  <X className="w-2.5 h-2.5 text-rose-500" />
+                </div>
+                <span>Reservado / En Rodaje</span>
+              </div>
             </>
-          )}
-          <div className="flex items-center gap-1.5 text-rose-600">
-            <div className="w-4 h-4 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center">
-              <X className="w-2.5 h-2.5 text-rose-500" />
+          ) : compactRooms ? (
+            <>
+              <div className="flex items-center gap-1.5 text-rose-600">
+                <div className="w-4 h-4 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center">
+                  <X className="w-2.5 h-2.5 text-rose-500" />
+                </div>
+                <span>Reservada</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-amber-700">
+                <div className="w-4 h-4 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center">
+                  <Clock className="w-2.5 h-2.5 text-amber-500" />
+                </div>
+                <span>Pendiente</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-slate-600">
+                <div className="w-4 h-4 rounded-lg bg-slate-100 border border-slate-300 flex items-center justify-center">
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
+                </div>
+                <span>En mantenimiento</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center gap-1.5 text-rose-600">
+              <div className="w-4 h-4 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center">
+                <X className="w-2.5 h-2.5 text-rose-500" />
+              </div>
+              <span>Agotado</span>
             </div>
-            <span>{isCreatorCategory ? "Reservado / En Rodaje" : "Agotado"}</span>
-          </div>
+          )}
         </div>
 
         {/* Formulario de Solicitud de Reserva de Servicios y Fechas para el Influencer */}
