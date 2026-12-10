@@ -8,6 +8,7 @@ export interface SeoHeadProps {
   ogImage?: string;
   ogType?: string;
   schemas?: object[];
+  noIndex?: boolean;
 }
 
 function normalizeCanonicalUrl(rawUrl?: string): string {
@@ -41,7 +42,8 @@ export function SeoHead({
   canonicalUrl = "https://hotelesdevenezuela.com/",
   ogImage = "https://ghgetcznlrilgocwigmj.supabase.co/storage/v1/object/public/establecimientos/destinos/salto-angel-hero-v2.jpg",
   ogType = "website",
-  schemas = []
+  schemas = [],
+  noIndex = false
 }: SeoHeadProps) {
   const cleanCanonical = normalizeCanonicalUrl(canonicalUrl);
 
@@ -71,7 +73,14 @@ export function SeoHead({
 
     setMetaTag('meta[name="description"]', "name", "description", description);
     setMetaTag('meta[name="keywords"]', "name", "keywords", keywords);
-    setMetaTag('meta[name="robots"]', "name", "robots", "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1");
+    setMetaTag(
+      'meta[name="robots"]',
+      "name",
+      "robots",
+      noIndex
+        ? "noindex, follow"
+        : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    );
     setMetaTag('meta[name="author"]', "name", "author", "Hoteles de Venezuela LLC");
 
     setMetaTag('meta[property="og:title"]', "property", "og:title", title);
@@ -106,13 +115,22 @@ export function SeoHead({
       if (scriptEl && scriptEl.parentNode) {
         scriptEl.parentNode.removeChild(scriptEl);
       }
+      if (noIndex) {
+        const robotsEl = document.querySelector('meta[name="robots"]');
+        if (robotsEl) {
+          robotsEl.setAttribute(
+            "content",
+            "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+          );
+        }
+      }
       if (originalTitle && !originalTitle.startsWith("404")) {
         document.title = originalTitle;
       } else {
         document.title = "Hoteles de Venezuela | Reservas sin intermediarios | Hoteles en Venezuela";
       }
     };
-  }, [title, description, keywords, cleanCanonical, ogImage, ogType, JSON.stringify(schemas)]);
+  }, [title, description, keywords, cleanCanonical, ogImage, ogType, noIndex, JSON.stringify(schemas)]);
 
   return null;
 }

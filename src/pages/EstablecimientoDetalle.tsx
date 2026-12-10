@@ -866,6 +866,11 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
   if (error || !establishment) {
     return (
       <div className="min-h-screen bg-white pt-24 pb-12">
+        <SeoHead
+          title="404 — Establecimiento no encontrado | Hoteles de Venezuela"
+          description="El hotel o posada solicitado no se encuentra publicado actualmente en Hoteles de Venezuela."
+          noIndex
+        />
         <div className="max-w-4xl mx-auto px-6 text-center py-20 bg-white rounded-3xl border border-slate-200 shadow-sm">
           <AlertTriangle className="w-16 h-16 text-[#FF0096] mx-auto mb-4" />
           <h1 className="text-2xl font-black text-slate-900">Establecimiento No Encontrado</h1>
@@ -908,6 +913,11 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
     const isDelinquencySuspended = preRegStatus.isSuspendedForDelinquency;
     return (
       <div className="min-h-screen bg-white pt-24 pb-12">
+        <SeoHead
+          title="Ficha no disponible públicamente | Hoteles de Venezuela"
+          description="Este establecimiento no se encuentra disponible públicamente en este momento. Explora hoteles y posadas verificados en Venezuela."
+          noIndex
+        />
         <div className="max-w-4xl mx-auto px-6 text-center py-20 bg-white rounded-3xl border border-slate-200 shadow-sm">
           <AlertTriangle className="w-16 h-16 text-[#FF0096] mx-auto mb-4" />
           <h1 className="text-2xl font-black text-slate-900">
@@ -1087,7 +1097,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             </span>
           </Link>
 
-          <Link href="/panel-propietario">
+          <Link href="/panel-propietario" rel="nofollow">
             <button
               type="button"
               className="px-4 py-2 bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:from-[#9B00CC] hover:to-[#FF0096] text-white text-[11px] font-black uppercase tracking-wider rounded-xl shadow-md transition-all hover:scale-105 cursor-pointer flex items-center gap-2"
@@ -2625,7 +2635,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             </button>
           </Link>
 
-          <Link href="/panel-propietario">
+          <Link href="/panel-propietario" rel="nofollow">
             <button className="inline-flex items-center gap-2 text-xs font-extrabold text-white transition-colors cursor-pointer bg-gradient-to-r from-[#0e011f] to-[#1a0533] hover:from-[#FF0096] hover:to-[#9B00CC] border border-slate-700 rounded-xl px-5 py-2.5 shadow-md">
               <ArrowLeft className="w-4 h-4 text-[#00C8D4]" />
               <span>Regresar al Panel de Propietarios</span>

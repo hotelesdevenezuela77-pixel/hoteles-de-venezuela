@@ -33,12 +33,13 @@ export function NationalParkDetail() {
   useEffect(() => {
     async function fetchPark() {
       if (!slug) return;
+      const cleanParkSlug = slug.replace(/^parque-nacional-/, "").trim();
       try {
         setLoading(true);
         const { data, error: fetchErr } = await supabase
           .from("national_parks")
           .select("*")
-          .eq("slug", slug)
+          .eq("slug", cleanParkSlug)
           .maybeSingle();
 
         if (fetchErr) throw fetchErr;
@@ -65,18 +66,22 @@ export function NationalParkDetail() {
           setPark(mapped);
         } else {
           // Fallback a mock local
-          const localPark = NATIONAL_PARKS_MOCK.find(p => p.slug === slug);
+          const localPark = NATIONAL_PARKS_MOCK.find(
+            p => p.slug === slug || p.slug === `parque-nacional-${cleanParkSlug}` || p.slug === cleanParkSlug
+          );
           if (localPark) {
-            setPark(localPark);
+            setPark({ ...localPark, slug: cleanParkSlug });
           } else {
             setError("Parque no encontrado");
           }
         }
       } catch (err: any) {
         console.warn("Error consultando Supabase para detalle del parque, usando mock local:", err);
-        const localPark = NATIONAL_PARKS_MOCK.find(p => p.slug === slug);
+        const localPark = NATIONAL_PARKS_MOCK.find(
+          p => p.slug === slug || p.slug === `parque-nacional-${cleanParkSlug}` || p.slug === cleanParkSlug
+        );
         if (localPark) {
-          setPark(localPark);
+          setPark({ ...localPark, slug: cleanParkSlug });
         } else {
           setError(err.message || "Error al cargar la información del parque");
         }
@@ -178,6 +183,11 @@ export function NationalParkDetail() {
   if (error || !park) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center text-center px-6">
+        <SeoHead
+          title="404 — Parque Nacional no encontrado | Hoteles de Venezuela"
+          description="El parque nacional solicitado no se encuentra disponible. Explora los Parques Nacionales de Venezuela."
+          noIndex
+        />
         <Mountain className="w-16 h-16 text-gray-300 mb-4" />
         <h2 className="text-xl font-bold text-gray-800">Parque no encontrado</h2>
         <p className="text-gray-400 text-xs mt-1 max-w-xs leading-normal">

@@ -1,9 +1,15 @@
 User-agent: *
 Allow: /
+Disallow: /admin
 Disallow: /admin/
 Disallow: /mis-negocios
 Disallow: /panel-propietario
+Disallow: /owner-dashboard
 Disallow: /perfil/kyc
 Disallow: /hdv-acceso-llc2027
+Disallow: /andromeda
+Disallow: /crm
+Disallow: /centaurus
+Disallow: /api/
 
 Sitemap: https://hotelesdevenezuela.com/sitemap.xml

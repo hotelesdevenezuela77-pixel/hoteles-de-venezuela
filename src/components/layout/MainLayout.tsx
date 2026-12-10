@@ -338,11 +338,11 @@ function Footer() {
             </div>
             <ul className="space-y-2.5">
               {[
-                { href: "/blog/morrocoy-guia-definitiva-cayos", label: "Guía Morrocoy & Cayos" },
-                { href: "/blog/canaima-salto-angel-guia", label: "Guía Canaima & Salto Ángel" },
-                { href: "/blog/los-roques-mejor-epoca-del-ano", label: "Guía Los Roques" },
+                { href: "/blog/guia-morrocoy-cayos-posadas-lanchas-tucacas-chichiriviche", label: "Guía Morrocoy & Cayos" },
+                { href: "/blog/guia-canaima-salto-angel-campamentos-vuelos-curiaras", label: "Guía Canaima & Salto Ángel" },
+                { href: "/blog/guia-los-roques-posadas-vuelos-cayos-presupuesto", label: "Guía Los Roques" },
                 { href: "/blog", label: "Tips de Viaje & 142 Reportajes" },
-                { href: "/top-10-hoteles", label: "Top 10 Hoteles Selección" },
+                { href: "/los-10-mejores-hoteles", label: "Top 10 Hoteles Selección" },
                 { href: "/prestigio-2026", label: "Colección Prestigio 2026" },
               ].map((l, i) => (
                 <li key={i}>
@@ -362,14 +362,14 @@ function Footer() {
             </div>
             <ul className="space-y-2.5">
               {[
-                { href: "/mis-negocios", label: "Registrar mi Negocio (0% Comisiones)" },
-                { href: "/50-fundadores", label: "Programa 50 Fundadores" },
-                { href: "/alianzas-para-agencias", label: "Alianzas para Agencias" },
-                { href: "/membresias", label: "Membresías & Planes" },
-                { href: "/reportar-pago", label: "Reportar Pago Local" },
+                { href: "/mis-negocios", label: "Registrar mi Negocio (0% Comisiones)", nofollow: true },
+                { href: "/50-fundadores", label: "Programa 50 Fundadores", nofollow: false },
+                { href: "/alianzas-para-agencias", label: "Alianzas para Agencias", nofollow: false },
+                { href: "/membresias", label: "Membresías & Planes", nofollow: false },
+                { href: "/reportar-pago", label: "Reportar Pago Local", nofollow: false },
               ].map((l, i) => (
                 <li key={i}>
-                  <Link href={l.href} rel="dofollow" className="text-gray-300 text-xs hover:text-purple-400 transition-colors flex items-center gap-1.5 font-medium">
+                  <Link href={l.href} rel={l.nofollow ? "nofollow" : "dofollow"} className="text-gray-300 text-xs hover:text-purple-400 transition-colors flex items-center gap-1.5 font-medium">
                     <span className="text-purple-400 font-bold">•</span> {l.label}
                   </Link>
                 </li>

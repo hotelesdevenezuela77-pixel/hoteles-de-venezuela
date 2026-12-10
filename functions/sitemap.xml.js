@@ -40,11 +40,16 @@ const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
   "/explorar",
   "/buscar",
   "/parques-nacionales",
+  "/sitios",
   "/destinos/margarita",
   "/destino/margarita",
+  "/destinos/multiestado",
+  "/destino/multiestado",
   "/establecimiento/hoteles-de-venezuela",
+  "/establecimiento/hoteles-de-venezuela-mms6ywba",
   "/establecimiento/hotel-la-pedregosa",
   "/establecimiento/i-e-m-q-f-emergencias-medicas-24-horas-mniccc52",
+  "/los-10-mejores-parques-nacionales-de-venezuela-para-explorar-en-2025",
   "/top-10-hoteles",
   "/mejores-hoteles-venezuela",
   "/sobre-nosotros",
@@ -144,6 +149,13 @@ function resolveConsistentEstablishmentSlug(storedSlug, establishmentTitle) {
 
 function isReceiptPubliclyListed(r) {
   if (!r || !r.establishmentSlug || !r.establishmentTitle) return false;
+  if (
+    r.isSuspendedForDelinquency === true ||
+    r.financialStatus === "moroso_suspendido" ||
+    r.auditStatus === "SUSPENDIDA POR MOROSIDAD"
+  ) {
+    return false;
+  }
   if (r.publishedDirectly === false) return false;
   if (r.auditStatus === "PRE-REGISTRO AGENTE") return false;
   return true;
@@ -268,10 +280,9 @@ export async function buildDynamicSitemapXml(env) {
   }
 
   // 5-10. CONSULTAS EN TIEMPO REAL A SUPABASE
-  const [destRows, estRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows] =
+  const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows] =
     await Promise.all([
       fetchSupabaseTable("destinations?select=slug,updated_at,created_at&order=id.asc", env),
-      fetchSupabaseTable("establishments?select=slug,name,updated_at,created_at&status=eq.approved&order=id.asc", env),
       fetchSupabaseTable("blog_posts?select=slug,updated_at,published_at,created_at&status=eq.published&order=id.asc", env),
       fetchSupabaseTable("tourist_sites?select=slug,updated_at,created_at&is_active=eq.true&order=id.asc", env),
       fetchSupabaseTable("national_parks?select=slug,updated_at,created_at&order=id.asc", env),
@@ -285,7 +296,8 @@ export async function buildDynamicSitemapXml(env) {
     }
   }
 
-  // 6. Prioridad estricta a establecimientos publicados desde Pre-Registro (vitrina pública en hdv_sales_v13_state)
+  // 6. Regla global de publicación: incluir únicamente establecimientos habilitados en Pre-Registro
+  //    (hdv_sales_v13_state) y sin morosidad, evitando Soft 404 en el sitemap.
   const preRegSlugs = new Set();
   const preRegNames = new Set();
   try {
@@ -298,12 +310,10 @@ export async function buildDynamicSitemapXml(env) {
         const safeSlug = resolveConsistentEstablishmentSlug(r.establishmentSlug, r.establishmentTitle);
         if (!safeSlug) continue;
         const normTitle = normalizeEstablishmentName(r.establishmentTitle);
-        const rawStoredSlug = slugifyGeoText(r.establishmentSlug);
         if (preRegSlugs.has(safeSlug) || (normTitle && preRegNames.has(normTitle))) {
           continue;
         }
         preRegSlugs.add(safeSlug);
-        if (rawStoredSlug) preRegSlugs.add(rawStoredSlug);
         if (normTitle) preRegNames.add(normTitle);
 
         const receiptLastMod = formatLastMod(
@@ -321,26 +331,6 @@ export async function buildDynamicSitemapXml(env) {
     }
   } catch {
     // Continuar con el resto del sitemap si site_settings no responde
-  }
-
-  // 6b. Fichas de `establishments` aprobadas (descartando copias duplicadas/colisionadas con Pre-Registro)
-  const seenEstNames = new Set(preRegNames);
-  for (const row of estRows || []) {
-    if (!row.slug || row.slug.includes("aura-croce")) continue;
-    const rowRawSlug = slugifyGeoText(row.slug);
-    const rowCanonSlug = resolveConsistentEstablishmentSlug(row.slug, row.name);
-    const rowNormName = normalizeEstablishmentName(row.name);
-
-    if (
-      (rowRawSlug && preRegSlugs.has(rowRawSlug)) ||
-      (rowCanonSlug && preRegSlugs.has(rowCanonSlug)) ||
-      (rowNormName && seenEstNames.has(rowNormName))
-    ) {
-      continue;
-    }
-    if (rowNormName) seenEstNames.add(rowNormName);
-
-    addUrlEntry(`/establecimiento/${row.slug}`, "0.8", "weekly", formatLastMod(row, today));
   }
 
   for (const row of blogRows || []) {

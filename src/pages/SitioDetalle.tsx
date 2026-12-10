@@ -267,6 +267,11 @@ export function SitioDetalle() {
   if (!site) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 text-center">
+        <SeoHead
+          title="404 — Sitio turístico no encontrado | Hoteles de Venezuela"
+          description="El sitio turístico solicitado no está disponible. Descubre sitios turísticos y destinos en Venezuela."
+          noIndex
+        />
         <div className="w-16 h-16 rounded-2xl bg-[#FF0096]/10 flex items-center justify-center border border-[#FF0096]/25 mx-auto mb-6">
           <Compass className="w-8 h-8 text-[#FF0096] animate-pulse" />
         </div>

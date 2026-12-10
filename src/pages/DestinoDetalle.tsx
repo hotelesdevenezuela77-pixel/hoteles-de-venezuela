@@ -13,7 +13,10 @@ import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/
 export function DestinoDetalle() {
   const [, paramsPlural] = useRoute("/destinos/:slug");
   const [, paramsSingular] = useRoute("/destino/:slug");
-  const slug = ((paramsPlural || paramsSingular) as any)?.slug;
+  const rawSlug = ((paramsPlural || paramsSingular) as any)?.slug;
+  const slug = rawSlug
+    ? String(rawSlug).replace(/[\u200B-\u200D\uFEFF]/g, "").trim()
+    : rawSlug;
 
   const [destino, setDestino] = useState<Destination | null>(null);
   const [loading, setLoading] = useState(true);
@@ -23,25 +26,46 @@ export function DestinoDetalle() {
       if (!slug) return;
       try {
         setLoading(true);
-        // Intentar consultar de Supabase
-        const { data, error } = await supabase
+        const normalizedSlug = slug === "margarita" ? "isla-de-margarita" : slug;
+        // Intentar consultar de Supabase (con tolerancia a caracteres Unicode invisibles como \u200B en maturin)
+        let { data, error } = await supabase
           .from("destinations")
           .select("*")
-          .eq("slug", slug)
+          .eq("slug", normalizedSlug)
           .maybeSingle();
 
         if (error) throw error;
 
+        if (!data) {
+          const { data: fuzzyRows } = await supabase
+            .from("destinations")
+            .select("*")
+            .like("slug", `${normalizedSlug}%`)
+            .limit(5);
+          if (Array.isArray(fuzzyRows) && fuzzyRows.length > 0) {
+            data =
+              fuzzyRows.find(
+                (d: any) =>
+                  String(d.slug || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim() === normalizedSlug
+              ) || null;
+          }
+        }
+
         if (data) {
-          setDestino(data as Destination);
+          setDestino({
+            ...(data as Destination),
+            slug: String((data as any).slug || normalizedSlug).replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
+            name: String((data as any).name || normalizedSlug).replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
+          });
         } else {
           // Si no está, buscar en el mock
-          const localDest = DESTINOS_MOCK.find(d => d.slug === slug);
+          const localDest = DESTINOS_MOCK.find(d => d.slug === normalizedSlug);
           setDestino(localDest || null);
         }
       } catch (err) {
         console.warn("Error consultando Supabase, usando datos de mock:", err);
-        const localDest = DESTINOS_MOCK.find(d => d.slug === slug);
+        const normalizedSlug = slug === "margarita" ? "isla-de-margarita" : slug;
+        const localDest = DESTINOS_MOCK.find(d => d.slug === normalizedSlug);
         setDestino(localDest || null);
       } finally {
         setLoading(false);
@@ -63,6 +87,11 @@ export function DestinoDetalle() {
   if (!destino) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4 text-center px-6">
+        <SeoHead
+          title="404 — Destino no encontrado | Hoteles de Venezuela"
+          description="El destino turístico solicitado no está disponible. Explora todos los destinos de Venezuela sin intermediarios."
+          noIndex
+        />
         <Compass className="w-16 h-16 text-gray-300" />
         <h2 className="text-2xl font-black text-gray-800 tracking-tight">Destino no encontrado</h2>
         <p className="text-gray-400 text-xs max-w-md">

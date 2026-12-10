@@ -321,6 +321,11 @@ export function CustomPageViewer() {
   if (!page) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 text-center">
+        <SeoHead
+          title="404 — Página no encontrada | Hoteles de Venezuela"
+          description="La página solicitada no existe. Explora hoteles y posadas en Venezuela sin intermediarios."
+          noIndex
+        />
         <div className="w-16 h-16 rounded-2xl bg-brand-magenta/10 flex items-center justify-center border border-brand-magenta/25 mx-auto mb-6">
           <Compass className="w-8 h-8 text-brand-magenta animate-pulse" />
         </div>
@@ -343,8 +348,31 @@ export function CustomPageViewer() {
   const isHtmlContent = /<[a-z][\s\S]*>/i.test(page.content || "");
   const embedVideoUrl = getEmbedUrl(page.videoUrl || "");
 
+  const customSeoSchemas = buildClusterSchemas({
+    contentType: "custom",
+    slug: page.slug,
+    title: page.h1Title || page.title,
+    description:
+      page.metaDescription ||
+      `${page.title} — Guía turística oficial y hoteles en Venezuela sin comisiones.`,
+    imageUrl: page.featuredImage || undefined,
+    categoryName: "Guía Especial HDV",
+  });
+
   return (
     <div className="min-h-screen bg-gray-50/20 pb-24 font-sans">
+      <SeoHead
+        title={`${page.title} | Hoteles de Venezuela`}
+        description={
+          page.metaDescription ||
+          `${page.title} — Directorio oficial de hoteles y posadas en Venezuela con trato directo.`
+        }
+        keywords={page.metaKeywords || undefined}
+        canonicalUrl={`https://hotelesdevenezuela.com/${page.slug}`}
+        ogImage={page.featuredImage || undefined}
+        schemas={customSeoSchemas}
+        noIndex={!page.isPublished}
+      />
       {/* Borrador notice banner if applicable */}
       {!page.isPublished && (
         <div className="bg-amber-500 text-slate-900 text-xs font-bold py-2.5 px-4 text-center sticky top-0 z-50 flex items-center justify-center gap-1.5 shadow-md">

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "wouter";
 import { Compass, Home, MapPin } from "lucide-react";
+import { SeoHead } from "@/components/seo/SeoHead";
 
 export function NotFound() {
   useEffect(() => {
@@ -16,6 +17,11 @@ export function NotFound() {
 
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center px-4 relative">
+      <SeoHead
+        title="404 — Página no encontrada | Hoteles de Venezuela"
+        description="La página solicitada no existe. Explora hoteles y posadas en Venezuela sin intermediarios."
+        noIndex
+      />
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-brand-coral/5 rounded-full blur-[100px] pointer-events-none"></div>
 
       <div className="glass-panel max-w-md w-full rounded-3xl p-8 md:p-12 text-center relative z-10 border border-brand-coral/20 shadow-2xl">
@@ -39,7 +45,7 @@ export function NotFound() {
           </Link>
 
           <Link href="/">
-            <button className="btn-gold-glow w-full flex items-center justify-center gap-2 bg-brand-gold text-black font-bold py-3.5 rounded-xl hover:scale-102 active:scale-98 transition-all text-sm cursor-pointer">
+            <button className="btn-gold-glow w-full flex items-center justify-center gap-2 bg-brand-gold text-slate-900 font-bold py-3.5 rounded-xl hover:scale-102 active:scale-98 transition-all text-sm cursor-pointer">
               <Home className="w-4 h-4" />
               <span>Volver al Inicio</span>
             </button>

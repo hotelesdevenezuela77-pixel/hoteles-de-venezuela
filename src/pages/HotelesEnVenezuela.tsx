@@ -1961,6 +1961,7 @@ export function HotelesEnVenezuela() {
 
             <Link
               href="/mis-negocios"
+              rel="nofollow"
               onClick={() => trackB2BNavigationClick("SEO B2B · Afiliar mi Hotel o Posada")}
               className="px-6 py-4 rounded-2xl bg-[#0e011f]/40 hover:bg-[#0e011f]/60 border border-white/30 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider transition-colors"
             >
