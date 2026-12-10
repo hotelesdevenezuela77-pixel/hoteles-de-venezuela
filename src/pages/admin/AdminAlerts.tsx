@@ -42,11 +42,14 @@ export function AdminAlerts() {
     try {
       const { data, error } = await supabase
         .from("site_settings")
-        .select("value")
-        .eq("key", ALERTS_SETTINGS_KEY)
+        .select("setting_value")
+        .eq("setting_key", ALERTS_SETTINGS_KEY)
         .maybeSingle();
-      if (error || !data?.value) return [];
-      const parsed = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+      if (error || !data?.setting_value) return [];
+      const parsed =
+        typeof data.setting_value === "string"
+          ? JSON.parse(data.setting_value)
+          : data.setting_value;
       return Array.isArray(parsed) ? (parsed as RouteWeatherAlert[]) : [];
     } catch {
       return [];
@@ -93,8 +96,8 @@ export function AdminAlerts() {
       const { error } = await supabase
         .from("site_settings")
         .upsert(
-          { key: ALERTS_SETTINGS_KEY, value: [newAlert, ...existing] },
-          { onConflict: "key" }
+          { setting_key: ALERTS_SETTINGS_KEY, setting_value: JSON.stringify([newAlert, ...existing]) },
+          { onConflict: "setting_key" }
         );
       if (error) throw error;
     },
@@ -117,7 +120,10 @@ export function AdminAlerts() {
       );
       const { error } = await supabase
         .from("site_settings")
-        .upsert({ key: ALERTS_SETTINGS_KEY, value: updated }, { onConflict: "key" });
+        .upsert(
+          { setting_key: ALERTS_SETTINGS_KEY, setting_value: JSON.stringify(updated) },
+          { onConflict: "setting_key" }
+        );
       if (error) throw error;
     },
     onSuccess: () => {

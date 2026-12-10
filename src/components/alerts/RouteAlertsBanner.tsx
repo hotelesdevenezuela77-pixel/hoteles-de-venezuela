@@ -17,16 +17,18 @@ export function RouteAlertsBanner() {
       try {
         const { data, error } = await supabase
           .from("site_settings")
-          .select("value")
-          .eq("key", "route_weather_alerts_v1")
+          .select("setting_value")
+          .eq("setting_key", "route_weather_alerts_v1")
           .maybeSingle();
 
-        if (error || !data?.value) {
+        if (error || !data?.setting_value) {
           return [];
         }
 
         const parsed =
-          typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+          typeof data.setting_value === "string"
+            ? JSON.parse(data.setting_value)
+            : data.setting_value;
         if (!Array.isArray(parsed)) return [];
 
         const nowMs = Date.now();

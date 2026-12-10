@@ -150,40 +150,49 @@ export function getStoredFeaturedReviews(): FeaturedReview[] {
   }
 }
 
+const REVIEWS_SETTINGS_KEY = "featured_customer_reviews_v1";
+
 /**
- * Carga reseñas desde Supabase si existen, o desde localStorage si no.
+ * Carga reseñas destacadas desde site_settings (JSONB) si existen, o desde localStorage/defaults si no.
+ * Evita consultas 404 a la tabla no provisionada `customer_reviews`.
  */
 export async function fetchAllFeaturedReviews(): Promise<FeaturedReview[]> {
   try {
     const { data, error } = await supabase
-      .from("customer_reviews")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .from("site_settings")
+      .select("setting_value")
+      .eq("setting_key", REVIEWS_SETTINGS_KEY)
+      .maybeSingle();
 
-    if (!error && data && data.length > 0) {
-      const mapped: FeaturedReview[] = data.map((r: any) => ({
-        id: r.id,
-        user_name: r.user_name || "Viajero",
-        user_avatar: r.user_avatar || "",
-        rating: Number(r.rating) || 5,
-        location_tag: r.location_tag || "Venezuela",
-        comment: r.comment || "",
-        row_position: (Number(r.row_position) || 1) as 1 | 2 | 3,
-        created_at: r.created_at
-      }));
-      // Guardar también en localStorage para sync
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mapped));
-      return mapped;
+    if (!error && data?.setting_value) {
+      const parsed =
+        typeof data.setting_value === "string"
+          ? JSON.parse(data.setting_value)
+          : data.setting_value;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const mapped: FeaturedReview[] = parsed.map((r: any) => ({
+          id: r.id,
+          user_name: r.user_name || "Viajero",
+          user_avatar: r.user_avatar || "",
+          rating: Number(r.rating) || 5,
+          location_tag: r.location_tag || "Venezuela",
+          comment: r.comment || "",
+          row_position: (Number(r.row_position) || 1) as 1 | 2 | 3,
+          created_at: r.created_at
+        }));
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(mapped));
+        return mapped;
+      }
     }
-  } catch (e) {
-    console.warn("Using local storage for featured reviews fallback");
+  } catch {
+    // Fallback silencioso a localStorage / defaults
   }
 
   return getStoredFeaturedReviews();
 }
 
 /**
- * Guarda o actualiza una reseña destacada en LocalStorage y Supabase.
+ * Guarda o actualiza una reseña destacada en LocalStorage y Supabase (site_settings JSONB).
  */
 export async function saveFeaturedReview(review: FeaturedReview): Promise<FeaturedReview[]> {
   const currentList = getStoredFeaturedReviews();
@@ -199,25 +208,16 @@ export async function saveFeaturedReview(review: FeaturedReview): Promise<Featur
 
   localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newList));
 
-  // Intentar guardar en Supabase customer_reviews
   try {
-    const dbPayload = {
-      user_name: review.user_name,
-      user_avatar: review.user_avatar || null,
-      location_tag: review.location_tag,
-      comment: review.comment,
-      rating: review.rating,
-      row_position: review.row_position
-    };
-
-    if (typeof review.id === "number" && review.id > 1000000) {
-      // probable ID numérico existente o generado
-      await supabase.from("customer_reviews").upsert({ id: review.id, ...dbPayload });
-    } else {
-      await supabase.from("customer_reviews").insert(dbPayload);
-    }
-  } catch (e) {
-    console.warn("Supabase save fallback to localStorage");
+    await supabase.from("site_settings").upsert(
+      {
+        setting_key: REVIEWS_SETTINGS_KEY,
+        setting_value: JSON.stringify(newList)
+      },
+      { onConflict: "setting_key" }
+    );
+  } catch {
+    // Fallback ya persistido en localStorage
   }
 
   return newList;
@@ -232,9 +232,15 @@ export async function removeFeaturedReview(id: number | string): Promise<Feature
   localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newList));
 
   try {
-    await supabase.from("customer_reviews").delete().eq("id", id);
-  } catch (e) {
-    console.warn("Supabase delete fallback to localStorage");
+    await supabase.from("site_settings").upsert(
+      {
+        setting_key: REVIEWS_SETTINGS_KEY,
+        setting_value: JSON.stringify(newList)
+      },
+      { onConflict: "setting_key" }
+    );
+  } catch {
+    // Fallback ya persistido en localStorage
   }
 
   return newList;
