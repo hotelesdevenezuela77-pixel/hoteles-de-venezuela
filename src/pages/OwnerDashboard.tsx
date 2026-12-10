@@ -3363,7 +3363,9 @@ export function OwnerDashboard() {
       const categoryObj = categories.find(c => c.id === parseInt(formData.category_id));
       const destinationObj = destinations.find(d => d.id === parseInt(formData.destination_id));
 
-      const { error } = await supabase.from("establishments").insert([payload]);
+      const { error } = await supabase
+        .from("establishments")
+        .upsert([payload], { onConflict: "slug", ignoreDuplicates: true });
 
       if (error) {
         console.warn("Supabase insertion error / RLS política, guardando establecimiento en el gestor local:", error.message);

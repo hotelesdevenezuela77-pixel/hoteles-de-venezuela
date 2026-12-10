@@ -433,7 +433,9 @@ export function AddEstablishmentWizardModal({
         console.warn("No se pudo actualizar el rol en profiles:", roleErr);
       }
 
-      const { error } = await supabase.from("establishments").insert([payload]);
+      const { error } = await supabase
+        .from("establishments")
+        .upsert([payload], { onConflict: "slug", ignoreDuplicates: true });
 
       if (error) {
         console.warn("Supabase insert RLS fallback to local storage:", error.message);

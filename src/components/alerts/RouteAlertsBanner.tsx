@@ -7,21 +7,46 @@ import type { RouteWeatherAlert } from "@/types/modules";
 export function RouteAlertsBanner() {
   const [dismissed, setDismissed] = useState(false);
 
-  // Fetch active warnings & alerts
+  // Fetch active warnings & alerts desde site_settings (JSONB, sin 404 en tablas no provisionadas)
   const { data: alerts = [] } = useQuery<RouteWeatherAlert[]>({
     queryKey: ["active-route-weather-alerts"],
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("route_weather_alerts")
-        .select("*")
-        .eq("status", "active")
-        .order("created_at", { ascending: false });
+      try {
+        const { data, error } = await supabase
+          .from("site_settings")
+          .select("value")
+          .eq("key", "route_weather_alerts_v1")
+          .maybeSingle();
 
-      if (error) {
-        console.warn("Failed to fetch alerts:", error.message);
+        if (error || !data?.value) {
+          return [];
+        }
+
+        const parsed =
+          typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+        if (!Array.isArray(parsed)) return [];
+
+        const nowMs = Date.now();
+        return (parsed as RouteWeatherAlert[])
+          .filter((item) => {
+            if (!item || item.status !== "active") return false;
+            if (item.expires_at) {
+              const expMs = new Date(item.expires_at).getTime();
+              if (!Number.isNaN(expMs) && expMs < nowMs) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => {
+            const tA = a.created_at ? new Date(a.created_at).getTime() : 0;
+            const tB = b.created_at ? new Date(b.created_at).getTime() : 0;
+            return tB - tA;
+          });
+      } catch {
         return [];
       }
-      return data || [];
     }
   });
 

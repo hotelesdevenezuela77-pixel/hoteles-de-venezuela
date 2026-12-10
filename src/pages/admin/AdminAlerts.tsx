@@ -36,16 +36,33 @@ export function AdminAlerts() {
     }
   }, [user, profile, authLoading]);
 
-  // Query alerts
+  const ALERTS_SETTINGS_KEY = "route_weather_alerts_v1";
+
+  const readAlertsList = async (): Promise<RouteWeatherAlert[]> => {
+    try {
+      const { data, error } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", ALERTS_SETTINGS_KEY)
+        .maybeSingle();
+      if (error || !data?.value) return [];
+      const parsed = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+      return Array.isArray(parsed) ? (parsed as RouteWeatherAlert[]) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  // Query alerts (persistidas en site_settings JSONB sin depender de tabla externa no creada)
   const { data: alerts = [], isLoading } = useQuery<RouteWeatherAlert[]>({
     queryKey: ["admin-alerts"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("route_weather_alerts")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data || [];
+      const list = await readAlertsList();
+      return list.sort((a, b) => {
+        const tA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const tB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        return tB - tA;
+      });
     },
     enabled: !!user
   });
@@ -60,16 +77,25 @@ export function AdminAlerts() {
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + Number(expiryHours));
 
-      const { error } = await supabase.from("route_weather_alerts").insert({
+      const existing = await readAlertsList();
+      const newAlert: RouteWeatherAlert = {
+        id: crypto.randomUUID(),
         title,
         type,
         severity,
         description,
         affected_area: affectedArea,
-        status: 'active',
-        created_by: user?.id,
-        expires_at: expiresAt.toISOString()
-      });
+        status: "active",
+        created_at: new Date().toISOString(),
+        expires_at: expiresAt.toISOString(),
+      };
+
+      const { error } = await supabase
+        .from("site_settings")
+        .upsert(
+          { key: ALERTS_SETTINGS_KEY, value: [newAlert, ...existing] },
+          { onConflict: "key" }
+        );
       if (error) throw error;
     },
     onSuccess: () => {
@@ -85,7 +111,13 @@ export function AdminAlerts() {
   // Resolve alert (status = 'resolved')
   const resolveAlert = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("route_weather_alerts").update({ status: 'resolved' }).eq("id", id);
+      const existing = await readAlertsList();
+      const updated = existing.map((item) =>
+        item.id === id ? { ...item, status: "resolved" as const } : item
+      );
+      const { error } = await supabase
+        .from("site_settings")
+        .upsert({ key: ALERTS_SETTINGS_KEY, value: updated }, { onConflict: "key" });
       if (error) throw error;
     },
     onSuccess: () => {

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import { logActivity } from "./activityLogger";
 import { isRestrictedSandboxOwnerEmail } from "./ownerAccessPolicy";
@@ -375,13 +375,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Real-time Presence Tracking
   const [onlineUsers, setOnlineUsers] = useState<any[]>([]);
-  const [currentChannel, setCurrentChannel] = useState<any>(null);
+  const presenceChannelRef = useRef<any>(null);
+  const isPresenceSubscribedRef = useRef<boolean>(false);
+  const pendingPathnameRef = useRef<string>(
+    typeof window !== "undefined" ? window.location.pathname : "/"
+  );
+  const presenceIdentityRef = useRef<{ user: any | null; profile: UserProfile | null }>({
+    user: null,
+    profile: null,
+  });
 
   useEffect(() => {
-    const sessionToken = sessionStorage.getItem("hdv_session_token") || Math.random().toString(36).substring(2, 15);
+    presenceIdentityRef.current = { user, profile };
+  }, [user, profile]);
+
+  const buildPresencePayload = useCallback((pathname: string) => {
+    const { user: activeUser, profile: activeProfile } = presenceIdentityRef.current;
+    return {
+      user_id: activeUser?.id || null,
+      email: activeUser?.email || null,
+      name: activeProfile?.name || (activeUser?.email ? activeUser.email.split("@")[0] : "Visitante"),
+      role: activeProfile?.role || "visitor",
+      pathname,
+      online_at: new Date().toISOString(),
+    };
+  }, []);
+
+  useEffect(() => {
+    let isDisposed = false;
+    const sessionToken =
+      sessionStorage.getItem("hdv_session_token") || Math.random().toString(36).substring(2, 15);
     sessionStorage.setItem("hdv_session_token", sessionToken);
 
     const presenceKey = user ? `auth:${user.id}` : `anon:${sessionToken}`;
+    isPresenceSubscribedRef.current = false;
 
     const channel = supabase.channel("hdv-online-users", {
       config: {
@@ -390,11 +417,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       },
     });
+    presenceChannelRef.current = channel;
 
     const syncPresence = () => {
+      if (isDisposed) return;
       const presenceState = channel.presenceState();
       const usersList: any[] = [];
-      
+
       Object.keys(presenceState).forEach((key) => {
         const presences = presenceState[key];
         if (Array.isArray(presences)) {
@@ -415,37 +444,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .on("presence", { event: "leave" }, syncPresence);
 
     channel.subscribe((status) => {
+      if (isDisposed) return;
       if (status === "SUBSCRIBED") {
-        channel.track({
-          user_id: user?.id || null,
-          email: user?.email || null,
-          name: profile?.name || (user?.email ? user.email.split("@")[0] : "Visitante"),
-          role: profile?.role || "visitor",
-          pathname: window.location.pathname,
-          online_at: new Date().toISOString(),
-        }).catch(err => console.error("Error tracking presence:", err));
+        isPresenceSubscribedRef.current = true;
+        const targetPath = pendingPathnameRef.current || window.location.pathname || "/";
+        Promise.resolve(channel.track(buildPresencePayload(targetPath))).catch(() => {
+          // Evitar errores no controlados si el canal cerró durante navegación rápida
+        });
+      } else if (status === "CLOSED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        isPresenceSubscribedRef.current = false;
       }
     });
 
-    setCurrentChannel(channel);
-
     return () => {
-      channel.unsubscribe();
+      isDisposed = true;
+      isPresenceSubscribedRef.current = false;
+      if (presenceChannelRef.current === channel) {
+        presenceChannelRef.current = null;
+      }
+      try {
+        void supabase.removeChannel(channel);
+      } catch {
+        try {
+          void channel.unsubscribe();
+        } catch {
+          // ignore cleanup error
+        }
+      }
     };
-  }, [user, profile]);
+  }, [user, profile, buildPresencePayload]);
 
-  const trackLocation = (pathname: string) => {
-    if (currentChannel) {
-      currentChannel.track({
-        user_id: user?.id || null,
-        email: user?.email || null,
-        name: profile?.name || (user?.email ? user.email.split("@")[0] : "Visitante"),
-        role: profile?.role || "visitor",
-        pathname: pathname,
-        online_at: new Date().toISOString(),
-      }).catch(err => console.error("Error tracking presence location update:", err));
-    }
-  };
+  const trackLocation = useCallback(
+    (pathname: string) => {
+      pendingPathnameRef.current = pathname || "/";
+      const channel = presenceChannelRef.current;
+      // Solo empujar presencia cuando el canal alcanzó estado 'SUBSCRIBED' (joined)
+      if (!channel || !isPresenceSubscribedRef.current || channel.state !== "joined") {
+        return;
+      }
+      Promise.resolve(channel.track(buildPresencePayload(pendingPathnameRef.current))).catch(() => {
+        // Silenciar errores transitorios si el canal se está reconectando
+      });
+    },
+    [buildPresencePayload]
+  );
 
   return (
     <AuthContext.Provider value={{ user, profile, loading, login, loginWithGoogle, register, logout, onlineUsers, trackLocation }}>
