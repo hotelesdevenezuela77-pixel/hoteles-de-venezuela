@@ -372,7 +372,7 @@ export function OwnerDashboard() {
       resumen: "Dashboard Ejecutivo",
       portafolio: "Mi Portafolio",
       inventario: "Inventario de Habitaciones",
-      operaciones: "Operaciones Diarias",
+      operaciones: "Reservas",
       seguridad_forense: "Seguridad & Canales",
       marketing: "Marketing & Canales",
       finanzas: "Finanzas & Membresías",
@@ -3578,7 +3578,7 @@ export function OwnerDashboard() {
           { id: "agenda", label: "Agenda y Reservas", icon: Calendar, enabled: true },
           {
             id: "operaciones",
-            label: "Operaciones Diarias",
+            label: "Reservas",
             icon: CalendarRange,
             enabled: effectiveModules?.reservas !== false,
           },
