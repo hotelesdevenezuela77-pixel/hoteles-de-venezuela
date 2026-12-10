@@ -308,6 +308,40 @@ export function AvailabilityCalendar({
         maintenanceBlocks = [];
       }
 
+      let confirmedLocks: {
+        reservation_id: number;
+        room_id: number | null;
+        room_type: string;
+        check_in_date: string;
+        check_out_date: string;
+      }[] = [];
+      try {
+        const rawLocks = localStorage.getItem(`hdv_confirmed_locks_${establishmentId}`);
+        const parsedLocks = rawLocks ? JSON.parse(rawLocks) : [];
+        if (Array.isArray(parsedLocks)) confirmedLocks = parsedLocks;
+      } catch {
+        confirmedLocks = [];
+      }
+
+      const combinedWithLocks = [
+        ...combinedReservations,
+        ...confirmedLocks
+          .filter(
+            (lock) =>
+              !combinedReservations.some((r) => Number(r.id) === Number(lock.reservation_id)) &&
+              lock.check_in_date <= endDateStr &&
+              lock.check_out_date >= startDateStr
+          )
+          .map((lock) => ({
+            id: lock.reservation_id,
+            room_id: lock.room_id,
+            room_type: lock.room_type,
+            check_in_date: lock.check_in_date,
+            check_out_date: lock.check_out_date,
+            status: "confirmed"
+          }))
+      ];
+
       const tempCalendar: CalendarDay[] = [];
       const currentDate = new Date(startOfMonth);
       const end = new Date(endOfMonth);
@@ -323,7 +357,7 @@ export function AvailabilityCalendar({
         const seasonName = activeSeason ? activeSeason.season_name : undefined;
 
         const roomsData = finalRooms.map((room) => {
-          const matchingRes = (combinedReservations || []).filter((r) => {
+          const matchingRes = (combinedWithLocks || []).filter((r) => {
             const sameRoom =
               r.room_id === room.id ||
               (r.room_type && String(r.room_type).toLowerCase() === String(room.name || "").toLowerCase());

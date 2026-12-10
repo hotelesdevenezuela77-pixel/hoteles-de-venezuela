@@ -15,7 +15,7 @@ import {
   Eye, Check, ListFilter, Tag, Sparkles, CalendarRange,
   Upload, Trash, FileText, ChevronRight, AlertCircle, RefreshCw,
   TrendingUp, Star, ShieldCheck, ArrowRight, Clipboard, Award, ShieldAlert, Download, ExternalLink, FileCheck,
-  Coffee, Edit3, Wrench, LifeBuoy, Cpu, Scale, Save, Menu, ChevronDown, ArrowLeft
+  Coffee, Edit3, Wrench, LifeBuoy, Cpu, Scale, Save, Menu, ChevronDown, ArrowLeft, Copy
 } from "lucide-react";
 import { ScriptGenerator } from "../components/ScriptGenerator";
 import { AmenitiesSelector } from "@/components/admin/AmenitiesSelector";
@@ -119,6 +119,82 @@ interface MaintenanceBlockRecord {
   start_date: string;
   end_date: string;
   reason?: string;
+}
+
+interface ConfirmedAvailabilityLock {
+  reservation_id: number;
+  room_id: number | null;
+  room_type: string;
+  check_in_date: string;
+  check_out_date: string;
+  guest_name: string;
+}
+
+function getConfirmedAvailabilityLocks(establishmentId: number): ConfirmedAvailabilityLock[] {
+  if (typeof window === "undefined" || !establishmentId) return [];
+  try {
+    const raw = localStorage.getItem(`hdv_confirmed_locks_${establishmentId}`);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function upsertConfirmedAvailabilityLock(establishmentId: number, lock: ConfirmedAvailabilityLock) {
+  if (typeof window === "undefined" || !establishmentId) return;
+  try {
+    const existing = getConfirmedAvailabilityLocks(establishmentId).filter(
+      item => Number(item.reservation_id) !== Number(lock.reservation_id)
+    );
+    localStorage.setItem(
+      `hdv_confirmed_locks_${establishmentId}`,
+      JSON.stringify([lock, ...existing])
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function removeConfirmedAvailabilityLock(establishmentId: number, reservationId: number) {
+  if (typeof window === "undefined" || !establishmentId) return;
+  try {
+    const filtered = getConfirmedAvailabilityLocks(establishmentId).filter(
+      item => Number(item.reservation_id) !== Number(reservationId)
+    );
+    localStorage.setItem(`hdv_confirmed_locks_${establishmentId}`, JSON.stringify(filtered));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function buildReservationWhatsAppSummary(res: Reservation): string {
+  const nights = Math.max(1, calculateNightsBetween(res.check_in_date, res.check_out_date));
+  const statusLabel =
+    res.status === "confirmed"
+      ? "Confirmada"
+      : res.status === "cancelled"
+      ? "Descartada"
+      : "Pendiente de confirmación";
+  const totalLabel = res.total_price > 0 ? `$${res.total_price} USD` : "A consultar";
+  const codeLine = res.confirmation_code ? `\n• Código: ${res.confirmation_code}` : "";
+  return [
+    `*Resumen de Reserva — ${res.establishment_name || "Establecimiento"}*${codeLine}`,
+    `• Unidad: ${res.room_type || "Por asignar"}`,
+    `• Huésped: ${res.guest_name}`,
+    `• Entrada: ${res.check_in_date} | Salida: ${res.check_out_date} (${nights} ${nights === 1 ? "noche" : "noches"})`,
+    `• Huéspedes (PAX): ${res.guests_count}`,
+    `• Total: ${totalLabel} (Trato directo · 0% comisiones)`,
+    `• Estado: ${statusLabel}`
+  ].join("\n");
+}
+
+function buildReservationWhatsAppUrl(res: Reservation): string {
+  const text = encodeURIComponent(buildReservationWhatsAppSummary(res));
+  const cleanPhone = (res.guest_phone || "").replace(/\D/g, "");
+  return cleanPhone.length >= 7
+    ? `https://wa.me/${cleanPhone}?text=${text}`
+    : `https://wa.me/?text=${text}`;
 }
 
 const RESERVATION_SOURCES_STORAGE_KEY = "hdv_reservation_sources_v1";
@@ -816,6 +892,8 @@ export function OwnerDashboard() {
   const [manualResModalOpen, setManualResModalOpen] = useState(false);
   const [manualResError, setManualResError] = useState<string | null>(null);
   const [manualResFeedback, setManualResFeedback] = useState<string | null>(null);
+  const [lastActionReservation, setLastActionReservation] = useState<Reservation | null>(null);
+  const [copiedSummaryKey, setCopiedSummaryKey] = useState<string | null>(null);
   const [submittingManualRes, setSubmittingManualRes] = useState(false);
   const [manualResCustomTotal, setManualResCustomTotal] = useState(false);
   const [manualResForm, setManualResForm] = useState<{
@@ -1249,8 +1327,9 @@ export function OwnerDashboard() {
       return;
     }
 
-    // Check for overlap / overbooking (respecting room quantity)
+    // Check for overlap / overbooking (respecting room quantity + confirmed availability locks)
     const targetQty = Math.max(1, Number(targetRoom?.quantity || 1));
+    const confirmedLocks = getConfirmedAvailabilityLocks(estId);
     const overlappingReservations = reservations.filter(r => {
       if (r.id === resId) return false;
       if (!["confirmed", "pending", "checked_in"].includes(r.status)) return false;
@@ -1261,8 +1340,18 @@ export function OwnerDashboard() {
       return checkInStr < r.check_out_date && checkOutStr > r.check_in_date;
     });
 
-    if (overlappingReservations.length >= targetQty) {
-      alert(`⚠️ Conflicto de Sobreventa: La habitación ya está ocupada en ese periodo por otra reservación activa.`);
+    const extraConfirmedLocks = confirmedLocks.filter(lock => {
+      if (Number(lock.reservation_id) === resId) return false;
+      if (overlappingReservations.some(r => r.id === Number(lock.reservation_id))) return false;
+      const sameRoom =
+        Number(lock.room_id) === targetRoomId ||
+        (lock.room_type || "").toLowerCase() === String(targetRoom?.name || "").toLowerCase();
+      if (!sameRoom) return false;
+      return checkInStr < lock.check_out_date && checkOutStr > lock.check_in_date;
+    });
+
+    if (overlappingReservations.length + extraConfirmedLocks.length >= targetQty) {
+      alert(`⚠️ Conflicto de Sobreventa: La habitación ya está ocupada o bloqueada por una reserva confirmada en ese periodo.`);
       return;
     }
 
@@ -1280,6 +1369,17 @@ export function OwnerDashboard() {
           : r
       )
     );
+
+    if (res.status === "confirmed") {
+      upsertConfirmedAvailabilityLock(estId, {
+        reservation_id: resId,
+        room_id: targetRoomId,
+        room_type: targetRoom?.name || res.room_type || "",
+        check_in_date: checkInStr,
+        check_out_date: checkOutStr,
+        guest_name: res.guest_name
+      });
+    }
 
     // Update DB
     try {
@@ -2802,8 +2902,9 @@ export function OwnerDashboard() {
       return;
     }
 
-    // 3. Validación: solapamiento con reservas activas (confirmadas o pendientes)
+    // 3. Validación: solapamiento con reservas activas y bloqueos confirmados
     const unitQty = Math.max(1, Number(selectedRoom?.quantity || 1));
+    const confirmedLocks = getConfirmedAvailabilityLocks(estId);
     const roomActiveReservations = reservations.filter(r => {
       if (!["confirmed", "pending", "checked_in"].includes(r.status)) return false;
       if (r.establishment_id && Number(r.establishment_id) !== estId) return false;
@@ -2815,6 +2916,16 @@ export function OwnerDashboard() {
       return checkIn < r.check_out_date && checkOut > r.check_in_date;
     });
 
+    const extraLocks = confirmedLocks.filter(lock => {
+      if (roomActiveReservations.some(r => r.id === Number(lock.reservation_id))) return false;
+      const sameRoom = selectedRoom
+        ? Number(lock.room_id) === Number(selectedRoom.id) ||
+          (lock.room_type || "").toLowerCase() === selectedRoom.name.toLowerCase()
+        : (lock.room_type || "").toLowerCase() === resolvedRoomName.toLowerCase();
+      if (!sameRoom) return false;
+      return checkIn < lock.check_out_date && checkOut > lock.check_in_date;
+    });
+
     // Verificar capacidad día por día en el rango [checkIn, checkOut)
     const cursor = new Date(`${checkIn}T00:00:00`);
     const endCursor = new Date(`${checkOut}T00:00:00`);
@@ -2823,10 +2934,16 @@ export function OwnerDashboard() {
       const dayOverlaps = roomActiveReservations.filter(
         r => dayKey >= r.check_in_date && dayKey < r.check_out_date
       );
-      if (dayOverlaps.length >= unitQty) {
+      const dayLockOverlaps = extraLocks.filter(
+        lock => dayKey >= lock.check_in_date && dayKey < lock.check_out_date
+      );
+      if (dayOverlaps.length + dayLockOverlaps.length >= unitQty) {
         const conflict = dayOverlaps[0];
+        const lockConflict = dayLockOverlaps[0];
         setManualResError(
-          `Solapamiento detectado: "${resolvedRoomName}" ya tiene reserva (${conflict.status === "confirmed" ? "Confirmada" : "Pendiente"}) de ${conflict.guest_name} del ${conflict.check_in_date} al ${conflict.check_out_date}.`
+          conflict
+            ? `Solapamiento detectado: "${resolvedRoomName}" ya tiene reserva (${conflict.status === "confirmed" ? "Confirmada" : "Pendiente"}) de ${conflict.guest_name} del ${conflict.check_in_date} al ${conflict.check_out_date}.`
+            : `Disponibilidad bloqueada: "${resolvedRoomName}" ya está confirmada para ${lockConflict.guest_name} del ${lockConflict.check_in_date} al ${lockConflict.check_out_date}.`
         );
         return;
       }
@@ -2925,13 +3042,26 @@ export function OwnerDashboard() {
         created_at: createdAtIso
       };
 
+      if (manualResForm.status === "confirmed") {
+        upsertConfirmedAvailabilityLock(estId, {
+          reservation_id: savedId,
+          room_id: selectedRoom ? Number(selectedRoom.id) : null,
+          room_type: resolvedRoomName,
+          check_in_date: checkIn,
+          check_out_date: checkOut,
+          guest_name: guestName
+        });
+      }
+
       setReservations(prev => [newReservationItem, ...prev.filter(r => r.id !== savedId)]);
       setManualResModalOpen(false);
+      setLastActionReservation(newReservationItem);
       setManualResFeedback(
-        `Reserva ${confirmationCode} registrada para ${guestName} (${resolvedRoomName} · ${nights} ${nights === 1 ? "noche" : "noches"}) y sincronizada en bandeja, calendario y timeline.`
+        manualResForm.status === "confirmed"
+          ? `Reserva ${confirmationCode} confirmada para ${guestName} (${resolvedRoomName} · ${nights} ${nights === 1 ? "noche" : "noches"}). Disponibilidad bloqueada automáticamente en calendario y timeline.`
+          : `Reserva ${confirmationCode} registrada como pendiente para ${guestName} (${resolvedRoomName} · ${nights} ${nights === 1 ? "noche" : "noches"}).`
       );
       window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
-      setTimeout(() => setManualResFeedback(null), 7000);
       void fetchDashboardData();
     } catch (err) {
       console.error("Error creating manual reservation:", err);
@@ -3276,7 +3406,89 @@ export function OwnerDashboard() {
     }
   };
 
+  const handleCopyReservationSummary = async (res: Reservation, key: string) => {
+    try {
+      await navigator.clipboard.writeText(buildReservationWhatsAppSummary(res));
+      setCopiedSummaryKey(key);
+      setTimeout(() => {
+        setCopiedSummaryKey(prev => (prev === key ? null : prev));
+      }, 2500);
+    } catch {
+      alert("No se pudo copiar al portapapeles. Puedes abrir el resumen directamente en WhatsApp.");
+    }
+  };
+
   const handleUpdateReservationStatus = async (id: number, status: 'confirmed' | 'cancelled') => {
+    const targetRes = reservations.find(r => r.id === id);
+    const estId = Number(targetRes?.establishment_id || selectedCalendarEst || activeEstablishment?.id || 0);
+
+    if (status === "confirmed" && targetRes && estId) {
+      const targetRoom = rooms.find(
+        rm =>
+          (targetRes.room_id && Number(rm.id) === Number(targetRes.room_id)) ||
+          (targetRes.room_type && String(rm.name || "").toLowerCase() === targetRes.room_type.toLowerCase())
+      );
+
+      // Bloquear confirmación si la unidad está en mantenimiento o inactiva
+      if (targetRoom && targetRoom.is_active === false) {
+        alert(`⚠️ No se puede confirmar: "${targetRoom.name}" está actualmente En mantenimiento / desactivada.`);
+        return;
+      }
+
+      const maintBlocks = getMaintenanceBlocks(estId);
+      const maintConflict = maintBlocks.find(block => {
+        const applies = block.room_id === null || (targetRoom && block.room_id === Number(targetRoom.id));
+        if (!applies) return false;
+        return targetRes.check_in_date <= block.end_date && targetRes.check_out_date > block.start_date;
+      });
+      if (maintConflict) {
+        alert(
+          `⚠️ No se puede confirmar: La unidad está bloqueada en mantenimiento del ${maintConflict.start_date} al ${maintConflict.end_date}.`
+        );
+        return;
+      }
+
+      // Verificar solapamiento contra reservas ya confirmadas y bloqueos confirmados
+      const unitQty = Math.max(1, Number(targetRoom?.quantity || 1));
+      const confirmedOthers = reservations.filter(r => {
+        if (r.id === id) return false;
+        if (!["confirmed", "checked_in"].includes(r.status)) return false;
+        if (r.establishment_id && Number(r.establishment_id) !== estId) return false;
+        const sameRoom = targetRoom
+          ? Number(r.room_id) === Number(targetRoom.id) ||
+            (r.room_type || "").toLowerCase() === String(targetRoom.name || "").toLowerCase()
+          : (r.room_type || "").toLowerCase() === String(targetRes.room_type || "").toLowerCase();
+        if (!sameRoom) return false;
+        return targetRes.check_in_date < r.check_out_date && targetRes.check_out_date > r.check_in_date;
+      });
+
+      const extraLocks = getConfirmedAvailabilityLocks(estId).filter(lock => {
+        if (Number(lock.reservation_id) === id) return false;
+        if (confirmedOthers.some(r => r.id === Number(lock.reservation_id))) return false;
+        const sameRoom = targetRoom
+          ? Number(lock.room_id) === Number(targetRoom.id) ||
+            (lock.room_type || "").toLowerCase() === String(targetRoom.name || "").toLowerCase()
+          : (lock.room_type || "").toLowerCase() === String(targetRes.room_type || "").toLowerCase();
+        if (!sameRoom) return false;
+        return targetRes.check_in_date < lock.check_out_date && targetRes.check_out_date > lock.check_in_date;
+      });
+
+      const cursor = new Date(`${targetRes.check_in_date}T00:00:00`);
+      const endCursor = new Date(`${targetRes.check_out_date}T00:00:00`);
+      while (cursor < endCursor) {
+        const dayKey = cursor.toISOString().split("T")[0];
+        const confirmedOnDay = confirmedOthers.filter(r => dayKey >= r.check_in_date && dayKey < r.check_out_date).length;
+        const lockedOnDay = extraLocks.filter(l => dayKey >= l.check_in_date && dayKey < l.check_out_date).length;
+        if (confirmedOnDay + lockedOnDay >= unitQty) {
+          alert(
+            `⚠️ Conflicto de disponibilidad: "${targetRes.room_type || targetRoom?.name || "la unidad"}" ya tiene días confirmados ocupados en esas fechas (${dayKey}).`
+          );
+          return;
+        }
+        cursor.setDate(cursor.getDate() + 1);
+      }
+    }
+
     try {
       if (id >= 10000) {
         const localResKey = "hdv_mock_reservations";
@@ -3290,6 +3502,29 @@ export function OwnerDashboard() {
           .eq("id", id);
         if (error) throw error;
       }
+
+      if (targetRes && estId) {
+        if (status === "confirmed") {
+          const confirmedCopy: Reservation = { ...targetRes, status: "confirmed" };
+          upsertConfirmedAvailabilityLock(estId, {
+            reservation_id: id,
+            room_id: targetRes.room_id ?? null,
+            room_type: targetRes.room_type || "",
+            check_in_date: targetRes.check_in_date,
+            check_out_date: targetRes.check_out_date,
+            guest_name: targetRes.guest_name
+          });
+          setReservations(prev => prev.map(r => (r.id === id ? confirmedCopy : r)));
+          setLastActionReservation(confirmedCopy);
+          setManualResFeedback(
+            `Reserva de ${targetRes.guest_name} confirmada. Disponibilidad bloqueada automáticamente del ${targetRes.check_in_date} al ${targetRes.check_out_date}.`
+          );
+        } else {
+          removeConfirmedAvailabilityLock(estId, id);
+          setReservations(prev => prev.map(r => (r.id === id ? { ...r, status: "cancelled" } : r)));
+        }
+      }
+
       window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
       await fetchDashboardData();
     } catch (err) {
@@ -4672,19 +4907,54 @@ export function OwnerDashboard() {
             </div>
 
             {manualResFeedback && (
-              <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl px-4 py-3 text-xs font-bold flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl px-4 py-3 text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-2 min-w-0">
+                  <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5 sm:mt-0" />
                   <span>{manualResFeedback}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setManualResFeedback(null)}
-                  className="text-emerald-500 hover:text-emerald-700 cursor-pointer shrink-0"
-                  aria-label="Cerrar aviso"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {lastActionReservation && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyReservationSummary(
+                            lastActionReservation,
+                            `banner-${lastActionReservation.id}`
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[10px] font-black uppercase tracking-wider shadow-2xs transition-colors cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-white" />
+                        <span>
+                          {copiedSummaryKey === `banner-${lastActionReservation.id}`
+                            ? "¡Resumen Copiado!"
+                            : "Copiar Resumen"}
+                        </span>
+                      </button>
+                      <a
+                        href={buildReservationWhatsAppUrl(lastActionReservation)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider shadow-2xs transition-colors"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-white" />
+                        <span>Abrir en WhatsApp</span>
+                      </a>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualResFeedback(null);
+                      setLastActionReservation(null);
+                    }}
+                    className="text-emerald-500 hover:text-emerald-700 cursor-pointer shrink-0 p-1"
+                    aria-label="Cerrar aviso"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -4771,7 +5041,7 @@ export function OwnerDashboard() {
                                     {res.status === "confirmed" ? "Reserva Oficial (Confirmada)" : res.status === "cancelled" ? "Solicitud Descartada" : "Solicitud (Pendiente Confirmación)"}
                                   </span>
                                   {res.status === "pending" && (
-                                    <div className="flex gap-1.5 mt-1">
+                                    <div className="flex flex-wrap gap-1.5 mt-1">
                                       <button
                                         onClick={() => handleUpdateReservationStatus(res.id, 'confirmed')}
                                         className="px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[9px] font-black uppercase tracking-wider shadow-xs cursor-pointer transition-colors"
@@ -4784,6 +5054,29 @@ export function OwnerDashboard() {
                                       >
                                         Descartar
                                       </button>
+                                    </div>
+                                  )}
+                                  {res.status !== "cancelled" && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyReservationSummary(res, `row-${res.id}`)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[9px] font-black uppercase tracking-wider shadow-2xs transition-colors cursor-pointer"
+                                        title="Copiar resumen estructurado para WhatsApp"
+                                      >
+                                        <Copy className="w-3 h-3 text-white" />
+                                        <span>{copiedSummaryKey === `row-${res.id}` ? "¡Copiado!" : "Copiar Resumen"}</span>
+                                      </button>
+                                      <a
+                                        href={buildReservationWhatsAppUrl(res)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider shadow-2xs transition-colors"
+                                        title="Abrir mensaje resumen en WhatsApp"
+                                      >
+                                        <MessageSquare className="w-3 h-3 text-white" />
+                                        <span>Resumen WhatsApp</span>
+                                      </a>
                                     </div>
                                   )}
                                 </div>
@@ -4991,7 +5284,9 @@ export function OwnerDashboard() {
                             // Get active month limits
                             const monthStartStr = days[0].toISOString().split("T")[0];
                             const monthEndStr = days[days.length - 1].toISOString().split("T")[0];
-                            const estMaintBlocks = getMaintenanceBlocks(Number(selectedCalendarEst || activeEstablishment?.id || 0));
+                            const estIdForTimeline = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+                            const estMaintBlocks = getMaintenanceBlocks(estIdForTimeline);
+                            const estConfirmedLocks = getConfirmedAvailabilityLocks(estIdForTimeline);
 
                             // Find active reservations (Confirmadas y Pendientes) for this room within this month
                             const roomReservations = reservations.filter(r => {
@@ -5022,14 +5317,33 @@ export function OwnerDashboard() {
                                     estMaintBlocks.some(
                                       b => (b.room_id === null || b.room_id === room.id) && dateStr >= b.start_date && dateStr <= b.end_date
                                     );
+                                  const isConfirmedLockedDay =
+                                    !isMaintDay &&
+                                    estConfirmedLocks.some(
+                                      lock =>
+                                        (Number(lock.room_id) === Number(room.id) ||
+                                          (lock.room_type || "").toLowerCase() === String(room.name || "").toLowerCase()) &&
+                                        dateStr >= lock.check_in_date &&
+                                        dateStr < lock.check_out_date
+                                    );
                                   return (
                                     <div
                                       key={dIdx}
                                       onDragOver={e => e.preventDefault()}
                                       onDrop={e => handleDropReservation(e, room.id, dateStr)}
-                                      title={isMaintDay ? "En mantenimiento / bloqueado" : undefined}
+                                      title={
+                                        isMaintDay
+                                          ? "En mantenimiento / bloqueado"
+                                          : isConfirmedLockedDay
+                                          ? "Día ocupado por reserva confirmada"
+                                          : undefined
+                                      }
                                       className={`border-r border-gray-100 min-h-[56px] transition-colors relative ${
-                                        isMaintDay ? "bg-slate-200/70" : "hover:bg-slate-50/50"
+                                        isMaintDay
+                                          ? "bg-slate-200/70"
+                                          : isConfirmedLockedDay
+                                          ? "bg-rose-50/75"
+                                          : "hover:bg-slate-50/50"
                                       }`}
                                     />
                                   );
