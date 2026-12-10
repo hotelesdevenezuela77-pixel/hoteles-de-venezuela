@@ -69,14 +69,15 @@ export function OwnerPerformanceRadar({
   }, [establishmentKey, metrics.map((m) => m.score).join(",")]);
 
   const count = metrics.length || 6;
-  const cx = 190;
-  const cy = 165;
-  const maxRadius = 104;
+  const cx = 230;
+  const cy = 195;
+  const maxRadius = 108;
   const levels = [25, 50, 75, 100];
 
-  const getPoint = (index: number, valuePercent: number) => {
+  const getPoint = (index: number, valuePercent: number, clamp = true) => {
     const angle = (Math.PI * 2 * index) / count - Math.PI / 2;
-    const r = (Math.max(0, Math.min(100, valuePercent)) / 100) * maxRadius;
+    const normalized = clamp ? Math.max(0, Math.min(100, valuePercent)) : Math.max(0, valuePercent);
+    const r = (normalized / 100) * maxRadius;
     return {
       x: cx + r * Math.cos(angle),
       y: cy + r * Math.sin(angle),
@@ -150,8 +151,8 @@ export function OwnerPerformanceRadar({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-center pt-4 flex-1">
         <div className="xl:col-span-7 flex items-center justify-center">
           <svg
-            viewBox="0 0 380 330"
-            className="w-full max-w-[380px] h-auto select-none overflow-visible"
+            viewBox="0 0 460 390"
+            className="w-full max-w-[440px] h-auto select-none overflow-visible"
             role="img"
             aria-label={`Radar de rendimiento de ${establishmentName}`}
           >
@@ -199,8 +200,8 @@ export function OwnerPerformanceRadar({
             {[50, 100].map((lvl) => (
               <text
                 key={`scale-${lvl}`}
-                x={cx + 5}
-                y={cy - (lvl / 100) * maxRadius + 3}
+                x={cx + 8}
+                y={cy - (lvl / 100) * maxRadius + 11}
                 className="fill-slate-400 text-[9px] font-bold tabular-nums"
               >
                 {lvl}%
@@ -239,10 +240,27 @@ export function OwnerPerformanceRadar({
             {metrics.map((m, idx) => {
               const visualVal = m.score > 0 ? m.score * animProgress : 4 * animProgress;
               const pt = getPoint(idx, visualVal);
-              const lblPt = getPoint(idx, 126);
+              const outerPt = getPoint(idx, 100);
+              const sinA = Math.sin(outerPt.angle);
+              const cosA = Math.cos(outerPt.angle);
+              const isTop = sinA < -0.9;
+              const isBottom = sinA > 0.9;
+
+              // Posicionamiento exterior sin recorte (fuera del anillo del 100% y de los nodos)
+              const labelX = isTop || isBottom ? cx : cx + (maxRadius + 24) * cosA;
+              const labelY = isTop
+                ? outerPt.y - 34
+                : isBottom
+                  ? outerPt.y + 24
+                  : cy + (maxRadius + 20) * sinA - 5;
+              const scoreY = isTop
+                ? outerPt.y - 19
+                : isBottom
+                  ? outerPt.y + 39
+                  : labelY + 14;
+
               const isHovered = hoveredIndex === idx;
-              const textAnchor =
-                Math.abs(lblPt.x - cx) < 12 ? "middle" : lblPt.x > cx ? "start" : "end";
+              const textAnchor = isTop || isBottom ? "middle" : cosA > 0 ? "start" : "end";
 
               return (
                 <g
@@ -274,22 +292,22 @@ export function OwnerPerformanceRadar({
                   />
 
                   <text
-                    x={lblPt.x}
-                    y={lblPt.y}
+                    x={labelX}
+                    y={labelY}
                     textAnchor={textAnchor}
                     dominantBaseline="middle"
-                    className={`text-[10.5px] font-extrabold transition-colors ${
+                    className={`text-[11px] font-extrabold transition-colors ${
                       isHovered ? "fill-slate-500" : "fill-slate-400"
                     }`}
                   >
                     {m.shortLabel}
                   </text>
                   <text
-                    x={lblPt.x}
-                    y={lblPt.y + 13}
+                    x={labelX}
+                    y={scoreY}
                     textAnchor={textAnchor}
                     dominantBaseline="middle"
-                    className="text-[10px] font-black tabular-nums"
+                    className="text-[10.5px] font-black tabular-nums"
                     fill={m.accentColor}
                   >
                     {m.score}%
