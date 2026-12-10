@@ -2,8 +2,10 @@ import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Eye,
   FileText,
   Filter,
@@ -17,6 +19,10 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import {
+  CORPORATE_EMAIL_DIRECTORY,
+  CORPORATE_EMAILS,
+} from "@/config/corporateEmails";
 import {
   applyTemplateVariables,
   buildCorporateEmailPreviewHtml,
@@ -72,6 +78,17 @@ export function CommercialEmailModule() {
   } | null>(null);
   const [resendStatusLookup, setResendStatusLookup] = useState<ResendEmailStatusResult | null>(null);
   const [checkingResendId, setCheckingResendId] = useState<string | null>(null);
+  const [copiedAliasEmail, setCopiedAliasEmail] = useState<string | null>(null);
+
+  const handleCopyAlias = async (email: string) => {
+    try {
+      await navigator.clipboard.writeText(email);
+      setCopiedAliasEmail(email);
+      setTimeout(() => setCopiedAliasEmail((curr) => (curr === email ? null : curr)), 1800);
+    } catch {
+      // Fallback silencioso si el navegador bloquea portapapeles
+    }
+  };
 
   // Estado del historial y filtros
   const [searchQuery, setSearchQuery] = useState("");
@@ -535,20 +552,93 @@ export function CommercialEmailModule() {
                 htmlFor="hdv-email-from"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
               >
-                Remitente (opcional)
+                Remitente corporativo
               </label>
-              <input
+              <select
                 id="hdv-email-from"
-                type="text"
-                autoComplete="off"
                 value={fromEmail}
                 onChange={(e) => setFromEmail(e.target.value)}
-                placeholder={DEFAULT_COMMERCIAL_FROM_EMAIL}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
-              />
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+              >
+                <option value="">
+                  Por defecto · {CORPORATE_EMAILS.ventas} (Resend / Cloudflare)
+                </option>
+                {CORPORATE_EMAIL_DIRECTORY.map((entry) => (
+                  <option key={entry.key} value={entry.fromHeader}>
+                    {entry.shortArea} · {entry.email}
+                  </option>
+                ))}
+              </select>
               <p className="text-[11px] text-slate-400 mt-1">
-                Vacío = usa DEFAULT_FROM_EMAIL de Cloudflare (respaldo: Hoteles de Venezuela — Dpto. Ventas).
+                Vacío = usa DEFAULT_FROM_EMAIL ({CORPORATE_EMAILS.ventas}) en Resend.
               </p>
+            </div>
+          </div>
+
+          {/* Directorio rápido de los 8 alias oficiales @hotelesdevenezuela.com */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-6 h-6 rounded-md flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: "#9B00CC" }}
+                >
+                  <Mail className="w-3.5 h-3.5 text-white" />
+                </div>
+                <span className="text-xs font-bold text-[#0e011f]">
+                  Alias Corporativos Oficiales ({CORPORATE_EMAIL_DIRECTORY.length}) · @hotelesdevenezuela.com
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                Haz clic para asignar como remitente o copiar
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {CORPORATE_EMAIL_DIRECTORY.map((entry) => {
+                const isSelectedFrom =
+                  fromEmail === entry.fromHeader ||
+                  (!fromEmail && entry.key === "ventas");
+                return (
+                  <div
+                    key={entry.key}
+                    className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 transition-colors ${
+                      isSelectedFrom
+                        ? "bg-white border-[#00C8D4] shadow-2xs"
+                        : "bg-white/80 border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setFromEmail(entry.key === "ventas" ? "" : entry.fromHeader)}
+                      className="min-w-0 flex-1 text-left cursor-pointer"
+                      title={`Usar ${entry.email} (${entry.area}) como remitente`}
+                    >
+                      <span
+                        className="block text-[10px] font-extrabold uppercase tracking-wider leading-tight"
+                        style={{ color: entry.accentColor }}
+                      >
+                        {entry.shortArea}
+                      </span>
+                      <span className="block text-[11px] font-semibold text-[#1e293b] truncate mt-0.5">
+                        {entry.email}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyAlias(entry.email)}
+                      className="p-1 rounded-md text-slate-400 hover:text-[#0e011f] hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+                      title={`Copiar ${entry.email}`}
+                      aria-label={`Copiar ${entry.email}`}
+                    >
+                      {copiedAliasEmail === entry.email ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

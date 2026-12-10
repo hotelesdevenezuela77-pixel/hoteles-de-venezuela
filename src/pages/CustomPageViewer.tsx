@@ -20,6 +20,7 @@ import { ConstellationBackground } from "../components/ConstellationBackground";
 import { SeoHead } from "@/components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
+import { CORPORATE_EMAILS } from "@/config/corporateEmails";
 import {
   B2BWhatsAppLeadButton,
   B2BLeadCaptureModal,
@@ -406,7 +407,7 @@ export function CustomPageViewer() {
           <div className="relative z-10 max-w-5xl mx-auto px-6 text-center">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold mb-4 bg-white/10 border border-white/20 text-white backdrop-blur-md">
               <Building2 className="w-3.5 h-3.5 text-[#00C8D4]" />
-              <span>HOTELES DE VENEZUELA LLC · CORREO: HOTELESDEVENEZUELA77@GMAIL.COM</span>
+              <span>HOTELES DE VENEZUELA LLC · CORREO: {CORPORATE_EMAILS.contacto.toUpperCase()}</span>
             </div>
 
             <h1 className="text-3xl md:text-5xl lg:text-6xl font-black text-white tracking-tight drop-shadow-2xl leading-tight mb-3 flex items-center justify-center gap-3 flex-wrap font-serif">

@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { Shield, Lock, Eye, FileText, CheckCircle2, ArrowLeft } from "lucide-react";
+import { CORPORATE_EMAILS } from "@/config/corporateEmails";
 
 export function Privacidad() {
   return (
@@ -72,7 +73,14 @@ export function Privacidad() {
               <CheckCircle2 className="w-4 h-4 text-emerald-500" /> 4. Contacto y Derechos de Privacidad
             </h2>
             <p>
-              Usted tiene derecho a acceder, corregir o solicitar la eliminación de su información personal en cualquier momento escribiendo a nuestro correo corporativo: <strong>partner@hotelesdevenezuela.com</strong>.
+              Usted tiene derecho a acceder, corregir o solicitar la eliminación de su información personal en cualquier momento escribiendo a nuestro correo corporativo:{" "}
+              <a
+                href={`mailto:${CORPORATE_EMAILS.privacidad}`}
+                className="font-bold text-[#0e011f] hover:text-[#FF0096] underline decoration-[#00C8D4]"
+              >
+                {CORPORATE_EMAILS.privacidad}
+              </a>
+              .
             </p>
           </section>
 
@@ -84,7 +92,16 @@ export function Privacidad() {
               Conforme a las políticas de la plataforma Meta (Facebook/WhatsApp), los usuarios que inicien sesión o interactúen mediante nuestras integraciones oficiales pueden solicitar la eliminación definitiva de sus datos almacenados siguiendo estos pasos:
             </p>
             <ol className="list-decimal pl-5 space-y-1 text-xs text-slate-600">
-              <li>Enviar un correo a <strong>partner@hotelesdevenezuela.com</strong> con el asunto <em>"Solicitud de Eliminación de Datos - Meta"</em>.</li>
+              <li>
+                Enviar un correo a{" "}
+                <a
+                  href={`mailto:${CORPORATE_EMAILS.privacidad}?subject=${encodeURIComponent("Solicitud de Eliminación de Datos - Meta")}`}
+                  className="font-bold text-[#0e011f] hover:text-[#FF0096] underline decoration-[#FF0096]"
+                >
+                  {CORPORATE_EMAILS.privacidad}
+                </a>{" "}
+                con el asunto <em>"Solicitud de Eliminación de Datos - Meta"</em>.
+              </li>
               <li>Indicar su nombre completo y el número telefónico o correo asociado a su cuenta.</li>
               <li>Nuestro equipo procesará la eliminación completa de sus registros e interacciones en un lapso no mayor a 48 horas hábiles y le enviará una confirmación oficial.</li>
             </ol>

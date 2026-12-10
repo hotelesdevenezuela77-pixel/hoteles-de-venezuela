@@ -1,8 +1,11 @@
 import { OFFICIAL_WHATSAPP_DISPLAY, OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
+import {
+  CORPORATE_EMAILS,
+  DEFAULT_CORPORATE_FROM_EMAIL,
+} from "@/config/corporateEmails";
 
 export const EXECUTIVE_SIGNATURE_ID = "hdv_ventas_v2";
-export const DEFAULT_COMMERCIAL_FROM_EMAIL =
-  "Hoteles de Venezuela (Dpto. Ventas) <ventas@hotelesdevenezuela.com>";
+export const DEFAULT_COMMERCIAL_FROM_EMAIL = DEFAULT_CORPORATE_FROM_EMAIL;
 export const OFFICIAL_LOGO_HTTPS_URL =
   "https://hotelesdevenezuela.com/images/logo-hdv-transparent.png";
 export const OFFICIAL_HV_PIN_HTTPS_URL =
@@ -131,7 +134,7 @@ export function buildExecutiveSignatureHtml(): string {
     '          <td style="vertical-align:middle;">',
     '            <div style="font-size:15px;font-weight:800;color:#0e011f;line-height:1.25;">Hoteles de Venezuela &mdash; Dpto. de Ventas</div>',
     '            <div style="font-size:12px;font-weight:600;color:#9B00CC;line-height:1.35;margin-top:2px;">Departamento de Ventas &amp; Alianzas &middot; Su Gu&iacute;a Tur&iacute;stica</div>',
-    '            <div style="font-size:11px;font-weight:600;color:#475569;line-height:1.35;margin-top:3px;">ventas@hotelesdevenezuela.com &middot; hotelesdevenezuela.com</div>',
+    `            <div style="font-size:11px;font-weight:600;color:#475569;line-height:1.35;margin-top:3px;">${CORPORATE_EMAILS.ventas} &middot; hotelesdevenezuela.com</div>`,
     '          </td>',
     '        </tr>',
     '      </table>',
@@ -268,7 +271,7 @@ export function buildExecutiveSignatureText(): string {
     "--------------------------------------------------",
     "Hoteles de Venezuela — Departamento de Ventas & Alianzas",
     "0% Comisiones · Trato Directo · Posicionamiento Orgánico",
-    "Correo: ventas@hotelesdevenezuela.com",
+    `Correo: ${CORPORATE_EMAILS.ventas}`,
     "Web: https://hotelesdevenezuela.com",
     `WhatsApp Directo: https://wa.me/${OFFICIAL_WHATSAPP_NUMBER} (${OFFICIAL_WHATSAPP_DISPLAY})`,
     "© 2026 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",

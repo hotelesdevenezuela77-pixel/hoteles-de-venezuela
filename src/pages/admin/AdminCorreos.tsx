@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
 import { Mail, Send, AlertCircle, ToggleLeft, ToggleRight, Loader2 } from "lucide-react";
 import { CommercialEmailModule } from "@/components/admin/CommercialEmailModule";
+import { CORPORATE_EMAIL_DIRECTORY } from "@/config/corporateEmails";
 
 const DEFAULT_TEMPLATES = [
   { key: "email_tpl_welcome",    name: "Bienvenida al registrarse",      trigger: "Al crear cuenta",                 defaultStatus: "activo"   },
@@ -292,6 +293,45 @@ export function AdminCorreos() {
                 );
               })
             )}
+          </div>
+
+          {/* Buzones corporativos oficiales @hotelesdevenezuela.com */}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
+            <div className="px-6 py-4 border-b border-slate-100">
+              <h2 className="font-bold text-[#0e011f]">
+                Directorio Oficial de Correos Corporativos ({CORPORATE_EMAIL_DIRECTORY.length})
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Cuentas oficiales del dominio @hotelesdevenezuela.com habilitadas para Resend, atención comercial, soporte y privacidad
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-6">
+              {CORPORATE_EMAIL_DIRECTORY.map((entry) => (
+                <div
+                  key={entry.key}
+                  className="flex flex-col gap-1 bg-slate-50 rounded-xl px-3.5 py-3 border border-slate-200"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: entry.accentColor }}
+                    />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                      {entry.area}
+                    </span>
+                  </div>
+                  <a
+                    href={`mailto:${entry.email}`}
+                    className="text-xs font-mono font-bold text-[#0e011f] hover:text-[#FF0096] transition-colors break-all"
+                  >
+                    {entry.email}
+                  </a>
+                  <span className="text-[11px] text-slate-500 leading-snug">
+                    {entry.description}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Variables de entorno Cloudflare Pages y tabla Supabase */}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Navbar } from "./Navbar";
 import { TickerBar } from "./TickerBar";
@@ -6,9 +6,14 @@ import { RouteAlertsBanner } from "../alerts/RouteAlertsBanner";
 import { BackgroundMusicPlayer } from "./BackgroundMusicPlayer";
 import { ChatWidget } from "./ChatWidget";
 import {
-  MapPin, PhoneCall, Headphones, Mail
+  MapPin, PhoneCall, Headphones, Mail, ChevronDown
 } from "lucide-react";
 import { FOOTER_PHONE_BUTTONS } from "@/config/whatsapp";
+import {
+  CORPORATE_EMAIL_DIRECTORY,
+  PRIMARY_FOOTER_CORPORATE_EMAILS,
+  SECONDARY_FOOTER_CORPORATE_EMAILS,
+} from "@/config/corporateEmails";
 import { SeoHead } from "@/components/seo/SeoHead";
 import {
   ClusterAuthorityCtaBlock,
@@ -233,6 +238,8 @@ const STATIC_ROUTE_SEO_META: Record<
 };
 
 function Footer() {
+  const [showAllEmails, setShowAllEmails] = useState(false);
+
   return (
     <footer className="font-sans text-white">
       {/* Footer principal (Morado Profundo) */}
@@ -453,25 +460,85 @@ function Footer() {
               })}
             </div>
 
-            {/* Correos y Dirección */}
-            <ul className="space-y-2 pt-2 border-t border-white/10 text-xs text-gray-300">
-              <li className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#FF0096] shrink-0" />
-                <a href="mailto:partner@hotelesdevenezuela.com" className="hover:text-pink-300 transition-colors truncate">
-                  partner@hotelesdevenezuela.com
-                </a>
-              </li>
-              <li className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
-                <a href="mailto:Hotelesdevenezuela77@gmail.com" className="hover:text-cyan-300 transition-colors truncate">
-                  Hotelesdevenezuela77@gmail.com
-                </a>
-              </li>
-              <li className="flex items-start gap-2 pt-1 text-[11px] text-slate-400">
+            {/* Correos Corporativos Oficiales (@hotelesdevenezuela.com) y Dirección */}
+            <div className="pt-2 border-t border-white/10 space-y-2 text-xs text-gray-300">
+              <ul className="space-y-1.5">
+                {PRIMARY_FOOTER_CORPORATE_EMAILS.map((entry) => (
+                  <li key={entry.key} className="flex items-center gap-2 min-w-0">
+                    <Mail
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={{ color: entry.accentColor }}
+                    />
+                    <a
+                      href={`mailto:${entry.email}`}
+                      title={`${entry.area}: ${entry.email}`}
+                      className="hover:text-white transition-colors truncate flex items-baseline gap-1.5 min-w-0"
+                    >
+                      <span
+                        className="text-[9px] font-black uppercase tracking-wider shrink-0"
+                        style={{ color: entry.accentColor }}
+                      >
+                        {entry.shortArea}
+                      </span>
+                      <span className="truncate text-[11px] text-gray-200 hover:text-[#00C8D4]">
+                        {entry.email}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+
+              <button
+                type="button"
+                onClick={() => setShowAllEmails((prev) => !prev)}
+                aria-expanded={showAllEmails}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] font-bold text-[#00C8D4] transition-colors cursor-pointer"
+              >
+                <span>
+                  {showAllEmails
+                    ? `Ocultar directorio (${CORPORATE_EMAIL_DIRECTORY.length} correos)`
+                    : `Ver +${SECONDARY_FOOTER_CORPORATE_EMAILS.length} correos corporativos`}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                    showAllEmails ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {showAllEmails && (
+                <ul className="space-y-1.5 pl-1 pt-1 border-t border-white/10">
+                  {SECONDARY_FOOTER_CORPORATE_EMAILS.map((entry) => (
+                    <li key={entry.key} className="flex items-center gap-2 min-w-0">
+                      <Mail
+                        className="w-3 h-3 shrink-0"
+                        style={{ color: entry.accentColor }}
+                      />
+                      <a
+                        href={`mailto:${entry.email}`}
+                        title={`${entry.area}: ${entry.email}`}
+                        className="hover:text-white transition-colors truncate flex items-baseline gap-1.5 min-w-0"
+                      >
+                        <span
+                          className="text-[9px] font-black uppercase tracking-wider shrink-0"
+                          style={{ color: entry.accentColor }}
+                        >
+                          {entry.shortArea}
+                        </span>
+                        <span className="truncate text-[11px] text-gray-300 hover:text-[#00C8D4]">
+                          {entry.email}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="flex items-start gap-2 pt-1.5 border-t border-white/10 text-[11px] text-slate-400">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                 <span>408 W POPLAR ST OLATHE, KS 66061 🇺🇸</span>
-              </li>
-            </ul>
+              </div>
+            </div>
           </div>
         </div>
       </div>

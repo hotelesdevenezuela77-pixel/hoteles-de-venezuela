@@ -13,9 +13,10 @@ import {
 } from "lucide-react";
 
 import { OFFICIAL_WHATSAPP_DISPLAY } from "@/config/whatsapp";
+import { CORPORATE_EMAILS } from "@/config/corporateEmails";
 
 const PHONE = OFFICIAL_WHATSAPP_DISPLAY;
-const EMAIL = "partner@hotelesdevenezuela.com";
+const EMAIL = CORPORATE_EMAILS.soportetecnico;
 
 export function Mantenimiento() {
   const [timeLeft, setTimeLeft] = useState({ hours: 4, minutes: 30, seconds: 0 });

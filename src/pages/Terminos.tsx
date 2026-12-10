@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   MessageCircle
 } from "lucide-react";
+import { CORPORATE_EMAILS } from "@/config/corporateEmails";
 
 export function Terminos() {
   return (
@@ -192,9 +193,22 @@ export function Terminos() {
               <Link href="/privacidad" className="text-[#00C8D4] font-bold hover:underline">
                 Política de Privacidad Oficial
               </Link>
-              . Para consultas legales, verificaciones de folios comerciales o soporte a viajeros y
+              . Para consultas legales, privacidad, verificaciones de folios comerciales o soporte a viajeros y
               propietarios, puede comunicarse con nuestro equipo a través de{" "}
-              <strong>partner@hotelesdevenezuela.com</strong> o en nuestro{" "}
+              <a
+                href={`mailto:${CORPORATE_EMAILS.contacto}`}
+                className="font-bold text-[#0e011f] hover:text-[#FF0096] underline decoration-[#00C8D4]"
+              >
+                {CORPORATE_EMAILS.contacto}
+              </a>{" "}
+              (o{" "}
+              <a
+                href={`mailto:${CORPORATE_EMAILS.privacidad}`}
+                className="font-bold text-[#0e011f] hover:text-[#FF0096] underline decoration-[#FF0096]"
+              >
+                {CORPORATE_EMAILS.privacidad}
+              </a>{" "}
+              para protección de datos) y en nuestro{" "}
               <Link href="/soporte" className="text-[#FF0096] font-bold hover:underline">
                 Centro de Soporte Técnico 24/7
               </Link>
