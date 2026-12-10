@@ -21,13 +21,21 @@ import {
 } from "@/lib/featuredCardPolicy";
 import {
   getPreRegistrationInventoryStatus,
+  isReceiptPubliclyListed,
+  isReceiptSuspendedForDelinquency,
   republishEstablishmentAfterPayment,
+  resolveClientWorkflowStatus,
+  resolveConsistentEstablishmentSlug,
   suspendEstablishmentForDelinquency,
   syncSalesStateFromSupabase,
 } from "@/lib/salesDepartmentStore";
 
+type EstLifecycleState = "verificado" | "en_preregistro" | "sin_preregistro";
+
 interface AdminEst {
   id: number;
+  rowKey: string;
+  isPreRegOnly: boolean;
   name: string;
   slug: string;
   status: string;
@@ -51,6 +59,7 @@ interface AdminEst {
   isSuspendedForDelinquency: boolean;
   preRegFolio: string | null;
   preRegWorkflowStatus: string | null;
+  lifecycleState: EstLifecycleState;
 }
 
 const C = { fucsia: "#FF0096" };
@@ -117,8 +126,8 @@ export function AdminEstablecimientos() {
     }
   }, [user, profile, authLoading]);
 
-  const { data: ests = [], isLoading } = useQuery<AdminEst[]>({
-    queryKey: ["admin-establishments", search, statusTab, preRegFilter],
+  const { data: allEsts = [], isLoading } = useQuery<AdminEst[]>({
+    queryKey: ["admin-establishments"],
     queryFn: async () => {
       const [salesState, estRes, profilesRes] = await Promise.all([
         syncSalesStateFromSupabase().catch(() => null),
@@ -144,8 +153,10 @@ export function AdminEstablecimientos() {
       const syncedReceipts = Array.isArray(salesState?.receipts) ? salesState.receipts : [];
 
       const emailMap = new Map(profilesData.map(p => [p.user_id, p.email]));
+      const matchedReceiptFolios = new Set<string>();
+      const matchedSlugs = new Set<string>();
 
-      const mapped: AdminEst[] = estData.map(est => {
+      const mappedDb: AdminEst[] = estData.map(est => {
         const catName = est.categories ? (est.categories as any).name : null;
         const destName = est.destinations ? (est.destinations as any).name : null;
         const preRegStatus = getPreRegistrationInventoryStatus(
@@ -153,8 +164,26 @@ export function AdminEstablecimientos() {
           syncedReceipts
         );
 
+        if (preRegStatus.folio) {
+          matchedReceiptFolios.add(preRegStatus.folio.toUpperCase());
+        }
+        if (est.slug) {
+          matchedSlugs.add(est.slug.trim().toLowerCase());
+        }
+
+        const isVerified =
+          preRegStatus.inInventory &&
+          (preRegStatus.workflowStatus === "VERIFICADO" || Boolean(est.has_hdv_seal));
+        const lifecycleState: EstLifecycleState = !preRegStatus.inInventory
+          ? "sin_preregistro"
+          : isVerified
+          ? "verificado"
+          : "en_preregistro";
+
         return {
           id: est.id,
+          rowKey: `db-${est.id}`,
+          isPreRegOnly: false,
           name: est.name,
           slug: est.slug,
           status: preRegStatus.isSuspendedForDelinquency ? "suspended_morosidad" : est.status,
@@ -178,29 +207,94 @@ export function AdminEstablecimientos() {
           isSuspendedForDelinquency: preRegStatus.isSuspendedForDelinquency,
           preRegFolio: preRegStatus.folio,
           preRegWorkflowStatus: preRegStatus.workflowStatus,
+          lifecycleState,
         };
       });
 
-      let filtered = mapped;
-      if (statusTab) {
-        filtered = filtered.filter(e => e.status === statusTab);
-      }
-      if (preRegFilter === "with_prereg") {
-        filtered = filtered.filter(e => e.isPubliclyEnabledByPreReg);
-      } else if (preRegFilter === "without_prereg") {
-        filtered = filtered.filter(e => !e.isPubliclyEnabledByPreReg);
-      }
-      if (search) {
-        const lower = search.toLowerCase();
-        filtered = filtered.filter(e => 
-          e.name.toLowerCase().includes(lower) || 
-          (e.categoryName && e.categoryName.toLowerCase().includes(lower)) || 
-          (e.preRegFolio && e.preRegFolio.toLowerCase().includes(lower)) ||
-          e.ownerEmail.toLowerCase().includes(lower)
+      // Incluir también establecimientos registrados en /pre-registro que aún no tengan fila sincronizada en `establishments`
+      const preRegOnlyEntries: AdminEst[] = [];
+      syncedReceipts.forEach((r, idx) => {
+        if (!r || !r.folio || !r.establishmentTitle) return;
+        const folioUpper = r.folio.toUpperCase();
+        const safeSlug = resolveConsistentEstablishmentSlug(
+          r.establishmentSlug,
+          r.establishmentTitle,
+          r.folio
         );
-      }
-      return filtered;
+        if (
+          matchedReceiptFolios.has(folioUpper) ||
+          matchedSlugs.has(safeSlug.toLowerCase()) ||
+          (r.establishmentSlug && matchedSlugs.has(r.establishmentSlug.trim().toLowerCase()))
+        ) {
+          return;
+        }
+        matchedReceiptFolios.add(folioUpper);
+        matchedSlugs.add(safeSlug.toLowerCase());
+
+        const suspended = isReceiptSuspendedForDelinquency(r);
+        const workflow = resolveClientWorkflowStatus(r);
+        const hasSeal = Boolean(r.hasHdvSeal || r.badges?.has_hdv_seal);
+        const isPublic = !suspended && isReceiptPubliclyListed(r);
+        const lifecycleState: EstLifecycleState =
+          workflow === "VERIFICADO" || hasSeal ? "verificado" : "en_preregistro";
+
+        preRegOnlyEntries.push({
+          id: -(idx + 1),
+          rowKey: `prereg-${r.folio}`,
+          isPreRegOnly: true,
+          name: r.establishmentTitle,
+          slug: safeSlug,
+          status: suspended ? "suspended_morosidad" : isPublic ? "approved" : "pending",
+          isFeatured: false,
+          hasHdvSeal: hasSeal,
+          hasReservationsEnabled: true,
+          isAdsEnabled: false,
+          membershipTier: r.planName || null,
+          city: r.city || r.destinationName || null,
+          state: r.state || null,
+          phone: r.whatsappNumber || null,
+          whatsapp: r.whatsappNumber || null,
+          ownerEmail: r.officialEmail || r.contactPersonName || r.registrantName || "Pre-Registro",
+          ratingAvg: typeof r.ratingAvg === "number" ? r.ratingAvg : null,
+          reviewCount: 0,
+          createdAt: r.createdAtIso || null,
+          categoryName: r.categoryName || null,
+          destinationName: r.destinationName || null,
+          inPreRegInventory: true,
+          isPubliclyEnabledByPreReg: isPublic,
+          isSuspendedForDelinquency: suspended,
+          preRegFolio: r.folio,
+          preRegWorkflowStatus: workflow,
+          lifecycleState,
+        });
+      });
+
+      const merged = [...mappedDb, ...preRegOnlyEntries];
+      merged.sort((a, b) => {
+        const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return tB - tA;
+      });
+      return merged;
     }
+  });
+
+  // Filtrado reactivo en memoria (conservando conteos globales intactos)
+  const ests = allEsts.filter((e) => {
+    if (statusTab && e.status !== statusTab) return false;
+    if (preRegFilter === "with_prereg" && !e.inPreRegInventory) return false;
+    if (preRegFilter === "without_prereg" && e.inPreRegInventory) return false;
+    if (search.trim()) {
+      const lower = search.trim().toLowerCase();
+      const match =
+        e.name.toLowerCase().includes(lower) ||
+        (e.categoryName && e.categoryName.toLowerCase().includes(lower)) ||
+        (e.preRegFolio && e.preRegFolio.toLowerCase().includes(lower)) ||
+        (e.city && e.city.toLowerCase().includes(lower)) ||
+        e.ownerEmail.toLowerCase().includes(lower);
+      if (!match) return false;
+    }
+    return true;
   });
 
   const { data: featuredExceptions } = useQuery<FeaturedCardExceptionsConfig>({
@@ -261,7 +355,7 @@ export function AdminEstablecimientos() {
       if (payload.action === "suspend") {
         return suspendEstablishmentForDelinquency({
           folio: payload.est.preRegFolio,
-          establishmentId: payload.est.id,
+          establishmentId: payload.est.id > 0 ? payload.est.id : undefined,
           slug: payload.est.slug,
           name: payload.est.name,
           adminEmail: user?.email || "administracion@hotelesdevenezuela.com",
@@ -269,7 +363,7 @@ export function AdminEstablecimientos() {
       }
       return republishEstablishmentAfterPayment({
         folio: payload.est.preRegFolio,
-        establishmentId: payload.est.id,
+        establishmentId: payload.est.id > 0 ? payload.est.id : undefined,
         slug: payload.est.slug,
         name: payload.est.name,
         adminEmail: user?.email || "administracion@hotelesdevenezuela.com",
@@ -294,9 +388,12 @@ export function AdminEstablecimientos() {
     }
   });
 
-  const pending = ests.filter((e) => e.status === "pending").length;
-  const withPreRegCount = ests.filter((e) => e.isPubliclyEnabledByPreReg).length;
-  const withoutPreRegCount = ests.length - withPreRegCount;
+  const pending = allEsts.filter((e) => e.status === "pending").length;
+  const delinquencyCount = allEsts.filter((e) => e.isSuspendedForDelinquency).length;
+  const verifiedCount = allEsts.filter((e) => e.lifecycleState === "verificado").length;
+  const inPreRegOnlyCount = allEsts.filter((e) => e.lifecycleState === "en_preregistro").length;
+  const withPreRegTotalCount = allEsts.filter((e) => e.inPreRegInventory).length;
+  const withoutPreRegCount = allEsts.filter((e) => !e.inPreRegInventory).length;
 
   const patch = (id: number, fields: Record<string, any>) =>
     patchMut.mutate({ id, data: fields });
@@ -321,8 +418,8 @@ export function AdminEstablecimientos() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight">Establecimientos</h1>
-              <p className="text-white/60 text-xs font-semibold">
-                {ests.length} mostrados · {withPreRegCount} en pre-registro (públicos) · {withoutPreRegCount} sin pre-registro (ocultos) · {pending} pendientes
+              <p className="text-white/65 text-xs font-semibold">
+                {allEsts.length} registrados ({ests.length} visibles) · {verifiedCount} verificados · {inPreRegOnlyCount} en pre-registro · {withoutPreRegCount} sin pre-registro · {pending} pendientes{delinquencyCount > 0 ? ` · ${delinquencyCount} en morosidad` : ""}
               </p>
             </div>
           </div>
@@ -378,9 +475,9 @@ export function AdminEstablecimientos() {
                 Inventario de Pre-Registro:
               </span>
               {[
-                { id: "all" as const, label: "Todos" },
-                { id: "with_prereg" as const, label: "En Pre-Registro (Públicos)" },
-                { id: "without_prereg" as const, label: "Sin Pre-Registro (Ocultos)" },
+                { id: "all" as const, label: `Todos (${allEsts.length})` },
+                { id: "with_prereg" as const, label: `En Pre-Registro (${withPreRegTotalCount})` },
+                { id: "without_prereg" as const, label: `Sin Pre-Registro (${withoutPreRegCount})` },
               ].map((opt) => {
                 const active = preRegFilter === opt.id;
                 return (
@@ -446,7 +543,7 @@ export function AdminEstablecimientos() {
 
               return (
                 <div
-                  key={est.id}
+                  key={est.rowKey}
                   className="bg-white rounded-2xl p-5 border shadow-xs transition-shadow hover:shadow-sm"
                   style={{ borderColor: deleting ? "#FECACA" : "#E2E8F0" }}
                 >
@@ -463,37 +560,65 @@ export function AdminEstablecimientos() {
                         <div>
                           <div className="font-bold text-gray-900 text-base leading-tight">{est.name}</div>
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                            {/* Etiqueta principal clara: Verificado / En pre-registro / Sin pre-registro */}
+                            {est.lifecycleState === "verificado" ? (
+                              <span
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-500 text-white font-black inline-flex items-center gap-1 shadow-2xs"
+                                title="Establecimiento verificado y aprobado en el inventario oficial de Hoteles de Venezuela"
+                              >
+                                <ShieldCheck className="w-3 h-3 text-white" />
+                                Verificado{est.preRegFolio ? ` · ${est.preRegFolio}` : ""}
+                              </span>
+                            ) : est.lifecycleState === "en_preregistro" ? (
+                              <span
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-[#00C8D4] text-white font-black inline-flex items-center gap-1 shadow-2xs"
+                                title="Registrado en el inventario de /pre-registro y pendiente de verificación final"
+                              >
+                                <Clock className="w-3 h-3 text-white" />
+                                En pre-registro{est.preRegFolio ? ` · ${est.preRegFolio}` : ""}
+                              </span>
+                            ) : (
+                              <span
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-600 text-white font-black inline-flex items-center gap-1 shadow-2xs"
+                                title="Cargado antes o fuera de /pre-registro: oculto en vistas públicas hasta ingresar al pre-registro"
+                              >
+                                <ShieldAlert className="w-3 h-3 text-white" />
+                                Sin pre-registro
+                              </span>
+                            )}
+
+                            {/* Etiqueta de visibilidad / estado comercial-operativo */}
                             {est.isSuspendedForDelinquency ? (
                               <span
                                 className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-black border border-rose-300 inline-flex items-center gap-1"
                                 title="Ficha sacada del aire temporalmente por morosidad (oculta en público sin borrar datos)"
                               >
                                 <ShieldAlert className="w-3 h-3 text-rose-600" />
-                                Fuera del Aire · Morosidad{est.preRegFolio ? ` (${est.preRegFolio})` : ""}
+                                Morosidad · Fuera del aire
                               </span>
                             ) : est.isPubliclyEnabledByPreReg ? (
                               <span
-                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-black border border-emerald-200 inline-flex items-center gap-1"
-                                title="Habilitado en el inventario oficial de Pre-Registro y visible en vistas públicas"
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 inline-flex items-center gap-1"
+                                title="Habilitado para mostrarse públicamente en Home, catálogo y buscadores"
                               >
-                                <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                                En Pre-Registro · Público{est.preRegFolio ? ` (${est.preRegFolio})` : ""}
+                                <CheckCircle className="w-3 h-3 text-emerald-600" />
+                                Público al aire
                               </span>
                             ) : est.inPreRegInventory ? (
                               <span
-                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-black border border-amber-200 inline-flex items-center gap-1"
-                                title="Tiene borrador en Pre-Registro pero no está habilitado para publicación pública"
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold border border-amber-200 inline-flex items-center gap-1"
+                                title="En pre-registro (borrador / pendiente de publicación pública)"
                               >
                                 <Clock className="w-3 h-3 text-amber-600" />
-                                Pre-Registro Borrador · Oculto{est.preRegFolio ? ` (${est.preRegFolio})` : ""}
+                                Borrador · Oculto
                               </span>
                             ) : (
                               <span
-                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-black border border-rose-200 inline-flex items-center gap-1"
-                                title="Sin registro en el inventario de Pre-Registro: bloqueado en portada, catálogo y fichas públicas"
+                                className="text-[10px] px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold border border-rose-200 inline-flex items-center gap-1"
+                                title="Bloqueado en vistas públicas hasta completar el pre-registro"
                               >
-                                <ShieldAlert className="w-3 h-3 text-rose-600" />
-                                Sin Pre-Registro · Oculto en público
+                                <ShieldAlert className="w-3 h-3 text-rose-500" />
+                                Oculto en público
                               </span>
                             )}
                             {est.categoryName && (
@@ -548,9 +673,15 @@ export function AdminEstablecimientos() {
                         </div>
 
                         <button
-                          onClick={() => patch(est.id, { status: STATUS_NEXT[est.status] ?? "pending" })}
+                          onClick={() => {
+                            if (est.isPreRegOnly) {
+                              setLocation("/admin/pre-registros");
+                              return;
+                            }
+                            patch(est.id, { status: STATUS_NEXT[est.status] ?? "pending" });
+                          }}
                           disabled={busy}
-                          title="Click para cambiar estado"
+                          title={est.isPreRegOnly ? "Gestionar desde Auditoría de Pre-Registros" : "Click para cambiar estado"}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all hover:scale-102 border cursor-pointer disabled:opacity-50 shrink-0"
                           style={{ background: st.bg, color: st.color, borderColor: st.border }}
                         >
@@ -560,48 +691,52 @@ export function AdminEstablecimientos() {
                       </div>
 
                       <div className="flex items-center gap-2 mt-4 flex-wrap border-t border-slate-100 pt-3">
-                        <FeaturePill
-                          active={!!est.isFeatured} activeColor="#D97706" activeBg="#FEF3C7"
-                          icon={Star} label="Destacado"
-                          onClick={() => patch(est.id, { isFeatured: !est.isFeatured })}
-                          disabled={busy}
-                        />
-                        {(isBelowFeaturedThreshold || hasException) && (
-                          <FeaturePill
-                            active={hasException}
-                            activeColor="#9B00CC"
-                            activeBg="#F5F3FF"
-                            icon={Sparkles}
-                            label={hasException ? "Excepción Activa" : "Excepción Destacada"}
-                            onClick={() =>
-                              toggleExceptionMut.mutate({
-                                id: est.id,
-                                slug: est.slug,
-                                name: est.name,
-                                enabled: !hasException,
-                              })
-                            }
-                            disabled={busy}
-                          />
+                        {!est.isPreRegOnly && (
+                          <>
+                            <FeaturePill
+                              active={!!est.isFeatured} activeColor="#D97706" activeBg="#FEF3C7"
+                              icon={Star} label="Destacado"
+                              onClick={() => patch(est.id, { isFeatured: !est.isFeatured })}
+                              disabled={busy}
+                            />
+                            {(isBelowFeaturedThreshold || hasException) && (
+                              <FeaturePill
+                                active={hasException}
+                                activeColor="#9B00CC"
+                                activeBg="#F5F3FF"
+                                icon={Sparkles}
+                                label={hasException ? "Excepción Activa" : "Excepción Destacada"}
+                                onClick={() =>
+                                  toggleExceptionMut.mutate({
+                                    id: est.id,
+                                    slug: est.slug,
+                                    name: est.name,
+                                    enabled: !hasException,
+                                  })
+                                }
+                                disabled={busy}
+                              />
+                            )}
+                            <FeaturePill
+                              active={!!est.hasHdvSeal} activeColor="#FF0096" activeBg="#FCE7F3"
+                              icon={Award} label="Sello HDV"
+                              onClick={() => patch(est.id, { hasHdvSeal: !est.hasHdvSeal })}
+                              disabled={busy}
+                            />
+                            <FeaturePill
+                              active={!!est.hasReservationsEnabled} activeColor="#00A3C4" activeBg="#E0FDFE"
+                              icon={Calendar} label="Reservas"
+                              onClick={() => patch(est.id, { hasReservationsEnabled: !est.hasReservationsEnabled })}
+                              disabled={busy}
+                            />
+                            <FeaturePill
+                              active={!!est.isAdsEnabled} activeColor="#7C3AED" activeBg="#F5F3FF"
+                              icon={Megaphone} label="Ads"
+                              onClick={() => patch(est.id, { isAdsEnabled: !est.isAdsEnabled })}
+                              disabled={busy}
+                            />
+                          </>
                         )}
-                        <FeaturePill
-                          active={!!est.hasHdvSeal} activeColor="#FF0096" activeBg="#FCE7F3"
-                          icon={Award} label="Sello HDV"
-                          onClick={() => patch(est.id, { hasHdvSeal: !est.hasHdvSeal })}
-                          disabled={busy}
-                        />
-                        <FeaturePill
-                          active={!!est.hasReservationsEnabled} activeColor="#00A3C4" activeBg="#E0FDFE"
-                          icon={Calendar} label="Reservas"
-                          onClick={() => patch(est.id, { hasReservationsEnabled: !est.hasReservationsEnabled })}
-                          disabled={busy}
-                        />
-                        <FeaturePill
-                          active={!!est.isAdsEnabled} activeColor="#7C3AED" activeBg="#F5F3FF"
-                          icon={Megaphone} label="Ads"
-                          onClick={() => patch(est.id, { isAdsEnabled: !est.isAdsEnabled })}
-                          disabled={busy}
-                        />
                         {est.isSuspendedForDelinquency ? (
                           <FeaturePill
                             active={true}
@@ -658,16 +793,16 @@ export function AdminEstablecimientos() {
                             </a>
                           )}
 
-                          <Link href={`/admin/establecimientos/${est.id}/editar`}>
+                          <Link href={est.isPreRegOnly ? "/admin/pre-registros" : `/admin/establecimientos/${est.id}/editar`}>
                             <button
                               className="w-8 h-8 rounded-xl flex items-center justify-center bg-gray-50 border border-gray-200 hover:bg-amber-50 cursor-pointer"
-                              title="Editar"
+                              title={est.isPreRegOnly ? "Editar en Auditoría de Pre-Registros" : "Editar"}
                             >
                               <Edit2 className="w-3.5 h-3.5 text-gray-500 hover:text-amber-600" />
                             </button>
                           </Link>
 
-                          {!deleting ? (
+                          {!est.isPreRegOnly && (!deleting ? (
                             <button
                               className="w-8 h-8 rounded-xl flex items-center justify-center bg-gray-50 border border-gray-200 hover:bg-red-50 cursor-pointer"
                               title="Eliminar"
@@ -691,7 +826,7 @@ export function AdminEstablecimientos() {
                                 No
                               </button>
                             </div>
-                          )}
+                          ))}
                         </div>
                       </div>
                     </div>
