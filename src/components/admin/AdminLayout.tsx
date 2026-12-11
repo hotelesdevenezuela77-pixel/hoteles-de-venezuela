@@ -121,6 +121,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [operatorMenuOpen, setOperatorMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
 
@@ -131,6 +132,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [tempBcvSource, setTempBcvSource] = useState(bcvSource);
 
   const notificationRef = useRef<HTMLDivElement>(null);
+  const operatorMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mainContentRef = useRef<HTMLElement>(null);
 
@@ -154,6 +156,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     function handleClickOutside(event: MouseEvent) {
       if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
         setNotificationsOpen(false);
+      }
+      if (operatorMenuRef.current && !operatorMenuRef.current.contains(event.target as Node)) {
+        setOperatorMenuOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClickOutside);
@@ -179,6 +184,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       if (e.key === "Escape") {
         setSearchOpen(false);
         setNotificationsOpen(false);
+        setOperatorMenuOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -815,7 +821,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col h-full max-h-screen overflow-hidden relative w-full min-w-0">
 
         {/* Cabecera Superior (Top Header - Fija arriba en el panel derecho) */}
-        <header className="h-16 border-b border-white/5 flex items-center justify-between px-4 sm:px-6 shrink-0 bg-[#0e011f]/90 backdrop-blur-md relative z-20">
+        <header className="h-16 border-b border-white/5 flex items-center justify-between px-4 sm:px-6 shrink-0 bg-[#0e011f]/90 backdrop-blur-md relative z-30">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(prev => !prev)}
@@ -912,16 +918,99 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Datos del Operador */}
-            <div className="flex items-center gap-3 pl-3 border-l border-white/5">
-              <div className="text-right hidden sm:block">
-                <span className="block text-[8px] uppercase font-bold text-slate-500 tracking-wider">Conectado</span>
-                <span className="text-xs font-bold text-white block leading-none mt-0.5">{profile?.name || user?.email}</span>
-              </div>
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs text-white"
-                style={{ background: `linear-gradient(135deg, ${FUCSIA}, ${PURPURA})` }}>
-                {profile?.name ? profile.name.substring(0, 1).toUpperCase() : "A"}
-              </div>
+            {/* Datos del Operador con Menú Desplegable y Cerrar Sesión */}
+            <div className="relative pl-3 border-l border-white/5" ref={operatorMenuRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOperatorMenuOpen((prev) => !prev);
+                  setNotificationsOpen(false);
+                }}
+                className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 hover:bg-white/5 transition-colors cursor-pointer"
+                aria-haspopup="menu"
+                aria-expanded={operatorMenuOpen}
+                title="Opciones de cuenta y Cerrar Sesión"
+              >
+                <div className="text-right hidden sm:block">
+                  <span className="block text-[8px] uppercase font-bold text-slate-500 tracking-wider">Conectado</span>
+                  <span className="text-xs font-bold text-white block leading-none mt-0.5">{profile?.name || user?.email}</span>
+                </div>
+                <div
+                  className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs text-white shadow-md"
+                  style={{ background: `linear-gradient(135deg, ${FUCSIA}, ${PURPURA})` }}
+                >
+                  {profile?.name ? profile.name.substring(0, 1).toUpperCase() : "A"}
+                </div>
+              </button>
+
+              {operatorMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2.5 w-60 rounded-2xl border border-white/10 shadow-2xl p-2 z-50 bg-[#1a0533] text-white"
+                >
+                  <div className="px-3 py-2.5 border-b border-white/10 mb-1.5">
+                    <p className="text-xs font-bold text-white truncate">
+                      {profile?.name || "Administrador HDV"}
+                    </p>
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {user?.email || ""}
+                    </p>
+                    <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#00C8D4]/15 text-[#00C8D4] border border-[#00C8D4]/30">
+                      {profile?.role || "admin"}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOperatorMenuOpen(false);
+                      setLocation("/");
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    <Globe className="w-4 h-4 text-[#00C8D4]" />
+                    <span>Ir al Sitio Público</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOperatorMenuOpen(false);
+                      setLocation("/mis-negocios");
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    <Building2 className="w-4 h-4 text-[#9B00CC]" />
+                    <span>Panel de Propietarios</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOperatorMenuOpen(false);
+                      setLocation("/perfil");
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer text-left"
+                  >
+                    <Users className="w-4 h-4 text-slate-300" />
+                    <span>Mi Perfil</span>
+                  </button>
+
+                  <div className="h-px bg-white/10 my-1.5" />
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setOperatorMenuOpen(false);
+                      await handleLogout();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 transition-colors cursor-pointer text-left"
+                  >
+                    <LogOut className="w-4 h-4 text-[#FF0096]" />
+                    <span>Cerrar Sesión</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
