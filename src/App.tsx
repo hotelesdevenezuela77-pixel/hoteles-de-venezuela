@@ -8,6 +8,7 @@ import { MainLayout } from "./components/layout/MainLayout";
 import { Home } from "./pages/Home";
 import { TENANTS_REGISTRY } from "./tenants/tenantContext";
 import { AdminLayout } from "./components/admin/AdminLayout";
+import { isStrictAdminUser } from "./config/adminAccess";
 
 // Error Boundary para capturar fallos de carga de chunks y JS desactualizado en cliente
 interface ErrorBoundaryState {
@@ -468,7 +469,7 @@ function App() {
     return k === "maintenance_mode";
   });
   const isMaintenanceMode = (maintenanceConfig?.setting_value ?? maintenanceConfig?.settingValue ?? maintenanceConfig?.value) === "true";
-  const isBypassed = user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || profile?.role === "admin";
+  const isBypassed = isStrictAdminUser(user, profile);
   const isAdminRoute = location.startsWith("/admin") || location === "/hdv-acceso-llc2027" || location === "/login";
 
   if (isMaintenanceMode && !isBypassed && !isAdminRoute) {

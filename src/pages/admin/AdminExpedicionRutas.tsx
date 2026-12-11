@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import L from "leaflet";
@@ -126,18 +127,9 @@ export function AdminExpedicionRutas() {
   const watchIdRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // 1. Validación administrativa
+  // 1. Validación administrativa estricta
   useEffect(() => {
-    const email = (user?.email || "").toLowerCase().trim();
-    const role = (profile?.role || "").toLowerCase().trim();
-    const isAdmin =
-      role === "admin" ||
-      role === "superadmin" ||
-      role === "administrator" ||
-      email === "hotelesdevenezuela77@gmail.com" ||
-      email === "webmasterpro177@gmail.com" ||
-      email === "admin@hotelesdevenezuela.com";
-    if (!authLoading && (!user || !isAdmin)) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       nav("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading, nav]);

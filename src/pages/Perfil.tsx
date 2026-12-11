@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
+import { isStrictAdminUser } from "../config/adminAccess";
 import { supabase } from "../lib/supabase";
 import { 
   User, 
@@ -286,7 +287,7 @@ export function Perfil() {
       {/* Contenedor Principal */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-20 space-y-8">
         {/* Banner informativo si el usuario también es Propietario */}
-        {(profile?.role === "owner" || profile?.role === "business_owner" || profile?.role === "admin" || user?.email?.toLowerCase().includes("ramiropf")) && (
+        {(profile?.role === "owner" || profile?.role === "business_owner" || isStrictAdminUser(user, profile) || user?.email?.toLowerCase().includes("ramiropf")) && (
           <div className="bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] text-white rounded-3xl p-6 border border-[#00C8D4]/30 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-5 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-48 h-48 bg-[#FF0096]/15 rounded-full blur-2xl pointer-events-none" />
             <div className="flex items-center gap-4 relative z-10">
@@ -335,7 +336,7 @@ export function Perfil() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold font-serif text-slate-900">{profile?.name || user?.email?.split("@")[0]}</h2>
-                {(profile?.role === "owner" || profile?.role === "business_owner" || profile?.role === "admin" || user?.email?.toLowerCase().includes("ramiropf")) ? (
+                {(profile?.role === "owner" || profile?.role === "business_owner" || isStrictAdminUser(user, profile) || user?.email?.toLowerCase().includes("ramiropf")) ? (
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white shadow-sm">
                     Propietario VIP
                   </span>

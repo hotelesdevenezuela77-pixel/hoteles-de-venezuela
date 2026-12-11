@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
+import { isStrictAdminUser } from "../config/adminAccess";
 import {
   RAMIRO_SANDBOX_OWNER_UUID,
   getRestrictedSandboxFallbackEstablishments,
@@ -499,17 +500,8 @@ export function OwnerDashboard() {
   const currentUserEmail = (user?.email || profile?.email || "").toLowerCase().trim();
   const isRestrictedSandboxOwner = isRestrictedSandboxOwnerEmail(currentUserEmail);
 
-  const isAdmin =
-    !isRestrictedSandboxOwner &&
-    (profile?.role === 'admin' ||
-      user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" ||
-      user?.email?.toLowerCase() === "webmasterpro177@gmail.com");
-  const isInternalHdvTeam =
-    !isRestrictedSandboxOwner &&
-    (isAdmin ||
-      ["admin", "superadmin", "administrator", "staff", "hdv_staff", "internal"].includes(
-        (profile?.role || "").toLowerCase().trim()
-      ));
+  const isAdmin = !isRestrictedSandboxOwner && isStrictAdminUser(user, profile);
+  const isInternalHdvTeam = isAdmin;
   const isOwnerOrAdmin =
     isRestrictedSandboxOwner ||
     profile?.role === 'owner' ||

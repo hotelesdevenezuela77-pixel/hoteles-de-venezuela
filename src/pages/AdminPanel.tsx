@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
+import { isStrictAdminUser } from "../config/adminAccess";
 import { supabase } from "../lib/supabase";
 import {
   Building2, Calendar, DollarSign, Users, Mail,
@@ -313,10 +314,7 @@ export function AdminPanel() {
 
   useEffect(() => {
     if (!authLoading) {
-      const isOwnerAdmin = user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com";
-      const isRoleAdmin = profile?.role === "admin";
-
-      if (!user || (!isOwnerAdmin && !isRoleAdmin)) {
+      if (!isStrictAdminUser(user, profile)) {
         // Redirect or block handled below in render
       } else {
         fetchData();
@@ -583,10 +581,8 @@ export function AdminPanel() {
     );
   }
 
-  // Access Denied gate
-  const isOwnerAdmin = user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com";
-  const isRoleAdmin = profile?.role === "admin";
-  if (!user || (!isOwnerAdmin && !isRoleAdmin)) {
+  // Access Denied gate (estricto: solo correos admin autorizados)
+  if (!isStrictAdminUser(user, profile)) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
         <div className="bg-white border border-gray-100 max-w-md w-full rounded-3xl p-8 md:p-10 shadow-lg text-center relative z-10">

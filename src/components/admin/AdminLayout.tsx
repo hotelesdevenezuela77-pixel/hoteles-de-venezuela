@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "@/lib/ownerAccessPolicy";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import {
   Building2, MapPin, Users, FileText, Package, BarChart3, Tag,
   Newspaper, Settings, Globe, ShieldCheck, DollarSign, ClipboardList,
@@ -48,56 +49,26 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const isRestrictedSandboxOwner = isRestrictedSandboxOwnerEmail(currentUserEmail);
 
   // Verificación Estricta de Administrador Master (Seguridad de la Matriz Central HDV)
+  // ÚNICAMENTE hotelesdevenezuela77@gmail.com y webmasterpro177@gmail.com
   const isMasterAdmin = React.useMemo(() => {
     if (loading) return null; // pendiente de cargar auth
     if (!user) return false;
+    if (isRestrictedSandboxOwner) return false;
+    return isStrictAdminUser(user, profile);
+  }, [user, profile, loading, isRestrictedSandboxOwner]);
 
-    const email = (user.email || profile?.email || "").toLowerCase().trim();
-    // Bloqueo absoluto para propietarios en modo pruebas / pre-inducción (ej. ramiropf26@gmail.com)
-    if (isRestrictedSandboxOwnerEmail(email)) return false;
-
-    const role = (profile?.role || "").toLowerCase().trim();
-
-    // 1. Verificar si el rol de usuario es admin o superadmin
-    if (role === "admin" || role === "superadmin" || role === "administrator") return true;
-
-    // 2. Verificar emails oficiales de la Administración General
-    if (
-      email === "hotelesdevenezuela77@gmail.com" ||
-      email === "webmasterpro177@gmail.com" ||
-      email === "admin@hotelesdevenezuela.com"
-    ) {
-      return true;
-    }
-
-    // 3. Bypass solo para entorno de pruebas local (localhost / 127.0.0.1)
-    const isLocal = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-    if (isLocal && localStorage.getItem("hdv_admin_bypass") === "true") {
-      return true;
-    }
-
-    return false;
-  }, [user, profile, loading]);
-
-  // Rutas de administración accesibles para propietarios autenticados (bloqueadas para cuentas sandbox pre-inducción)
-  const isOwnerAccessibleAdminRoute =
-    !isRestrictedSandboxOwner &&
-    (currentPath.startsWith("/admin/establecimientos/nuevo") ||
-      (currentPath.startsWith("/admin/establecimientos/") && currentPath.includes("/editar")));
-
-  // Redirección automática si el usuario no tiene rango de Administrador Master y no está en una ruta permitida para propietarios
+  // Redirección automática si el usuario no pertenece a los 2 correos administrativos autorizados
   useEffect(() => {
     if (isMasterAdmin === false) {
-      if (user && isOwnerAccessibleAdminRoute) {
-        return;
-      }
       if (isRestrictedSandboxOwner || profile?.role === "owner" || profile?.role === "business_owner") {
         setLocation("/mis-negocios");
+      } else if (user) {
+        setLocation("/");
       } else {
         setLocation("/hdv-acceso-llc2027");
       }
     }
-  }, [isMasterAdmin, isRestrictedSandboxOwner, profile, setLocation, user, isOwnerAccessibleAdminRoute]);
+  }, [isMasterAdmin, isRestrictedSandboxOwner, profile, setLocation, user]);
 
   useEffect(() => {
     const updateFullPath = () => {
@@ -466,62 +437,31 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Si el usuario no es Super-Admin pero es un Propietario / Usuario autenticado en la ruta de registro/edición de propiedad
-  if (isMasterAdmin === false && user && isOwnerAccessibleAdminRoute) {
-    return (
-      <div className="h-screen h-[100dvh] max-h-screen w-full bg-[#0e011f] text-white font-sans selection:bg-[#FF0096] selection:text-white flex flex-col overflow-hidden">
-        {/* Cabecera corporativa para Propietarios */}
-        <header className="h-16 bg-[#1a0533]/90 backdrop-blur-md border-b border-[#00C8D4]/30 px-4 sm:px-6 flex items-center justify-between shrink-0 z-40 shadow-md">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/mis-negocios"
-              className="flex items-center gap-2 text-xs font-bold text-white hover:text-[#00C8D4] transition-colors cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-[#00C8D4] border border-[#00C8D4]/30">
-                <ChevronLeft className="w-4 h-4" />
-              </div>
-              <span className="hidden sm:inline">Volver a Mi Panel de Propietario</span>
-            </Link>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-[11px] font-semibold text-slate-300 hidden sm:inline">
-              {user.email}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest text-[#00C8D4] bg-[#00C8D4]/15 border border-[#00C8D4]/30">
-              Panel Propietario
-            </span>
-          </div>
-        </header>
-        <main className="flex-1 h-full overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full custom-admin-scrollbar overscroll-contain">
-          {children}
-        </main>
-      </div>
-    );
-  }
-
-  if (isMasterAdmin === false) {
+  if (isMasterAdmin !== true) {
     return (
       <div className="h-screen h-[100dvh] bg-[#0e011f] flex flex-col items-center justify-center p-6 text-center text-white font-sans">
         <div className="w-16 h-16 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-500 mb-6 shadow-xl">
           <ShieldAlert className="w-8 h-8 text-rose-500" />
         </div>
         <h2 className="text-2xl font-black font-display tracking-tight text-white mb-2">
-          Acceso Restringido · Matriz Central HDV
+          Acceso Denegado · Consola Administrativa HDV
         </h2>
         <p className="text-slate-300 text-xs max-w-md leading-relaxed font-semibold mb-6">
-          Esta área contiene datos estratégicos y configuraciones globales exclusivas de la Administración General. Te hemos redirigido a tu panel correspondiente.
+          Esta consola es de uso exclusivo para las cuentas administrativas autorizadas de Hoteles de Venezuela. No tienes permisos para acceder a rutas ni datos administrativos.
         </p>
         <button
           onClick={() => {
             if (isRestrictedSandboxOwner || profile?.role === "owner" || profile?.role === "business_owner") {
               setLocation("/mis-negocios");
+            } else if (user) {
+              setLocation("/");
             } else {
-              setLocation("/admin/login");
+              setLocation("/hdv-acceso-llc2027");
             }
           }}
           className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white font-black text-xs uppercase tracking-wider shadow-lg hover:scale-105 transition-all cursor-pointer"
         >
-          Ir a Mi Consola Privada
+          {user ? "Volver a la Plataforma" : "Iniciar Sesión Administrativa"}
         </button>
       </div>
     );

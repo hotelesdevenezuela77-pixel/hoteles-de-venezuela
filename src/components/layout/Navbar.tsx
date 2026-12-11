@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
+import { isStrictAdminUser } from "../../config/adminAccess";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 
@@ -212,7 +213,7 @@ export function Navbar() {
                     <p className="text-xs text-gray-800 truncate font-mono font-bold">{user.email}</p>
                     <p className="text-[10px] text-brand-magenta font-black uppercase tracking-wider mt-0.5">
                       {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) &&
-                      (profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com")
+                      isStrictAdminUser(user, profile)
                         ? "Administrador"
                         : (profile?.role === "owner" || profile?.role === "business_owner" || user?.email?.toLowerCase().includes("ramiropf"))
                           ? "Propietario"
@@ -221,7 +222,7 @@ export function Navbar() {
                   </div>
                   <div className="py-1">
                     {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) &&
-                    (profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase() === "webmasterpro177@gmail.com") && (
+                    isStrictAdminUser(user, profile) && (
                       <>
                         <Link href="/admin" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors font-bold text-brand-turquesa">
                           <ShieldAlert className="w-3.5 h-3.5 text-brand-turquesa animate-pulse" /> Panel de Administración
@@ -232,7 +233,7 @@ export function Navbar() {
                       </>
                     )}
 
-                    {(profile?.role === "owner" || profile?.role === "business_owner" || profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com" || user?.email?.toLowerCase().includes("ramiropf")) && (
+                    {(profile?.role === "owner" || profile?.role === "business_owner" || isStrictAdminUser(user, profile) || user?.email?.toLowerCase().includes("ramiropf")) && (
                       <Link href="/mis-negocios" className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-brand-magenta hover:bg-pink-50 transition-colors">
                         <Briefcase className="w-3.5 h-3.5 text-brand-magenta" /> Mis Establecimientos / Panel
                       </Link>
@@ -336,7 +337,7 @@ export function Navbar() {
             </div>
           ) : (
             <div className="flex flex-col gap-2 pt-3 mt-2 border-t border-gray-100">
-              {(profile?.role === "admin" || user?.email?.toLowerCase() === "hotelesdevenezuela77@gmail.com") && (
+              {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) && isStrictAdminUser(user, profile) && (
                 <Link
                   href="/admin"
                   className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-brand-turquesa hover:bg-gray-50"

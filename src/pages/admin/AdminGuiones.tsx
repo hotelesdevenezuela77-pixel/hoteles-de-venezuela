@@ -1,4 +1,5 @@
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { useLocation } from "wouter";
 import { useEffect } from "react";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
@@ -11,7 +12,7 @@ export function AdminGuiones() {
 
   // Redirección de seguridad si no es admin
   useEffect(() => {
-    if (!authLoading && (!user || (profile?.role !== "admin" && user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       nav("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading, nav]);

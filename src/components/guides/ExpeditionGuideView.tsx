@@ -24,6 +24,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { SeoHead } from "@/components/seo/SeoHead";
 import {
   fetchExpeditionGuideBySlug,
@@ -44,12 +45,6 @@ import {
 import { ExpeditionGuideCard } from "./ExpeditionGuideCard";
 import { getQuickPinCategoryIcon } from "./quickPinIcons";
 
-const ADMIN_EMAILS = new Set([
-  "hotelesdevenezuela77@gmail.com",
-  "webmasterpro177@gmail.com",
-  "admin@hotelesdevenezuela.com",
-]);
-
 function formatPaymentLabel(key: string): string {
   return PAYMENT_METHOD_OPTIONS.find((p) => p.key === key)?.label || key;
 }
@@ -63,16 +58,10 @@ export function ExpeditionGuideView() {
   const slug = (params as any)?.slug ? String((params as any).slug) : "";
   const { user, profile } = useAuth();
 
-  const isAdminViewer = useMemo(() => {
-    const email = (user?.email || "").toLowerCase().trim();
-    const role = (profile?.role || "").toLowerCase().trim();
-    return (
-      ADMIN_EMAILS.has(email) ||
-      role === "admin" ||
-      role === "superadmin" ||
-      role === "administrator"
-    );
-  }, [user, profile]);
+  const isAdminViewer = useMemo(
+    () => isStrictAdminUser(user, profile),
+    [user, profile]
+  );
 
   const [guide, setGuide] = useState<ExpeditionGuideRecord | null>(null);
   const [relatedGuides, setRelatedGuides] = useState<ExpeditionGuideRecord[]>([]);

@@ -2,6 +2,12 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { supabase } from "./supabase";
 import { logActivity } from "./activityLogger";
 import { isRestrictedSandboxOwnerEmail } from "./ownerAccessPolicy";
+import {
+  isAuthorizedAdminEmail,
+  isPrivilegedRoleName,
+  isStrictAdminUser,
+  sanitizeNewUserRole,
+} from "../config/adminAccess";
 
 interface UserProfile {
   id?: number;
@@ -15,6 +21,7 @@ interface UserProfile {
 interface AuthContextType {
   user: any | null;
   profile: UserProfile | null;
+  isAdmin: boolean;
   loading: boolean;
   login: (email: string, password: string) => Promise<{ error: any }>;
   loginWithGoogle: (redirectTo?: string) => Promise<{ error: any }>;
@@ -35,18 +42,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const fetchProfile = async (userId: string, email: string, nameFallback: string, roleFallback?: string) => {
     const emailLower = email.toLowerCase().trim();
     const isRestrictedSandboxOwner = isRestrictedSandboxOwnerEmail(emailLower);
-    const isAdminGeneral =
-      !isRestrictedSandboxOwner &&
-      (emailLower === "hotelesdevenezuela77@gmail.com" ||
-        emailLower.includes("admin") ||
-        emailLower === "webmasterpro177@gmail.com");
+    // Regla estricta: SOLO hotelesdevenezuela77@gmail.com y webmasterpro177@gmail.com son administradores
+    const isAdminGeneral = !isRestrictedSandboxOwner && isAuthorizedAdminEmail(emailLower);
     const isKnownOwner =
       isRestrictedSandboxOwner ||
       emailLower.includes("ramiropf") ||
       emailLower.includes("entre2aguas") ||
       emailLower.includes("partner@hotelesdevenezuela.com");
 
-    if (isRestrictedSandboxOwner && typeof window !== "undefined") {
+    if (!isAdminGeneral && typeof window !== "undefined") {
       localStorage.removeItem("hdv_admin_bypass");
       localStorage.removeItem("hdv_impersonate_owner_user_id");
       localStorage.removeItem("hdv_impersonate_owner_user_name");
@@ -72,22 +76,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } else if (isAdminGeneral && userProfile.role !== "admin") {
           userProfile.role = "admin";
           await supabase.from("user_profiles").update({ role: "admin" }).eq("user_id", userId);
+        } else if (!isAdminGeneral && isPrivilegedRoleName(userProfile.role)) {
+          // Degradar inmediatamente cualquier cuenta no autorizada que tuviera rol admin/superadmin
+          const safeRole = isKnownOwner ? "owner" : "user";
+          userProfile.role = safeRole;
+          await supabase.from("user_profiles").update({ role: safeRole }).eq("user_id", userId);
         } else if (!isAdminGeneral && (isKnownOwner || userProfile.role === "business_owner") && userProfile.role !== "owner") {
           userProfile.role = "owner";
           await supabase.from("user_profiles").update({ role: "owner" }).eq("user_id", userId);
         }
         setProfile(userProfile);
       } else {
-        // Si no existe, crear el perfil automáticamente en la base de datos pública
+        // Si no existe, crear el perfil automáticamente sin asignar nunca rol admin a correos no autorizados
         const pendingRole = localStorage.getItem("hdv_pending_signup_role") || (isKnownOwner ? "owner" : "user");
         localStorage.removeItem("hdv_pending_signup_role");
 
-        const initialRole = isAdminGeneral ? "admin" : (isKnownOwner ? "owner" : (roleFallback || pendingRole));
+        const initialRole = sanitizeNewUserRole(
+          isKnownOwner ? "owner" : (roleFallback || pendingRole),
+          emailLower
+        );
 
         const newProfile: UserProfile = {
           user_id: userId,
-          email: email,
-          name: nameFallback || email.split("@")[0],
+          email: emailLower,
+          name: nameFallback || emailLower.split("@")[0],
           role: initialRole
         };
 
@@ -111,48 +123,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   userRef.current = user;
 
   useEffect(() => {
-    // 1. Obtener sesión activa al cargar
-    const storedBypass = localStorage.getItem("hdv_admin_bypass");
-    if (storedBypass) {
-      const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-      if (!isLocal) {
-        localStorage.removeItem("hdv_admin_bypass");
-      } else {
-        try {
-          const parsed = JSON.parse(storedBypass);
-          setUser(parsed.user);
-          setProfile(parsed.profile);
-          setLoading(false);
-        } catch {
-          localStorage.removeItem("hdv_admin_bypass");
-        }
-      }
+    // 1. Limpiar cualquier rastro legado de bypass administrativo en localStorage
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("hdv_admin_bypass");
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!localStorage.getItem("hdv_admin_bypass")) {
-        if (session) {
-          setUser(session.user);
-          fetchProfile(
-            session.user.id,
-            session.user.email || "",
-            session.user.user_metadata?.name || "",
-            session.user.user_metadata?.role
-          );
-        } else {
-          setUser(null);
-          setProfile(null);
-        }
-        setLoading(false);
+      if (session) {
+        setUser(session.user);
+        fetchProfile(
+          session.user.id,
+          session.user.email || "",
+          session.user.user_metadata?.name || "",
+          session.user.user_metadata?.role
+        );
+      } else {
+        setUser(null);
+        setProfile(null);
       }
+      setLoading(false);
     });
 
     // 2. Escuchar cambios de autenticación
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (localStorage.getItem("hdv_admin_bypass")) {
-        return;
-      }
-      
       // Evitar desmontar la aplicación mostrando la pantalla de carga cuando el usuario ya está autenticado
       // (por ejemplo al cambiar de pestaña o refrescar token en segundo plano)
       const isBackgroundSync = !!userRef.current && (_event === "TOKEN_REFRESHED" || _event === "USER_UPDATED" || !!session);
@@ -277,45 +270,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(localEstsKey, JSON.stringify(remainingLocal));
   };
 
-  // Función de Login
+  // Función de Login (siempre autenticado contra Supabase Auth sin bypass local)
   const login = async (email: string, password: string) => {
-    const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-    if (isLocal && email.toLowerCase() === "hotelesdevenezuela77@gmail.com" && password === "admin2027") {
-      const mockUser = {
-        id: "admin-bypass-id-7777",
-        email: "hotelesdevenezuela77@gmail.com",
-        user_metadata: { name: "Administrador Oficial", role: "admin" }
-      };
-      const mockProfile = {
-        user_id: "admin-bypass-id-7777",
-        email: "hotelesdevenezuela77@gmail.com",
-        name: "Administrador Oficial",
-        role: "admin"
-      };
-      setUser(mockUser);
-      setProfile(mockProfile as UserProfile);
-      localStorage.setItem("hdv_admin_bypass", JSON.stringify({ user: mockUser, profile: mockProfile }));
-      logActivity(
-        "admin-bypass-id-7777",
-        "hotelesdevenezuela77@gmail.com",
-        "LOGIN_BYPASS",
-        "Inicio de sesión administrativo mediante bypass de desarrollo local."
-      );
-      return { error: null };
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("hdv_admin_bypass");
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     return { error };
   };
 
-  // Función de Registro (registra en Supabase Auth y crea el perfil correspondiente)
+  // Función de Registro (registra en Supabase Auth y crea perfil sin permitir nunca rol admin por defecto)
   const register = async (email: string, password: string, name: string, role: string = "user") => {
+    const cleanEmail = email.trim().toLowerCase();
+    const safeRole = sanitizeNewUserRole(role, cleanEmail);
+
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: cleanEmail,
       password,
       options: {
         data: {
           name,
-          role
+          role: safeRole
         }
       }
     });
@@ -327,16 +302,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const newProfile: UserProfile = {
           user_id: data.user.id,
-          email: email,
+          email: cleanEmail,
           name: name,
-          role: role
+          role: safeRole
         };
         await supabase.from("user_profiles").upsert(newProfile, { onConflict: 'user_id' });
         logActivity(
           data.user.id,
-          email,
+          cleanEmail,
           "REGISTER",
-          `Registro de nueva cuenta de usuario con rol: ${role}.`
+          `Registro de nueva cuenta de usuario con rol: ${safeRole}.`
         );
       } catch (err) {
         console.error("Error creando perfil inicial durante registro:", err);
@@ -489,8 +464,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [buildPresencePayload]
   );
 
+  const isAdmin = isStrictAdminUser(user, profile);
+
   return (
-    <AuthContext.Provider value={{ user, profile, loading, login, loginWithGoogle, register, logout, onlineUsers, trackLocation }}>
+    <AuthContext.Provider value={{ user, profile, isAdmin, loading, login, loginWithGoogle, register, logout, onlineUsers, trackLocation }}>
       {children}
     </AuthContext.Provider>
   );

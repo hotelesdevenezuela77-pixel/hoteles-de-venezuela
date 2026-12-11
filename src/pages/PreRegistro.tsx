@@ -42,6 +42,7 @@ import {
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { useBcvExchangeRate } from "../hooks/useBcvExchangeRate";
+import { isStrictAdminUser } from "../config/adminAccess";
 import type { PreRegistrationPayload, PreRegistrationBadgeFlags } from "../types/preRegistration";
 import type { BedroomGroupConfig } from "../types/hdvV13";
 import { FlexibleBedroomConfigurator } from "../components/units/FlexibleBedroomConfigurator";
@@ -144,16 +145,8 @@ export function PreRegistro() {
   const { user, profile } = useAuth();
   const { bcvRate } = useBcvExchangeRate();
 
-  // Detección de Modo Cliente (Vista pública por invitación) vs. Modo Agente de Ventas HDV
-  const userEmailLower = (user?.email || profile?.email || "").toLowerCase().trim();
-  const isAdminSession = Boolean(
-    profile?.role === "admin" ||
-    profile?.role === "sales_agent" ||
-    profile?.role === "agent" ||
-    userEmailLower === "hotelesdevenezuela77@gmail.com" ||
-    userEmailLower === "webmasterpro177@gmail.com" ||
-    userEmailLower.includes("admin")
-  );
+  // Detección de Modo Cliente (Vista pública por invitación) vs. Modo Administrativo Estricto HDV
+  const isAdminSession = isStrictAdminUser(user, profile);
 
   const hasInvitationParams = useMemo(() => {
     if (typeof window === "undefined") return false;

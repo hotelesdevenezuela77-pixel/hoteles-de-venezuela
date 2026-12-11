@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { supabase } from "@/lib/supabase";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
 import type { Establishment } from "@/components/layout/EstablishmentCard";
@@ -91,17 +92,7 @@ export function AdminPrioridades() {
   } | null>(null);
 
   useEffect(() => {
-    const email = (user?.email || "").toLowerCase().trim();
-    const role = (profile?.role || "").toLowerCase().trim();
-    const isAdmin =
-      role === "admin" ||
-      role === "superadmin" ||
-      role === "administrator" ||
-      email === "hotelesdevenezuela77@gmail.com" ||
-      email === "webmasterpro177@gmail.com" ||
-      email === "admin@hotelesdevenezuela.com";
-
-    if (!authLoading && (!user || !isAdmin)) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       nav("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading, nav]);

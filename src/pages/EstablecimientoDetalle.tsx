@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
+import { isStrictAdminUser } from "../config/adminAccess";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import { TENANTS_REGISTRY } from "../tenants/tenantContext";
 import { TrackedWhatsAppButton, trackEvent } from "../components/layout/TrackedWhatsAppButton";
@@ -888,16 +889,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
   }
 
   const viewerEmail = (user?.email || "").toLowerCase().trim();
-  const viewerRole = (profile?.role || "").toLowerCase().trim();
   const isRestrictedOwnerViewer = isRestrictedSandboxOwnerEmail(viewerEmail);
-  const isAdminViewer =
-    !isRestrictedOwnerViewer &&
-    (viewerRole === "admin" ||
-      viewerRole === "superadmin" ||
-      viewerRole === "administrator" ||
-      viewerEmail === "hotelesdevenezuela77@gmail.com" ||
-      viewerEmail === "webmasterpro177@gmail.com" ||
-      viewerEmail === "admin@hotelesdevenezuela.com");
+  const isAdminViewer = !isRestrictedOwnerViewer && isStrictAdminUser(user, profile);
   const isOwnEstablishmentViewer = Boolean(
     user &&
       (((establishment as any).owner_user_id && String((establishment as any).owner_user_id) === String(user.id)) ||

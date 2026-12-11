@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { supabase } from "@/lib/supabase";
 import {
   AlertCircle,
@@ -658,12 +659,7 @@ export function AdminDepartamentoVentas() {
   };
 
   useEffect(() => {
-    if (
-      !authLoading &&
-      (!user ||
-        (profile?.role !== "admin" &&
-          user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))
-    ) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       setLocation("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading, setLocation]);

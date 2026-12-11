@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "../lib/ownerAccessPolicy";
-import { supabase } from "../lib/supabase";
+import { isAuthorizedAdminEmail } from "../config/adminAccess";
 import { Lock, Mail, Loader2, ShieldAlert } from "lucide-react";
 
 export function AdminLogin() {
@@ -18,7 +18,10 @@ export function AdminLogin() {
   }, []);
 
   React.useEffect(() => {
-    if (user?.email && isRestrictedSandboxOwnerEmail(user.email)) {
+    if (!user?.email) return;
+    if (isAuthorizedAdminEmail(user.email)) {
+      setLocation("/admin");
+    } else if (isRestrictedSandboxOwnerEmail(user.email)) {
       setLocation("/mis-negocios");
     }
   }, [user, setLocation]);
@@ -27,10 +30,10 @@ export function AdminLogin() {
     try {
       setErrorMsg("");
       setLoadingForm(true);
-      
+
       // Especificamos la redirección directa al Panel de Administración (/admin)
       const { error } = await loginWithGoogle(window.location.origin + "/admin");
-      
+
       if (error) {
         setErrorMsg("Error al conectar con Google: " + error.message);
         setLoadingForm(false);
@@ -54,35 +57,22 @@ export function AdminLogin() {
       setErrorMsg("Esta cuenta está habilitada únicamente para el Panel de Propietario (/mis-negocios) y no tiene acceso a la consola administrativa global.");
       return;
     }
-    const isAdminGeneral = emailLower === "hotelesdevenezuela77@gmail.com" || emailLower.includes("admin");
+
+    // Regla estricta: SOLO hotelesdevenezuela77@gmail.com y webmasterpro177@gmail.com
+    if (!isAuthorizedAdminEmail(emailLower)) {
+      setErrorMsg("Acceso denegado. Este portal es exclusivo para los correos administrativos autorizados de Hoteles de Venezuela.");
+      return;
+    }
 
     try {
       setErrorMsg("");
       setLoadingForm(true);
 
-      // 1. Verificar primero si el usuario es realmente administrador antes de iniciar sesión
-      // (Consultar en la base de datos pública de perfiles)
-      const { data: profileData } = await supabase
-        .from("user_profiles")
-        .select("role")
-        .eq("email", emailLower)
-        .maybeSingle();
-
-      const isUserAdmin = profileData?.role === "admin";
-
-      if (!isAdminGeneral && !isUserAdmin) {
-        setErrorMsg("Acceso denegado. Este portal es exclusivo para personal administrativo oficial.");
-        setLoadingForm(false);
-        return;
-      }
-
-      // 2. Si es administrador, proceder con la autenticación en Supabase
-      const { error } = await login(email, password);
+      const { error } = await login(emailLower, password);
 
       if (error) {
         setErrorMsg("Credenciales administrativas inválidas.");
       } else {
-        // Redirigir directamente al panel general de administración
         setLocation("/admin");
       }
     } catch (err) {
@@ -100,7 +90,7 @@ export function AdminLogin() {
       <div className="absolute top-1/3 left-1/3 w-[300px] h-[300px] bg-brand-purple/5 rounded-full blur-[90px] pointer-events-none"></div>
 
       <div className="bg-[#121620] border border-white/5 max-w-md w-full rounded-3xl p-8 md:p-10 shadow-2xl relative z-10 text-center text-white">
-        
+
         {/* Icono de Seguridad */}
         <div className="w-14 h-14 rounded-2xl bg-red-500/10 flex items-center justify-center border border-red-500/20 mx-auto mb-6">
           <ShieldAlert className="w-7 h-7 text-red-500" />
@@ -123,9 +113,9 @@ export function AdminLogin() {
             <label className="block text-[10px] uppercase font-bold text-gray-500 tracking-wider mb-1.5">Email del Administrador</label>
             <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 focus-within:border-red-500 transition-colors">
               <Mail className="w-4 h-4 text-gray-400 shrink-0" />
-              <input 
-                type="email" 
-                placeholder="admin@hotelesdevenezuela.com"
+              <input
+                type="email"
+                placeholder="correo-administrativo@gmail.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 className="bg-transparent border-none outline-none text-xs text-white w-full placeholder-gray-600"
@@ -139,8 +129,8 @@ export function AdminLogin() {
             <label className="block text-[10px] uppercase font-bold text-gray-500 tracking-wider mb-1.5">Código de Acceso (Contraseña)</label>
             <div className="flex items-center gap-2 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 focus-within:border-red-500 transition-colors">
               <Lock className="w-4 h-4 text-gray-400 shrink-0" />
-              <input 
-                type="password" 
+              <input
+                type="password"
                 placeholder="••••••••"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
@@ -151,7 +141,7 @@ export function AdminLogin() {
           </div>
 
           {/* Submit */}
-          <button 
+          <button
             type="submit"
             disabled={loadingForm}
             className="w-full bg-gradient-to-r from-red-600 to-red-800 text-white py-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer active:scale-98 hover:scale-101 transition-all mt-6 disabled:opacity-50 shadow-lg shadow-red-950/20"
@@ -180,7 +170,7 @@ export function AdminLogin() {
           >
             <span className="flex items-center justify-center w-5 h-5 rounded-md bg-red-600 shrink-0">
               <svg className="w-3 h-3 text-white fill-current" viewBox="0 0 24 24">
-                <path d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.41 0-6.177-2.767-6.177-6.177S10.582 6.16 13.991 6.16c1.558 0 2.977.576 4.07 1.526l3.14-3.14C19.273 2.766 16.79 1.6 13.99 1.6 8.252 1.6 3.6 6.252 3.6 12s4.652 10.4 10.39 10.4c5.776 0 10.38-4.232 10.38-10.4 0-.693-.082-1.353-.245-1.715H12.24z"/>
+                <path d="M12.24 10.285V14.4h6.887c-.648 2.41-2.519 4.114-5.136 4.114-3.41 0-6.177-2.767-6.177-6.177S10.582 6.16 13.991 6.16c1.558 0 2.977.576 4.07 1.526l3.14-3.14C19.273 2.766 16.79 1.6 13.99 1.6 8.252 1.6 3.6 6.252 3.6 12s4.652 10.4 10.39 10.4c5.776 0 10.38-4.232 10.38-10.4 0-.693-.082-1.353-.245-1.715H12.24z" />
               </svg>
             </span>
             <span>Iniciar Sesión con Google Admin</span>

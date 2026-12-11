@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import type { SupportTicket } from "@/components/owner/OwnerTechnicalSupportModule";
 import {
   AlertTriangle,
@@ -27,12 +28,6 @@ interface EstablishmentOption {
   slug: string;
   owner_user_id?: string | null;
 }
-
-const ADMIN_EMAILS = new Set([
-  "hotelesdevenezuela77@gmail.com",
-  "webmasterpro177@gmail.com",
-  "admin@hotelesdevenezuela.com",
-]);
 
 const CATEGORY_OPTIONS: Array<{
   value: SupportTicket["category"];
@@ -155,14 +150,7 @@ export function AdminSoporte() {
   const [formResolutionNotes, setFormResolutionNotes] = useState("");
 
   useEffect(() => {
-    const email = (user?.email || "").toLowerCase().trim();
-    const role = (profile?.role || "").toLowerCase().trim();
-    const isAdmin =
-      ADMIN_EMAILS.has(email) ||
-      role === "admin" ||
-      role === "superadmin" ||
-      role === "administrator";
-    if (!authLoading && (!user || !isAdmin)) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       nav("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading, nav]);

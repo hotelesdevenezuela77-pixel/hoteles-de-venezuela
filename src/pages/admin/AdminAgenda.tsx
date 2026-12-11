@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
@@ -71,7 +72,7 @@ export function AdminAgenda() {
 
   // Redireccionar si no es admin
   useEffect(() => {
-    if (!authLoading && (!user || (profile?.role !== "admin" && user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       nav("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading]);

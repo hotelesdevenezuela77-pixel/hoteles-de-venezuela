@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useAuth } from "../../lib/auth";
+import { isStrictAdminUser } from "../../config/adminAccess";
 import { useLocation } from "wouter";
 import {
   ShieldCheck,
@@ -115,19 +116,8 @@ export function AdminSecurityForensics() {
   }, []);
 
   useEffect(() => {
-    if (
-      !authLoading &&
-      (!user ||
-        (profile?.role !== "admin" &&
-          user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com" &&
-          user?.email?.toLowerCase() !== "webmasterpro177@gmail.com"))
-    ) {
-      const isLocal =
-        typeof window !== "undefined" &&
-        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-      if (!isLocal || !localStorage.getItem("hdv_admin_bypass")) {
-        setLocation("/hdv-acceso-llc2027");
-      }
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
+      setLocation("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading, setLocation]);
 

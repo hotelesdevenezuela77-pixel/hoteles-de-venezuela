@@ -4,8 +4,30 @@
 // vinculación automática de Dominios Propios SaaS (apartoposadadelmar.net, etc.)
 // =============================================================================
 
+import {
+  isAuthorizedAdminEmail,
+  verifyAuthenticatedUserFromJwt,
+  verifyStrictAdminRequest,
+} from "../_lib/adminAccess";
+
 const DEFAULT_SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
+
+// Acciones administrativas exclusivas que exigen verificación estricta de admin/service_role
+const PRIVILEGED_AUDIT_ACTION_PREFIXES = [
+  "ADMIN_",
+  "KILL_SWITCH",
+  "LOCK_",
+  "UNLOCK_",
+  "SUSPEND_",
+  "REVOKE_",
+  "ROLE_CHANGE",
+];
+
+function isPrivilegedAuditAction(action: string): boolean {
+  const upper = String(action || "").toUpperCase();
+  return PRIVILEGED_AUDIT_ACTION_PREFIXES.some((prefix) => upper.startsWith(prefix));
+}
 
 // Mapa determinista de dominios propios al aire -> tenant_id en public.establishments
 const DOMAIN_TO_TENANT_MAP: Record<string, { tenantId: number; tenantSlug: string; trustedCountry: string }> = {
@@ -93,11 +115,83 @@ export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
+export async function onRequestGet() {
+  return new Response(
+    JSON.stringify({ ok: false, error: "Método no permitido. Consulta de auditoría restringida a administradores." }),
+    {
+      status: 405,
+      headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+    }
+  );
+}
+
 export async function onRequestPost(context: any) {
   const { request, env } = context;
 
   try {
     const body = await request.json().catch(() => ({}));
+    const supabaseUrl = env?.VITE_SUPABASE_URL || env?.SUPABASE_URL || DEFAULT_SUPABASE_URL;
+    const serviceRoleKey = env?.SUPABASE_SERVICE_ROLE_KEY as string | undefined;
+    const anonKey = env?.VITE_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
+    const authHeaderFromClient = request.headers.get("Authorization");
+
+    const requestedAction = String(body.action || "SYSTEM_EVENT").toUpperCase();
+    const claimedEmail = String(body.actor_email || "").trim().toLowerCase();
+
+    // Validación de identidad estricta:
+    // - Si se invoca una acción administrativa o se declara un correo admin autorizado, exigir JWT admin o service_role.
+    // - Si viene un Authorization Bearer, verificarlo siempre para impedir suplantación de actor_id / actor_email.
+    let verifiedActorId: string | null = null;
+    let verifiedActorEmail: string | null = null;
+
+    if (isPrivilegedAuditAction(requestedAction) || isAuthorizedAdminEmail(claimedEmail)) {
+      const adminCheck = await verifyStrictAdminRequest(
+        authHeaderFromClient,
+        supabaseUrl,
+        anonKey,
+        serviceRoleKey
+      );
+      if (!adminCheck.admin) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error: adminCheck.error || "Acceso denegado: acción administrativa no autorizada.",
+          }),
+          {
+            status: adminCheck.status || 403,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+          }
+        );
+      }
+      verifiedActorId = adminCheck.admin.viaServiceRole ? body.actor_id || null : adminCheck.admin.userId;
+      verifiedActorEmail = adminCheck.admin.email;
+    } else if (authHeaderFromClient && authHeaderFromClient.toLowerCase().startsWith("bearer ")) {
+      const jwtCheck = await verifyAuthenticatedUserFromJwt(
+        authHeaderFromClient,
+        supabaseUrl,
+        anonKey
+      );
+      if (!jwtCheck.user) {
+        return new Response(
+          JSON.stringify({ ok: false, error: jwtCheck.error || "Sesión inválida." }),
+          {
+            status: jwtCheck.status || 401,
+            headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+          }
+        );
+      }
+      verifiedActorId = jwtCheck.user.userId;
+      verifiedActorEmail = jwtCheck.user.email;
+    } else if (requestedAction !== "LOGIN_FAILED") {
+      // Bloquear escrituras anónimas arbitrarias fuera del evento pre-auth LOGIN_FAILED
+      return new Response(
+        JSON.stringify({ ok: false, error: "Autenticación requerida para registrar eventos de auditoría." }),
+        {
+          status: 401,
+          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
+        }
+      );
+    }
 
     // 1. Captura de cabeceras nativas de Cloudflare en el Edge
     const ipAddress =
@@ -194,8 +288,8 @@ export async function onRequestPost(context: any) {
       tenant_id: tenantId,
       tenant_slug: tenantSlug,
       source_domain: resolvedDomain,
-      actor_id: body.actor_id || null,
-      actor_email: body.actor_email || "anonimo@hotelesdevenezuela.com",
+      actor_id: verifiedActorId,
+      actor_email: verifiedActorEmail || (requestedAction === "LOGIN_FAILED" ? claimedEmail || "anonimo@hotelesdevenezuela.com" : "anonimo@hotelesdevenezuela.com"),
       event_category: eventCategory,
       severity,
       action,
@@ -208,11 +302,6 @@ export async function onRequestPost(context: any) {
 
     // 4. Persistencia en Supabase usando SUPABASE_SERVICE_ROLE_KEY en el servidor
     //    (o fallback al RPC SECURITY DEFINER log_security_event_rpc si Service Role no está configurada)
-    const supabaseUrl = env?.VITE_SUPABASE_URL || env?.SUPABASE_URL || DEFAULT_SUPABASE_URL;
-    const serviceRoleKey = env?.SUPABASE_SERVICE_ROLE_KEY;
-    const anonKey = env?.VITE_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
-    const authHeaderFromClient = request.headers.get("Authorization");
-
     let persistedInDb = false;
 
     if (serviceRoleKey) {

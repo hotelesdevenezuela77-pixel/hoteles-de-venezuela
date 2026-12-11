@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -93,12 +94,7 @@ export function AdminLeadsCapturados() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (
-      !authLoading &&
-      (!user ||
-        (profile?.role !== "admin" &&
-          user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))
-    ) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       nav("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading, nav]);

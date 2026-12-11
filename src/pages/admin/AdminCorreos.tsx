@@ -1,4 +1,5 @@
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
@@ -38,19 +39,10 @@ export function AdminCorreos() {
   }, [location]);
 
   useEffect(() => {
-    const email = (user?.email || "").toLowerCase().trim();
-    const role = (profile?.role || "").toLowerCase().trim();
-    const isAdmin =
-      role === "admin" ||
-      role === "superadmin" ||
-      role === "administrator" ||
-      email === "hotelesdevenezuela77@gmail.com" ||
-      email === "webmasterpro177@gmail.com" ||
-      email === "admin@hotelesdevenezuela.com";
-    if (!authLoading && (!user || !isAdmin)) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       nav("/hdv-acceso-llc2027");
     }
-  }, [user, profile, authLoading]);
+  }, [user, profile, authLoading, nav]);
 
   // Fetch settings for email templates
   const { data: settingsData = { settings: [] }, isLoading: loadingSettings } = useQuery<{ settings: { settingKey: string; settingValue: string }[] }>({

@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { supabase } from "@/lib/supabase";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
 import { AndromedaOperationsCenter } from "@/components/admin/AndromedaOperationsCenter";
@@ -217,7 +218,7 @@ export function AdminDashboard() {
   });
 
   useEffect(() => {
-    if (!authLoading && (!user || (profile?.role !== "admin" && user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))) {
+    if (!authLoading && !isStrictAdminUser(user, profile)) {
       setLocation("/hdv-acceso-llc2027");
     }
   }, [user, profile, authLoading]);

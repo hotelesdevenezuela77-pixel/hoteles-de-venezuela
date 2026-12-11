@@ -10,6 +10,8 @@
 //   - SUPABASE_SERVICE_ROLE_KEY (opcional; si falta usa el JWT verificado del admin)
 // =============================================================================
 
+import { verifyStrictAdminRequest } from "../_lib/adminAccess";
+
 const DEFAULT_SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const DEFAULT_EMAIL_API_URL = "https://api.resend.com/emails";
@@ -19,12 +21,6 @@ const OFFICIAL_LOGO_URL = "https://hotelesdevenezuela.com/images/logo-hdv-transp
 const OFFICIAL_HV_PIN_URL = "https://hotelesdevenezuela.com/images/favicon-hdv-192.png";
 const OFFICIAL_WA_NUMBER = "584145069774";
 const OFFICIAL_WA_DISPLAY = "+58 414-5069774";
-
-const MASTER_ADMIN_EMAILS = new Set([
-  "hotelesdevenezuela77@gmail.com",
-  "webmasterpro177@gmail.com",
-  "admin@hotelesdevenezuela.com",
-]);
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -292,56 +288,21 @@ async function verifyAdminFromJwt(
   anonKey: string,
   serviceRoleKey?: string
 ): Promise<{ admin?: VerifiedAdmin; status?: number; error?: string }> {
-  if (!authHeader || !authHeader.toLowerCase().startsWith("bearer ")) {
-    return { status: 401, error: "Token de sesión administrativa requerido." };
-  }
-
-  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-    method: "GET",
-    headers: {
-      apikey: anonKey,
-      Authorization: authHeader,
-    },
-  });
-
-  if (!userRes.ok) {
-    return { status: 401, error: "Sesión inválida o expirada." };
-  }
-
-  const user = (await userRes.json()) as { id?: string; email?: string };
-  const userId = String(user?.id || "");
-  const email = String(user?.email || "").toLowerCase().trim();
-
-  if (!userId || !email) {
-    return { status: 401, error: "No se pudo identificar al usuario autenticado." };
-  }
-
-  if (MASTER_ADMIN_EMAILS.has(email)) {
-    return { admin: { userId, email } };
-  }
-
-  const profileAuthKey = serviceRoleKey || anonKey;
-  const profileAuthHeader = serviceRoleKey ? `Bearer ${serviceRoleKey}` : authHeader;
-  const profileRes = await fetch(
-    `${supabaseUrl}/rest/v1/user_profiles?select=role&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
-    {
-      headers: {
-        apikey: profileAuthKey,
-        Authorization: profileAuthHeader,
-        Accept: "application/json",
-      },
-    }
+  const result = await verifyStrictAdminRequest(
+    authHeader,
+    supabaseUrl,
+    anonKey,
+    serviceRoleKey
   );
-
-  if (profileRes.ok) {
-    const rows = (await profileRes.json()) as Array<{ role?: string }>;
-    const role = String(rows?.[0]?.role || "").toLowerCase().trim();
-    if (role === "admin" || role === "superadmin" || role === "administrator") {
-      return { admin: { userId, email } };
-    }
+  if (!result.admin) {
+    return { status: result.status || 401, error: result.error || "Acceso denegado." };
   }
-
-  return { status: 403, error: "Acceso denegado: se requieren privilegios de administrador." };
+  return {
+    admin: {
+      userId: result.admin.userId,
+      email: result.admin.email,
+    },
+  };
 }
 
 export async function onRequestOptions(): Promise<Response> {
