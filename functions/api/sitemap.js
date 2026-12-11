@@ -1,6 +1,4 @@
-import { onRequest as sitemapOnRequest } from "../sitemap.xml.js";
-
-export async function onRequest(context) {
-  return sitemapOnRequest(context);
+export async function onRequest() {
+  return Response.redirect("https://hotelesdevenezuela.com/sitemap.xml", 301);
 }
 

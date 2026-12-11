@@ -22,6 +22,12 @@
 /soporte-tecnico /soporte 301
 /contacto /soporte 301
 /sitemap /sitemap.xml 301
+/sitemap_index.xml /sitemap.xml 301
+/sitemap-index.xml /sitemap.xml 301
+/wp-sitemap.xml /sitemap.xml 301
+/page-sitemap.xml /sitemap.xml 301
+/post-sitemap.xml /sitemap.xml 301
+/category-sitemap.xml /sitemap.xml 301
 /home-v1 / 301
 /home-v2 / 301
 /destinos/margarita /destinos/isla-de-margarita 301
@@ -38,6 +44,8 @@
 /sitio/cayo-de-agua /destinos/los-roques 301
 /los-10-mejores-parques-nacionales-de-venezuela-para-explorar-en-2025 /parques 301
 /establecimiento/apartoposada-del-mar /establecimiento/aparto-posada-del-mar 301
+/establecimiento/marriott-maracay-golf-resort-mmck1r8q /establecimiento/marriott-maracay-golf-resort 301
+/establecimiento/oleaje-beach-club /establecimiento/oleaje-tucacas 301
 /establecimiento/hotel-la-pedregosa /establecimiento/sabbia-by-ld-hoteles 301
 /establecimiento/hoteles-de-venezuela / 301
 /establecimiento/hoteles-de-venezuela-mms6ywba / 301

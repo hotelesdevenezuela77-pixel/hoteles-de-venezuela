@@ -859,6 +859,19 @@ export async function onRequest(context) {
       return next();
     }
 
+    // Redirecciones 301 de sitemaps heredados (WordPress/Yoast/RankMath) evaluadas ANTES del bypass de extensiones .xml
+    const LEGACY_SITEMAP_PATHS = new Set([
+      "/sitemap_index.xml",
+      "/sitemap-index.xml",
+      "/wp-sitemap.xml",
+      "/page-sitemap.xml",
+      "/post-sitemap.xml",
+      "/category-sitemap.xml"
+    ]);
+    if (LEGACY_SITEMAP_PATHS.has(cleanPathname.toLowerCase())) {
+      return Response.redirect(`${BASE_URL}/sitemap.xml`, 301);
+    }
+
     if (
       pathname.startsWith("/api/") ||
       pathname.includes("webhook") ||
@@ -944,6 +957,8 @@ export async function onRequest(context) {
       "/sitio/cayo-de-agua": "/destinos/los-roques",
       "/los-10-mejores-parques-nacionales-de-venezuela-para-explorar-en-2025": "/parques",
       "/establecimiento/apartoposada-del-mar": "/establecimiento/aparto-posada-del-mar",
+      "/establecimiento/marriott-maracay-golf-resort-mmck1r8q": "/establecimiento/marriott-maracay-golf-resort",
+      "/establecimiento/oleaje-beach-club": "/establecimiento/oleaje-tucacas",
       "/establecimiento/hotel-la-pedregosa": "/establecimiento/sabbia-by-ld-hoteles",
       "/establecimiento/hoteles-de-venezuela": "/",
       "/establecimiento/hoteles-de-venezuela-mms6ywba": "/"
