@@ -1,87 +1,125 @@
-import { useEffect, useState, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { 
-  Compass, MapPin, Play, Square, Plus, History, 
-  ChevronRight, Loader2, Camera, AlertTriangle, Trash2, 
-  Map, Save, PlusCircle, Building2, Sparkles, Clock, 
-  Navigation, User, Check, RefreshCw, X
+import {
+  AlertTriangle,
+  Anchor,
+  Camera,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Edit3,
+  ExternalLink,
+  Fuel,
+  History,
+  Loader2,
+  Map as MapIcon,
+  MapPin,
+  Mic,
+  Navigation,
+  Play,
+  Plus,
+  Route as RouteIcon,
+  ShieldAlert,
+  Sparkles,
+  Square,
+  Trash2,
+  Utensils,
 } from "lucide-react";
+import {
+  blobToDataUrl,
+  compressFieldPhoto,
+  deleteExpeditionGuide,
+  ensureUniqueGuideSlug,
+  fetchAllExpeditionGuidesAdmin,
+  saveExpeditionGuide,
+} from "@/lib/expeditionGuidesService";
+import {
+  DEFAULT_INTEGRITY_DISCLAIMER,
+  formatExpeditionDateTime,
+  formatExpeditionDuration,
+  getEnvironmentLabel,
+  getQuickPinCategoryMeta,
+  QUICK_PIN_CATEGORIES,
+  slugifyGuideText,
+  type ExpeditionGuideRecord,
+  type ExpeditionGuideStatus,
+  type ExpeditionQuickPin,
+  type QuickPinCategory,
+  type RouteCoordinate,
+} from "@/types/expeditionGuide";
+import { ExpeditionDebriefModal } from "@/components/admin/ExpeditionDebriefModal";
 
-// Estructura de coordenadas con marca de tiempo
-interface RouteCoordinate {
-  lat: number;
-  lng: number;
-  timestamp: number;
-}
+const VENEZUELA_CENTER: [number, number] = [10.4806, -66.9036];
 
-// Estructura de Punto de Interés registrado en la expedición
-interface RegisteredPoint {
-  id: string;
+interface DestinationOption {
+  slug: string;
   name: string;
-  description: string;
-  type: "establishment" | "tourist_site";
-  category: string;
-  latitude: number;
-  longitude: number;
-  imageUrl: string;
-  created_at: string;
+  state?: string | null;
 }
 
-// Estructura de una Ruta de Expedición guardada
-interface SavedExpedition {
-  id: string;
-  name: string;
-  date: string;
-  coords: RouteCoordinate[];
-  points: RegisteredPoint[];
-  distance: number; // en km
-  duration: number; // en segundos
+function getCategoryIcon(category: QuickPinCategory) {
+  switch (category) {
+    case "comida":
+      return Utensils;
+    case "gasolina":
+      return Fuel;
+    case "actividad_costo":
+      return Sparkles;
+    case "sitio_turistico":
+      return Compass;
+    case "via_tierra":
+      return RouteIcon;
+    case "marina_muelle":
+      return Anchor;
+    default:
+      return MapPin;
+  }
 }
-
-// Coordenadas por defecto de Venezuela
-const VENEZUELA_CENTER: [number, number] = [10.4806, -66.9036]; // Caracas
 
 export function AdminExpedicionRutas() {
   const { user, profile, loading: authLoading } = useAuth();
   const [, nav] = useLocation();
 
-  // Estados de control de la Expedición
-  const [isTracking, setIsTracking] = useState(false);
-  const [expeditions, setExpeditions] = useState<SavedExpedition[]>([]);
-  const [selectedExpedition, setSelectedExpedition] = useState<SavedExpedition | null>(null);
+  // Estados principales
   const [activeTab, setActiveTab] = useState<"activa" | "historial">("activa");
   const [mapType, setMapType] = useState<"streets" | "satellite">("streets");
+  const [guides, setGuides] = useState<ExpeditionGuideRecord[]>([]);
+  const [loadingGuides, setLoadingGuides] = useState(true);
+  const [storageNotice, setStorageNotice] = useState<string | null>(null);
+  const [selectedGuide, setSelectedGuide] = useState<ExpeditionGuideRecord | null>(null);
+  const [destinations, setDestinations] = useState<DestinationOption[]>([]);
+  const [existingEsts, setExistingEsts] = useState<any[]>([]);
 
-  // Métricas en tiempo real
+  // Seguimiento GPS en vivo
+  const [isTracking, setIsTracking] = useState(false);
+  const [expeditionStartedAt, setExpeditionStartedAt] = useState<string | null>(null);
   const [routeCoords, setRouteCoords] = useState<RouteCoordinate[]>([]);
   const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
-  const [gpsSpeed, setGpsSpeed] = useState<number | null>(null); // en m/s o km/h
+  const [gpsSpeed, setGpsSpeed] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
-  const [distanceTraveled, setDistanceTraveled] = useState(0); // en km
+  const [distanceTraveled, setDistanceTraveled] = useState(0);
 
-  // Estado para capturar puntos de interés
-  const [pointsInRoute, setPointsInRoute] = useState<RegisteredPoint[]>([]);
-  const [showPointModal, setShowPointModal] = useState(false);
-  const [pointForm, setPointForm] = useState({
-    name: "",
-    description: "",
-    type: "tourist_site" as "establishment" | "tourist_site",
-    category: "playas",
-    image: ""
-  });
-  const [currentGpsPoint, setCurrentGpsPoint] = useState<{ lat: number; lng: number } | null>(null);
-  const [isSavingPoint, setIsSavingPoint] = useState(false);
+  // Pines rápidos de 1 toque durante la expedición
+  const [quickPins, setQuickPins] = useState<ExpeditionQuickPin[]>([]);
+  const [lastPinFeedback, setLastPinFeedback] = useState<string | null>(null);
 
-  // Carga de establecimientos existentes para marcarlos en el mapa
-  const [existingEsts, setExistingEsts] = useState<any[]>([]);
-  const [loadingEsts, setLoadingEsts] = useState(false);
+  // Grabación de nota de voz corta para el último pin
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [voiceRecordingSec, setVoiceRecordingSec] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const voiceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const voiceTargetPinIdRef = useRef<string | null>(null);
 
-  // Referencias para el mapa Leaflet
+  // Modal de cierre guiado pin por pin
+  const [debriefGuide, setDebriefGuide] = useState<ExpeditionGuideRecord | null>(null);
+
+  // Referencias Leaflet y timers
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const trackingMarkerRef = useRef<L.Marker | null>(null);
@@ -89,352 +127,287 @@ export function AdminExpedicionRutas() {
   const pointsGroupRef = useRef<L.FeatureGroup | null>(null);
   const establishmentsGroupRef = useRef<L.FeatureGroup | null>(null);
   const watchIdRef = useRef<number | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // 1. Validar autorización de administrador
+  // 1. Validación administrativa
   useEffect(() => {
-    if (!authLoading && (!user || (profile?.role !== "admin" && user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))) {
+    const email = (user?.email || "").toLowerCase().trim();
+    const role = (profile?.role || "").toLowerCase().trim();
+    const isAdmin =
+      role === "admin" ||
+      role === "superadmin" ||
+      role === "administrator" ||
+      email === "hotelesdevenezuela77@gmail.com" ||
+      email === "webmasterpro177@gmail.com" ||
+      email === "admin@hotelesdevenezuela.com";
+    if (!authLoading && (!user || !isAdmin)) {
       nav("/hdv-acceso-llc2027");
     }
-  }, [user, profile, authLoading]);
+  }, [user, profile, authLoading, nav]);
 
-  // Load saved expeditions on mount
+  // 2. Cargar expediciones/fichas, destinos y establecimientos aprobados
+  const reloadGuides = async () => {
+    setLoadingGuides(true);
+    const res = await fetchAllExpeditionGuidesAdmin();
+    setGuides(res.guides);
+    setStorageNotice(res.warning || null);
+    setLoadingGuides(false);
+  };
+
   useEffect(() => {
-    const saved = localStorage.getItem("hdv_expediciones");
-    if (saved) {
-      setExpeditions(JSON.parse(saved));
-    }
-    fetchExistingEstablishments();
+    void reloadGuides();
+
+    supabase
+      .from("destinations")
+      .select("slug, name, state")
+      .order("name", { ascending: true })
+      .then(({ data }) => {
+        if (Array.isArray(data)) {
+          setDestinations(
+            data
+              .filter((d: any) => d?.slug && d.slug !== "multiestado")
+              .map((d: any) => ({
+                slug: String(d.slug).replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
+                name: String(d.name || d.slug).replace(/[\u200B-\u200D\uFEFF]/g, "").trim(),
+                state: d.state || null,
+              }))
+          );
+        }
+      });
+
+    supabase
+      .from("establishments")
+      .select("id, name, latitude, longitude, status")
+      .eq("status", "approved")
+      .then(({ data }) => {
+        if (Array.isArray(data)) setExistingEsts(data);
+      });
+
+    return () => {
+      if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (voiceTimerRef.current) clearInterval(voiceTimerRef.current);
+    };
   }, []);
 
-  const fetchExistingEstablishments = async () => {
-    try {
-      setLoadingEsts(true);
-      const { data, error } = await supabase
-        .from("establishments")
-        .select("id, name, latitude, longitude, category_slug, status")
-        .eq("status", "approved");
-
-      if (error) throw error;
-      if (data) setExistingEsts(data);
-    } catch (e) {
-      console.warn("Error consultando establecimientos en Supabase para el mapa de expediciones:", e);
-      // Fallback a mock si Supabase falla
-      setExistingEsts([]);
-    } finally {
-      setLoadingEsts(false);
-    }
-  };
-
-  // 2. Fórmulas de cálculo de distancia (Haversine)
-  const getDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371; // Radio de la Tierra en km
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = 
+  // Fórmula Haversine (km)
+  const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c; // Distancia en km
+    return R * c;
   };
 
-  // 3. Inicialización del Mapa
+  // 3. Inicialización del mapa Leaflet
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
-    // Si ya existe una instancia de mapa, la eliminamos antes de volver a crearla
     if (mapRef.current) {
       mapRef.current.remove();
       mapRef.current = null;
+      routePolylineRef.current = null;
+      trackingMarkerRef.current = null;
     }
 
-    // Inicializar mapa en el centro de Caracas por defecto o en la ubicación GPS si ya se tiene
     const initialCenter = currentLocation || VENEZUELA_CENTER;
     const initialZoom = currentLocation ? 14 : 7;
 
     const map = L.map(mapContainerRef.current, {
       center: initialCenter,
       zoom: initialZoom,
-      zoomControl: true
+      zoomControl: true,
     });
-
     mapRef.current = map;
 
-    // Configurar capa de mapa base
     if (mapType === "satellite") {
-      // Capa Satelital Esri
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-        attribution: "Tiles &copy; Esri &mdash; Source: Esri"
-      }).addTo(map);
-      // Etiquetas y bordes satelitales
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}").addTo(map);
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { attribution: "Tiles &copy; Esri" }
+      ).addTo(map);
+      L.tileLayer(
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"
+      ).addTo(map);
     } else {
-      // Capa Calles Estándar
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        attribution: "&copy; OpenStreetMap",
       }).addTo(map);
     }
 
-    // Crear grupos de capas para organizar elementos
     pointsGroupRef.current = L.featureGroup().addTo(map);
     establishmentsGroupRef.current = L.featureGroup().addTo(map);
 
-    // Dibujar establecimientos preexistentes
-    drawExistingEstablishments();
+    // Dibujar establecimientos existentes
+    existingEsts.forEach((est) => {
+      if (!est.latitude || !est.longitude) return;
+      const dot = L.circleMarker([Number(est.latitude), Number(est.longitude)], {
+        radius: 5,
+        color: "#ffffff",
+        weight: 1.5,
+        fillColor: "#475569",
+        fillOpacity: 0.75,
+      });
+      dot
+        .addTo(establishmentsGroupRef.current!)
+        .bindPopup(
+          `<strong style="font-family:sans-serif;font-size:12px;color:#334155;">${est.name}</strong>`
+        );
+    });
 
-    // Dibujar ruta e historial si hay seleccionada una expedición
-    if (activeTab === "historial" && selectedExpedition) {
-      drawSavedRoute(selectedExpedition);
+    if (activeTab === "historial" && selectedGuide) {
+      drawGuideOnMap(selectedGuide);
     }
 
     return () => {
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
+        routePolylineRef.current = null;
+        trackingMarkerRef.current = null;
       }
     };
-  }, [mapType, activeTab, selectedExpedition]);
+  }, [mapType, activeTab, selectedGuide, existingEsts]);
 
-  // Redibujar la polilínea en ruta activa cuando cambia el estado de coordenadas
+  // Redibujar polilínea y ubicación actual en vivo
   useEffect(() => {
     if (!mapRef.current || activeTab !== "activa") return;
+    const latLngs = routeCoords.map((c) => [c.lat, c.lng] as [number, number]);
 
-    // Actualizar o crear polilínea del recorrido trazado
-    const latLngs = routeCoords.map(c => [c.lat, c.lng] as [number, number]);
-    
     if (routePolylineRef.current) {
       routePolylineRef.current.setLatLngs(latLngs);
-    } else {
+    } else if (latLngs.length > 0) {
       routePolylineRef.current = L.polyline(latLngs, {
-        color: "#FF0096", // Magenta Oficial
+        color: "#FF0096",
         weight: 5,
-        opacity: 0.85
+        opacity: 0.85,
       }).addTo(mapRef.current);
     }
 
-    // Actualizar marcador de posición GPS actual
     if (currentLocation) {
       const liveIcon = L.divIcon({
-        className: "live-position-marker",
-        html: `
-          <div class="relative flex items-center justify-center">
-            <div class="absolute w-6 h-6 rounded-full bg-[#00C8D4]/30 animate-ping"></div>
-            <div class="w-4.5 h-4.5 rounded-full bg-[#00C8D4] border-2 border-white shadow-md"></div>
-          </div>
-        `,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        className: "hdv-live-gps-dot",
+        html: `<div style="position:relative;width:20px;height:20px;display:flex;align-items:center;justify-content:center;">
+          <div style="position:absolute;inset:0;border-radius:9999px;background:rgba(0,200,212,0.35);"></div>
+          <div style="width:12px;height:12px;border-radius:9999px;background:#00C8D4;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.25);"></div>
+        </div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10],
       });
-
       if (trackingMarkerRef.current) {
         trackingMarkerRef.current.setLatLng(currentLocation);
       } else {
-        trackingMarkerRef.current = L.marker(currentLocation, { icon: liveIcon }).addTo(mapRef.current);
+        trackingMarkerRef.current = L.marker(currentLocation, { icon: liveIcon }).addTo(
+          mapRef.current
+        );
       }
     }
   }, [routeCoords, currentLocation, activeTab]);
 
-  // Dibujar puntos registrados en la expedición activa
+  // Redibujar pines rápidos en vivo
   useEffect(() => {
     if (!mapRef.current || !pointsGroupRef.current || activeTab !== "activa") return;
     pointsGroupRef.current.clearLayers();
-
-    pointsInRoute.forEach(pt => {
-      const pinColor = pt.type === "establishment" ? "#00C8D4" : "#9B00CC";
-      const icon = L.divIcon({
-        className: "expedition-point-marker",
-        html: `
-          <div style="
-            width: 28px;
-            height: 28px;
-            background: ${pinColor};
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(-45deg);
-            border: 2px solid white;
-            box-shadow: 0 3px 6px rgba(0,0,0,0.3);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          ">
-            <div style="
-              width: 8px;
-              height: 8px;
-              background: white;
-              border-radius: 50%;
-              transform: rotate(45deg);
-            "></div>
-          </div>
-        `,
-        iconSize: [28, 28],
-        iconAnchor: [14, 28]
-      });
-
-      const popupHtml = `
-        <div style="min-width: 160px; font-family: sans-serif; text-align: left; padding: 4px;">
-          <h4 style="margin: 0 0 4px 0; font-weight: 900; color: #1e293b; font-size: 13px;">${pt.name}</h4>
-          <span style="font-size: 9px; font-weight: bold; text-transform: uppercase; color: #FF0096; background: #FF0096/10; padding: 2px 6px; border-radius: 4px;">
-            ${pt.type === "establishment" ? "Establecimiento" : "Sitio Turístico"}
-          </span>
-          <p style="margin: 6px 0 0 0; font-size: 11px; color: #64748b; line-height: 1.3;">${pt.description}</p>
-          ${pt.imageUrl ? `<img src="${pt.imageUrl}" style="width: 100%; height: 80px; object-fit: cover; border-radius: 8px; margin-top: 8px;" />` : ""}
-        </div>
-      `;
-
-      L.marker([pt.latitude, pt.longitude], { icon })
-        .addTo(pointsGroupRef.current!)
-        .bindPopup(popupHtml);
-    });
-  }, [pointsInRoute, activeTab]);
-
-  // Dibujar establecimientos de la BD en el mapa
-  const drawExistingEstablishments = () => {
-    if (!mapRef.current || !establishmentsGroupRef.current) return;
-    establishmentsGroupRef.current.clearLayers();
-
-    existingEsts.forEach(est => {
-      if (!est.latitude || !est.longitude) return;
-
+    quickPins.forEach((pin, idx) => {
+      const cat = getQuickPinCategoryMeta(pin.category);
       const markerIcon = L.divIcon({
-        className: "db-hotel-marker",
-        html: `
-          <div class="w-6 h-6 rounded-full bg-slate-900 border border-white/20 flex items-center justify-center shadow-lg" style="opacity: 0.65;">
-            <span style="font-size: 10px;">🏨</span>
-          </div>
-        `,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        className: "hdv-quick-pin-marker",
+        html: `<div style="width:26px;height:26px;border-radius:9999px;background:${cat.accentColor};border:2px solid #ffffff;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(15,23,42,0.3);">${idx + 1}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
       });
-
-      L.marker([est.latitude, est.longitude], { icon: markerIcon })
-        .addTo(establishmentsGroupRef.current!)
-        .bindPopup(`<strong style="font-family: sans-serif; font-size:12px; color:#1e293b;">${est.name}</strong><br/><span style="font-size:10px; color:#94a3b8;">Establecimiento Registrado</span>`);
+      L.marker([pin.lat, pin.lng], { icon: markerIcon })
+        .addTo(pointsGroupRef.current!)
+        .bindPopup(
+          `<div style="font-family:sans-serif;font-size:12px;color:#334155;">
+            <strong>${pin.label}</strong><br/>
+            <span style="color:#64748b;font-size:11px;">${cat.label} · Km ${pin.route_km.toFixed(1)}</span>
+          </div>`
+        );
     });
-  };
+  }, [quickPins, activeTab]);
 
-  // Dibujar recorrido histórico seleccionado
-  const drawSavedRoute = (exp: SavedExpedition) => {
+  const drawGuideOnMap = (guide: ExpeditionGuideRecord) => {
     if (!mapRef.current || !pointsGroupRef.current) return;
     pointsGroupRef.current.clearLayers();
 
-    // Dibujar Trazado de Tramos
-    const latLngs = exp.coords.map(c => [c.lat, c.lng] as [number, number]);
+    const coords = guide.route_data?.coords || [];
+    const latLngs = coords.map((c) => [c.lat, c.lng] as [number, number]);
     if (latLngs.length > 0) {
-      L.polyline(latLngs, {
-        color: "#9B00CC", // Morado
-        weight: 5,
-        opacity: 0.75
-      }).addTo(pointsGroupRef.current);
-
-      // Centrar el mapa en la ruta guardada
-      const bounds = L.latLngBounds(latLngs);
-      mapRef.current.fitBounds(bounds, { padding: [30, 30] });
-
-      // Marcar inicio y fin
-      const startIcon = L.divIcon({
-        html: '<div class="w-5 h-5 rounded-full bg-green-500 border-2 border-white shadow-md flex items-center justify-center font-black text-[9px] text-white">I</div>',
-        iconSize: [20, 20],
-        iconAnchor: [10, 10]
-      });
-      const endIcon = L.divIcon({
-        html: '<div class="w-5 h-5 rounded-full bg-red-500 border-2 border-white shadow-md flex items-center justify-center font-black text-[9px] text-white">F</div>',
-        iconSize: [20, 20],
-        iconAnchor: [10, 10]
-      });
-
-      L.marker(latLngs[0], { icon: startIcon }).addTo(pointsGroupRef.current).bindPopup("<strong>Punto de Partida</strong>");
-      L.marker(latLngs[latLngs.length - 1], { icon: endIcon }).addTo(pointsGroupRef.current).bindPopup("<strong>Punto de Destino</strong>");
+      L.polyline(latLngs, { color: "#9B00CC", weight: 5, opacity: 0.8 }).addTo(
+        pointsGroupRef.current
+      );
+      mapRef.current.fitBounds(L.latLngBounds(latLngs), { padding: [30, 30] });
     }
 
-    // Dibujar Puntos creados en esa expedición
-    exp.points.forEach(pt => {
-      const pinColor = pt.type === "establishment" ? "#00C8D4" : "#FF0096";
-      const icon = L.divIcon({
-        html: `
-          <div style="
-            width: 28px;
-            height: 28px;
-            background: ${pinColor};
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(-45deg);
-            border: 2px solid white;
-            box-shadow: 0 3px 6px rgba(0,0,0,0.3);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          ">
-            <div style="
-              width: 8px;
-              height: 8px;
-              background: white;
-              border-radius: 50%;
-              transform: rotate(45deg);
-            "></div>
-          </div>
-        `,
-        iconSize: [28, 28],
-        iconAnchor: [14, 28]
+    const pins = guide.route_data?.quick_pins || [];
+    pins.forEach((pin, idx) => {
+      if (!pin.lat || !pin.lng) return;
+      const cat = getQuickPinCategoryMeta(pin.category);
+      const markerIcon = L.divIcon({
+        className: "hdv-saved-pin-marker",
+        html: `<div style="width:26px;height:26px;border-radius:9999px;background:${cat.accentColor};border:2px solid #ffffff;color:#ffffff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(15,23,42,0.3);">${idx + 1}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
       });
-
-      const popupHtml = `
-        <div style="min-width: 160px; font-family: sans-serif; text-align: left; padding: 4px;">
-          <h4 style="margin: 0 0 4px 0; font-weight: 900; color: #1e293b; font-size: 13px;">${pt.name}</h4>
-          <span style="font-size: 9px; font-weight: bold; text-transform: uppercase; color: #FF0096; background: #FF0096/10; padding: 2px 6px; border-radius: 4px;">
-            ${pt.type === "establishment" ? "Establecimiento" : "Sitio Turístico"}
-          </span>
-          <p style="margin: 6px 0 0 0; font-size: 11px; color: #64748b; line-height: 1.3;">${pt.description}</p>
-          ${pt.imageUrl ? `<img src="${pt.imageUrl}" style="width: 100%; height: 80px; object-fit: cover; border-radius: 8px; margin-top: 8px;" />` : ""}
-        </div>
-      `;
-
-      L.marker([pt.latitude, pt.longitude], { icon })
+      L.marker([pin.lat, pin.lng], { icon: markerIcon })
         .addTo(pointsGroupRef.current!)
-        .bindPopup(popupHtml);
+        .bindPopup(
+          `<div style="font-family:sans-serif;font-size:12px;color:#334155;">
+            <strong>${pin.label}</strong><br/>
+            <span style="color:#64748b;font-size:11px;">${cat.label} · Km ${Number(pin.route_km || 0).toFixed(1)}</span>
+          </div>`
+        );
     });
+
+    if (latLngs.length === 0 && pins.length > 0 && pins[0].lat && pins[0].lng) {
+      mapRef.current.setView([pins[0].lat, pins[0].lng], 13);
+    }
   };
 
-  // 4. Iniciar y Detener Expedición
+  // 4. Iniciar Expedición GPS
   const startExpedition = () => {
     if (!navigator.geolocation) {
-      alert("Tu dispositivo no soporta geolocalización o GPS.");
+      alert("Tu dispositivo no soporta geolocalización GPS.");
       return;
     }
 
+    const nowIso = new Date().toISOString();
     setIsTracking(true);
+    setExpeditionStartedAt(nowIso);
     setRouteCoords([]);
-    setPointsInRoute([]);
+    setQuickPins([]);
     setDistanceTraveled(0);
     setElapsedTime(0);
-    setCurrentLocation(null);
+    setLastPinFeedback(null);
 
-    // Iniciar Reloj / Timer
     timerRef.current = setInterval(() => {
-      setElapsedTime(prev => prev + 1);
+      setElapsedTime((prev) => prev + 1);
     }, 1000);
 
-    // Activar Geolocalización de Alta Precisión
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
         const { latitude, longitude, accuracy, speed } = position.coords;
         const newCoord: RouteCoordinate = {
           lat: latitude,
           lng: longitude,
-          timestamp: position.timestamp
+          timestamp: position.timestamp,
         };
-
         setCurrentLocation([latitude, longitude]);
         setGpsAccuracy(accuracy);
-        setGpsSpeed(speed !== null ? Math.round(speed * 3.6) : 0); // Convertir de m/s a km/h
+        setGpsSpeed(speed !== null ? Math.round(speed * 3.6) : 0);
 
-        setRouteCoords(prev => {
+        setRouteCoords((prev) => {
           if (prev.length > 0) {
             const last = prev[prev.length - 1];
-            // Calcular distancia con el último punto en km
-            const delta = getDistance(last.lat, last.lng, latitude, longitude);
-            
-            // Filtrar saltos de señal espurios (sólo sumar si la precisión es decente y hay movimiento real)
-            if (delta > 0.005) { // al menos 5 metros de movimiento
-              setDistanceTraveled(d => parseFloat((d + delta).toFixed(3)));
+            const delta = getDistanceKm(last.lat, last.lng, latitude, longitude);
+            if (delta > 0.005) {
+              setDistanceTraveled((d) => parseFloat((d + delta).toFixed(3)));
               return [...prev, newCoord];
             }
             return prev;
@@ -442,23 +415,143 @@ export function AdminExpedicionRutas() {
           return [newCoord];
         });
 
-        // Autocentrar el mapa en la posición actual
         if (mapRef.current) {
           mapRef.current.setView([latitude, longitude], 15);
         }
       },
-      (error) => {
-        console.error("GPS Error:", error);
+      (err) => {
+        console.warn("Error señal GPS:", err.message);
       },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0
-      }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   };
 
-  const stopAndSaveExpedition = () => {
+  // 5. Pin Rápido de 1 toque
+  const handleQuickPin = (category: QuickPinCategory) => {
+    const center = mapRef.current ? mapRef.current.getCenter() : null;
+    const lat = currentLocation ? currentLocation[0] : center ? center.lat : VENEZUELA_CENTER[0];
+    const lng = currentLocation ? currentLocation[1] : center ? center.lng : VENEZUELA_CENTER[1];
+    const catMeta = getQuickPinCategoryMeta(category);
+    const nowIso = new Date().toISOString();
+
+    const newPin: ExpeditionQuickPin = {
+      id: `pin_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      category,
+      label: `${catMeta.label} #${quickPins.length + 1}`,
+      lat,
+      lng,
+      captured_at: nowIso,
+      route_km: Number(distanceTraveled.toFixed(2)),
+      photo_url: null,
+      voice_note_url: null,
+      voice_note_duration_sec: null,
+      cost_reference: "",
+      field_note: "",
+      reviewed_in_debrief: false,
+    };
+
+    setQuickPins((prev) => [...prev, newPin]);
+    setLastPinFeedback(
+      `Pin "${catMeta.label}" marcado a las ${new Date(nowIso).toLocaleTimeString("es-VE", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })} · Km ${distanceTraveled.toFixed(1)}`
+    );
+  };
+
+  // Adjuntar foto rápida al último pin
+  const lastCapturedPin = quickPins[quickPins.length - 1] || null;
+
+  const handleQuickPhotoForLastPin = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !lastCapturedPin) return;
+    try {
+      const compressed = await compressFieldPhoto(file);
+      setQuickPins((prev) =>
+        prev.map((p) => (p.id === lastCapturedPin.id ? { ...p, photo_url: compressed } : p))
+      );
+      setLastPinFeedback(`Foto adjuntada a "${lastCapturedPin.label}".`);
+    } catch {
+      alert("No se pudo comprimir la foto.");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  // Nota de voz corta anclada al último pin
+  const handleToggleVoiceNote = async () => {
+    if (!lastCapturedPin) return;
+
+    if (isRecordingVoice && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsRecordingVoice(false);
+      if (voiceTimerRef.current) {
+        clearInterval(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      alert("Este navegador no permite grabar notas de voz.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      voiceChunksRef.current = [];
+      voiceTargetPinIdRef.current = lastCapturedPin.id;
+      const startedMs = Date.now();
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) voiceChunksRef.current.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const durationSec = Math.max(1, Math.round((Date.now() - startedMs) / 1000));
+        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        try {
+          const dataUrl = await blobToDataUrl(blob);
+          const targetId = voiceTargetPinIdRef.current;
+          if (targetId) {
+            setQuickPins((prev) =>
+              prev.map((p) =>
+                p.id === targetId
+                  ? { ...p, voice_note_url: dataUrl, voice_note_duration_sec: durationSec }
+                  : p
+              )
+            );
+            setLastPinFeedback(`Nota de voz (${durationSec}s) guardada en el pin.`);
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecordingVoice(true);
+      setVoiceRecordingSec(0);
+      voiceTimerRef.current = setInterval(() => {
+        setVoiceRecordingSec((s) => {
+          // Tope práctico de 45s para mantener notas cortas y ligeras
+          if (s >= 44 && mediaRecorderRef.current?.state === "recording") {
+            mediaRecorderRef.current.stop();
+            setIsRecordingVoice(false);
+            if (voiceTimerRef.current) clearInterval(voiceTimerRef.current);
+          }
+          return s + 1;
+        });
+      }, 1000);
+    } catch {
+      alert("No se pudo acceder al micrófono. Verifica los permisos del navegador.");
+    }
+  };
+
+  // 6. Detener expedición y abrir Cierre Guiado Pin por Pin
+  const stopAndOpenDebrief = async () => {
     if (watchIdRef.current !== null) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
@@ -467,651 +560,661 @@ export function AdminExpedicionRutas() {
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
-
+    if (isRecordingVoice && mediaRecorderRef.current?.state === "recording") {
+      mediaRecorderRef.current.stop();
+      setIsRecordingVoice(false);
+    }
     setIsTracking(false);
 
-    // Solicitar nombre para la expedición
-    const defaultName = `Expedición ${new Date().toLocaleDateString("es-VE")} - ${new Date().toLocaleTimeString("es-VE", { hour: '2-digit', minute: '2-digit' })}`;
-    const routeName = prompt("Ingresa un nombre para guardar esta ruta:", defaultName);
-
-    if (routeName === null) {
-      // Cancelado
-      return;
-    }
-
-    const nameToSave = routeName.trim() || defaultName;
-
-    const newExpedition: SavedExpedition = {
-      id: Math.random().toString(36).substring(2, 9),
-      name: nameToSave,
-      date: new Date().toISOString(),
-      coords: routeCoords,
-      points: pointsInRoute,
-      distance: distanceTraveled,
-      duration: elapsedTime
-    };
-
-    const updated = [newExpedition, ...expeditions];
-    setExpeditions(updated);
-    localStorage.setItem("hdv_expediciones", JSON.stringify(updated));
-
-    // Sincronizar los nuevos puntos creados
-    syncPointsWithDatabase(pointsInRoute);
-
-    alert(`¡Expedición "${nameToSave}" guardada exitosamente! Se registraron ${pointsInRoute.length} nuevos puntos de interés.`);
-    
-    // Cambiar a la pestaña de historial para ver la ruta
-    setSelectedExpedition(newExpedition);
-    setActiveTab("historial");
-  };
-
-  // 5. Carga de Imágenes a Base64
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 2 * 1024 * 1024) {
-      alert("La imagen excede los 2MB. Por favor carga una foto comprimida.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setPointForm(prev => ({ ...prev, image: reader.result as string }));
-    };
-    reader.readAsDataURL(file);
-  };
-
-  // 6. Registro de Punto de Interés
-  const openAddPointModal = () => {
-    if (!currentLocation) {
-      alert("Buscando señal GPS actual. Por favor espera a tener cobertura GPS.");
-      return;
-    }
-    setCurrentGpsPoint({ lat: currentLocation[0], lng: currentLocation[1] });
-    setPointForm({
-      name: "",
-      description: "",
-      type: "tourist_site",
-      category: "playas",
-      image: ""
+    const recordedIso = expeditionStartedAt || new Date().toISOString();
+    const dateStamp = new Date(recordedIso).toLocaleDateString("es-VE", {
+      day: "2-digit",
+      month: "short",
     });
-    setShowPointModal(true);
-  };
+    const defaultTitle = `Ruta de Expedición · ${dateStamp}`;
+    const uniqueSlug = await ensureUniqueGuideSlug(
+      defaultTitle,
+      undefined,
+      guides.map((g) => g.slug)
+    );
 
-  const handleSavePointSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pointForm.name || !currentGpsPoint) return;
-
-    setIsSavingPoint(true);
-    const newPoint: RegisteredPoint = {
-      id: Math.random().toString(36).substring(2, 9),
-      name: pointForm.name,
-      description: pointForm.description,
-      type: pointForm.type,
-      category: pointForm.category,
-      latitude: currentGpsPoint.lat,
-      longitude: currentGpsPoint.lng,
-      imageUrl: pointForm.image || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=300",
-      created_at: new Date().toISOString()
+    const draftGuide: ExpeditionGuideRecord = {
+      id: crypto.randomUUID(),
+      slug: uniqueSlug,
+      title: defaultTitle,
+      one_line_summary: "",
+      status: "draft",
+      destination_slug: null,
+      destination_name: "",
+      state_name: "",
+      environment_type: quickPins.some((p) => p.category === "marina_muelle") ? "costa" : "montana",
+      expedition_recorded_at: recordedIso,
+      field_updated_at: null,
+      distance_km: Number(distanceTraveled.toFixed(2)),
+      duration_sec: elapsedTime,
+      route_data: {
+        start_coord: routeCoords[0]
+          ? { lat: routeCoords[0].lat, lng: routeCoords[0].lng }
+          : quickPins[0]
+            ? { lat: quickPins[0].lat, lng: quickPins[0].lng }
+            : null,
+        end_coord:
+          routeCoords.length > 0
+            ? {
+                lat: routeCoords[routeCoords.length - 1].lat,
+                lng: routeCoords[routeCoords.length - 1].lng,
+              }
+            : null,
+        coords: routeCoords,
+        quick_pins: quickPins,
+      },
+      guide_data: {
+        road_access: null,
+        marina_access: null,
+        stops_and_costs: [],
+        practical_warning: null,
+        field_comment: null,
+        logistics: null,
+        tags: [],
+        internal_links: {},
+        integrity_disclaimer: DEFAULT_INTEGRITY_DISCLAIMER,
+      },
+      created_by: user?.id || null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     };
 
-    setPointsInRoute(prev => [...prev, newPoint]);
-    setShowPointModal(false);
-    setIsSavingPoint(false);
+    setDebriefGuide(draftGuide);
   };
 
-  // 7. Sincronizar puntos con Supabase
-  const syncPointsWithDatabase = async (points: RegisteredPoint[]) => {
-    for (const pt of points) {
-      const slug = pt.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      
-      if (pt.type === "establishment") {
-        try {
-          const payload = {
-            name: pt.name,
-            slug,
-            description: pt.description,
-            address: `Coordenadas: [${pt.latitude}, ${pt.longitude}]`,
-            phone: "+58 414-0000000",
-            whatsapp: "584140000000",
-            website: "",
-            rating_avg: 4.0,
-            review_count: 1,
-            price_level: "$$",
-            is_featured: false,
-            services: "[]",
-            membership_tier: "basic",
-            status: "approved",
-            latitude: pt.latitude,
-            longitude: pt.longitude
-          };
+  // Crear ficha manual sin GPS activo
+  const handleCreateManualGuide = async () => {
+    const nowIso = new Date().toISOString();
+    const defaultTitle = `Nueva Ruta de Campo`;
+    const uniqueSlug = await ensureUniqueGuideSlug(
+      `${slugifyGuideText(defaultTitle)}-${Date.now().toString(36).slice(-4)}`,
+      undefined,
+      guides.map((g) => g.slug)
+    );
 
-          const { error } = await supabase.from("establishments").insert([payload]);
-          if (error) throw error;
-        } catch (err) {
-          const localEstKey = "hdv_mock_establishments";
-          const existing = JSON.parse(localStorage.getItem(localEstKey) || "[]");
-          const mockItem = {
-            id: Math.floor(Math.random() * 90000),
-            name: pt.name,
-            slug,
-            description: pt.description,
-            latitude: pt.latitude,
-            longitude: pt.longitude,
-            category_slug: pt.category,
-            primary_image: pt.imageUrl,
-            status: "approved",
-            created_at: pt.created_at
-          };
-          localStorage.setItem(localEstKey, JSON.stringify([...existing, mockItem]));
-        }
-      } else {
-        try {
-          const payload = {
-            name: pt.name,
-            slug,
-            short_description: pt.description.substring(0, 80),
-            long_description: pt.description,
-            image_url: pt.imageUrl,
-            category: pt.category,
-            is_featured: false,
-            is_active: true,
-            sort_order: 1
-          };
-          const { error } = await supabase.from("tourist_sites").insert([payload]);
-          if (error) throw error;
-        } catch (err) {
-          const localSitesKey = "hdv_mock_tourist_sites";
-          const existing = JSON.parse(localStorage.getItem(localSitesKey) || "[]");
-          const mockItem = {
-            id: Math.floor(Math.random() * 90000),
-            name: pt.name,
-            slug,
-            short_description: pt.description.substring(0, 80),
-            long_description: pt.description,
-            image_url: pt.imageUrl,
-            category: pt.category,
-            latitude: pt.latitude,
-            longitude: pt.longitude,
-            is_featured: false,
-            is_active: true,
-            sort_order: 1,
-            created_at: pt.created_at
-          };
-          localStorage.setItem(localSitesKey, JSON.stringify([...existing, mockItem]));
-        }
-      }
-    }
-    fetchExistingEstablishments();
+    setDebriefGuide({
+      id: crypto.randomUUID(),
+      slug: uniqueSlug,
+      title: "",
+      one_line_summary: "",
+      status: "draft",
+      destination_slug: null,
+      destination_name: "",
+      state_name: "",
+      environment_type: "montana",
+      expedition_recorded_at: nowIso,
+      field_updated_at: null,
+      distance_km: 0,
+      duration_sec: 0,
+      route_data: { coords: [], quick_pins: [] },
+      guide_data: {
+        road_access: null,
+        marina_access: null,
+        stops_and_costs: [],
+        practical_warning: null,
+        field_comment: null,
+        logistics: null,
+        tags: [],
+        internal_links: {},
+        integrity_disclaimer: DEFAULT_INTEGRITY_DISCLAIMER,
+      },
+      created_by: user?.id || null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    });
   };
 
-  const deleteExpedition = (id: string) => {
-    if (!confirm("¿Deseas eliminar permanentemente esta expedición?")) return;
-    const filtered = expeditions.filter(e => e.id !== id);
-    setExpeditions(filtered);
-    localStorage.setItem("hdv_expediciones", JSON.stringify(filtered));
-    if (selectedExpedition?.id === id) {
-      setSelectedExpedition(null);
+  const handleSaveDebriefGuide = async (guideToSave: ExpeditionGuideRecord) => {
+    const result = await saveExpeditionGuide(guideToSave);
+    setDebriefGuide(null);
+    setSelectedGuide(result.saved);
+    setActiveTab("historial");
+    await reloadGuides();
+    if (!result.persistedInSupabase && result.error) {
+      setStorageNotice(result.error);
     }
   };
 
-  const formatTime = (secs: number) => {
-    const h = Math.floor(secs / 3600);
-    const m = Math.floor((secs % 3600) / 60);
-    const s = secs % 60;
-    return [
-      h > 0 ? String(h).padStart(2, "0") : null,
-      String(m).padStart(2, "0"),
-      String(s).padStart(2, "0")
-    ].filter(Boolean).join(":");
+  const handleTogglePublish = async (guide: ExpeditionGuideRecord) => {
+    const nextStatus: ExpeditionGuideStatus =
+      guide.status === "published" ? "draft" : "published";
+    const result = await saveExpeditionGuide({ ...guide, status: nextStatus });
+    if (selectedGuide?.id === guide.id) setSelectedGuide(result.saved);
+    await reloadGuides();
   };
+
+  const handleDeleteGuide = async (guide: ExpeditionGuideRecord) => {
+    if (!confirm(`¿Eliminar la expedición y ficha "${guide.title}"?`)) return;
+    await deleteExpeditionGuide(guide.id);
+    if (selectedGuide?.id === guide.id) setSelectedGuide(null);
+    await reloadGuides();
+  };
+
+  const existingSlugs = useMemo(
+    () => guides.filter((g) => g.id !== debriefGuide?.id).map((g) => g.slug),
+    [guides, debriefGuide]
+  );
+
+  const stats = useMemo(
+    () => ({
+      total: guides.length,
+      published: guides.filter((g) => g.status === "published").length,
+      drafts: guides.filter((g) => g.status === "draft" || g.status === "review").length,
+    }),
+    [guides]
+  );
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#0e011f] flex flex-col items-center justify-center gap-3 text-white">
-        <Loader2 className="w-10 h-10 text-[#FF0096] animate-spin" />
-        <p className="text-gray-400 text-xs font-bold uppercase tracking-wider">Cargando...</p>
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-[#00C8D4] animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6 text-left">
-      
-      {/* Encabezado */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-900/40 border border-white/5 p-6 rounded-3xl backdrop-blur-md">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-white"
-               style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}>
-            <Compass className="w-6 h-6 animate-spin-slow" />
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-600 pb-16 font-sans">
+      {/* Cabecera limpia en cian HDV */}
+      <div className="bg-[#00C8D4] text-white px-4 sm:px-6 py-5 shadow-xs">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+              <Compass className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+                Expedición de Rutas GPS y Fichas de Campo
+              </h1>
+              <p className="text-xs text-white/90">
+                Cada recorrido genera su propia ficha corta y URL única bajo /guia/... (sin límite de rutas)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCreateManualGuide()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Nueva Ficha Manual
+            </button>
+
+            <div className="inline-flex rounded-xl bg-white/15 p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab("activa")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === "activa"
+                    ? "bg-white text-slate-700 shadow-2xs"
+                    : "text-white hover:bg-white/10"
+                }`}
+              >
+                <Navigation className="w-3.5 h-3.5" />
+                En Vivo (GPS)
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("historial")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === "historial"
+                    ? "bg-white text-slate-700 shadow-2xs"
+                    : "text-white hover:bg-white/10"
+                }`}
+              >
+                <History className="w-3.5 h-3.5" />
+                Fichas ({stats.total})
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+        {/* Aviso obligatorio de seguridad vial */}
+        <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex items-start gap-3 text-xs text-slate-600">
+          <div className="w-7 h-7 rounded-lg bg-amber-500 flex items-center justify-center shrink-0 mt-0.5">
+            <ShieldAlert className="w-4 h-4 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
-              <span>EXPEDICIÓN DE RUTAS GPS</span>
-              {isTracking && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[9px] font-black uppercase bg-red-500/10 text-red-400 border border-red-500/20 animate-pulse">
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                  <span>Grabando</span>
-                </span>
-              )}
-            </h1>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1">
-              Rastrea trayectos, capta coordenadas de carretera y alimenta la base de datos en tiempo real
+            <p className="font-bold text-slate-700">Seguridad vial en expedición</p>
+            <p className="mt-0.5 leading-relaxed">
+              No operes la pantalla mientras conduces. Marca un <strong>Pin Rápido de 1 toque</strong> únicamente al detenerte en un lugar seguro o mediante copiloto; los detalles completos se redactan en el cierre guiado al finalizar.
             </p>
           </div>
         </div>
 
-        <div className="flex bg-slate-950/60 p-1 border border-white/5 rounded-2xl self-end md:self-auto">
-          <button
-            onClick={() => setActiveTab("activa")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === "activa"
-                ? "bg-[#FF0096] text-white shadow-lg shadow-[#FF0096]/20 font-black"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <Navigation className="w-3.5 h-3.5" />
-            <span>Expedición</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("historial")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === "historial"
-                ? "bg-[#FF0096] text-white shadow-lg shadow-[#FF0096]/20 font-black"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <History className="w-3.5 h-3.5" />
-            <span>Historial ({expeditions.length})</span>
-          </button>
-        </div>
-      </div>
+        {storageNotice && (
+          <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 px-4 py-2.5 flex items-center gap-2.5 text-xs text-slate-600">
+            <AlertTriangle className="w-4 h-4 text-[#00C8D4] shrink-0" />
+            <span>{storageNotice}</span>
+          </div>
+        )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-        
-        {/* Controles e Indicadores */}
-        <div className="space-y-6 lg:col-span-1">
-          
-          {activeTab === "activa" && (
-            <div className="bg-slate-900/40 border border-white/5 rounded-3xl p-6 backdrop-blur-md space-y-6">
-              <h3 className="text-xs font-black uppercase text-slate-400 tracking-wider flex items-center gap-2">
-                <Play className="w-4 h-4 text-[#00C8D4]" />
-                <span>Panel de Grabación</span>
-              </h3>
-
-              {!isTracking ? (
-                <button
-                  onClick={startExpedition}
-                  className="w-full flex items-center justify-center gap-2 py-4 bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white rounded-2xl font-black text-xs cursor-pointer shadow-lg shadow-[#FF0096]/15 hover:scale-102 transition-transform"
-                >
-                  <Play className="w-4 h-4 fill-white" />
-                  <span>INICIAR EXPEDICIÓN</span>
-                </button>
-              ) : (
-                <div className="space-y-3">
+        {/* Layout principal: Mapa + Panel de control o Historial */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Columna izquierda: Mapa + Telemetría / Pin Rápido */}
+          <div className="lg:col-span-7 space-y-4">
+            {/* Tarjeta del Mapa */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                  <MapIcon className="w-4 h-4 text-[#00C8D4]" />
+                  <span>
+                    {activeTab === "activa"
+                      ? isTracking
+                        ? "Recorrido GPS activo en tiempo real"
+                        : "Mapa de expedición listo"
+                      : selectedGuide
+                        ? `Trazado: ${selectedGuide.title}`
+                        : "Selecciona una ficha del listado para ver su ruta"}
+                  </span>
+                </div>
+                <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-[11px] font-semibold">
                   <button
-                    onClick={openAddPointModal}
-                    className="w-full flex items-center justify-center gap-2 py-3 bg-[#00C8D4] hover:bg-[#00B4C0] text-slate-900 rounded-2xl font-black text-xs cursor-pointer shadow-lg transition-colors"
+                    type="button"
+                    onClick={() => setMapType("streets")}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                      mapType === "streets" ? "bg-[#00C8D4] text-white" : "text-slate-500"
+                    }`}
                   >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>REGISTRAR PUNTO EN RUTA</span>
+                    Calles
                   </button>
-
                   <button
-                    onClick={stopAndSaveExpedition}
-                    className="w-full flex items-center justify-center gap-2 py-3 bg-red-600 hover:bg-red-700 text-white rounded-2xl font-black text-xs cursor-pointer shadow-lg transition-colors"
+                    type="button"
+                    onClick={() => setMapType("satellite")}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                      mapType === "satellite" ? "bg-[#00C8D4] text-white" : "text-slate-500"
+                    }`}
                   >
-                    <Square className="w-4 h-4 fill-white" />
-                    <span>FINALIZAR Y GUARDAR</span>
+                    Satélite
                   </button>
+                </div>
+              </div>
+
+              <div ref={mapContainerRef} className="w-full h-[340px] sm:h-[400px] z-0" />
+
+              {/* Barra de telemetría rápida */}
+              {activeTab === "activa" && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 border-t border-slate-100 bg-slate-50/70 text-center">
+                  <div className="p-3">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Distancia
+                    </span>
+                    <span className="text-base font-bold text-slate-700 tabular-nums">
+                      {distanceTraveled.toFixed(2)} km
+                    </span>
+                  </div>
+                  <div className="p-3">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Tiempo
+                    </span>
+                    <span className="text-base font-bold text-slate-700 tabular-nums">
+                      {formatExpeditionDuration(elapsedTime)}
+                    </span>
+                  </div>
+                  <div className="p-3">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Velocidad / Precisión
+                    </span>
+                    <span className="text-sm font-bold text-slate-700 tabular-nums">
+                      {gpsSpeed ?? 0} km/h · {gpsAccuracy ? `±${Math.round(gpsAccuracy)}m` : "—"}
+                    </span>
+                  </div>
+                  <div className="p-3">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Pines marcados
+                    </span>
+                    <span className="text-base font-bold text-[#FF0096] tabular-nums">
+                      {quickPins.length}
+                    </span>
+                  </div>
                 </div>
               )}
-
-              <div className="space-y-4 pt-4 border-t border-white/5 text-xs">
-                <div className="flex justify-between items-center bg-slate-950/40 p-3.5 rounded-2xl border border-white/5">
-                  <span className="font-bold text-slate-400 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#FF0096]" />
-                    Duración:
-                  </span>
-                  <span className="font-mono font-black text-white text-md">{formatTime(elapsedTime)}</span>
-                </div>
-
-                <div className="flex justify-between items-center bg-slate-950/40 p-3.5 rounded-2xl border border-white/5">
-                  <span className="font-bold text-slate-400 flex items-center gap-1.5">
-                    <Navigation className="w-3.5 h-3.5 text-[#00C8D4]" />
-                    Distancia:
-                  </span>
-                  <span className="font-mono font-black text-[#00C8D4] text-md">{distanceTraveled.toFixed(2)} km</span>
-                </div>
-
-                <div className="flex justify-between items-center bg-slate-950/40 p-3.5 rounded-2xl border border-white/5">
-                  <span className="font-bold text-slate-400 flex items-center gap-1.5">
-                    <Compass className="w-3.5 h-3.5 text-yellow-500" />
-                    Velocidad:
-                  </span>
-                  <span className="font-mono font-black text-white text-md">
-                    {gpsSpeed !== null ? `${gpsSpeed} km/h` : "0 km/h"}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center bg-slate-950/40 p-3.5 rounded-2xl border border-white/5">
-                  <span className="font-bold text-slate-400 flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-purple-500" />
-                    Puntos creados:
-                  </span>
-                  <span className="font-mono font-black text-white text-md">{pointsInRoute.length}</span>
-                </div>
-
-                <div className="flex justify-between items-center bg-slate-950/40 p-3.5 rounded-2xl border border-white/5">
-                  <span className="font-bold text-slate-400 flex items-center gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    Precisión GPS:
-                  </span>
-                  <span className="font-mono font-black text-white text-md">
-                    {gpsAccuracy !== null ? `±${Math.round(gpsAccuracy)}m` : "Buscando señal..."}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-2xl flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-yellow-500 shrink-0 mt-0.5" />
-                <p className="text-[10px] text-yellow-400 leading-normal">
-                  <strong>IMPORTANTE:</strong> Asegúrate de tener el GPS activo. No operes la pantalla mientras conduces.
-                </p>
-              </div>
             </div>
-          )}
 
-          {activeTab === "historial" && (
-            <div className="bg-slate-900/40 border border-white/5 rounded-3xl p-6 backdrop-blur-md space-y-4">
-              <h3 className="text-xs font-black uppercase text-slate-400 tracking-wider flex items-center gap-2 mb-2">
-                <History className="w-4 h-4 text-[#FF0096]" />
-                <span>Rutas Guardadas</span>
-              </h3>
+            {/* Controles GPS + Botonera Pin Rápido de 1 toque */}
+            {activeTab === "activa" && (
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-700">
+                      Control de Expedición y Pin Rápido (1 toque)
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {expeditionStartedAt
+                        ? `Inicio registrado: ${formatExpeditionDateTime(expeditionStartedAt)}`
+                        : "Inicia el GPS para trazar la ruta o marca pines rápidos en tus paradas"}
+                    </p>
+                  </div>
 
-              {expeditions.length === 0 ? (
-                <div className="text-center py-10 bg-slate-950/20 border border-white/5 rounded-2xl p-6">
-                  <Compass className="w-12 h-12 text-slate-700 mx-auto mb-3" />
-                  <p className="text-slate-400 text-xs font-bold">No hay rutas grabadas aún.</p>
+                  {!isTracking ? (
+                    <button
+                      type="button"
+                      onClick={startExpedition}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#00C8D4] hover:opacity-95 text-white text-xs font-bold shadow-xs cursor-pointer"
+                    >
+                      <Play className="w-4 h-4" />
+                      Iniciar Expedición GPS
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void stopAndOpenDebrief()}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-bold shadow-xs cursor-pointer"
+                    >
+                      <Square className="w-4 h-4" />
+                      Detener y Cierre Guiado
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <div className="space-y-3 max-h-[480px] overflow-y-auto pr-1">
-                  {expeditions.map(exp => {
-                    const active = selectedExpedition?.id === exp.id;
+
+                {/* Grid de 6 categorías de Pin Rápido */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {QUICK_PIN_CATEGORIES.map((cat) => {
+                    const Icon = getCategoryIcon(cat.key);
                     return (
-                      <div
-                        key={exp.id}
-                        onClick={() => setSelectedExpedition(exp)}
-                        className={`p-4 border rounded-2xl cursor-pointer transition-all text-left ${
-                          active
-                            ? "bg-[#FF0096]/15 border-[#FF0096]"
-                            : "bg-slate-950/30 border-white/5 hover:bg-slate-950/50"
-                        }`}
+                      <button
+                        key={cat.key}
+                        type="button"
+                        onClick={() => handleQuickPin(cat.key)}
+                        className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-[#00C8D4] transition-all text-left cursor-pointer active:scale-[0.98]"
                       >
-                        <h4 className="text-xs font-black text-white leading-tight mb-1 truncate">{exp.name}</h4>
-                        <span className="text-[9px] font-bold text-slate-400 block mb-2">
-                          {new Date(exp.date).toLocaleDateString("es-VE")}
-                        </span>
-                        
-                        <div className="flex justify-between items-center text-[10px] text-slate-300">
-                          <span className="font-mono font-bold text-[#00C8D4]">{exp.distance.toFixed(2)} km</span>
-                          <span className="font-mono">{formatTime(exp.duration)}</span>
-                          <span className="font-mono bg-white/5 border border-white/5 px-2 py-0.5 rounded text-white text-[9px]">
-                            {exp.points?.length || 0} pts
+                        <div
+                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: cat.accentColor }}
+                        >
+                          <Icon className="w-4 h-4 text-white" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="block text-xs font-bold text-slate-700 truncate">
+                            {cat.label}
+                          </span>
+                          <span className="block text-[10px] text-slate-400">
+                            Pin en 1 toque
                           </span>
                         </div>
-
-                        <div className="flex justify-end pt-3 mt-3 border-t border-white/5">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              deleteExpedition(exp.id);
-                            }}
-                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 hover:text-red-300 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
-          )}
 
-        </div>
+                {/* Barra rápida de foto o nota de voz para el último pin capturado */}
+                {lastCapturedPin && (
+                  <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-700">
+                        Último pin: <strong>{lastCapturedPin.label}</strong>
+                      </span>
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        {formatExpeditionDateTime(lastCapturedPin.captured_at)} · Km{" "}
+                        {lastCapturedPin.route_km.toFixed(1)}
+                      </span>
+                    </div>
 
-        {/* Mapa y Selector de Capas */}
-        <div className="lg:col-span-3 space-y-6">
-          <div className="bg-slate-900/40 border border-white/5 rounded-3xl p-4 backdrop-blur-md space-y-4">
-            
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 px-2">
-              <div className="flex items-center gap-2">
-                <Map className="w-4 h-4 text-[#00C8D4]" />
-                <span className="text-xs font-bold text-slate-300">
-                  {activeTab === "activa" ? "Mapa de Expedición Activa" : `Visualizando: ${selectedExpedition?.name || "Selecciona una ruta"}`}
-                </span>
+                    {lastPinFeedback && (
+                      <p className="text-[11px] text-slate-500">{lastPinFeedback}</p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00C8D4] text-xs font-semibold text-slate-700 cursor-pointer">
+                        <Camera className="w-3.5 h-3.5 text-[#00C8D4]" />
+                        {lastCapturedPin.photo_url ? "Foto lista (cambiar)" : "Adjuntar foto rápida"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleQuickPhotoForLastPin}
+                          className="hidden"
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleVoiceNote()}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
+                          isRecordingVoice
+                            ? "bg-[#FF0096] text-white"
+                            : "bg-white border border-slate-200 hover:border-[#FF0096] text-slate-700"
+                        }`}
+                      >
+                        <Mic className="w-3.5 h-3.5" />
+                        {isRecordingVoice
+                          ? `Detener audio (${voiceRecordingSec}s)`
+                          : lastCapturedPin.voice_note_url
+                            ? `Audio listo (${lastCapturedPin.voice_note_duration_sec || 0}s)`
+                            : "Grabar nota de voz corta"}
+                      </button>
+
+                      {!isTracking && quickPins.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void stopAndOpenDebrief()}
+                          className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9B00CC] text-white text-xs font-bold hover:opacity-95 cursor-pointer"
+                        >
+                          Completar ficha ({quickPins.length} pines)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
+            )}
+          </div>
 
-              <div className="flex bg-slate-950/60 p-1 border border-white/5 rounded-xl shrink-0">
-                <button
-                  onClick={() => setMapType("streets")}
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                    mapType === "streets" ? "bg-slate-800 text-white font-black" : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  Mapa Vial
-                </button>
-                <button
-                  onClick={() => setMapType("satellite")}
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                    mapType === "satellite" ? "bg-slate-800 text-[#00C8D4] font-black" : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  Satelital
-                </button>
+          {/* Columna derecha: Pines de la expedición en vivo O Listado ilimitado de fichas */}
+          <div className="lg:col-span-5">
+            {activeTab === "activa" ? (
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-bold text-slate-700">
+                    Pines capturados en este recorrido ({quickPins.length})
+                  </h2>
+                  {quickPins.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void stopAndOpenDebrief()}
+                      className="text-xs font-semibold text-[#FF0096] hover:underline cursor-pointer"
+                    >
+                      Ir al cierre guiado
+                    </button>
+                  )}
+                </div>
+
+                {quickPins.length === 0 ? (
+                  <div className="py-10 text-center space-y-2 text-xs text-slate-400">
+                    <MapPin className="w-7 h-7 mx-auto text-slate-300" />
+                    <p>
+                      Aún no has marcado pines en esta salida. Usa los botones de 1 toque para registrar paradas con hora, km y coordenadas.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-slate-100 max-h-[460px] overflow-y-auto">
+                    {quickPins.map((pin, idx) => {
+                      const cat = getQuickPinCategoryMeta(pin.category);
+                      return (
+                        <li key={pin.id} className="py-3 flex items-start gap-3">
+                          <span
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
+                            style={{ backgroundColor: cat.accentColor }}
+                          >
+                            {idx + 1}
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-slate-700 truncate">{pin.label}</p>
+                            <p className="text-[11px] text-slate-400 tabular-nums">
+                              {cat.label} · Km {pin.route_km.toFixed(1)} ·{" "}
+                              {new Date(pin.captured_at).toLocaleTimeString("es-VE", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 mt-1">
+                              {pin.photo_url && (
+                                <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-700 text-[10px] font-semibold">
+                                  Con foto
+                                </span>
+                              )}
+                              {pin.voice_note_url && (
+                                <span className="px-2 py-0.5 rounded bg-pink-50 text-[#FF0096] text-[10px] font-semibold">
+                                  Audio {pin.voice_note_duration_sec || 0}s
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
-            </div>
-
-            <div className="relative w-full h-[580px] rounded-2xl overflow-hidden border border-white/5 shadow-2xl">
-              <div ref={mapContainerRef} className="w-full h-full z-10" />
-
-              <div className="absolute bottom-4 right-4 z-20 bg-slate-955/90 backdrop-blur-md border border-white/10 rounded-2xl p-4 space-y-2.5 max-w-xs shadow-2xl text-[10px] text-left">
-                <h4 className="font-bold text-white uppercase tracking-wider mb-1 text-[9px]">Leyenda</h4>
-                
-                <div className="flex items-center gap-2 text-slate-300">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#00C8D4] inline-block shrink-0 animate-pulse"></span>
-                  <span>Mi Posición GPS</span>
+            ) : (
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-700">
+                      Catálogo Dinámico de Expediciones ({stats.total})
+                    </h2>
+                    <p className="text-[11px] text-slate-400">
+                      {stats.published} publicadas · {stats.drafts} en borrador / revisión
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2 text-slate-300">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#FF0096] inline-block shrink-0"></span>
-                  <span>Ruta Recorrida</span>
-                </div>
+                {loadingGuides ? (
+                  <div className="py-10 flex justify-center">
+                    <Loader2 className="w-6 h-6 text-[#00C8D4] animate-spin" />
+                  </div>
+                ) : guides.length === 0 ? (
+                  <div className="py-10 text-center space-y-2 text-xs text-slate-400">
+                    <Compass className="w-8 h-8 mx-auto text-slate-300" />
+                    <p>Todavía no hay expediciones registradas.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+                    {guides.map((guide) => {
+                      const isSelected = selectedGuide?.id === guide.id;
+                      const isPublished = guide.status === "published";
+                      return (
+                        <div
+                          key={guide.id}
+                          onClick={() => setSelectedGuide(guide)}
+                          className={`rounded-xl border p-3.5 transition-all cursor-pointer space-y-2.5 ${
+                            isSelected
+                              ? "border-[#00C8D4] bg-cyan-50/40"
+                              : "border-slate-200 bg-white hover:border-slate-300"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h3 className="text-xs font-bold text-slate-700 leading-snug">
+                                {guide.title}
+                              </h3>
+                              <p className="text-[11px] font-mono text-[#00C8D4] truncate mt-0.5">
+                                /guia/{guide.slug}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
+                                isPublished
+                                  ? "bg-emerald-100 text-emerald-700"
+                                  : guide.status === "review"
+                                    ? "bg-purple-100 text-[#9B00CC]"
+                                    : "bg-amber-100 text-amber-700"
+                              }`}
+                            >
+                              {isPublished
+                                ? "Publicada"
+                                : guide.status === "review"
+                                  ? "Revisión"
+                                  : "Borrador"}
+                            </span>
+                          </div>
 
-                <div className="flex items-center gap-2 text-slate-300">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#9B00CC] inline-block shrink-0"></span>
-                  <span>Nuevo Punto Cargado</span>
-                </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 tabular-nums">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="w-3 h-3" />
+                              {formatExpeditionDateTime(guide.expedition_recorded_at)}
+                            </span>
+                            <span>{getEnvironmentLabel(guide.environment_type)}</span>
+                            <span>{guide.distance_km.toFixed(1)} km</span>
+                            <span>{guide.route_data?.quick_pins?.length || 0} pines</span>
+                          </div>
 
-                <div className="flex items-center gap-2 text-slate-300">
-                  <span className="w-2.5 h-2.5 rounded-full bg-slate-700 inline-block shrink-0"></span>
-                  <span>Establecimiento Aprobado</span>
-                </div>
+                          <div
+                            className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setDebriefGuide(guide)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00C8D4] text-white text-[11px] font-semibold hover:opacity-95 cursor-pointer"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              Editar ficha
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleTogglePublish(guide)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                                isPublished
+                                  ? "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                                  : "bg-[#FF0096] text-white hover:opacity-95"
+                              }`}
+                            >
+                              <CheckCircle2 className="w-3 h-3" />
+                              {isPublished ? "Pasar a borrador" : "Publicar"}
+                            </button>
+
+                            <a
+                              href={`/guia/${guide.slug}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-[#00C8D4] text-[11px] font-semibold"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              Abrir URL
+                            </a>
+
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteGuide(guide)}
+                              className="ml-auto p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              aria-label="Eliminar ficha"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-            </div>
-
+            )}
           </div>
         </div>
-
       </div>
 
-      {/* Modal: Agregar Punto */}
-      {showPointModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-          <div className="bg-slate-900 border border-white/10 rounded-3xl max-w-md w-full p-6 md:p-8 shadow-2xl space-y-6 text-left">
-            <div className="flex justify-between items-start">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#00C8D4]/15 text-[#00C8D4] flex items-center justify-center">
-                  <Plus className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-white text-md">Registrar Punto</h3>
-                  <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">GPS Activo</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowPointModal(false)}
-                className="p-1 rounded-lg bg-white/5 border border-white/10 text-slate-400 hover:text-white cursor-pointer transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePointSubmit} className="space-y-4">
-              
-              <div className="bg-slate-950/50 border border-white/5 p-3 rounded-2xl flex items-center justify-between text-[11px] font-mono text-slate-400">
-                <span className="font-sans font-bold uppercase text-slate-500">Coordenadas:</span>
-                <span>{currentGpsPoint?.lat.toFixed(6)}, {currentGpsPoint?.lng.toFixed(6)}</span>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Nombre del Sitio</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Ej: Salto Llovizna, Cabañas El Portón"
-                  value={pointForm.name}
-                  onChange={e => setPointForm(prev => ({ ...prev, name: e.target.value }))}
-                  className="w-full bg-slate-955/60 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#FF0096] transition-colors"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Tipo</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setPointForm(prev => ({ ...prev, type: "tourist_site" }))}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer transition-all flex items-center justify-center gap-1.5 ${
-                      pointForm.type === "tourist_site"
-                        ? "bg-[#FF0096]/20 border-[#FF0096] text-[#FF0096]"
-                        : "bg-slate-950/30 border-white/5 text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <Compass className="w-4 h-4" />
-                    <span>Sitio Turístico</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPointForm(prev => ({ ...prev, type: "establishment" }))}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold cursor-pointer transition-all flex items-center justify-center gap-1.5 ${
-                      pointForm.type === "establishment"
-                        ? "bg-[#00C8D4]/20 border-[#00C8D4] text-[#00C8D4]"
-                        : "bg-slate-950/30 border-white/5 text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    <Building2 className="w-4 h-4" />
-                    <span>Establecimiento</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Categoría</label>
-                <select
-                  value={pointForm.category}
-                  onChange={e => setPointForm(prev => ({ ...prev, category: e.target.value }))}
-                  className="w-full bg-slate-955/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 outline-none focus:border-[#FF0096] cursor-pointer"
-                >
-                  {pointForm.type === "establishment" ? (
-                    <>
-                      <option value="hoteles">Hoteles / Suites</option>
-                      <option value="posadas">Posadas / Estancias</option>
-                      <option value="restaurantes">Restaurantes</option>
-                      <option value="cafes">Cafés y Bares</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="playas">Playas</option>
-                      <option value="cascadas">Cascadas / Ríos</option>
-                      <option value="montanas">Montañas / Senderismo</option>
-                      <option value="aventura">Aventura y Deportes</option>
-                      <option value="cultura">Cultura e Histórico</option>
-                    </>
-                  )}
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Descripción o Reseña</label>
-                <textarea
-                  placeholder="Detalles sobre atractivos, servicios, etc..."
-                  value={pointForm.description}
-                  onChange={e => setPointForm(prev => ({ ...prev, description: e.target.value }))}
-                  rows={3}
-                  className="w-full bg-slate-955/60 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#FF0096] transition-colors resize-none"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Foto del Lugar (Cargar/Celular)</label>
-                <div className="flex items-center gap-4">
-                  <label className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-950/85 border border-white/10 rounded-xl text-xs font-bold text-slate-300 hover:text-white cursor-pointer hover:border-[#FF0096] transition-all">
-                    <Camera className="w-4 h-4 text-[#FF0096]" />
-                    <span>Tomar Foto</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageChange}
-                      className="hidden"
-                    />
-                  </label>
-                  
-                  {pointForm.image && (
-                    <img
-                      src={pointForm.image}
-                      alt="Vista previa"
-                      className="w-12 h-12 rounded-xl object-cover border border-white/10"
-                    />
-                  )}
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-4 border-t border-white/5">
-                <button
-                  type="button"
-                  onClick={() => setShowPointModal(false)}
-                  className="flex-1 py-2.5 bg-slate-950 border border-white/5 hover:bg-slate-800 text-slate-300 rounded-xl text-xs font-bold transition-all cursor-pointer text-center"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingPoint || !pointForm.name}
-                  className="flex-1 py-2.5 bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-90 text-white rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50 text-center flex items-center justify-center gap-1.5"
-                >
-                  {isSavingPoint ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Guardando...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Guardar</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-            </form>
-          </div>
-        </div>
+      {/* Modal de Cierre Guiado Pin por Pin */}
+      {debriefGuide && (
+        <ExpeditionDebriefModal
+          open={Boolean(debriefGuide)}
+          initialGuide={debriefGuide}
+          existingSlugs={existingSlugs}
+          destinations={destinations}
+          currentUserId={user?.id || null}
+          onClose={() => setDebriefGuide(null)}
+          onSave={handleSaveDebriefGuide}
+        />
       )}
-
     </div>
   );
 }

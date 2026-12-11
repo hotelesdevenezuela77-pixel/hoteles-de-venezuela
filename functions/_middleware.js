@@ -17,6 +17,7 @@ const STATIC_PUBLIC_ROUTES = new Set([
   "/paquetes",
   "/links",
   "/blog",
+  "/guia",
   "/sitios-turisticos",
   "/membresias",
   "/reportar-pago",
@@ -384,6 +385,51 @@ async function resolveRouteSeo(pathname, env) {
     };
   }
 
+  const guideMatch = cleanPath.match(/^\/guia\/([^/]+)$/);
+  if (guideMatch) {
+    const slug = decodeURIComponent(guideMatch[1]).replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+    const rows = await querySupabase(
+      `expedition_guides?select=slug,title,one_line_summary,expedition_recorded_at,field_updated_at,updated_at,destination_name,state_name&slug=eq.${encodeURIComponent(slug)}&status=eq.published&limit=1`,
+      env
+    );
+    if (!rows || rows.length === 0) return { exists: false };
+    const guide = rows[0];
+    const canonical = `${BASE_URL}/guia/${guide.slug}`;
+    const title = `${guide.title} | Guía Práctica de Rutas · Hoteles de Venezuela`;
+    const desc = clampDescription(
+      guide.one_line_summary ||
+        `Ficha práctica de ruta de campo: ${guide.title}. Vialidad, vehículo recomendado, paradas y logística en Venezuela.`
+    );
+    return {
+      exists: true,
+      title,
+      description: desc,
+      canonical,
+      ogImage: DEFAULT_OG_IMAGE,
+      ogType: "article",
+      schemas: [
+        {
+          "@context": "https://schema.org",
+          "@type": "Article",
+          headline: guide.title,
+          description: desc,
+          datePublished: guide.expedition_recorded_at,
+          dateModified: guide.field_updated_at || guide.updated_at || guide.expedition_recorded_at,
+          mainEntityOfPage: canonical
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+            { "@type": "ListItem", position: 2, name: "Guía de Rutas", item: `${BASE_URL}/guia` },
+            { "@type": "ListItem", position: 3, name: guide.title, item: canonical }
+          ]
+        }
+      ]
+    };
+  }
+
   const blogMatch = cleanPath.match(/^\/blog\/([^/]+)$/);
   if (blogMatch) {
     const slug = decodeURIComponent(blogMatch[1]);
@@ -454,7 +500,9 @@ async function resolveRouteSeo(pathname, env) {
   if (STATIC_PUBLIC_ROUTES.has(cleanPath)) {
     const title = cleanPath === "/hoteles-en-venezuela"
       ? "Hoteles en Venezuela | Directorio Oficial sin Intermediarios"
-      : `${cleanPath.replace(/^\//, "").replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase())} | Hoteles de Venezuela`;
+      : cleanPath === "/guia"
+        ? "Guía Práctica de Rutas y Accesos en Venezuela | Hoteles de Venezuela"
+        : `${cleanPath.replace(/^\//, "").replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase())} | Hoteles de Venezuela`;
     return {
       exists: true,
       title,

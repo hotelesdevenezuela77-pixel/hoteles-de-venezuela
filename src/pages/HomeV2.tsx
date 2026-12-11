@@ -806,13 +806,22 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
               Explora los archipiélagos, parques nacionales y valles andinos preferidos por los viajeros este año.
             </p>
           </div>
-          <Link
-            href="/destinos"
-            className="text-xs font-black uppercase tracking-wider text-[#00C8D4] hover:text-[#FF0096] flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
-          >
-            <span>Ver todos los destinos</span>
-            <ChevronRight className="w-4 h-4" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-4 shrink-0">
+            <Link
+              href="/guia"
+              className="text-xs font-semibold text-slate-500 hover:text-[#00C8D4] flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <span>Guía práctica de rutas</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/destinos"
+              className="text-xs font-black uppercase tracking-wider text-[#00C8D4] hover:text-[#FF0096] flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>Ver todos los destinos</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

@@ -345,6 +345,7 @@ function Footer() {
             </div>
             <ul className="space-y-2.5">
               {[
+                { href: "/guia", label: "Guía Práctica de Rutas GPS" },
                 { href: "/blog/guia-morrocoy-cayos-posadas-lanchas-tucacas-chichiriviche", label: "Guía Morrocoy & Cayos" },
                 { href: "/blog/guia-canaima-salto-angel-campamentos-vuelos-curiaras", label: "Guía Canaima & Salto Ángel" },
                 { href: "/blog/guia-los-roques-posadas-vuelos-cayos-presupuesto", label: "Guía Los Roques" },

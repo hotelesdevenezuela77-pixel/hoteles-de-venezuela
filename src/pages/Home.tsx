@@ -1099,9 +1099,14 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
               <span className="text-brand-magenta text-xs font-black uppercase tracking-widest block mb-2">Destinos de Ensueño</span>
               <h2 className="text-3xl font-black text-gray-800">Inspiración para tu Próximo Viaje</h2>
             </div>
-            <Link href="/destinos" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
-              Ver todos los destinos <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link href="/guia" className="text-slate-500 hover:text-[#00C8D4] text-xs font-semibold transition-colors flex items-center gap-1">
+                Guía práctica de rutas <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link href="/destinos" className="text-brand-magenta text-xs font-bold hover:underline flex items-center gap-1">
+                Ver todos los destinos <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">

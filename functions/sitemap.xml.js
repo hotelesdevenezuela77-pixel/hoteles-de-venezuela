@@ -242,6 +242,7 @@ export async function buildDynamicSitemapXml(env) {
     { url: "/establecimientos", freq: "daily" },
     { url: "/destinos", freq: "daily" },
     { url: "/blog", freq: "daily" },
+    { url: "/guia", freq: "weekly" },
     { url: "/sitios-turisticos", freq: "weekly" },
     { url: "/parques", freq: "weekly" },
     { url: "/mapa", freq: "weekly" },
@@ -280,7 +281,7 @@ export async function buildDynamicSitemapXml(env) {
   }
 
   // 5-10. CONSULTAS EN TIEMPO REAL A SUPABASE
-  const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows] =
+  const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows, guideRows] =
     await Promise.all([
       fetchSupabaseTable("destinations?select=slug,updated_at,created_at&order=id.asc", env),
       fetchSupabaseTable("blog_posts?select=slug,updated_at,published_at,created_at&status=eq.published&order=id.asc", env),
@@ -288,6 +289,7 @@ export async function buildDynamicSitemapXml(env) {
       fetchSupabaseTable("national_parks?select=slug,updated_at,created_at&order=id.asc", env),
       fetchSupabaseTable("custom_pages?select=slug,updated_at,created_at&is_published=eq.true&order=id.asc", env),
       fetchSupabaseTable("site_settings?select=setting_value&setting_key=eq.hdv_sales_v13_state", env).catch(() => []),
+      fetchSupabaseTable("expedition_guides?select=slug,updated_at,field_updated_at,expedition_recorded_at&status=eq.published&order=expedition_recorded_at.desc", env).catch(() => []),
     ]);
 
   for (const row of destRows || []) {
@@ -336,6 +338,22 @@ export async function buildDynamicSitemapXml(env) {
   for (const row of blogRows || []) {
     if (row.slug) {
       addUrlEntry(`/blog/${row.slug}`, "0.8", "weekly", formatLastMod(row, today));
+    }
+  }
+
+  for (const row of guideRows || []) {
+    if (row.slug) {
+      addUrlEntry(
+        `/guia/${row.slug}`,
+        "0.8",
+        "weekly",
+        formatLastMod(
+          {
+            updated_at: row.field_updated_at || row.updated_at || row.expedition_recorded_at,
+          },
+          today
+        )
+      );
     }
   }
 

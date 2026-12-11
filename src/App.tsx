@@ -273,6 +273,8 @@ const Paquetes = lazyNamed(() => import("./pages/Paquetes"), "Paquetes");
 const LinkHub = lazyNamed(() => import("./pages/LinkHub"), "LinkHub");
 const BlogDetalle = lazyNamed(() => import("./pages/BlogDetalle"), "BlogDetalle");
 const SitioDetalle = lazyNamed(() => import("./pages/SitioDetalle"), "SitioDetalle");
+const GuiaRutasIndex = lazyNamed(() => import("./pages/GuiaRutasIndex"), "GuiaRutasIndex");
+const ExpeditionGuideView = lazyNamed(() => import("./components/guides/ExpeditionGuideView"), "ExpeditionGuideView");
 const ExcelenciaLanding = lazyNamed(() => import("./pages/ExcelenciaLanding"), "ExcelenciaLanding");
 const Top10Hoteles = lazyNamed(() => import("./pages/Top10Hoteles"), "Top10Hoteles");
 const LegalUploadResolution = lazyNamed(() => import("./pages/legal/LegalUploadResolution"), "LegalUploadResolution");
@@ -561,6 +563,10 @@ function App() {
             {/* Rutas del Panel Administrativo Envolvente */}
             <Route path="/admin" component={AdminShell} />
             <Route path="/admin/*" component={AdminShell} />
+
+            {/* Guías prácticas de expedición GPS (/guia y /guia/:slug) */}
+            <Route path="/guia" component={GuiaRutasIndex} />
+            <Route path="/guia/:slug" component={ExpeditionGuideView} />
 
             {/* Atajos y Catch-all */}
             <Route path="/blog/:slug" component={BlogDetalle} />
