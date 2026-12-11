@@ -7,14 +7,189 @@ import {
   type ExpeditionGuideData,
   type ExpeditionGuideRecord,
   type ExpeditionGuideStatus,
+  type ExpeditionQuickPin,
   type ExpeditionRouteData,
   type ExpeditionTagGroupKey,
+  type RouteCoordinate,
   slugifyGuideText,
 } from "@/types/expeditionGuide";
 
 const LOCAL_GUIDES_KEY = "hdv_expedition_guides_v2";
 const LEGACY_EXPEDITIONS_KEY = "hdv_expediciones";
 const LOCAL_TAGS_KEY = "hdv_expedition_tag_catalog_v2";
+const SYNC_QUEUE_KEY = "hdv_expedition_sync_queue_v2";
+const ACTIVE_DRAFT_KEY = "hdv_active_expedition_draft_v2";
+
+export interface ExpeditionSyncQueueState {
+  pendingGuideIds: string[];
+  pendingTagSlugs: string[];
+  lastSyncedAt: string | null;
+}
+
+export interface ActiveExpeditionDraft {
+  startedAt: string;
+  updatedAt: string;
+  coords: RouteCoordinate[];
+  quickPins: ExpeditionQuickPin[];
+  distanceKm: number;
+  elapsedSec: number;
+}
+
+export interface ExpeditionSyncResult {
+  syncedGuides: number;
+  syncedTags: number;
+  remainingGuides: number;
+  remainingTags: number;
+  tableMissing: boolean;
+  message: string;
+}
+
+export function isExpeditionTableMissingError(err: any): boolean {
+  const code = String(err?.code || "");
+  const msg = String(err?.message || err || "").toLowerCase();
+  return (
+    code === "PGRST205" ||
+    msg.includes("could not find the table") ||
+    msg.includes("schema cache") ||
+    (msg.includes("expedition_guides") && msg.includes("does not exist")) ||
+    (msg.includes("expedition_tag_catalog") && msg.includes("does not exist"))
+  );
+}
+
+function formatFriendlyStorageWarning(err: any): string {
+  if (isExpeditionTableMissingError(err)) {
+    return "Respaldo local activo: la tabla public.expedition_guides aún no está creada en Supabase. Ejecuta supabase/migrations/20261211_expedition_guides.sql en el SQL Editor y pulsa Sincronizar.";
+  }
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return "Sin conexión a internet: tu recorrido, pines y fichas quedan guardados en la cola local y se sincronizarán al recuperar señal.";
+  }
+  return "No se pudo conectar con Supabase ahora: los datos se guardaron en el respaldo local y quedan en cola para sincronizar.";
+}
+
+export function readExpeditionSyncQueue(): ExpeditionSyncQueueState {
+  if (typeof window === "undefined") {
+    return { pendingGuideIds: [], pendingTagSlugs: [], lastSyncedAt: null };
+  }
+  const parsed = safeParseJson<Partial<ExpeditionSyncQueueState>>(
+    localStorage.getItem(SYNC_QUEUE_KEY),
+    {}
+  );
+  return {
+    pendingGuideIds: Array.isArray(parsed.pendingGuideIds)
+      ? Array.from(new Set(parsed.pendingGuideIds.map(String)))
+      : [],
+    pendingTagSlugs: Array.isArray(parsed.pendingTagSlugs)
+      ? Array.from(new Set(parsed.pendingTagSlugs.map(String)))
+      : [],
+    lastSyncedAt: parsed.lastSyncedAt || null,
+  };
+}
+
+function writeExpeditionSyncQueue(queue: ExpeditionSyncQueueState) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function enqueuePendingGuide(id: string) {
+  const q = readExpeditionSyncQueue();
+  if (!q.pendingGuideIds.includes(id)) {
+    writeExpeditionSyncQueue({ ...q, pendingGuideIds: [...q.pendingGuideIds, id] });
+  }
+}
+
+function dequeuePendingGuide(id: string) {
+  const q = readExpeditionSyncQueue();
+  if (q.pendingGuideIds.includes(id)) {
+    writeExpeditionSyncQueue({
+      ...q,
+      pendingGuideIds: q.pendingGuideIds.filter((item) => item !== id),
+    });
+  }
+}
+
+function enqueuePendingTag(slug: string) {
+  const q = readExpeditionSyncQueue();
+  if (!q.pendingTagSlugs.includes(slug)) {
+    writeExpeditionSyncQueue({ ...q, pendingTagSlugs: [...q.pendingTagSlugs, slug] });
+  }
+}
+
+function dequeuePendingTag(slug: string) {
+  const q = readExpeditionSyncQueue();
+  if (q.pendingTagSlugs.includes(slug)) {
+    writeExpeditionSyncQueue({
+      ...q,
+      pendingTagSlugs: q.pendingTagSlugs.filter((item) => item !== slug),
+    });
+  }
+}
+
+export function getPendingSyncSummary(): {
+  pendingGuideIds: string[];
+  pendingTagSlugs: string[];
+  totalPending: number;
+  lastSyncedAt: string | null;
+} {
+  const q = readExpeditionSyncQueue();
+  return {
+    pendingGuideIds: q.pendingGuideIds,
+    pendingTagSlugs: q.pendingTagSlugs,
+    totalPending: q.pendingGuideIds.length + q.pendingTagSlugs.length,
+    lastSyncedAt: q.lastSyncedAt,
+  };
+}
+
+export function saveActiveExpeditionDraft(draft: ActiveExpeditionDraft): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Si las fotos/audio superan cuota local, guardar al menos trazado y metadatos de pines sin binarios grandes
+    try {
+      const compactDraft: ActiveExpeditionDraft = {
+        ...draft,
+        quickPins: draft.quickPins.map((p) => ({
+          ...p,
+          photo_url: p.photo_url && p.photo_url.length < 150000 ? p.photo_url : null,
+          voice_note_url: p.voice_note_url && p.voice_note_url.length < 150000 ? p.voice_note_url : null,
+        })),
+      };
+      localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(compactDraft));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function readActiveExpeditionDraft(): ActiveExpeditionDraft | null {
+  if (typeof window === "undefined") return null;
+  const parsed = safeParseJson<ActiveExpeditionDraft | null>(
+    localStorage.getItem(ACTIVE_DRAFT_KEY),
+    null
+  );
+  if (!parsed || !parsed.startedAt) return null;
+  return {
+    startedAt: String(parsed.startedAt),
+    updatedAt: String(parsed.updatedAt || parsed.startedAt),
+    coords: Array.isArray(parsed.coords) ? parsed.coords : [],
+    quickPins: Array.isArray(parsed.quickPins) ? parsed.quickPins : [],
+    distanceKm: Number(parsed.distanceKm || 0),
+    elapsedSec: Number(parsed.elapsedSec || 0),
+  };
+}
+
+export function clearActiveExpeditionDraft(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(ACTIVE_DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 function safeParseJson<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
@@ -202,9 +377,15 @@ export async function ensureUniqueGuideSlug(
 export async function fetchAllExpeditionGuidesAdmin(): Promise<{
   guides: ExpeditionGuideRecord[];
   source: "supabase" | "local";
+  pendingGuideIds: string[];
+  pendingTagCount: number;
+  tableMissing?: boolean;
   warning?: string;
 }> {
   const localGuides = readLocalGuides();
+  const queue = readExpeditionSyncQueue();
+  const pendingSet = new Set(queue.pendingGuideIds);
+
   try {
     const { data, error } = await supabase
       .from("expedition_guides")
@@ -215,26 +396,49 @@ export async function fetchAllExpeditionGuidesAdmin(): Promise<{
     if (error) throw error;
 
     const remote = (data || []).map(normalizeExpeditionGuide);
+    const localById = new Map(localGuides.map((g) => [g.id, g]));
     const remoteById = new Map(remote.map((g) => [g.id, g]));
-    const merged = [...remote];
+    const merged: ExpeditionGuideRecord[] = [];
+    const unsyncedIds = new Set(queue.pendingGuideIds);
+
+    // Respetar ediciones locales pendientes si aún no se han subido
+    for (const r of remote) {
+      const loc = localById.get(r.id);
+      if (loc && pendingSet.has(r.id)) {
+        merged.push(loc);
+      } else {
+        merged.push(r);
+      }
+    }
+
     for (const loc of localGuides) {
       if (!remoteById.has(loc.id) && !merged.some((m) => m.slug === loc.slug)) {
         merged.push(loc);
+        unsyncedIds.add(loc.id);
       }
     }
+
     merged.sort(
       (a, b) =>
         new Date(b.expedition_recorded_at).getTime() -
         new Date(a.expedition_recorded_at).getTime()
     );
-    return { guides: merged, source: "supabase" };
+
+    return {
+      guides: merged,
+      source: "supabase",
+      pendingGuideIds: Array.from(unsyncedIds),
+      pendingTagCount: queue.pendingTagSlugs.length,
+    };
   } catch (err: any) {
+    const allLocalIds = Array.from(new Set([...queue.pendingGuideIds, ...localGuides.map((g) => g.id)]));
     return {
       guides: localGuides,
       source: "local",
-      warning:
-        err?.message ||
-        "Usando respaldo local; ejecuta la migración 20261211_expedition_guides.sql en Supabase para persistencia en nube.",
+      pendingGuideIds: allLocalIds,
+      pendingTagCount: queue.pendingTagSlugs.length,
+      tableMissing: isExpeditionTableMissingError(err),
+      warning: formatFriendlyStorageWarning(err),
     };
   }
 }
@@ -291,6 +495,7 @@ export async function saveExpeditionGuide(
 ): Promise<{
   saved: ExpeditionGuideRecord;
   persistedInSupabase: boolean;
+  tableMissing?: boolean;
   error?: string;
 }> {
   const nowIso = new Date().toISOString();
@@ -353,14 +558,16 @@ export async function saveExpeditionGuide(
       ...currentLocal.filter((item) => item.id !== normalized.id && item.id !== savedRemote.id),
     ];
     writeLocalGuides(syncedLocal);
+    dequeuePendingGuide(normalized.id);
+    dequeuePendingGuide(savedRemote.id);
     return { saved: savedRemote, persistedInSupabase: true };
   } catch (err: any) {
+    enqueuePendingGuide(normalized.id);
     return {
       saved: normalized,
       persistedInSupabase: false,
-      error:
-        err?.message ||
-        "Guardado en respaldo local. Ejecuta 20261211_expedition_guides.sql en Supabase para sincronizar en línea.",
+      tableMissing: isExpeditionTableMissingError(err),
+      error: formatFriendlyStorageWarning(err),
     };
   }
 }
@@ -368,11 +575,123 @@ export async function saveExpeditionGuide(
 export async function deleteExpeditionGuide(id: string): Promise<void> {
   const remaining = readLocalGuides().filter((g) => g.id !== id);
   writeLocalGuides(remaining);
+  dequeuePendingGuide(id);
   try {
     await supabase.from("expedition_guides").delete().eq("id", id);
   } catch {
     // Silencioso si solo existía en local
   }
+}
+
+/**
+ * Sincroniza con Supabase todas las fichas y etiquetas personalizadas en cola local.
+ */
+export async function syncPendingExpeditionsToSupabase(
+  extraGuideIds: string[] = []
+): Promise<ExpeditionSyncResult> {
+  const queue = readExpeditionSyncQueue();
+  const guideIdsToSync = Array.from(new Set([...queue.pendingGuideIds, ...extraGuideIds]));
+  const tagSlugsToSync = [...queue.pendingTagSlugs];
+
+  if (guideIdsToSync.length === 0 && tagSlugsToSync.length === 0) {
+    return {
+      syncedGuides: 0,
+      syncedTags: 0,
+      remainingGuides: 0,
+      remainingTags: 0,
+      tableMissing: false,
+      message: "Todo está sincronizado con Supabase.",
+    };
+  }
+
+  let syncedTags = 0;
+  let syncedGuides = 0;
+  let tableMissing = false;
+
+  // 1. Sincronizar etiquetas personalizadas pendientes
+  const localTags = readLocalTags();
+  for (const slug of tagSlugsToSync) {
+    const tag = localTags.find((t) => t.slug === slug);
+    if (!tag) {
+      dequeuePendingTag(slug);
+      continue;
+    }
+    try {
+      const { error } = await supabase
+        .from("expedition_tag_catalog")
+        .upsert(
+          {
+            slug: tag.slug,
+            label: tag.label,
+            group_key: tag.group_key,
+            environment_scope: tag.environment_scope,
+            is_custom: true,
+          },
+          { onConflict: "slug" }
+        );
+      if (error) {
+        if (isExpeditionTableMissingError(error)) {
+          tableMissing = true;
+          break;
+        }
+      } else {
+        dequeuePendingTag(slug);
+        syncedTags += 1;
+      }
+    } catch (err) {
+      if (isExpeditionTableMissingError(err)) {
+        tableMissing = true;
+        break;
+      }
+    }
+  }
+
+  // 2. Sincronizar fichas pendientes
+  if (!tableMissing) {
+    const localGuides = readLocalGuides();
+    for (const id of guideIdsToSync) {
+      const guide = localGuides.find((g) => g.id === id);
+      if (!guide) {
+        dequeuePendingGuide(id);
+        continue;
+      }
+      const res = await saveExpeditionGuide(guide);
+      if (res.persistedInSupabase) {
+        syncedGuides += 1;
+      } else if (res.tableMissing) {
+        tableMissing = true;
+        break;
+      }
+    }
+  }
+
+  const afterQueue = readExpeditionSyncQueue();
+  if (syncedGuides > 0 || syncedTags > 0) {
+    writeExpeditionSyncQueue({
+      ...afterQueue,
+      lastSyncedAt: new Date().toISOString(),
+    });
+  }
+
+  const finalQueue = readExpeditionSyncQueue();
+  let message = "Sincronización completada.";
+  if (tableMissing) {
+    message =
+      "Aún no se detecta public.expedition_guides en Supabase. Ejecuta 20261211_expedition_guides.sql y vuelve a sincronizar.";
+  } else if (syncedGuides > 0 || syncedTags > 0) {
+    message = `Sincronizado con Supabase: ${syncedGuides} ficha(s) y ${syncedTags} etiqueta(s).`;
+  } else if (finalQueue.pendingGuideIds.length > 0 || finalQueue.pendingTagSlugs.length > 0) {
+    message = "No se pudo completar la sincronización; los datos siguen protegidos en tu cola local.";
+  }
+
+  return {
+    syncedGuides,
+    syncedTags,
+    remainingGuides: finalQueue.pendingGuideIds.length,
+    remainingTags: finalQueue.pendingTagSlugs.length,
+    tableMissing,
+    message,
+  };
 }
 
 // =============================================================================
@@ -487,10 +806,13 @@ export async function createOrReuseCustomTag(params: {
         is_custom: Boolean(data.is_custom),
       };
       writeLocalTags([...current.filter((t) => t.slug !== slug), persisted]);
+      dequeuePendingTag(slug);
       return persisted;
     }
+    enqueuePendingTag(slug);
   } catch {
-    // Mantiene respaldo local listo para sincronizarse
+    // Mantiene respaldo local en cola para sincronizarse
+    enqueuePendingTag(slug);
   }
 
   return newTag;

@@ -10,9 +10,13 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Cloud,
+  CloudOff,
   Compass,
+  DollarSign,
   Edit3,
   ExternalLink,
+  FileText,
   Fuel,
   History,
   Loader2,
@@ -22,6 +26,8 @@ import {
   Navigation,
   Play,
   Plus,
+  RefreshCw,
+  RotateCcw,
   Route as RouteIcon,
   ShieldAlert,
   Sparkles,
@@ -31,11 +37,16 @@ import {
 } from "lucide-react";
 import {
   blobToDataUrl,
+  clearActiveExpeditionDraft,
   compressFieldPhoto,
   deleteExpeditionGuide,
   ensureUniqueGuideSlug,
   fetchAllExpeditionGuidesAdmin,
+  readActiveExpeditionDraft,
+  saveActiveExpeditionDraft,
   saveExpeditionGuide,
+  syncPendingExpeditionsToSupabase,
+  type ActiveExpeditionDraft,
 } from "@/lib/expeditionGuidesService";
 import {
   DEFAULT_INTEGRITY_DISCLAIMER,
@@ -90,6 +101,14 @@ export function AdminExpedicionRutas() {
   const [guides, setGuides] = useState<ExpeditionGuideRecord[]>([]);
   const [loadingGuides, setLoadingGuides] = useState(true);
   const [storageNotice, setStorageNotice] = useState<string | null>(null);
+  const [pendingGuideIds, setPendingGuideIds] = useState<string[]>([]);
+  const [pendingTagCount, setPendingTagCount] = useState(0);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+  const [recoverableDraft, setRecoverableDraft] = useState<ActiveExpeditionDraft | null>(null);
   const [selectedGuide, setSelectedGuide] = useState<ExpeditionGuideRecord | null>(null);
   const [destinations, setDestinations] = useState<DestinationOption[]>([]);
   const [existingEsts, setExistingEsts] = useState<any[]>([]);
@@ -106,6 +125,7 @@ export function AdminExpedicionRutas() {
 
   // Pines rápidos de 1 toque durante la expedición
   const [quickPins, setQuickPins] = useState<ExpeditionQuickPin[]>([]);
+  const [focusedPinId, setFocusedPinId] = useState<string | null>(null);
   const [lastPinFeedback, setLastPinFeedback] = useState<string | null>(null);
 
   // Grabación de nota de voz corta para el último pin
@@ -150,12 +170,45 @@ export function AdminExpedicionRutas() {
     setLoadingGuides(true);
     const res = await fetchAllExpeditionGuidesAdmin();
     setGuides(res.guides);
+    setPendingGuideIds(res.pendingGuideIds);
+    setPendingTagCount(res.pendingTagCount);
     setStorageNotice(res.warning || null);
     setLoadingGuides(false);
   };
 
+  const handleSyncPending = async (silent = false) => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    if (!silent) setSyncFeedback(null);
+    try {
+      const result = await syncPendingExpeditionsToSupabase(pendingGuideIds);
+      if (!silent || result.syncedGuides > 0 || result.syncedTags > 0) {
+        setSyncFeedback(result.message);
+      }
+      await reloadGuides();
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   useEffect(() => {
     void reloadGuides();
+
+    // Detectar si quedó una expedición GPS local sin finalizar (protección offline)
+    const savedDraft = readActiveExpeditionDraft();
+    if (savedDraft && (savedDraft.coords.length > 0 || savedDraft.quickPins.length > 0)) {
+      setRecoverableDraft(savedDraft);
+    }
+
+    const onOnline = () => {
+      setIsOnline(true);
+      void handleSyncPending(true);
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
 
     supabase
       .from("destinations")
@@ -184,11 +237,51 @@ export function AdminExpedicionRutas() {
       });
 
     return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       if (watchIdRef.current !== null) navigator.geolocation.clearWatch(watchIdRef.current);
       if (timerRef.current) clearInterval(timerRef.current);
       if (voiceTimerRef.current) clearInterval(voiceTimerRef.current);
     };
   }, []);
+
+  // Respaldo automático local de la sesión GPS activa (sin pérdida al perder señal o recargar)
+  useEffect(() => {
+    if (!expeditionStartedAt && routeCoords.length === 0 && quickPins.length === 0) return;
+    const started = expeditionStartedAt || new Date().toISOString();
+    saveActiveExpeditionDraft({
+      startedAt: started,
+      updatedAt: new Date().toISOString(),
+      coords: routeCoords,
+      quickPins,
+      distanceKm: distanceTraveled,
+      elapsedSec: elapsedTime,
+    });
+  }, [expeditionStartedAt, routeCoords, quickPins, distanceTraveled, elapsedTime]);
+
+  const handleResumeDraft = () => {
+    if (!recoverableDraft) return;
+    setExpeditionStartedAt(recoverableDraft.startedAt);
+    setRouteCoords(recoverableDraft.coords);
+    setQuickPins(recoverableDraft.quickPins);
+    setDistanceTraveled(recoverableDraft.distanceKm);
+    setElapsedTime(recoverableDraft.elapsedSec);
+    if (recoverableDraft.quickPins.length > 0) {
+      setFocusedPinId(recoverableDraft.quickPins[recoverableDraft.quickPins.length - 1].id);
+    }
+    if (recoverableDraft.coords.length > 0) {
+      const last = recoverableDraft.coords[recoverableDraft.coords.length - 1];
+      setCurrentLocation([last.lat, last.lng]);
+    }
+    setRecoverableDraft(null);
+    setActiveTab("activa");
+    setLastPinFeedback("Recorrido recuperado desde el respaldo local sin conexión.");
+  };
+
+  const handleDiscardDraft = () => {
+    clearActiveExpeditionDraft();
+    setRecoverableDraft(null);
+  };
 
   // Fórmula Haversine (km)
   const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -198,9 +291,9 @@ export function AdminExpedicionRutas() {
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
       Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
   };
@@ -378,10 +471,12 @@ export function AdminExpedicionRutas() {
     }
 
     const nowIso = new Date().toISOString();
+    setRecoverableDraft(null);
     setIsTracking(true);
     setExpeditionStartedAt(nowIso);
     setRouteCoords([]);
     setQuickPins([]);
+    setFocusedPinId(null);
     setDistanceTraveled(0);
     setElapsedTime(0);
     setLastPinFeedback(null);
@@ -451,6 +546,10 @@ export function AdminExpedicionRutas() {
     };
 
     setQuickPins((prev) => [...prev, newPin]);
+    setFocusedPinId(newPin.id);
+    if (!expeditionStartedAt) {
+      setExpeditionStartedAt(nowIso);
+    }
     setLastPinFeedback(
       `Pin "${catMeta.label}" marcado a las ${new Date(nowIso).toLocaleTimeString("es-VE", {
         hour: "2-digit",
@@ -459,18 +558,37 @@ export function AdminExpedicionRutas() {
     );
   };
 
-  // Adjuntar foto rápida al último pin
-  const lastCapturedPin = quickPins[quickPins.length - 1] || null;
+  // Pin activo para captura rápida en sitio (último marcado o el seleccionado de la lista)
+  const activeQuickPin = useMemo(() => {
+    if (quickPins.length === 0) return null;
+    if (focusedPinId) {
+      const found = quickPins.find((p) => p.id === focusedPinId);
+      if (found) return found;
+    }
+    return quickPins[quickPins.length - 1];
+  }, [quickPins, focusedPinId]);
 
-  const handleQuickPhotoForLastPin = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const updateQuickPinField = (pinId: string, patch: Partial<ExpeditionQuickPin>) => {
+    setQuickPins((prev) => prev.map((p) => (p.id === pinId ? { ...p, ...patch } : p)));
+  };
+
+  const handleRemoveQuickPin = (pinId: string) => {
+    setQuickPins((prev) => {
+      const next = prev.filter((p) => p.id !== pinId);
+      if (focusedPinId === pinId) {
+        setFocusedPinId(next[next.length - 1]?.id || null);
+      }
+      return next;
+    });
+  };
+
+  const handleQuickPhotoForPin = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !lastCapturedPin) return;
+    if (!file || !activeQuickPin) return;
     try {
       const compressed = await compressFieldPhoto(file);
-      setQuickPins((prev) =>
-        prev.map((p) => (p.id === lastCapturedPin.id ? { ...p, photo_url: compressed } : p))
-      );
-      setLastPinFeedback(`Foto adjuntada a "${lastCapturedPin.label}".`);
+      updateQuickPinField(activeQuickPin.id, { photo_url: compressed });
+      setLastPinFeedback(`Foto adjuntada a "${activeQuickPin.label}".`);
     } catch {
       alert("No se pudo comprimir la foto.");
     } finally {
@@ -478,9 +596,9 @@ export function AdminExpedicionRutas() {
     }
   };
 
-  // Nota de voz corta anclada al último pin
+  // Nota de voz corta anclada al pin seleccionado
   const handleToggleVoiceNote = async () => {
-    if (!lastCapturedPin) return;
+    if (!activeQuickPin) return;
 
     if (isRecordingVoice && mediaRecorderRef.current) {
       mediaRecorderRef.current.stop();
@@ -501,7 +619,7 @@ export function AdminExpedicionRutas() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       voiceChunksRef.current = [];
-      voiceTargetPinIdRef.current = lastCapturedPin.id;
+      voiceTargetPinIdRef.current = activeQuickPin.id;
       const startedMs = Date.now();
 
       recorder.ondataavailable = (ev) => {
@@ -601,9 +719,9 @@ export function AdminExpedicionRutas() {
         end_coord:
           routeCoords.length > 0
             ? {
-                lat: routeCoords[routeCoords.length - 1].lat,
-                lng: routeCoords[routeCoords.length - 1].lng,
-              }
+              lat: routeCoords[routeCoords.length - 1].lat,
+              lng: routeCoords[routeCoords.length - 1].lng,
+            }
             : null,
         coords: routeCoords,
         quick_pins: quickPins,
@@ -671,11 +789,21 @@ export function AdminExpedicionRutas() {
 
   const handleSaveDebriefGuide = async (guideToSave: ExpeditionGuideRecord) => {
     const result = await saveExpeditionGuide(guideToSave);
+    clearActiveExpeditionDraft();
+    setRecoverableDraft(null);
+    setExpeditionStartedAt(null);
+    setRouteCoords([]);
+    setQuickPins([]);
+    setFocusedPinId(null);
+    setDistanceTraveled(0);
+    setElapsedTime(0);
     setDebriefGuide(null);
     setSelectedGuide(result.saved);
     setActiveTab("historial");
     await reloadGuides();
-    if (!result.persistedInSupabase && result.error) {
+    if (result.persistedInSupabase) {
+      setSyncFeedback(`Ficha "${result.saved.title}" guardada y sincronizada en Supabase.`);
+    } else if (result.error) {
       setStorageNotice(result.error);
     }
   };
@@ -708,6 +836,9 @@ export function AdminExpedicionRutas() {
     }),
     [guides]
   );
+
+  const pendingGuideSet = useMemo(() => new Set(pendingGuideIds), [pendingGuideIds]);
+  const totalPendingSync = pendingGuideIds.length + pendingTagCount;
 
   if (authLoading) {
     return (
@@ -750,11 +881,10 @@ export function AdminExpedicionRutas() {
               <button
                 type="button"
                 onClick={() => setActiveTab("activa")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === "activa"
-                    ? "bg-white text-slate-700 shadow-2xs"
-                    : "text-white hover:bg-white/10"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${activeTab === "activa"
+                  ? "bg-white text-slate-700 shadow-2xs"
+                  : "text-white hover:bg-white/10"
+                  }`}
               >
                 <Navigation className="w-3.5 h-3.5" />
                 En Vivo (GPS)
@@ -762,21 +892,20 @@ export function AdminExpedicionRutas() {
               <button
                 type="button"
                 onClick={() => setActiveTab("historial")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === "historial"
-                    ? "bg-white text-slate-700 shadow-2xs"
-                    : "text-white hover:bg-white/10"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${activeTab === "historial"
+                  ? "bg-white text-slate-700 shadow-2xs"
+                  : "text-white hover:bg-white/10"
+                  }`}
               >
                 <History className="w-3.5 h-3.5" />
-                Fichas ({stats.total})
+                Fichas
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-4">
         {/* Aviso obligatorio de seguridad vial */}
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex items-start gap-3 text-xs text-slate-600">
           <div className="w-7 h-7 rounded-lg bg-amber-500 flex items-center justify-center shrink-0 mt-0.5">
@@ -789,6 +918,75 @@ export function AdminExpedicionRutas() {
             </p>
           </div>
         </div>
+
+        {/* Barra de respaldo sin conexión y sincronización con Supabase */}
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold ${
+                isOnline
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-amber-50 text-amber-700 border border-amber-200"
+              }`}
+            >
+              {isOnline ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
+              {isOnline ? "En línea" : "Sin conexión (cola local activa)"}
+            </span>
+            <span className="text-slate-500">
+              {totalPendingSync > 0
+                ? `${totalPendingSync} elemento(s) pendiente(s) por sincronizar con Supabase`
+                : storageNotice
+                  ? "Respaldo local activo"
+                  : "Sincronizado con Supabase"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {syncFeedback && (
+              <span className="text-[11px] font-medium text-[#00C8D4]">{syncFeedback}</span>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleSyncPending(false)}
+              disabled={isSyncing || !isOnline}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00C8D4] hover:opacity-95 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+              {isSyncing ? "Sincronizando..." : "Sincronizar"}
+            </button>
+          </div>
+        </div>
+
+        {/* Recuperación de expedición GPS interrumpida en respaldo local */}
+        {recoverableDraft && !isTracking && (
+          <div className="rounded-xl border border-purple-200 bg-purple-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div className="flex items-center gap-2.5">
+              <RotateCcw className="w-4 h-4 text-[#9B00CC] shrink-0" />
+              <span>
+                Tienes una expedición respaldada localmente del{" "}
+                <strong>{formatExpeditionDateTime(recoverableDraft.startedAt)}</strong> (
+                {recoverableDraft.distanceKm.toFixed(2)} km · {recoverableDraft.quickPins.length}{" "}
+                pines).
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResumeDraft}
+                className="px-3 py-1.5 rounded-lg bg-[#9B00CC] text-white font-semibold hover:opacity-95 cursor-pointer"
+              >
+                Retomar recorrido
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardDraft}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 font-semibold cursor-pointer"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         {storageNotice && (
           <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 px-4 py-2.5 flex items-center gap-2.5 text-xs text-slate-600">
@@ -820,18 +1018,16 @@ export function AdminExpedicionRutas() {
                   <button
                     type="button"
                     onClick={() => setMapType("streets")}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                      mapType === "streets" ? "bg-[#00C8D4] text-white" : "text-slate-500"
-                    }`}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${mapType === "streets" ? "bg-[#00C8D4] text-white" : "text-slate-500"
+                      }`}
                   >
                     Calles
                   </button>
                   <button
                     type="button"
                     onClick={() => setMapType("satellite")}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                      mapType === "satellite" ? "bg-[#00C8D4] text-white" : "text-slate-500"
-                    }`}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer ${mapType === "satellite" ? "bg-[#00C8D4] text-white" : "text-slate-500"
+                      }`}
                   >
                     Satélite
                   </button>
@@ -869,7 +1065,7 @@ export function AdminExpedicionRutas() {
                   </div>
                   <div className="p-3">
                     <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      Pines marcados
+                      Pines
                     </span>
                     <span className="text-base font-bold text-[#FF0096] tabular-nums">
                       {quickPins.length}
@@ -945,16 +1141,17 @@ export function AdminExpedicionRutas() {
                   })}
                 </div>
 
-                {/* Barra rápida de foto o nota de voz para el último pin capturado */}
-                {lastCapturedPin && (
-                  <div className="rounded-xl border border-cyan-200 bg-cyan-50/60 p-3.5 space-y-2.5">
+                {/* Panel de captura rápida (nota, precio, foto y audio) para el pin activo */}
+                {activeQuickPin && (
+                  <div className="rounded-xl border border-cyan-200 bg-cyan-50/50 p-3.5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-slate-700">
-                        Último pin: <strong>{lastCapturedPin.label}</strong>
+                        Pin activo: <strong>{activeQuickPin.label}</strong>
                       </span>
                       <span className="text-[11px] text-slate-500 tabular-nums">
-                        {formatExpeditionDateTime(lastCapturedPin.captured_at)} · Km{" "}
-                        {lastCapturedPin.route_km.toFixed(1)}
+                        {formatExpeditionDateTime(activeQuickPin.captured_at)} · Km{" "}
+                        {activeQuickPin.route_km.toFixed(1)} · {activeQuickPin.lat.toFixed(5)},{" "}
+                        {activeQuickPin.lng.toFixed(5)}
                       </span>
                     </div>
 
@@ -962,15 +1159,45 @@ export function AdminExpedicionRutas() {
                       <p className="text-[11px] text-slate-500">{lastPinFeedback}</p>
                     )}
 
+                    {/* Captura rápida opcional de nota y precio referencial */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 focus-within:border-[#00C8D4]">
+                        <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <input
+                          type="text"
+                          value={activeQuickPin.field_note || ""}
+                          onChange={(e) =>
+                            updateQuickPinField(activeQuickPin.id, { field_note: e.target.value })
+                          }
+                          placeholder="Nota rápida en sitio (opcional)"
+                          className="w-full text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none bg-transparent"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 focus-within:border-[#00C8D4]">
+                        <DollarSign className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <input
+                          type="text"
+                          value={activeQuickPin.cost_reference || ""}
+                          onChange={(e) =>
+                            updateQuickPinField(activeQuickPin.id, {
+                              cost_reference: e.target.value,
+                            })
+                          }
+                          placeholder="Precio referencial (opcional)"
+                          className="w-full text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none bg-transparent"
+                        />
+                      </label>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#00C8D4] text-xs font-semibold text-slate-700 cursor-pointer">
                         <Camera className="w-3.5 h-3.5 text-[#00C8D4]" />
-                        {lastCapturedPin.photo_url ? "Foto lista (cambiar)" : "Adjuntar foto rápida"}
+                        {activeQuickPin.photo_url ? "Foto lista (cambiar)" : "Adjuntar foto rápida"}
                         <input
                           type="file"
                           accept="image/*"
                           capture="environment"
-                          onChange={handleQuickPhotoForLastPin}
+                          onChange={handleQuickPhotoForPin}
                           className="hidden"
                         />
                       </label>
@@ -978,17 +1205,16 @@ export function AdminExpedicionRutas() {
                       <button
                         type="button"
                         onClick={() => void handleToggleVoiceNote()}
-                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
-                          isRecordingVoice
-                            ? "bg-[#FF0096] text-white"
-                            : "bg-white border border-slate-200 hover:border-[#FF0096] text-slate-700"
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${isRecordingVoice
+                          ? "bg-[#FF0096] text-white"
+                          : "bg-white border border-slate-200 hover:border-[#FF0096] text-slate-700"
+                          }`}
                       >
                         <Mic className="w-3.5 h-3.5" />
                         {isRecordingVoice
                           ? `Detener audio (${voiceRecordingSec}s)`
-                          : lastCapturedPin.voice_note_url
-                            ? `Audio listo (${lastCapturedPin.voice_note_duration_sec || 0}s)`
+                          : activeQuickPin.voice_note_url
+                            ? `Audio listo (${activeQuickPin.voice_note_duration_sec || 0}s)`
                             : "Grabar nota de voz corta"}
                       </button>
 
@@ -998,7 +1224,7 @@ export function AdminExpedicionRutas() {
                           onClick={() => void stopAndOpenDebrief()}
                           className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#9B00CC] text-white text-xs font-bold hover:opacity-95 cursor-pointer"
                         >
-                          Completar ficha ({quickPins.length} pines)
+                          Abrir cierre guiado
                         </button>
                       )}
                     </div>
@@ -1014,7 +1240,7 @@ export function AdminExpedicionRutas() {
               <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-slate-700">
-                    Pines capturados en este recorrido ({quickPins.length})
+                    Paradas registradas en ruta
                   </h2>
                   {quickPins.length > 0 && (
                     <button
@@ -1038,8 +1264,15 @@ export function AdminExpedicionRutas() {
                   <ul className="divide-y divide-slate-100 max-h-[460px] overflow-y-auto">
                     {quickPins.map((pin, idx) => {
                       const cat = getQuickPinCategoryMeta(pin.category);
+                      const isFocused = activeQuickPin?.id === pin.id;
                       return (
-                        <li key={pin.id} className="py-3 flex items-start gap-3">
+                        <li
+                          key={pin.id}
+                          onClick={() => setFocusedPinId(pin.id)}
+                          className={`py-3 px-2 rounded-xl flex items-start gap-3 cursor-pointer transition-colors ${
+                            isFocused ? "bg-cyan-50/50" : "hover:bg-slate-50"
+                          }`}
+                        >
                           <span
                             className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
                             style={{ backgroundColor: cat.accentColor }}
@@ -1055,7 +1288,17 @@ export function AdminExpedicionRutas() {
                                 minute: "2-digit",
                               })}
                             </p>
+                            {pin.field_note && (
+                              <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                                {pin.field_note}
+                              </p>
+                            )}
                             <div className="flex flex-wrap gap-1.5 mt-1">
+                              {pin.cost_reference && (
+                                <span className="px-2 py-0.5 rounded bg-purple-50 text-[#9B00CC] text-[10px] font-semibold">
+                                  {pin.cost_reference}
+                                </span>
+                              )}
                               {pin.photo_url && (
                                 <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-700 text-[10px] font-semibold">
                                   Con foto
@@ -1068,6 +1311,17 @@ export function AdminExpedicionRutas() {
                               )}
                             </div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRemoveQuickPin(pin.id);
+                            }}
+                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+                            aria-label="Eliminar pin"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </li>
                       );
                     })}
@@ -1079,10 +1333,10 @@ export function AdminExpedicionRutas() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-sm font-bold text-slate-700">
-                      Catálogo Dinámico de Expediciones ({stats.total})
+                      Catálogo Dinámico de Expediciones
                     </h2>
-                    <p className="text-[11px] text-slate-400">
-                      {stats.published} publicadas · {stats.drafts} en borrador / revisión
+                    <p className="text-[11px] text-slate-400 tabular-nums">
+                      {stats.total} fichas · {stats.published} publicadas · {stats.drafts} borrador / revisión
                     </p>
                   </div>
                 </div>
@@ -1101,15 +1355,15 @@ export function AdminExpedicionRutas() {
                     {guides.map((guide) => {
                       const isSelected = selectedGuide?.id === guide.id;
                       const isPublished = guide.status === "published";
+                      const isPendingCloud = pendingGuideSet.has(guide.id);
                       return (
                         <div
                           key={guide.id}
                           onClick={() => setSelectedGuide(guide)}
-                          className={`rounded-xl border p-3.5 transition-all cursor-pointer space-y-2.5 ${
-                            isSelected
-                              ? "border-[#00C8D4] bg-cyan-50/40"
-                              : "border-slate-200 bg-white hover:border-slate-300"
-                          }`}
+                          className={`rounded-xl border p-3.5 transition-all cursor-pointer space-y-2.5 ${isSelected
+                            ? "border-[#00C8D4] bg-cyan-50/40"
+                            : "border-slate-200 bg-white hover:border-slate-300"
+                            }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -1120,21 +1374,31 @@ export function AdminExpedicionRutas() {
                                 /guia/{guide.slug}
                               </p>
                             </div>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
-                                isPublished
-                                  ? "bg-emerald-100 text-emerald-700"
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {isPendingCloud && (
+                                <span
+                                  title="Guardada en respaldo local; pendiente de subir a Supabase"
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600"
+                                >
+                                  Cola local
+                                </span>
+                              )}
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  isPublished
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : guide.status === "review"
+                                      ? "bg-purple-100 text-[#9B00CC]"
+                                      : "bg-amber-100 text-amber-700"
+                                }`}
+                              >
+                                {isPublished
+                                  ? "Publicada"
                                   : guide.status === "review"
-                                    ? "bg-purple-100 text-[#9B00CC]"
-                                    : "bg-amber-100 text-amber-700"
-                              }`}
-                            >
-                              {isPublished
-                                ? "Publicada"
-                                : guide.status === "review"
-                                  ? "Revisión"
-                                  : "Borrador"}
-                            </span>
+                                    ? "Revisión"
+                                    : "Borrador"}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400 tabular-nums">
@@ -1163,11 +1427,10 @@ export function AdminExpedicionRutas() {
                             <button
                               type="button"
                               onClick={() => void handleTogglePublish(guide)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                                isPublished
-                                  ? "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
-                                  : "bg-[#FF0096] text-white hover:opacity-95"
-                              }`}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${isPublished
+                                ? "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                                : "bg-[#FF0096] text-white hover:opacity-95"
+                                }`}
                             >
                               <CheckCircle2 className="w-3 h-3" />
                               {isPublished ? "Pasar a borrador" : "Publicar"}

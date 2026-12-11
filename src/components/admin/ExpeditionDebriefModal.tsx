@@ -26,6 +26,7 @@ import {
   createOrReuseCustomTag,
   ensureUniqueGuideSlug,
   fetchExpeditionTagCatalog,
+  getPendingSyncSummary,
 } from "@/lib/expeditionGuidesService";
 import {
   DEFAULT_INTEGRITY_DISCLAIMER,
@@ -190,6 +191,7 @@ export function ExpeditionDebriefModal({
   const [newTagLabel, setNewTagLabel] = useState("");
   const [newTagGroup, setNewTagGroup] = useState<ExpeditionTagGroupKey>("general");
   const [creatingTag, setCreatingTag] = useState(false);
+  const [tagFeedback, setTagFeedback] = useState<string | null>(null);
 
   // Paso 4: Estado de publicación
   const [status, setStatus] = useState<ExpeditionGuideStatus>(initialGuide.status || "draft");
@@ -232,6 +234,7 @@ export function ExpeditionDebriefModal({
     const clean = newTagLabel.trim();
     if (!clean) return;
     setCreatingTag(true);
+    setTagFeedback(null);
     try {
       const created = await createOrReuseCustomTag({
         label: clean,
@@ -246,6 +249,12 @@ export function ExpeditionDebriefModal({
         prev.some((t) => t.slug === created.slug) ? prev : [...prev, created]
       );
       setNewTagLabel("");
+      const isQueued = getPendingSyncSummary().pendingTagSlugs.includes(created.slug);
+      setTagFeedback(
+        isQueued
+          ? `Etiqueta "${created.label}" guardada en cola local (se sincronizará con Supabase al conectar).`
+          : `Etiqueta "${created.label}" guardada en Supabase y lista para reutilizar.`
+      );
     } finally {
       setCreatingTag(false);
     }
@@ -674,9 +683,6 @@ export function ExpeditionDebriefModal({
                 <span className="tabular-nums">
                   <strong className="text-slate-700">Puntos GPS trazados:</strong>{" "}
                   {initialGuide.route_data?.coords?.length || 0}
-                </span>
-                <span className="tabular-nums">
-                  <strong className="text-slate-700">Pines capturados:</strong> {pins.length}
                 </span>
               </div>
             </div>
@@ -1191,12 +1197,18 @@ export function ExpeditionDebriefModal({
 
               {/* Etiquetas y amenidades personalizadas persistentes */}
               <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                  <Tag className="w-4 h-4 text-[#FF0096]" />
-                  <h3 className="text-sm font-bold text-slate-700">
-                    Etiquetas y amenidades persistentes ({selectedTags.length} seleccionadas)
-                  </h3>
-                </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Tag className="w-4 h-4 text-[#FF0096]" />
+                      <h3 className="text-sm font-bold text-slate-700">
+                        Etiquetas y amenidades persistentes ({selectedTags.length} seleccionadas)
+                      </h3>
+                    </div>
+                  </div>
+
+                  {tagFeedback && (
+                    <p className="text-[11px] font-medium text-[#00C8D4]">{tagFeedback}</p>
+                  )}
 
                 {/* Crear nueva etiqueta persistente */}
                 <div className="flex flex-col sm:flex-row gap-2">
