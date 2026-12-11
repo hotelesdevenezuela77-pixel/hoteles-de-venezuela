@@ -66,6 +66,7 @@ import { Waves, Compass, Camera, Utensils, Anchor, Car, Ship } from "lucide-reac
 
 interface Establishment {
   id: number;
+  owner_user_id?: string | null;
   name: string;
   slug: string;
   status: "pending" | "approved" | "rejected" | "under_review" | string;
@@ -297,6 +298,7 @@ function calculateNightsBetween(startStr: string, endStr: string): number {
 
 interface WhatsAppLead {
   id: number;
+  establishment_id?: number;
   establishment_name: string;
   visitor_name: string;
   visitor_phone: string;
@@ -404,6 +406,7 @@ function getRoomAmenityLabel(key: string) {
 
 export function getEstablishmentDashboardMode(est?: {
   id?: number;
+  category_id?: number | null;
   category_name?: string;
   category_slug?: string;
   slug?: string;
@@ -508,6 +511,7 @@ export function OwnerDashboard() {
     profile?.role === 'business_owner' ||
     user?.email?.toLowerCase().includes("ramiropf") ||
     isInternalHdvTeam;
+  const canRegisterEstablishment = isOwnerOrAdmin;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
 
@@ -527,6 +531,8 @@ export function OwnerDashboard() {
 
   const [impersonateEstablishmentId, setImpersonateEstablishmentId] = useState<number | null>(() => {
     if (typeof window !== "undefined") {
+      const urlEst = new URLSearchParams(window.location.search).get("est");
+      if (urlEst && !Number.isNaN(Number(urlEst))) return Number(urlEst);
       const saved = localStorage.getItem("hdv_impersonate_establishment_id");
       return saved ? Number(saved) : null;
     }
@@ -631,6 +637,40 @@ export function OwnerDashboard() {
 
   const [selectedCalendarEst, setSelectedCalendarEst] = useState<number | "">("");
   const [currentTenantConfig, setCurrentTenantConfig] = useState<TenantConfig | null>(null);
+  const latestRoomsFetchEstIdRef = useRef<number | null>(null);
+
+  const handleOpenAddEstablishmentModal = useCallback(() => {
+    setMobileNavOpen(false);
+    setShowAddModal(true);
+  }, []);
+
+  const handleSelectEstablishment = useCallback(
+    (
+      nextEstId: number,
+      options?: {
+        forceMode?: 'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter';
+        listOverride?: Establishment[];
+      }
+    ) => {
+      const sourceList = options?.listOverride || establishments;
+      const target = sourceList.find(e => Number(e.id) === Number(nextEstId));
+      if (!target) return;
+
+      setSelectedCalendarEst(target.id);
+      setRooms([]);
+      setSelectedTimelineRes(null);
+      setConfirmDeleteTimelineRes(false);
+      setCurrentTenantConfig(null);
+
+      if (options?.forceMode) {
+        setViewModeOverride(options.forceMode);
+      } else {
+        const detectedMode = getEstablishmentDashboardMode(target);
+        setViewModeOverride(detectedMode === 'hotel' ? 'matriz' : detectedMode);
+      }
+    },
+    [establishments]
+  );
 
   // Dynamic detection and resolution of SaaS Tenant Configuration
   const loadTenantConfigForEstablishment = async (est: Establishment | null) => {
@@ -1703,6 +1743,7 @@ export function OwnerDashboard() {
         } else if (estData) {
           mappedEsts = estData.map((e: any) => ({
             id: e.id,
+            owner_user_id: e.owner_user_id || null,
             name: e.name,
             slug: e.slug,
             status: e.status,
@@ -1934,23 +1975,32 @@ export function OwnerDashboard() {
       setEstablishments(mappedEsts);
 
       if (mappedEsts.length > 0) {
-        const matchingTarget = (isAdmin && impersonateEstablishmentId)
-          ? mappedEsts.find(e => Number(e.id) === Number(impersonateEstablishmentId))?.id
-          : mappedEsts[0].id;
+        const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const urlEstId = urlParams?.get('est') ? Number(urlParams.get('est')) : null;
+        const explicitView = urlParams?.get('view');
+
+        const matchingTarget =
+          (isAdmin && impersonateEstablishmentId
+            ? mappedEsts.find(e => Number(e.id) === Number(impersonateEstablishmentId))?.id
+            : undefined) ||
+          (urlEstId
+            ? mappedEsts.find(e => Number(e.id) === Number(urlEstId))?.id
+            : undefined) ||
+          (selectedCalendarEst
+            ? mappedEsts.find(e => Number(e.id) === Number(selectedCalendarEst))?.id
+            : undefined) ||
+          mappedEsts[0].id;
+
         const chosenId = matchingTarget || mappedEsts[0].id;
         setSelectedCalendarEst(chosenId);
         fetchRooms(chosenId);
 
-        // Auto-activar vista especializada si estamos asistiendo a un negocio o si solo tiene 1 unidad especializada
+        // Unificar comportamiento en vista directa y modo asistencia según categoría real del establecimiento activo
         const targetEst = mappedEsts.find(e => Number(e.id) === Number(chosenId)) || mappedEsts[0];
         const detectedMode = getEstablishmentDashboardMode(targetEst);
-        const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-        const explicitView = urlParams?.get('view');
 
-        if (!explicitView && (mappedEsts.length === 1 || isImpersonatingAny)) {
-          if (detectedMode && detectedMode !== 'hotel') {
-            setViewModeOverride(detectedMode);
-          }
+        if (!explicitView) {
+          setViewModeOverride(detectedMode === 'hotel' ? 'matriz' : detectedMode);
         }
       }
 
@@ -2053,6 +2103,7 @@ export function OwnerDashboard() {
         const est = mappedEsts.find(e => e.id === l.establishment_id);
         return {
           id: l.id,
+          establishment_id: l.establishment_id,
           establishment_name: est?.name || l.establishment_name || "Establecimiento",
           visitor_name: l.visitor_name,
           visitor_phone: l.visitor_phone,
@@ -2157,12 +2208,17 @@ export function OwnerDashboard() {
       return;
     }
 
+    latestRoomsFetchEstIdRef.current = Number(estId);
     try {
       setLoadingRooms(true);
       const { data, error } = await supabase
         .from("rooms")
         .select("*")
         .eq("establishment_id", estId);
+
+      if (latestRoomsFetchEstIdRef.current !== Number(estId)) {
+        return;
+      }
 
       const dbRooms = (!error && data) ? data : [];
 
@@ -3817,16 +3873,22 @@ export function OwnerDashboard() {
   };
 
   const activeEstablishment: Establishment =
-    establishments.find(e => e.id === Number(selectedCalendarEst)) ||
+    establishments.find(e => Number(e.id) === Number(selectedCalendarEst)) ||
     establishments[0] ||
     defaultFallbackEst;
-  const activeReservations = (reservations || []).filter(r => r.status === "confirmed");
+  const establishmentReservations = (reservations || []).filter(
+    r => !activeEstablishment?.id || Number(r.establishment_id) === Number(activeEstablishment.id)
+  );
+  const establishmentLeads = (leads || []).filter(
+    l => !activeEstablishment?.id || !l.establishment_id || Number(l.establishment_id) === Number(activeEstablishment.id)
+  );
+  const activeReservations = establishmentReservations.filter(r => r.status === "confirmed");
   const monthlyRevenue = activeReservations.reduce((sum, r) => sum + (r.total_price || 0), 0);
   const totalRooms = (rooms || []).reduce((sum, r) => sum + (r.quantity || 1), 0);
 
-  // Dynamic occupancy count for today
+  // Dynamic occupancy count for today (strictly scoped to activeEstablishment)
   const todayStr = new Date().toISOString().split("T")[0];
-  const occupiedRoomsCount = (reservations || []).filter(r => r.status === "confirmed" && todayStr >= r.check_in_date && todayStr < r.check_out_date).length;
+  const occupiedRoomsCount = establishmentReservations.filter(r => r.status === "confirmed" && todayStr >= r.check_in_date && todayStr < r.check_out_date).length;
   const occupancyRate = totalRooms > 0 ? Math.round((occupiedRoomsCount / totalRooms) * 100) : 0;
 
   const totalNights = activeReservations.reduce((sum, r) => {
@@ -4065,6 +4127,33 @@ export function OwnerDashboard() {
 
             {/* Status CONECTADO y Selector de Dashboard Matriz / Vistas */}
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 w-full sm:w-auto flex-nowrap sm:flex-wrap">
+              {establishments.length > 1 && (
+                <select
+                  aria-label="Cambiar propiedad activa"
+                  value={selectedCalendarEst || activeEstablishment?.id || ""}
+                  onChange={(e) => handleSelectEstablishment(Number(e.target.value))}
+                  className="px-3 py-2 rounded-2xl text-xs font-extrabold bg-[#F8FAFC] hover:bg-slate-100 text-slate-600 border border-[#CBD5E1] focus:outline-none focus:ring-2 focus:ring-[#00C8D4] cursor-pointer shrink-0 max-w-[230px]"
+                  title="Cambiar entre tus propiedades registradas"
+                >
+                  {establishments.map(est => (
+                    <option key={est.id} value={est.id}>
+                      {est.name}{est.category_name ? ` · ${est.category_name}` : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {canRegisterEstablishment && viewModeOverride !== 'matriz' && viewModeOverride !== 'hotel' && (
+                <button
+                  type="button"
+                  onClick={handleOpenAddEstablishmentModal}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black shadow-xs transition-all cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5] text-white" />
+                  <span>Agregar Establecimiento</span>
+                </button>
+              )}
+
               <button
                 onClick={() => setViewModeOverride('matriz')}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black transition-all border cursor-pointer shrink-0 ${
@@ -4082,8 +4171,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstHotel = establishments.find(e => !isTouristComplexOrWaterPark(e) && !isTravelAgencyOrTourOperator(e) && !isCreatorOrInfluencer(e) && !isRestaurantOrGastronomy(e) && !isMarinaOrNauticalClub(e) && !isCarRentalOrFleet(e));
-                    if (firstHotel) setSelectedCalendarEst(firstHotel.id);
-                    setViewModeOverride('hotel');
+                    if (firstHotel) {
+                      handleSelectEstablishment(firstHotel.id, { forceMode: 'hotel' });
+                    } else {
+                      setViewModeOverride('hotel');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'hotel'
@@ -4100,8 +4192,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstPark = establishments.find(e => isTouristComplexOrWaterPark(e));
-                    if (firstPark) setSelectedCalendarEst(firstPark.id);
-                    setViewModeOverride('park');
+                    if (firstPark) {
+                      handleSelectEstablishment(firstPark.id, { forceMode: 'park' });
+                    } else {
+                      setViewModeOverride('park');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'park'
@@ -4118,8 +4213,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstAgency = establishments.find(e => isTravelAgencyOrTourOperator(e));
-                    if (firstAgency) setSelectedCalendarEst(firstAgency.id);
-                    setViewModeOverride('agency');
+                    if (firstAgency) {
+                      handleSelectEstablishment(firstAgency.id, { forceMode: 'agency' });
+                    } else {
+                      setViewModeOverride('agency');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'agency'
@@ -4136,8 +4234,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstCreator = establishments.find(e => isCreatorOrInfluencer(e));
-                    if (firstCreator) setSelectedCalendarEst(firstCreator.id);
-                    setViewModeOverride('creator');
+                    if (firstCreator) {
+                      handleSelectEstablishment(firstCreator.id, { forceMode: 'creator' });
+                    } else {
+                      setViewModeOverride('creator');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'creator'
@@ -4154,8 +4255,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstRest = establishments.find(e => isRestaurantOrGastronomy(e));
-                    if (firstRest) setSelectedCalendarEst(firstRest.id);
-                    setViewModeOverride('restaurant');
+                    if (firstRest) {
+                      handleSelectEstablishment(firstRest.id, { forceMode: 'restaurant' });
+                    } else {
+                      setViewModeOverride('restaurant');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'restaurant'
@@ -4172,8 +4276,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstMarina = establishments.find(e => isMarinaOrNauticalClub(e));
-                    if (firstMarina) setSelectedCalendarEst(firstMarina.id);
-                    setViewModeOverride('marina');
+                    if (firstMarina) {
+                      handleSelectEstablishment(firstMarina.id, { forceMode: 'marina' });
+                    } else {
+                      setViewModeOverride('marina');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'marina'
@@ -4190,8 +4297,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstCar = establishments.find(e => isCarRentalOrFleet(e));
-                    if (firstCar) setSelectedCalendarEst(firstCar.id);
-                    setViewModeOverride('car_rental');
+                    if (firstCar) {
+                      handleSelectEstablishment(firstCar.id, { forceMode: 'car_rental' });
+                    } else {
+                      setViewModeOverride('car_rental');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'car_rental'
@@ -4208,8 +4318,11 @@ export function OwnerDashboard() {
                 <button
                   onClick={() => {
                     const firstYacht = establishments.find(e => isYachtCharterOrBoatRental(e));
-                    if (firstYacht) setSelectedCalendarEst(firstYacht.id);
-                    setViewModeOverride('yacht_charter');
+                    if (firstYacht) {
+                      handleSelectEstablishment(firstYacht.id, { forceMode: 'yacht_charter' });
+                    } else {
+                      setViewModeOverride('yacht_charter');
+                    }
                   }}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
                     viewModeOverride === 'yacht_charter'
@@ -4239,36 +4352,43 @@ export function OwnerDashboard() {
       {/* BODY DISPATCHER FOR SPECIALIZED PANELS */}
       {viewModeOverride === 'creator' ? (
         <CreatorDashboard
+          key={`creator-${activeEstablishment.id}`}
           establishment={activeEstablishment}
           onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
         />
       ) : viewModeOverride === 'agency' ? (
         <AgencyDashboard
+          key={`agency-${activeEstablishment.id}`}
           establishment={activeEstablishment}
           onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
         />
       ) : viewModeOverride === 'park' ? (
         <ParkComplexDashboard
+          key={`park-${activeEstablishment.id}`}
           establishment={activeEstablishment}
           onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
         />
       ) : viewModeOverride === 'restaurant' ? (
         <RestaurantDashboard
+          key={`restaurant-${activeEstablishment.id}`}
           establishment={activeEstablishment}
           onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
         />
       ) : viewModeOverride === 'marina' ? (
         <MarinaDashboard
+          key={`marina-${activeEstablishment.id}`}
           establishment={activeEstablishment}
           onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
         />
       ) : viewModeOverride === 'car_rental' ? (
         <CarRentalDashboard
+          key={`car-${activeEstablishment.id}`}
           establishment={activeEstablishment}
           onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
         />
       ) : viewModeOverride === 'yacht_charter' ? (
         <YachtCharterDashboard
+          key={`yacht-${activeEstablishment.id}`}
           establishment={activeEstablishment}
           onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
         />
@@ -4357,8 +4477,12 @@ export function OwnerDashboard() {
       ) : (() => {
         const activeEstObj = establishments.find(e => Number(e.id) === Number(selectedCalendarEst)) || establishments[0];
         const activeSlug = activeEstObj?.slug || "";
+        const scopedTenantConfig =
+          currentTenantConfig && Number(currentTenantConfig.establishment_id) === Number(activeEstObj?.id)
+            ? currentTenantConfig
+            : null;
         const dynamicOrStatic =
-          currentTenantConfig ||
+          scopedTenantConfig ||
           TENANTS_REGISTRY[activeSlug] ||
           Object.values(TENANTS_REGISTRY).find(t => Number(t.establishment_id) === Number(activeEstObj?.id));
 
@@ -4401,7 +4525,7 @@ export function OwnerDashboard() {
             label: "CRM Leads WhatsApp",
             icon: MessageSquare,
             enabled: true,
-            badge: leads.length > 0 ? `${leads.length}` : undefined,
+            badge: establishmentLeads.length > 0 ? `${establishmentLeads.length}` : undefined,
           },
           { id: "agenda", label: "Agenda y Reservas", icon: Calendar, enabled: true },
           {
@@ -4500,7 +4624,7 @@ export function OwnerDashboard() {
                           </label>
                           <select
                             value={selectedCalendarEst}
-                            onChange={(e) => setSelectedCalendarEst(Number(e.target.value))}
+                            onChange={(e) => handleSelectEstablishment(Number(e.target.value))}
                             className="w-full px-3 py-2 bg-white/95 text-slate-500 border border-white/60 rounded-xl text-xs font-bold focus:outline-none focus:ring-2 focus:ring-white cursor-pointer shadow-sm"
                           >
                             {establishments.map(est => (
@@ -4606,13 +4730,10 @@ export function OwnerDashboard() {
                         </span>
                       </Link>
 
-                      {isInternalHdvTeam && (
+                      {canRegisterEstablishment && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setMobileNavOpen(false);
-                            setShowAddModal(true);
-                          }}
+                          onClick={handleOpenAddEstablishmentModal}
                           className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-extrabold shadow-md transition-all cursor-pointer"
                         >
                           <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -4669,10 +4790,10 @@ export function OwnerDashboard() {
                       </a>
                     )}
 
-                    {isInternalHdvTeam && (
+                    {canRegisterEstablishment && (
                       <button
                         type="button"
-                        onClick={() => setShowAddModal(true)}
+                        onClick={handleOpenAddEstablishmentModal}
                         className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-[11px] font-black shadow-xs transition-all cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5 stroke-[2.5] text-white" />
@@ -4698,17 +4819,18 @@ export function OwnerDashboard() {
         {/* DASHBOARD EJECUTIVO TAB — REDISEÑO LIGHT MODE + RADAR ANIMADO DEL PROPIETARIO */}
         {activeTab === "resumen" && (
           <OwnerOverviewRedesign
+            key={`overview-${activeEstablishment.id}`}
             activeEstablishment={activeEstablishment}
             establishmentsCount={establishments.length}
             rooms={rooms}
-            reservations={reservations}
+            reservations={establishmentReservations}
             activeReservationsCount={activeReservations.length}
-            leads={leads}
+            leads={establishmentLeads}
             occupancyRate={occupancyRate}
             monthlyRevenue={monthlyRevenue}
             adr={adr}
             monthlyRevenueData={monthlyRevenueData}
-            currentTenantConfig={currentTenantConfig}
+            currentTenantConfig={scopedTenantConfig}
             onNavigateTab={(tabId) => setActiveTab(tabId as any)}
             onNavigateOperationsSubTab={(sub) => setOperacionesSubTab(sub)}
           />
@@ -4717,7 +4839,8 @@ export function OwnerDashboard() {
         {/* AGENDA Y CALENDARIO TAB */}
         {activeTab === "agenda" && (
           <OwnerAgendaModule
-            establishmentId={selectedCalendarEst ? Number(selectedCalendarEst) : (establishments[0]?.id || 0)}
+            key={`agenda-${activeEstablishment.id}`}
+            establishmentId={activeEstablishment.id}
             establishmentName={activeEstablishment?.name || "Mi Establecimiento"}
           />
         )}
@@ -4725,7 +4848,8 @@ export function OwnerDashboard() {
         {/* CRM LEADS WHATSAPP TAB */}
         {activeTab === "crm_whatsapp" && (
           <OwnerWhatsAppCRMModule
-            establishmentId={selectedCalendarEst ? Number(selectedCalendarEst) : (establishments[0]?.id || 0)}
+            key={`crm-${activeEstablishment.id}`}
+            establishmentId={activeEstablishment.id}
             establishmentName={activeEstablishment?.name || "Tu Establecimiento"}
             whatsappNumber={activeEstablishment?.whatsapp || activeEstablishment?.phone || ""}
           />
@@ -4734,7 +4858,8 @@ export function OwnerDashboard() {
         {/* SOPORTE TÉCNICO TAB */}
         {activeTab === "soporte" && (
           <OwnerTechnicalSupportModule
-            establishmentId={selectedCalendarEst ? Number(selectedCalendarEst) : (establishments[0]?.id || 0)}
+            key={`soporte-${activeEstablishment.id}`}
+            establishmentId={activeEstablishment.id}
             establishmentName={activeEstablishment?.name || "Mi Establecimiento"}
           />
         )}
@@ -4800,7 +4925,8 @@ export function OwnerDashboard() {
         {activeTab === "tareas" && (
           <div className="space-y-6 animate-in fade-in duration-200">
             <AdvancedTaskOperationsModule
-              establishmentId={activeEstablishment?.id || (selectedCalendarEst ? Number(selectedCalendarEst) : (establishments[0]?.id || 0))}
+              key={`tareas-${activeEstablishment.id}`}
+              establishmentId={activeEstablishment.id}
             />
           </div>
         )}
@@ -4808,7 +4934,8 @@ export function OwnerDashboard() {
         {/* ANALÍTICAS SAAS TAB */}
         {activeTab === "analiticas_saas" && (
           <AnalyticsModule
-            establishmentId={selectedCalendarEst ? Number(selectedCalendarEst) : (establishments[0]?.id || 0)}
+            key={`analytics-${activeEstablishment.id}`}
+            establishmentId={activeEstablishment.id}
             primaryColor="#FF0096"
             secondaryColor="#9B00CC"
             accentColor="#00C8D4"
@@ -4818,12 +4945,13 @@ export function OwnerDashboard() {
         {/* SEGURIDAD FORENSE & CONTENCIÓN DE CANALES SAAS TAB (MODO CLARO EJECUTIVO) */}
         {activeTab === "seguridad_forense" && (
           <SecurityAuditDashboard
+            key={`security-${activeEstablishment.id}`}
             establishment={{
-              id: activeEstablishment?.id || currentTenantConfig?.establishment_id || 2,
-              slug: activeEstablishment?.slug || currentTenantConfig?.slug || "aparto-posada-del-mar",
-              name: activeEstablishment?.name || currentTenantConfig?.name || "Aparto Posada del Mar",
+              id: activeEstablishment.id,
+              slug: activeEstablishment?.slug || scopedTenantConfig?.slug || "aparto-posada-del-mar",
+              name: activeEstablishment?.name || scopedTenantConfig?.name || "Aparto Posada del Mar",
               website: activeEstablishment?.website,
-              domain: currentTenantConfig?.domain
+              domain: scopedTenantConfig?.domain
             }}
             actorEmail={user?.email || profile?.email}
           />
@@ -4842,9 +4970,9 @@ export function OwnerDashboard() {
               <div className="text-center py-20 bg-white border border-slate-200/80 rounded-3xl shadow-sm p-6">
                 <Building2 className="w-16 h-16 text-slate-200 mx-auto mb-4" />
                 <h4 className="text-lg font-bold text-slate-400">Aún no tienes establecimientos vinculados</h4>
-                {isInternalHdvTeam ? (
-                  <button onClick={() => setShowAddModal(true)} className="mt-6 btn-magenta-gradient text-xs font-bold px-8 py-3 rounded-xl cursor-pointer">
-                    Registrar Establecimiento (Interno)
+                {canRegisterEstablishment ? (
+                  <button onClick={handleOpenAddEstablishmentModal} className="mt-6 btn-magenta-gradient text-xs font-bold px-8 py-3 rounded-xl cursor-pointer">
+                    Registrar Establecimiento
                   </button>
                 ) : (
                   <Link href="/pre-registro" className="inline-flex items-center justify-center mt-6 btn-magenta-gradient text-xs font-bold px-8 py-3 rounded-xl">
@@ -4931,9 +5059,8 @@ export function OwnerDashboard() {
                         {/* Botón Principal para Abrir el Dashboard Especializado correspondiente */}
                         <button
                           onClick={() => {
-                            setSelectedCalendarEst(est.id);
                             const mode = getEstablishmentDashboardMode(est);
-                            setViewModeOverride(mode);
+                            handleSelectEstablishment(est.id, { forceMode: mode });
                             if (mode === 'hotel') setActiveTab('inventario');
                           }}
                           className={`w-full ${badgeInfo.btnClass} font-black text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-[1.01]`}
@@ -5082,7 +5209,7 @@ export function OwnerDashboard() {
                   </div>
                 </div>
 
-                {reservations.length === 0 ? (
+                {establishmentReservations.length === 0 ? (
                   <div className="text-center py-16 bg-white border border-gray-200 rounded-3xl p-6 space-y-4">
                     <Calendar className="w-16 h-16 text-gray-200 mx-auto" />
                     <p className="text-xs text-gray-400">Aún no posees solicitudes ni reservas registradas para este establecimiento.</p>
@@ -5110,7 +5237,7 @@ export function OwnerDashboard() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {reservations.map(res => {
+                          {establishmentReservations.map(res => {
                             const sourceMeta = getReservationSourceMeta(res.source);
                             return (
                             <tr key={res.id} className="hover:bg-gray-50/50">
@@ -6442,8 +6569,8 @@ export function OwnerDashboard() {
         );
       })()}
 
-      {/* Add Establishment Modal: Exclusivo para equipo interno HDV */}
-      {isInternalHdvTeam && (
+      {/* Add Establishment Modal: Disponible para propietarios y equipo interno HDV */}
+      {canRegisterEstablishment && (
         <PropertyRegistrationSelectorModal
           isOpen={showAddModal}
           onClose={() => setShowAddModal(false)}

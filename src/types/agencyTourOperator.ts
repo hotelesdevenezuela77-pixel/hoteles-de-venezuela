@@ -134,6 +134,7 @@ export interface AgencyKpiSummary {
 
 export function isTravelAgencyOrTourOperator(est?: {
   id?: number;
+  category_id?: number | null;
   category_name?: string;
   category_slug?: string;
   slug?: string;
@@ -150,11 +151,13 @@ export function isTravelAgencyOrTourOperator(est?: {
 
   // 1. Verificación explícita de categoría o tipo de propiedad especializado
   const isExplicitAgencyCategory =
+    Number(est.category_id) === 11 ||
     catName.includes("agencias de viajes") ||
     catName.includes("agencia de viajes") ||
     catName.includes("tour operador") ||
     catName.includes("tour operadores") ||
     catName.includes("mayorista de turismo") ||
+    catSlug === "agencias" ||
     catSlug === "agencias-de-viajes" ||
     catSlug === "tour-operadores" ||
     catSlug === "dmc" ||

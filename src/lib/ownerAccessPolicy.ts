@@ -56,11 +56,19 @@ export function isEstablishmentAllowedForRestrictedOwner(
     slug?: string | null;
     name?: string | null;
     title?: string | null;
+    owner_user_id?: string | null;
   } | null,
   email?: string | null
 ): boolean {
   if (!isRestrictedSandboxOwnerEmail(email)) return true;
   if (!est) return false;
+
+  if (
+    est.owner_user_id &&
+    String(est.owner_user_id).toLowerCase().trim() === RAMIRO_SANDBOX_OWNER_UUID
+  ) {
+    return true;
+  }
 
   const numericId = Number(est.id);
   if (!Number.isNaN(numericId) && RAMIRO_ALLOWED_ESTABLISHMENT_IDS.has(numericId)) {

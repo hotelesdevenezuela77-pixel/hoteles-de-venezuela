@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { SERVICE_CATEGORIES_V15 } from "@/lib/v15MasterCatalog";
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
+import { useAuth } from "@/lib/auth";
+import { isStrictAdminUser } from "@/config/adminAccess";
 
 interface PropertyRegistrationSelectorModalProps {
   isOpen: boolean;
@@ -32,6 +34,8 @@ export function PropertyRegistrationSelectorModal({
   onSaveComplete,
 }: PropertyRegistrationSelectorModalProps) {
   const [, setLocation] = useLocation();
+  const { user, profile } = useAuth();
+  const canOpenAdminClassicForm = isStrictAdminUser(user, profile);
   const [activeCategoryIdForWizard, setActiveCategoryIdForWizard] = useState<
     number | null
   >(null);
@@ -238,16 +242,29 @@ export function PropertyRegistrationSelectorModal({
                   </div>
                 </div>
                 <div className="flex items-center gap-2 self-end sm:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLocation("/admin/establecimientos/nuevo?btn=boton1");
-                      onClose();
-                    }}
-                    className="px-4 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-[#00C8D4]/30 text-xs font-bold text-[#008f99] transition-all cursor-pointer shrink-0"
-                  >
-                    Formulario Completo Clásico
-                  </button>
+                  {canOpenAdminClassicForm ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocation("/admin/establecimientos/nuevo?btn=boton1");
+                        onClose();
+                      }}
+                      className="px-4 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-[#00C8D4]/30 text-xs font-bold text-[#008f99] transition-all cursor-pointer shrink-0"
+                    >
+                      Formulario Completo Clásico
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLocation("/pre-registro");
+                        onClose();
+                      }}
+                      className="px-4 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-[#00C8D4]/30 text-xs font-bold text-[#008f99] transition-all cursor-pointer shrink-0"
+                    >
+                      Pre-Registro Rápido
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleClose}

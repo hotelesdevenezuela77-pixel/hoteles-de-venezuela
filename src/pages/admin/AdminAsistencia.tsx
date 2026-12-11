@@ -177,7 +177,17 @@ export default function AdminAsistencia() {
         };
 
         if (existingIdx !== -1) {
-          combinedRows[existingIdx] = tenantRow;
+          const existing = combinedRows[existingIdx];
+          combinedRows[existingIdx] = {
+            ...tenantRow,
+            name: existing.name || tenantRow.name,
+            status: existing.status || tenantRow.status,
+            owner_user_id: existing.owner_user_id || tenantRow.owner_user_id,
+            owner_name: existing.owner_name !== "Propietario Sin Nombre" ? existing.owner_name : tenantRow.owner_name,
+            owner_email: existing.owner_email !== "sin_correo@hdv.com" ? existing.owner_email : tenantRow.owner_email,
+            category: existing.category && existing.category !== "General" ? existing.category : tenantRow.category,
+            destination: existing.destination && existing.destination !== "Venezuela" ? existing.destination : tenantRow.destination
+          };
         } else {
           combinedRows.push(tenantRow);
         }
@@ -193,8 +203,8 @@ export default function AdminAsistencia() {
     localStorage.setItem("hdv_impersonate_owner_user_id", targetOwnerId);
     localStorage.setItem("hdv_impersonate_owner_user_name", row.name);
     localStorage.setItem("hdv_impersonate_establishment_id", String(row.id));
-    // Redirect to Owner Dashboard (mapped as /mis-negocios)
-    setLocation("/mis-negocios");
+    // Redirect to Owner Dashboard targeting the exact establishment ID
+    setLocation(`/mis-negocios?est=${encodeURIComponent(String(row.id))}`);
   };
 
 
