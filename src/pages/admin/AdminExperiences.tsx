@@ -26,39 +26,56 @@ export function AdminExperiences() {
   const qc = useQueryClient();
 
   useEffect(() => {
-    if (!authLoading && (!user || (profile?.role !== "admin" && user?.email?.toLowerCase() !== "hotelesdevenezuela77@gmail.com"))) {
+    const email = (user?.email || "").toLowerCase().trim();
+    const role = (profile?.role || "").toLowerCase().trim();
+    const isAdmin =
+      role === "admin" ||
+      role === "superadmin" ||
+      role === "administrator" ||
+      email === "hotelesdevenezuela77@gmail.com" ||
+      email === "webmasterpro177@gmail.com" ||
+      email === "admin@hotelesdevenezuela.com";
+    if (!authLoading && (!user || !isAdmin)) {
       nav("/hdv-acceso-llc2027");
     }
-  }, [user, profile, authLoading]);
+  }, [user, profile, authLoading, nav]);
 
-  // Query to fetch experiences awaiting review
+  // Query to fetch experiences across the entire platform (safe fallback if table/RLS unavailable)
   const { data: experiences = [], isLoading: loadingExp } = useQuery<Experience[]>({
     queryKey: ["admin-pending-experiences"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("experiences")
-        .select("*")
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      return data || [];
+      try {
+        const { data, error } = await supabase
+          .from("experiences")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (error) return [];
+        return data || [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!user
   });
 
-  // Query to fetch experience bookings
+  // Query to fetch experience bookings across the entire platform
   const { data: bookings = [], isLoading: loadingBookings } = useQuery<any[]>({
     queryKey: ["admin-experience-bookings"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("experience_bookings")
-        .select(`
-          *,
-          experiences (name, location),
-          user_profiles:user_id (name, email)
-        `)
-        .order("booking_date", { ascending: true });
-      if (error) throw error;
-      return data || [];
+      try {
+        const { data, error } = await supabase
+          .from("experience_bookings")
+          .select(`
+            *,
+            experiences (name, location),
+            user_profiles:user_id (name, email)
+          `)
+          .order("booking_date", { ascending: false });
+        if (error) return [];
+        return data || [];
+      } catch {
+        return [];
+      }
     },
     enabled: !!user
   });

@@ -125,7 +125,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   // Control de Tasa de Cambio BCV en Tiempo Real
-  const { bcvRate, bcvSource, updateRate } = useBcvExchangeRate();
+  const { bcvRate, bcvSource, updateRate, syncFromBcvOfficial, syncingBcv } = useBcvExchangeRate();
   const [isBcvModalOpen, setIsBcvModalOpen] = useState(false);
   const [tempBcvRate, setTempBcvRate] = useState(String(bcvRate));
   const [tempBcvSource, setTempBcvSource] = useState(bcvSource);
@@ -220,7 +220,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         { label: "Verificación KYC", href: "/admin/kyc", icon: ShieldAlert },
         { label: "Traslados y Flota", href: "/admin/transfers", icon: Car },
         { label: "Experiencias", href: "/admin/experiences", icon: Compass },
-        { label: "Soporte Técnico (Tickets D&D)", href: "/mis-negocios?tab=soporte", icon: LifeBuoy },
+        { label: "Soporte Técnico (Tickets D&D)", href: "/admin/soporte", icon: LifeBuoy },
         { label: "Nodo Andrómeda-X (NASA)", href: "/admin?tab=andromeda_ops", icon: Cpu },
         { label: "Auditoría Legal (Resoluciones PDF)", href: "/admin?tab=auditoria_legal", icon: Scale },
         { label: "Agenda y Calendario", href: "/admin/agenda", icon: Calendar },
@@ -846,7 +846,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
               <span className="text-[10px] font-sans font-black text-slate-400 uppercase group-hover:text-[#00C8D4] transition-colors hidden sm:inline">BCV:</span>
-              <span className="font-bold text-[#00C8D4] tracking-tight">Bs. {bcvRate.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span className="font-bold text-[#00C8D4] tracking-tight">Bs. {bcvRate.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</span>
               <Edit3 className="w-3 h-3 text-slate-400 group-hover:text-white transition-colors ml-0.5 shrink-0" />
             </button>
 
@@ -1069,14 +1069,29 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-mono font-bold text-xs">Bs.</span>
                   <input
                     type="number"
-                    step="0.01"
+                    step="0.0001"
                     value={tempBcvRate}
                     onChange={(e) => setTempBcvRate(e.target.value)}
                     className="w-full pl-10 pr-3 py-2.5 bg-black/40 border border-white/20 rounded-xl text-white font-mono font-bold text-sm focus:outline-none focus:border-[#00C8D4]"
-                    placeholder="Ej: 855.66"
+                    placeholder="Ej: 939.3233"
                     autoFocus
                   />
                 </div>
+                <button
+                  type="button"
+                  disabled={syncingBcv}
+                  onClick={async () => {
+                    const live = await syncFromBcvOfficial(true);
+                    if (live) {
+                      setTempBcvRate(String(live));
+                      setTempBcvSource("BCV Oficial (bcv.org.ve)");
+                    }
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#00C8D4]/15 hover:bg-[#00C8D4]/25 border border-[#00C8D4]/30 text-[11px] font-bold text-[#00C8D4] disabled:opacity-50 cursor-pointer transition-colors"
+                >
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  {syncingBcv ? "Consultando bcv.org.ve..." : "Sincronizar automáticamente con bcv.org.ve"}
+                </button>
               </div>
 
               <div>

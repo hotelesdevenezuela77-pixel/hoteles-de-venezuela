@@ -263,6 +263,7 @@ const AdminDashboardsAlfa = lazyNamed(() => import("./pages/admin/AdminDashboard
 const AdminKYC = lazyNamed(() => import("./pages/admin/AdminKYC"), "AdminKYC");
 const AdminTransfers = lazyNamed(() => import("./pages/admin/AdminTransfers"), "AdminTransfers");
 const AdminExperiences = lazyNamed(() => import("./pages/admin/AdminExperiences"), "AdminExperiences");
+const AdminSoporte = lazyNamed(() => import("./pages/admin/AdminSoporte"), "AdminSoporte");
 const AdminAlerts = lazyNamed(() => import("./pages/admin/AdminAlerts"), "AdminAlerts");
 const AdminLoyaltyCoupons = lazyNamed(() => import("./pages/admin/AdminLoyaltyCoupons"), "AdminLoyaltyCoupons");
 const AdminDynamicPricing = lazyNamed(() => import("./pages/admin/AdminDynamicPricing"), "AdminDynamicPricing");
@@ -350,6 +351,8 @@ function AdminShell() {
         <Route path="/admin/kyc" component={AdminKYC} />
         <Route path="/admin/transfers" component={AdminTransfers} />
         <Route path="/admin/experiences" component={AdminExperiences} />
+        <Route path="/admin/experiencias" component={AdminExperiences} />
+        <Route path="/admin/soporte" component={AdminSoporte} />
         <Route path="/admin/alerts" component={AdminAlerts} />
         <Route path="/admin/loyalty-coupons" component={AdminLoyaltyCoupons} />
         <Route path="/admin/dynamic-pricing" component={AdminDynamicPricing} />

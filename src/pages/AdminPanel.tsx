@@ -1131,7 +1131,7 @@ export function AdminPanel() {
             onNavigateTab={(tab) => {
               if (tab === "establecimientos") setActiveTab("establecimientos");
               if (tab === "blog") setLocation("/admin/blog");
-              if (tab === "soporte") setLocation("/mis-negocios?tab=soporte");
+              if (tab === "soporte") setLocation("/admin/soporte");
             }}
           />
         )}

@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
-import { AdminLayout } from "@/components/admin/AdminLayout";
 import { useCreatorInfluencerRealtime } from "@/hooks/useCreatorInfluencerRealtime";
 import type {
   InfluencerTravelAuthorization,
@@ -448,8 +447,7 @@ export default function AdminInfluencers() {
   };
 
   return (
-    <AdminLayout>
-      <div className="space-y-8 pb-16">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 pb-16 max-w-7xl mx-auto">
         {/* CABECERA PRINCIPAL CON ESTILO CORPORATIVO */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#0e011f] p-8 border border-white/10 shadow-2xl">
           <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-[#00C8D4]/20 via-[#FF0096]/20 to-transparent blur-3xl pointer-events-none rounded-full" />
@@ -1842,7 +1840,6 @@ export default function AdminInfluencers() {
             </div>
           </div>
         )}
-      </div>
-    </AdminLayout>
+    </div>
   );
 }

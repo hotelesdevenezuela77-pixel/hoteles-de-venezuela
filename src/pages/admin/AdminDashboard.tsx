@@ -1071,7 +1071,7 @@ export function AdminDashboard() {
               onNavigateTab={(tab) => {
                 if (tab === "establecimientos") setLocation("/admin/establecimientos");
                 if (tab === "blog") setLocation("/admin/blog");
-                if (tab === "soporte") setLocation("/mis-negocios?tab=soporte");
+                if (tab === "soporte") setLocation("/admin/soporte");
               }}
             />
           </div>

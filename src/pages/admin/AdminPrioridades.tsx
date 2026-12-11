@@ -545,7 +545,7 @@ export function AdminPrioridades() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-[#1e293b] pb-24">
+    <div className="w-full bg-slate-50 text-[#1e293b] pb-16">
       {/* Cabecera Corporativa HDV */}
       <div
         className="relative overflow-hidden py-8"
@@ -719,14 +719,14 @@ export function AdminPrioridades() {
 
         {/* Mapa Visual de los 3 Bloques × 9 Puestos */}
         {loading ? (
-          <div className="bg-white border border-slate-200 rounded-3xl py-24 text-center shadow-xs">
+          <div className="bg-white border border-slate-200 rounded-3xl py-14 text-center shadow-xs">
             <Loader2 className="w-10 h-10 animate-spin text-[#FF0096] mx-auto mb-3" />
             <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">
               Cargando mapa de puestos y establecimientos...
             </p>
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {visibleBlocks.map((block: HomeBlockMeta) => {
               const IconComp = getBlockIcon(block.key);
               const seats = seatConfig.blocks[block.key];
@@ -735,10 +735,10 @@ export function AdminPrioridades() {
               return (
                 <section
                   key={block.key}
-                  className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden"
+                  className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden flex flex-col h-auto"
                 >
                   {/* Barra superior del Bloque */}
-                  <div className="px-6 py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/70">
+                  <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 shrink-0">
                     <div className="flex items-start sm:items-center gap-3.5">
                       <div
                         className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
@@ -804,7 +804,7 @@ export function AdminPrioridades() {
                   </div>
 
                   {/* Grilla 3×3 estilo Mapa de Puestos de Avión (#1 al #9) */}
-                  <div className="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch content-start auto-rows-max">
                     {seats.map((seat, idx) => {
                       const seatNumber = idx + 1;
                       const resolved = seat
