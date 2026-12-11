@@ -1444,16 +1444,28 @@ export function OwnerDashboard() {
     }
   };
 
-  // Redirect if not logged in (unless claim invitation link is active)
+  // Aislamiento estricto de roles en /mis-negocios:
+  // - Visitante anónimo (sin enlace ?claim/?invite) -> /login
+  // - Turista (sin rol de propietario ni admin y sin ?claim/?invite) -> /panel-turista
+  const hasOwnerInviteQuery =
+    typeof window !== "undefined" &&
+    Boolean(
+      new URLSearchParams(window.location.search).get("claim") ||
+        new URLSearchParams(window.location.search).get("invite")
+    );
+
   useEffect(() => {
-    if (!authLoading && !user) {
-      const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-      const claimParam = params?.get("claim") || params?.get("invite");
-      if (!claimParam) {
+    if (authLoading) return;
+    if (!user) {
+      if (!hasOwnerInviteQuery) {
         setLocation("/login");
       }
+      return;
     }
-  }, [user, authLoading, setLocation]);
+    if (profile && !isOwnerOrAdmin && !hasOwnerInviteQuery) {
+      setLocation("/panel-turista");
+    }
+  }, [user, profile, authLoading, isOwnerOrAdmin, hasOwnerInviteQuery, setLocation]);
 
   // Modal para que el Influencer configure su Nombre Oficial cuando ingresa por primera vez con su Gmail a través del link de invitación
   const [influencerOnboardingOpen, setInfluencerOnboardingOpen] = useState(false);
@@ -2125,12 +2137,17 @@ export function OwnerDashboard() {
   };
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!isOwnerOrAdmin && !hasOwnerInviteQuery) {
+      setLoading(false);
+      return;
+    }
     if (activeOwnerId) {
       fetchDashboardData();
-    } else if (!authLoading) {
+    } else {
       setLoading(false);
     }
-  }, [activeOwnerId, authLoading]);
+  }, [activeOwnerId, authLoading, isOwnerOrAdmin, hasOwnerInviteQuery]);
 
   // Fetch Rooms
   const fetchRooms = async (estId: number) => {

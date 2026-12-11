@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
-import { isStrictAdminUser } from "../config/adminAccess";
+import { getHomeRouteForRole, isStrictAdminUser, resolveUserPrimaryRole } from "../config/adminAccess";
 import { supabase } from "../lib/supabase";
 import { 
   User, 
@@ -32,8 +32,24 @@ import { TouristBudgetCalculator } from "../components/tourist/TouristBudgetCalc
 import { TouristProfileSettings } from "../components/tourist/TouristProfileSettings";
 
 export function Perfil() {
-  const { user, profile, logout } = useAuth();
+  const { user, profile, loading: authLoading, logout } = useAuth();
   const [, setLocation] = useLocation();
+
+  // Tras retorno de Google OAuth (?oauth_return=1), dirigir a propietarios a /mis-negocios
+  // y mantener a los turistas en /panel-turista
+  useEffect(() => {
+    if (authLoading || !user || !profile) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("oauth_return") === "1") {
+      const role = resolveUserPrimaryRole(user, profile);
+      if (role === "owner") {
+        setLocation(getHomeRouteForRole("owner"));
+        return;
+      }
+      // Limpiar parámetro de la URL si permanece en Panel de Turista
+      window.history.replaceState({}, "", "/panel-turista");
+    }
+  }, [authLoading, user, profile, setLocation]);
 
   // Tab activo: "resumen" | "calendario" | "favoritos" | "paquetes" | "cupones" | "presupuesto" | "perfil"
   const [activeTab, setActiveTab] = useState<"resumen" | "calendario" | "favoritos" | "paquetes" | "cupones" | "presupuesto" | "perfil">("resumen");

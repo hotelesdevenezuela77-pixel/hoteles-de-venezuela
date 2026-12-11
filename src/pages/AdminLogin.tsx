@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "../lib/ownerAccessPolicy";
-import { isAuthorizedAdminEmail } from "../config/adminAccess";
+import { getHomeRouteForRole, isAuthorizedAdminEmail, resolveUserPrimaryRole } from "../config/adminAccess";
 import { Lock, Mail, Loader2, ShieldAlert } from "lucide-react";
 
 export function AdminLogin() {
@@ -10,7 +10,7 @@ export function AdminLogin() {
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [loadingForm, setLoadingForm] = useState(false);
-  const { user, login, loginWithGoogle } = useAuth();
+  const { user, profile, login, loginWithGoogle } = useAuth();
   const [, setLocation] = useLocation();
 
   React.useEffect(() => {
@@ -18,13 +18,10 @@ export function AdminLogin() {
   }, []);
 
   React.useEffect(() => {
-    if (!user?.email) return;
-    if (isAuthorizedAdminEmail(user.email)) {
-      setLocation("/admin");
-    } else if (isRestrictedSandboxOwnerEmail(user.email)) {
-      setLocation("/mis-negocios");
-    }
-  }, [user, setLocation]);
+    if (!user) return;
+    const role = resolveUserPrimaryRole(user, profile);
+    setLocation(getHomeRouteForRole(role));
+  }, [user, profile, setLocation]);
 
   const handleGoogleLogin = async () => {
     try {

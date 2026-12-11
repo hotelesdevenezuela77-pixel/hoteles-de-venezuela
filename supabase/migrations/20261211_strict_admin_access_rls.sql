@@ -1,17 +1,18 @@
 -- =============================================================================
--- MIGRACIÓN SQL SUPABASE (POSTGRESQL): CONTROL DE ACCESO ADMINISTRATIVO ESTRICTO
+-- MIGRACIÓN SQL SUPABASE (POSTGRESQL): CONTROL DE ACCESO ESTRICTO & AISLAMIENTO DE ROLES
 -- Hoteles de Venezuela (hotelesdevenezuela.com)
 --
--- Regla obligatoria:
---   ÚNICAMENTE 'hotelesdevenezuela77@gmail.com' y 'webmasterpro177@gmail.com'
---   (además de service_role del servidor) tienen privilegios administrativos.
+-- Regla obligatoria (correo/contraseña y Google OAuth):
+--   1. Admin (/admin): ÚNICAMENTE 'hotelesdevenezuela77@gmail.com' y
+--      'webmasterpro177@gmail.com' (más service_role del servidor).
+--   2. Propietario (/mis-negocios): solo gestiona sus propios establecimientos.
+--   3. Turista (/panel-turista): nunca recibe rol admin ni accede a datos admin.
 --
--- Características:
+-- Características técnicas:
 --   - 100% idempotente y no destructiva (nunca borra registros ni historial)
---   - Función centralizada public.is_hdv_strict_admin()
---   - Trigger de protección en public.user_profiles para impedir asignaciones
---     de rol admin/superadmin/administrator a cuentas no autorizadas
---   - Políticas RLS endurecidas en tablas administrativas y sensibles
+--   - Comparaciones seguras con ::text (compatible con user_id TEXT o UUID sin errores de casteo)
+--   - Trigger en public.user_profiles que bloquea asignaciones de rol admin/superadmin
+--     a cualquier cuenta nueva o existente (incluyendo Google OAuth) fuera de los 2 correos
 --   - Refresco inmediato del schema cache de PostgREST
 -- =============================================================================
 
@@ -34,49 +35,53 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.is_hdv_strict_admin() IS
-  'Devuelve true únicamente para service_role o los dos correos administrativos autorizados de Hoteles de Venezuela.';
+  'Devuelve true únicamente para service_role o sesiones autenticadas (incluyendo Google OAuth) con correo hotelesdevenezuela77@gmail.com o webmasterpro177@gmail.com.';
 
 GRANT EXECUTE ON FUNCTION public.is_hdv_strict_admin() TO anon, authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
--- 2. ENDURECIMIENTO DE public.user_profiles (SIN ROLES ADMIN POR DEFECTO)
+-- 2. ENDURECIMIENTO DE public.user_profiles (CORREO/CONTRASEÑA Y GOOGLE OAUTH)
+--    Compatible con user_profiles.user_id en TEXT o UUID (siempre compara ::text)
 -- -----------------------------------------------------------------------------
 DO $$
 BEGIN
   IF to_regclass('public.user_profiles') IS NOT NULL THEN
-    -- 2.1 Asegurar rol admin en los 2 correos autorizados si ya existen
+    -- 2.1 Asegurar rol 'admin' para los 2 correos autorizados si ya existen
     UPDATE public.user_profiles
     SET role = 'admin'
-    WHERE lower(trim(coalesce(email, ''))) IN (
+    WHERE lower(trim(coalesce(email::text, ''))) IN (
       'hotelesdevenezuela77@gmail.com',
       'webmasterpro177@gmail.com'
     )
-      AND lower(trim(coalesce(role, ''))) <> 'admin';
+      AND lower(trim(coalesce(role::text, ''))) <> 'admin';
 
-    -- 2.2 Degradar cualquier otra cuenta con rol privilegiado (sin borrar datos)
+    -- 2.2 Degradar cualquier otra cuenta (incluyendo Google OAuth previas) con rol admin/superadmin
+    --     (conservando 'owner' si tiene establecimientos propios; de lo contrario 'user')
     UPDATE public.user_profiles up
     SET role = CASE
       WHEN to_regclass('public.establishments') IS NOT NULL AND EXISTS (
-        SELECT 1 FROM public.establishments e WHERE e.owner_user_id = up.user_id
+        SELECT 1
+        FROM public.establishments e
+        WHERE e.owner_user_id::text = up.user_id::text
       ) THEN 'owner'
       ELSE 'user'
     END
-    WHERE lower(trim(coalesce(up.email, ''))) NOT IN (
+    WHERE lower(trim(coalesce(up.email::text, ''))) NOT IN (
       'hotelesdevenezuela77@gmail.com',
       'webmasterpro177@gmail.com'
     )
-      AND lower(trim(coalesce(up.role, ''))) IN (
+      AND lower(trim(coalesce(up.role::text, ''))) IN (
         'admin', 'superadmin', 'administrator', 'staff', 'hdv_staff', 'internal'
       );
 
-    -- 2.3 Asegurar que el default de la columna role sea 'user'
+    -- 2.3 Garantizar default 'user' (turista) para nuevas filas
     ALTER TABLE public.user_profiles
       ALTER COLUMN role SET DEFAULT 'user';
   END IF;
 END $$;
 
--- Trigger obligatorio: impide que cualquier alta o actualización asigne rol admin
--- a correos distintos de hotelesdevenezuela77@gmail.com o webmasterpro177@gmail.com
+-- Trigger obligatorio: intercepta CUALQUIER alta o actualización (email/password, Google OAuth,
+-- trigger de auth.users o API REST) para impedir roles admin fuera de los 2 correos autorizados.
 CREATE OR REPLACE FUNCTION public.enforce_strict_admin_user_profile_role()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -87,23 +92,30 @@ DECLARE
   v_email text;
   v_role text;
 BEGIN
-  v_email := lower(trim(coalesce(NEW.email, '')));
-  v_role := lower(trim(coalesce(NEW.role, '')));
+  v_email := lower(trim(coalesce(NEW.email::text, '')));
+  v_role := lower(trim(coalesce(NEW.role::text, '')));
 
+  -- Normalizar email a minúsculas si existe
+  IF v_email <> '' THEN
+    NEW.email := v_email;
+  END IF;
+
+  -- Solo los 2 correos autorizados reciben rol 'admin'
   IF v_email IN ('hotelesdevenezuela77@gmail.com', 'webmasterpro177@gmail.com') THEN
     NEW.role := 'admin';
     RETURN NEW;
   END IF;
 
+  -- Bloquear cualquier asignación de rol administrativo a cuentas no autorizadas
   IF v_role IN ('admin', 'superadmin', 'administrator', 'staff', 'hdv_staff', 'internal') THEN
-    IF TG_OP = 'UPDATE' AND lower(trim(coalesce(OLD.role, ''))) IN ('owner', 'business_owner') THEN
+    IF TG_OP = 'UPDATE' AND lower(trim(coalesce(OLD.role::text, ''))) IN ('owner', 'business_owner') THEN
       NEW.role := 'owner';
     ELSE
       NEW.role := 'user';
     END IF;
-  ELSIF v_role = '' THEN
+  ELSIF v_role = '' OR v_role = 'turista' OR v_role = 'tourist' THEN
     NEW.role := 'user';
-  ELSIF v_role = 'business_owner' THEN
+  ELSIF v_role = 'business_owner' OR v_role = 'propietario' THEN
     NEW.role := 'owner';
   END IF;
 
@@ -122,7 +134,6 @@ BEGIN
       FOR EACH ROW
       EXECUTE FUNCTION public.enforce_strict_admin_user_profile_role();
 
-    -- Bloquear acceso anónimo a perfiles de usuario y limitar RLS
     REVOKE ALL ON public.user_profiles FROM anon;
     GRANT SELECT, INSERT, UPDATE ON public.user_profiles TO authenticated;
     GRANT ALL ON public.user_profiles TO service_role;
@@ -140,20 +151,20 @@ BEGIN
       ON public.user_profiles
       FOR SELECT
       TO authenticated
-      USING (user_id = auth.uid() OR public.is_hdv_strict_admin());
+      USING (user_id::text = auth.uid()::text OR public.is_hdv_strict_admin());
 
     CREATE POLICY "user_profiles_insert_self_or_strict_admin"
       ON public.user_profiles
       FOR INSERT
       TO authenticated
-      WITH CHECK (user_id = auth.uid() OR public.is_hdv_strict_admin());
+      WITH CHECK (user_id::text = auth.uid()::text OR public.is_hdv_strict_admin());
 
     CREATE POLICY "user_profiles_update_self_or_strict_admin"
       ON public.user_profiles
       FOR UPDATE
       TO authenticated
-      USING (user_id = auth.uid() OR public.is_hdv_strict_admin())
-      WITH CHECK (user_id = auth.uid() OR public.is_hdv_strict_admin());
+      USING (user_id::text = auth.uid()::text OR public.is_hdv_strict_admin())
+      WITH CHECK (user_id::text = auth.uid()::text OR public.is_hdv_strict_admin());
 
     CREATE POLICY "user_profiles_delete_strict_admin"
       ON public.user_profiles
@@ -172,7 +183,7 @@ END $$;
 
 -- -----------------------------------------------------------------------------
 -- 3. RLS ESTRICTO EN public.email_outbound_logs
---    Solo service_role y los 2 correos admin autorizados (bloqueo total a anon y usuarios comunes)
+--    Solo service_role y los 2 correos admin (bloqueo total a anon, propietarios y turistas)
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -210,8 +221,8 @@ END $$;
 
 -- -----------------------------------------------------------------------------
 -- 4. RLS ESTRICTO E INMUTABLE EN public.security_audit_logs
---    Bloqueo a anon y usuarios comunes; lectura global solo para los 2 correos admin
---    (los propietarios SaaS solo ven los logs de su propio tenant_id)
+--    Bloqueo a anon y turistas; lectura global solo 2 correos admin
+--    (cada propietario solo ve los logs de su propio establecimiento)
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -244,10 +255,10 @@ BEGIN
             SELECT 1
             FROM public.establishments e
             WHERE e.id = security_audit_logs.tenant_id
-              AND e.owner_user_id = auth.uid()
+              AND e.owner_user_id::text = auth.uid()::text
           )
         )
-        OR (actor_id IS NOT NULL AND actor_id = auth.uid())
+        OR (actor_id IS NOT NULL AND actor_id::text = auth.uid()::text)
       );
 
     CREATE POLICY "sec_audit_insert_authenticated_self"
@@ -256,10 +267,10 @@ BEGIN
       TO authenticated
       WITH CHECK (
         auth.uid() IS NOT NULL
-        AND (actor_id IS NULL OR actor_id = auth.uid())
+        AND (actor_id IS NULL OR actor_id::text = auth.uid()::text)
         AND (
           actor_email IS NULL
-          OR lower(trim(actor_email)) = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
+          OR lower(trim(actor_email::text)) = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
         )
       );
 
@@ -274,7 +285,7 @@ END $$;
 
 -- -----------------------------------------------------------------------------
 -- 5. RLS ESTRICTO EN public.activity_logs
---    Solo los 2 correos admin y service_role pueden leer logs de actividad
+--    Solo los 2 correos admin y service_role pueden leer logs globales de actividad
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -306,8 +317,8 @@ BEGIN
       TO authenticated
       WITH CHECK (
         auth.uid() IS NOT NULL
-        AND (user_id IS NULL OR user_id = auth.uid()::text)
-        AND lower(trim(coalesce(email, ''))) = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
+        AND (user_id IS NULL OR user_id::text = auth.uid()::text)
+        AND lower(trim(coalesce(email::text, ''))) = lower(trim(coalesce(auth.jwt() ->> 'email', '')))
       );
 
     CREATE POLICY "activity_logs_service_role_all"
@@ -321,7 +332,7 @@ END $$;
 
 -- -----------------------------------------------------------------------------
 -- 6. RLS ESTRICTO EN public.expedition_guides Y public.expedition_tag_catalog
---    Lectura pública solo en fichas publicadas; gestión/borradores solo 2 correos admin
+--    Lectura pública solo en status = 'published'; gestión/borradores solo 2 correos admin
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -391,9 +402,8 @@ BEGIN
 END $$;
 
 -- -----------------------------------------------------------------------------
--- 7. OTRAS TABLAS ADMINISTRATIVAS / SENSIBLES (SI EXISTEN EN EL PROYECTO)
---    exchange_rates, support_tickets, tenant_security_controls,
---    commercial_prospects, membership_payments, payment_reports
+-- 7. OTRAS TABLAS ADMINISTRATIVAS / SENSIBLES (SI EXISTEN)
+--    Todas las comparaciones usan ::text para evitar errores text vs uuid
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE
@@ -432,7 +442,7 @@ BEGIN
       WITH CHECK (true);
   END IF;
 
-  -- 7.2 support_tickets: cero acceso anon; admin estricto o propietario de la propiedad
+  -- 7.2 support_tickets: cero acceso anon; admin estricto o propietario de su propiedad
   IF to_regclass('public.support_tickets') IS NOT NULL THEN
     REVOKE ALL ON public.support_tickets FROM anon;
     ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
@@ -457,7 +467,7 @@ BEGIN
             SELECT 1
             FROM public.establishments e
             WHERE e.id = support_tickets.establishment_id
-              AND e.owner_user_id = auth.uid()
+              AND e.owner_user_id::text = auth.uid()::text
           )
         )
       )
@@ -470,7 +480,7 @@ BEGIN
             SELECT 1
             FROM public.establishments e
             WHERE e.id = support_tickets.establishment_id
-              AND e.owner_user_id = auth.uid()
+              AND e.owner_user_id::text = auth.uid()::text
           )
         )
       );
@@ -512,7 +522,7 @@ BEGIN
           SELECT 1
           FROM public.establishments e
           WHERE e.id = tenant_security_controls.tenant_id
-            AND e.owner_user_id = auth.uid()
+            AND e.owner_user_id::text = auth.uid()::text
         )
       );
 
@@ -524,8 +534,7 @@ BEGIN
       WITH CHECK (true);
   END IF;
 
-  -- 7.4 commercial_prospects y membership_payments: cero lectura anon/usuarios; lectura y gestión solo 2 admins
-  --     (se conserva INSERT en pre-registro si se inserta desde el flujo comercial)
+  -- 7.4 commercial_prospects y membership_payments: cero lectura anon/propietarios/turistas
   IF to_regclass('public.commercial_prospects') IS NOT NULL THEN
     REVOKE SELECT, UPDATE, DELETE ON public.commercial_prospects FROM anon;
     ALTER TABLE public.commercial_prospects ENABLE ROW LEVEL SECURITY;

@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
-import { isStrictAdminUser } from "../../config/adminAccess";
+import { isStrictAdminUser, resolveUserPrimaryRole } from "../../config/adminAccess";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
 
@@ -345,11 +345,19 @@ export function Navbar() {
                   <ShieldAlert className="w-4 h-4 text-brand-turquesa" /> Panel de Administración
                 </Link>
               )}
+              {(resolveUserPrimaryRole(user, profile) === "owner" || isStrictAdminUser(user, profile)) && (
+                <Link
+                  href="/mis-negocios"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-brand-magenta hover:bg-gray-50"
+                >
+                  <Briefcase className="w-4 h-4 text-brand-magenta" /> Panel de Propietario
+                </Link>
+              )}
               <Link
-                href="/perfil"
+                href="/panel-turista"
                 className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-50"
               >
-                <User className="w-4 h-4" /> Mi Perfil / Favoritos
+                <User className="w-4 h-4" /> Mi Panel de Turista
               </Link>
               <button
                 onClick={logout}

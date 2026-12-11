@@ -39,24 +39,76 @@ export function isAuthorizedAdminEmail(email?: string | null): boolean {
   return AUTHORIZED_ADMIN_EMAIL_SET.has(normalized);
 }
 
+export type AppUserRole = "admin" | "owner" | "tourist";
+
+/**
+ * Extrae y normaliza en minúsculas el correo real del usuario autenticado
+ * (compatible con email/contraseña y sesiones de Google OAuth).
+ */
+export function getAuthenticatedUserEmail(
+  user?: {
+    email?: string | null;
+    user_metadata?: { email?: string | null } | null;
+    identities?: Array<{ identity_data?: { email?: string | null } | null }> | null;
+  } | null,
+  profile?: { email?: string | null } | null
+): string {
+  const fromUser = normalizeAdminEmail(user?.email);
+  if (fromUser) return fromUser;
+  const fromMeta = normalizeAdminEmail(user?.user_metadata?.email);
+  if (fromMeta) return fromMeta;
+  const fromIdentity = normalizeAdminEmail(user?.identities?.[0]?.identity_data?.email);
+  if (fromIdentity) return fromIdentity;
+  return normalizeAdminEmail(profile?.email);
+}
+
 /**
  * Validación administrativa estricta basada en el correo autenticado.
- * Bloquea cualquier cuenta fuera de AUTHORIZED_ADMIN_EMAILS aunque una fila
- * antigua o manipulada en user_profiles tenga role = 'admin'.
+ * Bloquea cualquier cuenta fuera de AUTHORIZED_ADMIN_EMAILS (incluyendo Google OAuth)
+ * aunque una fila antigua o manipulada en user_profiles tenga role = 'admin'.
  */
 export function isStrictAdminUser(
-  user?: { email?: string | null } | null,
+  user?: {
+    email?: string | null;
+    user_metadata?: { email?: string | null } | null;
+    identities?: Array<{ identity_data?: { email?: string | null } | null }> | null;
+  } | null,
   profile?: { email?: string | null; role?: string | null } | null
 ): boolean {
-  const authEmail = normalizeAdminEmail(user?.email);
-  if (authEmail) {
-    return AUTHORIZED_ADMIN_EMAIL_SET.has(authEmail);
+  const email = getAuthenticatedUserEmail(user, profile);
+  if (!email) return false;
+  return AUTHORIZED_ADMIN_EMAIL_SET.has(email);
+}
+
+/**
+ * Clasificación estricta de 3 roles aislados:
+ * - "admin": SOLO hotelesdevenezuela77@gmail.com y webmasterpro177@gmail.com
+ * - "owner": propietarios verificados o cuentas con rol owner/business_owner
+ * - "tourist": cualquier turista/usuario estándar o nuevo login de Google OAuth
+ */
+export function resolveUserPrimaryRole(
+  user?: {
+    email?: string | null;
+    user_metadata?: { email?: string | null } | null;
+    identities?: Array<{ identity_data?: { email?: string | null } | null }> | null;
+  } | null,
+  profile?: { email?: string | null; role?: string | null } | null
+): AppUserRole {
+  const email = getAuthenticatedUserEmail(user, profile);
+  if (email && AUTHORIZED_ADMIN_EMAIL_SET.has(email)) {
+    return "admin";
   }
-  const profileEmail = normalizeAdminEmail(profile?.email);
-  if (profileEmail) {
-    return AUTHORIZED_ADMIN_EMAIL_SET.has(profileEmail);
+  const role = String(profile?.role || "").trim().toLowerCase();
+  if (role === "owner" || role === "business_owner" || email.includes("ramiropf")) {
+    return "owner";
   }
-  return false;
+  return "tourist";
+}
+
+export function getHomeRouteForRole(role: AppUserRole): string {
+  if (role === "admin") return "/admin";
+  if (role === "owner") return "/mis-negocios";
+  return "/panel-turista";
 }
 
 /**

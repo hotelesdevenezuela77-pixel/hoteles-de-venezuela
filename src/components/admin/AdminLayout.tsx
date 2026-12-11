@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "@/lib/ownerAccessPolicy";
-import { isStrictAdminUser } from "@/config/adminAccess";
+import { getHomeRouteForRole, isStrictAdminUser, resolveUserPrimaryRole } from "@/config/adminAccess";
 import {
   Building2, MapPin, Users, FileText, Package, BarChart3, Tag,
   Newspaper, Settings, Globe, ShieldCheck, DollarSign, ClipboardList,
@@ -57,13 +57,16 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     return isStrictAdminUser(user, profile);
   }, [user, profile, loading, isRestrictedSandboxOwner]);
 
-  // Redirección automática si el usuario no pertenece a los 2 correos administrativos autorizados
+  // Redirección automática si el usuario no pertenece a los 2 correos administrativos autorizados:
+  // Propietario -> /mis-negocios | Turista -> /panel-turista | Anónimo -> /hdv-acceso-llc2027
   useEffect(() => {
     if (isMasterAdmin === false) {
-      if (isRestrictedSandboxOwner || profile?.role === "owner" || profile?.role === "business_owner") {
-        setLocation("/mis-negocios");
-      } else if (user) {
-        setLocation("/");
+      if (user) {
+        const primaryRole = resolveUserPrimaryRole(user, profile);
+        const target = primaryRole === "owner" || isRestrictedSandboxOwner
+          ? "/mis-negocios"
+          : "/panel-turista";
+        setLocation(target);
       } else {
         setLocation("/hdv-acceso-llc2027");
       }
@@ -451,17 +454,24 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         </p>
         <button
           onClick={() => {
-            if (isRestrictedSandboxOwner || profile?.role === "owner" || profile?.role === "business_owner") {
-              setLocation("/mis-negocios");
-            } else if (user) {
-              setLocation("/");
+            if (user) {
+              const primaryRole = resolveUserPrimaryRole(user, profile);
+              setLocation(
+                primaryRole === "owner" || isRestrictedSandboxOwner
+                  ? getHomeRouteForRole("owner")
+                  : getHomeRouteForRole("tourist")
+              );
             } else {
               setLocation("/hdv-acceso-llc2027");
             }
           }}
           className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] text-white font-black text-xs uppercase tracking-wider shadow-lg hover:scale-105 transition-all cursor-pointer"
         >
-          {user ? "Volver a la Plataforma" : "Iniciar Sesión Administrativa"}
+          {!user
+            ? "Iniciar Sesión Administrativa"
+            : resolveUserPrimaryRole(user, profile) === "owner" || isRestrictedSandboxOwner
+              ? "Ir a Mi Panel de Propietario"
+              : "Ir a Mi Panel de Turista"}
         </button>
       </div>
     );

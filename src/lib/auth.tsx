@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 import { logActivity } from "./activityLogger";
 import { isRestrictedSandboxOwnerEmail } from "./ownerAccessPolicy";
 import {
+  getAuthenticatedUserEmail,
   isAuthorizedAdminEmail,
   isPrivilegedRoleName,
   isStrictAdminUser,
@@ -128,13 +129,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem("hdv_admin_bypass");
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session) {
         setUser(session.user);
-        fetchProfile(
+        const resolvedEmail = getAuthenticatedUserEmail(session.user);
+        await fetchProfile(
           session.user.id,
-          session.user.email || "",
-          session.user.user_metadata?.name || "",
+          resolvedEmail,
+          session.user.user_metadata?.full_name || session.user.user_metadata?.name || "",
           session.user.user_metadata?.role
         );
       } else {
@@ -144,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     });
 
-    // 2. Escuchar cambios de autenticación
+    // 2. Escuchar cambios de autenticación (incluyendo callback de Google OAuth)
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       // Evitar desmontar la aplicación mostrando la pantalla de carga cuando el usuario ya está autenticado
       // (por ejemplo al cambiar de pestaña o refrescar token en segundo plano)
@@ -156,16 +158,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (session) {
         setUser(session.user);
+        const resolvedEmail = getAuthenticatedUserEmail(session.user);
         await fetchProfile(
           session.user.id,
-          session.user.email || "",
-          session.user.user_metadata?.name || "",
+          resolvedEmail,
+          session.user.user_metadata?.full_name || session.user.user_metadata?.name || "",
           session.user.user_metadata?.role
         );
         if (_event === "SIGNED_IN") {
           logActivity(
             session.user.id,
-            session.user.email || "",
+            resolvedEmail,
             "LOGIN",
             `Inicio de sesión exitoso. Proveedor: ${session.user.app_metadata?.provider || "OAuth"}.`
           );
@@ -337,12 +340,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Función de Login con Google OAuth
+  // Función de Login con Google OAuth (permite seleccionar cuenta para evitar sesiones cruzadas)
   const loginWithGoogle = async (redirectTo?: string) => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: redirectTo || (window.location.origin + "/perfil"),
+        redirectTo: redirectTo || (window.location.origin + "/panel-turista?oauth_return=1"),
+        queryParams: {
+          prompt: "select_account",
+        },
       },
     });
     return { error };
