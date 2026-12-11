@@ -6,7 +6,6 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
   AlertTriangle,
-  Anchor,
   Camera,
   CheckCircle2,
   Clock,
@@ -17,7 +16,6 @@ import {
   Edit3,
   ExternalLink,
   FileText,
-  Fuel,
   History,
   Loader2,
   Map as MapIcon,
@@ -28,12 +26,9 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Route as RouteIcon,
   ShieldAlert,
-  Sparkles,
   Square,
   Trash2,
-  Utensils,
 } from "lucide-react";
 import {
   blobToDataUrl,
@@ -63,6 +58,7 @@ import {
   type RouteCoordinate,
 } from "@/types/expeditionGuide";
 import { ExpeditionDebriefModal } from "@/components/admin/ExpeditionDebriefModal";
+import { getQuickPinCategoryIcon } from "@/components/guides/quickPinIcons";
 
 const VENEZUELA_CENTER: [number, number] = [10.4806, -66.9036];
 
@@ -70,25 +66,6 @@ interface DestinationOption {
   slug: string;
   name: string;
   state?: string | null;
-}
-
-function getCategoryIcon(category: QuickPinCategory) {
-  switch (category) {
-    case "comida":
-      return Utensils;
-    case "gasolina":
-      return Fuel;
-    case "actividad_costo":
-      return Sparkles;
-    case "sitio_turistico":
-      return Compass;
-    case "via_tierra":
-      return RouteIcon;
-    case "marina_muelle":
-      return Anchor;
-    default:
-      return MapPin;
-  }
 }
 
 export function AdminExpedicionRutas() {
@@ -1111,29 +1088,29 @@ export function AdminExpedicionRutas() {
                   )}
                 </div>
 
-                {/* Grid de 6 categorías de Pin Rápido */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {/* Grid de 12 categorías de Pin Rápido de 1 toque */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {QUICK_PIN_CATEGORIES.map((cat) => {
-                    const Icon = getCategoryIcon(cat.key);
+                    const Icon = getQuickPinCategoryIcon(cat.key);
                     return (
                       <button
                         key={cat.key}
                         type="button"
                         onClick={() => handleQuickPin(cat.key)}
-                        className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-[#00C8D4] transition-all text-left cursor-pointer active:scale-[0.98]"
+                        className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white hover:border-[#00C8D4] transition-all text-left cursor-pointer active:scale-[0.98]"
                       >
                         <div
-                          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                           style={{ backgroundColor: cat.accentColor }}
                         >
                           <Icon className="w-4 h-4 text-white" />
                         </div>
                         <div className="min-w-0">
-                          <span className="block text-xs font-bold text-slate-700 truncate">
+                          <span className="block text-xs font-bold text-slate-700 leading-tight truncate">
                             {cat.label}
                           </span>
                           <span className="block text-[10px] text-slate-400">
-                            Pin en 1 toque
+                            Pin 1 toque
                           </span>
                         </div>
                       </button>
@@ -1264,6 +1241,7 @@ export function AdminExpedicionRutas() {
                   <ul className="divide-y divide-slate-100 max-h-[460px] overflow-y-auto">
                     {quickPins.map((pin, idx) => {
                       const cat = getQuickPinCategoryMeta(pin.category);
+                      const PinIcon = getQuickPinCategoryIcon(pin.category);
                       const isFocused = activeQuickPin?.id === pin.id;
                       return (
                         <li
@@ -1274,10 +1252,11 @@ export function AdminExpedicionRutas() {
                           }`}
                         >
                           <span
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0"
                             style={{ backgroundColor: cat.accentColor }}
+                            title={`#${idx + 1} · ${cat.label}`}
                           >
-                            {idx + 1}
+                            <PinIcon className="w-3.5 h-3.5" />
                           </span>
                           <div className="flex-1 min-w-0">
                             <p className="text-xs font-bold text-slate-700 truncate">{pin.label}</p>

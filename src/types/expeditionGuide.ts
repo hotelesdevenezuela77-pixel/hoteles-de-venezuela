@@ -20,7 +20,13 @@ export type QuickPinCategory =
   | "actividad_costo"
   | "sitio_turistico"
   | "via_tierra"
-  | "marina_muelle";
+  | "marina_muelle"
+  | "alojamiento_aliado"
+  | "mirador_fotografia"
+  | "alerta_precaucion"
+  | "fauna_naturaleza"
+  | "senal_servicios"
+  | "cultura_artesania";
 
 export type RecommendedVehicleType = "sedan" | "suv_carro_alto" | "4x4";
 
@@ -166,6 +172,12 @@ export const QUICK_PIN_CATEGORIES: ReadonlyArray<{
   { key: "sitio_turistico", label: "Sitio turístico", shortLabel: "Sitio", accentColor: "#0EA5E9" },
   { key: "via_tierra", label: "Vía / Tierra", shortLabel: "Vía/Tierra", accentColor: "#D97706" },
   { key: "marina_muelle", label: "Marina / Muelle", shortLabel: "Marina", accentColor: "#0D9488" },
+  { key: "alojamiento_aliado", label: "Alojamiento / Aliado", shortLabel: "Alojamiento", accentColor: "#E11D8F" },
+  { key: "mirador_fotografia", label: "Mirador / Fotografía", shortLabel: "Mirador", accentColor: "#06B6D4" },
+  { key: "alerta_precaucion", label: "Alerta / Precaución", shortLabel: "Alerta", accentColor: "#EA580C" },
+  { key: "fauna_naturaleza", label: "Fauna / Naturaleza", shortLabel: "Fauna", accentColor: "#10B981" },
+  { key: "senal_servicios", label: "Señal / Servicios", shortLabel: "Señal/Serv.", accentColor: "#6366F1" },
+  { key: "cultura_artesania", label: "Cultura / Artesanía", shortLabel: "Cultura", accentColor: "#7C3AED" },
 ];
 
 export const ENVIRONMENT_OPTIONS: ReadonlyArray<{
@@ -254,7 +266,7 @@ export function slugifyGuideText(raw: string): string {
     .slice(0, 90);
 }
 
-export function getQuickPinCategoryMeta(key: QuickPinCategory) {
+export function getQuickPinCategoryMeta(key: QuickPinCategory | string) {
   return QUICK_PIN_CATEGORIES.find((c) => c.key === key) || QUICK_PIN_CATEGORIES[3];
 }
 

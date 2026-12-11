@@ -42,6 +42,7 @@ import {
   type ExpeditionGuideRecord,
 } from "@/types/expeditionGuide";
 import { ExpeditionGuideCard } from "./ExpeditionGuideCard";
+import { getQuickPinCategoryIcon } from "./quickPinIcons";
 
 const ADMIN_EMAILS = new Set([
   "hotelesdevenezuela77@gmail.com",
@@ -172,7 +173,18 @@ export function ExpeditionGuideView() {
   const gd = guide.guide_data || { stops_and_costs: [], tags: [] };
   const road = gd.road_access;
   const marina = gd.marina_access;
-  const stops = Array.isArray(gd.stops_and_costs) ? gd.stops_and_costs : [];
+  const stops =
+    Array.isArray(gd.stops_and_costs) && gd.stops_and_costs.length > 0
+      ? gd.stops_and_costs
+      : (guide.route_data?.quick_pins || []).map((pin) => ({
+          pin_id: pin.id,
+          category: pin.category,
+          title: pin.label,
+          detail: pin.field_note || undefined,
+          cost_note: pin.cost_reference || undefined,
+          route_km: pin.route_km,
+          photo_url: pin.photo_url || null,
+        }));
   const logistics = gd.logistics;
   const tags = Array.isArray(gd.tags) ? gd.tags : [];
   const hasLogisticsContent = Boolean(
@@ -493,6 +505,7 @@ export function ExpeditionGuideView() {
             <div className="divide-y divide-slate-100">
               {stops.map((stop, idx) => {
                 const catMeta = getQuickPinCategoryMeta(stop.category);
+                const CatIcon = getQuickPinCategoryIcon(stop.category);
                 return (
                   <div
                     key={stop.pin_id || `stop-${idx}`}
@@ -507,20 +520,22 @@ export function ExpeditionGuideView() {
                       />
                     ) : (
                       <div
-                        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 text-white text-xs font-bold"
+                        className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 text-white"
                         style={{ backgroundColor: catMeta.accentColor }}
+                        aria-hidden="true"
                       >
-                        {idx + 1}
+                        <CatIcon className="w-4 h-4" />
                       </div>
                     )}
 
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md text-white"
+                          className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md text-white"
                           style={{ backgroundColor: catMeta.accentColor }}
                         >
-                          {catMeta.shortLabel}
+                          <CatIcon className="w-3 h-3" />
+                          {catMeta.label}
                         </span>
                         {typeof stop.route_km === "number" && stop.route_km > 0 && (
                           <span className="text-[11px] text-slate-400 tabular-nums">

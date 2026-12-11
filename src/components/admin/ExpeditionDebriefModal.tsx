@@ -28,6 +28,7 @@ import {
   fetchExpeditionTagCatalog,
   getPendingSyncSummary,
 } from "@/lib/expeditionGuidesService";
+import { getQuickPinCategoryIcon } from "@/components/guides/quickPinIcons";
 import {
   DEFAULT_INTEGRITY_DISCLAIMER,
   ENVIRONMENT_OPTIONS,
@@ -726,6 +727,7 @@ export function ExpeditionDebriefModal({
                   <div className="flex flex-wrap gap-1.5">
                     {pins.map((p, idx) => {
                       const cat = getQuickPinCategoryMeta(p.category);
+                      const PinIcon = getQuickPinCategoryIcon(p.category);
                       const isActive = idx === activePinIndex;
                       return (
                         <button
@@ -739,9 +741,11 @@ export function ExpeditionDebriefModal({
                           }`}
                         >
                           <span
-                            className="w-2 h-2 rounded-full shrink-0"
+                            className="w-4 h-4 rounded flex items-center justify-center text-white shrink-0"
                             style={{ backgroundColor: cat.accentColor }}
-                          />
+                          >
+                            <PinIcon className="w-2.5 h-2.5" />
+                          </span>
                           <span>
                             #{idx + 1} {cat.shortLabel}
                           </span>
