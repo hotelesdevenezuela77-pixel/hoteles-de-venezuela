@@ -46,12 +46,35 @@ export function GuiaRutasIndex() {
     });
   }, [guides, query, envFilter]);
 
+  const collectionSchemas = useMemo(
+    () => [
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        name: "Guía Práctica de Rutas y Destinos de Campo | Hoteles de Venezuela",
+        description:
+          "Fichas cortas y prácticas levantadas en expediciones GPS reales por Venezuela: vialidad, vehículo recomendado, paradas, muelles y logística.",
+        url: "https://hotelesdevenezuela.com/guia",
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Inicio", item: "https://hotelesdevenezuela.com/" },
+          { "@type": "ListItem", position: 2, name: "Guía Práctica de Rutas", item: "https://hotelesdevenezuela.com/guia" },
+        ],
+      },
+    ],
+    []
+  );
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-slate-600 pb-20 font-sans">
       <SeoHead
         title="Guía Práctica de Rutas y Destinos de Campo | Hoteles de Venezuela"
         description="Fichas cortas y prácticas levantadas en expediciones GPS reales por Venezuela: vialidad, vehículo recomendado, paradas, muelles y logística."
         canonicalUrl="https://hotelesdevenezuela.com/guia"
+        schemas={collectionSchemas}
       />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-8 space-y-6">
