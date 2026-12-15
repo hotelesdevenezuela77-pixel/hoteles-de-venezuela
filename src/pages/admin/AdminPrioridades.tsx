@@ -6,8 +6,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpDown,
+  BookOpen,
   Building2,
+  Calendar,
   CheckCircle2,
+  Clock,
   Compass,
   ExternalLink,
   Home as HomeIcon,
@@ -36,6 +39,7 @@ import {
 import {
   buildInitialConfigFromLegacyEstablishments,
   classifyEstablishmentBlock,
+  createDefaultReportajesSeats,
   fetchHomePriorityConfig,
   HOME_PRIORITIES_SETTING_KEY,
   HOME_PRIORITY_BLOCKS_META,
@@ -47,6 +51,7 @@ import {
   type HomePrioritySeatsConfig,
   saveHomePriorityConfig,
 } from "@/lib/homePrioritiesStore";
+import { formatSafeBlogDate } from "@/lib/blogDate";
 
 interface AdminCatalogEntry {
   id: number;
@@ -60,10 +65,13 @@ interface AdminCatalogEntry {
   status: string;
   homepagePriority: number | null;
   blockKey: HomePriorityBlockKey;
-  source: "catalogo" | "pre_registro";
+  source: "catalogo" | "pre_registro" | "reportaje";
   inPreRegInventory: boolean;
   isPubliclyEnabledByPreReg: boolean;
   preRegFolio: string | null;
+  readingTime?: number | null;
+  formattedDate?: string | null;
+  excerpt?: string | null;
 }
 
 interface SelectorModalState {
@@ -74,6 +82,7 @@ interface SelectorModalState {
 function getBlockIcon(blockKey: HomePriorityBlockKey) {
   if (blockKey === "hoteles") return Building2;
   if (blockKey === "posadas") return HomeIcon;
+  if (blockKey === "reportajes") return BookOpen;
   return Compass;
 }
 
@@ -97,14 +106,14 @@ export function AdminPrioridades() {
     }
   }, [user, profile, authLoading, nav]);
 
-  // 1. Cargar catálogo consolidado (establishments aprobados + Pre-Registros públicos deduplicados)
+  // 1. Cargar catálogo consolidado (establishments aprobados + Pre-Registros públicos + reportajes publicados)
   const { data: catalogData, isLoading: loadingCatalog } = useQuery<{
     entries: AdminCatalogEntry[];
     dbRows: Array<{ id: number; slug: string; homepagePriority: number | null }>;
   }>({
-    queryKey: ["admin-priorities-catalog-v2"],
+    queryKey: ["admin-priorities-catalog-v3"],
     queryFn: async () => {
-      const [salesState, estRes, destRes, catRes] = await Promise.all([
+      const [salesState, estRes, destRes, catRes, blogRes] = await Promise.all([
         syncSalesStateFromSupabase().catch(() => null),
         supabase
           .from("establishments")
@@ -120,6 +129,11 @@ export function AdminPrioridades() {
           .order("name", { ascending: true }),
         supabase.from("destinations").select("id, slug, name, state"),
         supabase.from("categories").select("id, slug, name"),
+        supabase
+          .from("blog_posts")
+          .select("id, title, slug, excerpt, featured_image, published_at, created_at, updated_at, reading_time, status")
+          .eq("status", "published")
+          .order("id", { ascending: false }),
       ]);
 
       if (estRes.error) throw estRes.error;
@@ -181,7 +195,7 @@ export function AdminPrioridades() {
         ...mappedPreRegs,
       ]);
 
-      const entries: AdminCatalogEntry[] = consolidated
+      const establishmentEntries: AdminCatalogEntry[] = consolidated
         .map((est) => {
           const matchedDest = destRows.find(
             (d) =>
@@ -210,7 +224,35 @@ export function AdminPrioridades() {
         })
         .sort((a, b) => a.name.localeCompare(b.name, "es"));
 
-      return { entries, dbRows };
+      const blogEntries: AdminCatalogEntry[] = ((blogRes.data || []) as any[])
+        .filter((post) => Boolean(post?.slug && post?.title))
+        .map((post) => {
+          const safeDate = formatSafeBlogDate(post.published_at, post.created_at, post.updated_at);
+          const readingMins = Number(post.reading_time) > 0 ? Number(post.reading_time) : 6;
+          return {
+            id: Number(post.id),
+            slug: String(post.slug).trim(),
+            name: String(post.title).trim(),
+            categoryName: "Reportaje & Guía",
+            categorySlug: "reportajes",
+            destinationName: safeDate ? `${readingMins} min · ${safeDate}` : `${readingMins} min de lectura`,
+            state: "Blog Editorial",
+            primaryImage: String(post.featured_image || "").trim(),
+            status: "published",
+            homepagePriority: null,
+            blockKey: "reportajes" as const,
+            source: "reportaje" as const,
+            inPreRegInventory: true,
+            isPubliclyEnabledByPreReg: true,
+            preRegFolio: null,
+            readingTime: readingMins,
+            formattedDate: safeDate,
+            excerpt: String(post.excerpt || "").trim(),
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name, "es"));
+
+      return { entries: [...establishmentEntries, ...blogEntries], dbRows };
     },
   });
 
@@ -260,21 +302,41 @@ export function AdminPrioridades() {
     };
   }, []);
 
-  const entriesBySlug = useMemo(() => {
+  const entriesByBlockAndSlug = useMemo(() => {
     const map = new Map<string, AdminCatalogEntry>();
     for (const entry of catalogData?.entries || []) {
-      map.set(entry.slug, entry);
+      map.set(`${entry.blockKey}:${entry.slug}`, entry);
     }
     return map;
   }, [catalogData?.entries]);
 
-  const entriesById = useMemo(() => {
-    const map = new Map<number, AdminCatalogEntry>();
+  const entriesByBlockAndId = useMemo(() => {
+    const map = new Map<string, AdminCatalogEntry>();
     for (const entry of catalogData?.entries || []) {
-      map.set(entry.id, entry);
+      map.set(`${entry.blockKey}:${entry.id}`, entry);
     }
     return map;
   }, [catalogData?.entries]);
+
+  const entriesBySlug = useMemo(() => {
+    const map = new Map<string, AdminCatalogEntry>();
+    for (const entry of catalogData?.entries || []) {
+      if (!map.has(entry.slug)) map.set(entry.slug, entry);
+    }
+    return map;
+  }, [catalogData?.entries]);
+
+  const resolveSeatEntry = (
+    blockKey: HomePriorityBlockKey,
+    seat: HomePrioritySeatEntry | null
+  ): AdminCatalogEntry | undefined => {
+    if (!seat) return undefined;
+    return (
+      entriesByBlockAndSlug.get(`${blockKey}:${seat.slug}`) ||
+      (typeof seat.id === "number" ? entriesByBlockAndId.get(`${blockKey}:${seat.id}`) : undefined) ||
+      entriesBySlug.get(seat.slug)
+    );
+  };
 
   const persistMutation = useMutation({
     mutationFn: async ({
@@ -341,6 +403,8 @@ export function AdminPrioridades() {
         complejos_servicios:
           seatConfig.blockConfigured.complejos_servicios ||
           seatConfig.blocks.complejos_servicios.some(Boolean),
+        reportajes:
+          seatConfig.blockConfigured.reportajes || seatConfig.blocks.reportajes.some(Boolean),
       },
     };
     setSeatConfig(configToPublish);
@@ -353,7 +417,7 @@ export function AdminPrioridades() {
     seatIndex: number,
     entry: AdminCatalogEntry
   ) => {
-    if (!entry.isPubliclyEnabledByPreReg) {
+    if (blockKey !== "reportajes" && !entry.isPubliclyEnabledByPreReg) {
       setSaveToast({
         type: "error",
         text: `"${entry.name}" no está habilitado en el inventario de Pre-Registro y no puede publicarse en la portada.`,
@@ -454,31 +518,49 @@ export function AdminPrioridades() {
     setConfirmClearBlock(null);
   };
 
-  // Estadísticas de ocupación (X / 27 puestos ocupados)
+  const handleRestoreDefaultReportajes = () => {
+    commitConfigChange((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      blockConfigured: {
+        ...prev.blockConfigured,
+        reportajes: true,
+      },
+      blocks: {
+        ...prev.blocks,
+        reportajes: createDefaultReportajesSeats(),
+      },
+    }));
+  };
+
+  // Estadísticas de ocupación (X / 36 puestos ocupados)
   const occupancyStats = useMemo(() => {
     const countValidInBlock = (blockKey: HomePriorityBlockKey) => {
       const seats = seatConfig?.blocks[blockKey] || [];
-      return seats.filter((s) => Boolean(s && (entriesBySlug.has(s.slug) || (s.id && entriesById.has(s.id))))).length;
+      return seats.filter((s) => Boolean(resolveSeatEntry(blockKey, s))).length;
     };
     const hoteles = countValidInBlock("hoteles");
     const posadas = countValidInBlock("posadas");
     const complejos_servicios = countValidInBlock("complejos_servicios");
+    const reportajes = countValidInBlock("reportajes");
     return {
       hoteles,
       posadas,
       complejos_servicios,
-      total: hoteles + posadas + complejos_servicios,
+      reportajes,
+      total: hoteles + posadas + complejos_servicios + reportajes,
     };
-  }, [seatConfig, entriesBySlug, entriesById]);
+  }, [seatConfig, entriesByBlockAndSlug, entriesByBlockAndId, entriesBySlug]);
 
   const availablePoolCounts = useMemo(() => {
     const counts: Record<HomePriorityBlockKey, number> = {
       hoteles: 0,
       posadas: 0,
       complejos_servicios: 0,
+      reportajes: 0,
     };
     for (const e of catalogData?.entries || []) {
-      if (e.isPubliclyEnabledByPreReg) {
+      if (e.blockKey === "reportajes" || e.isPubliclyEnabledByPreReg) {
         counts[e.blockKey]++;
       }
     }
@@ -502,9 +584,11 @@ export function AdminPrioridades() {
         if (!q) return true;
         return (
           entry.name.toLowerCase().includes(q) ||
+          entry.slug.toLowerCase().includes(q) ||
           entry.destinationName.toLowerCase().includes(q) ||
           entry.state.toLowerCase().includes(q) ||
           entry.categoryName.toLowerCase().includes(q) ||
+          (entry.excerpt && entry.excerpt.toLowerCase().includes(q)) ||
           (entry.preRegFolio && entry.preRegFolio.toLowerCase().includes(q))
         );
       })
@@ -556,7 +640,7 @@ export function AdminPrioridades() {
             </div>
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#00C8D4]">
-                Mapa de Puestos del Home · 3 Bloques × 9 Puestos
+                Mapa de Puestos del Home · 4 Bloques × 9 Puestos
               </p>
               <h1 className="text-2xl font-extrabold text-white tracking-tight">
                 Prioridades de Carga en Portada
@@ -629,8 +713,8 @@ export function AdminPrioridades() {
           </div>
         )}
 
-        {/* Resumen interactivo de los 3 bloques y filtro de vista */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        {/* Resumen interactivo de los 4 bloques y filtro de vista */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <button
             type="button"
             onClick={() => setActiveBlockTab("all")}
@@ -648,7 +732,7 @@ export function AdminPrioridades() {
               >
                 Vista Completa
               </p>
-              <p className="text-sm font-black mt-0.5">Los 3 Bloques</p>
+              <p className="text-sm font-black mt-0.5">Los 4 Bloques</p>
               <p
                 className={`text-[11px] font-semibold mt-1 ${
                   activeBlockTab === "all" ? "text-slate-300" : "text-slate-500"
@@ -758,8 +842,20 @@ export function AdminPrioridades() {
                       </div>
                     </div>
 
-                    {/* Botón discreto para vaciar el bloque */}
-                    <div className="flex items-center gap-2 shrink-0">
+                    {/* Botón discreto para vaciar el bloque (y restaurar sugeridos en Reportajes) */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {block.key === "reportajes" && (
+                        <button
+                          type="button"
+                          disabled={persistMutation.isPending}
+                          onClick={handleRestoreDefaultReportajes}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-300/60 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          title="Precargar los 9 reportajes recomendados con fotografía turística"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+                          Precargar 9 sugeridos
+                        </button>
+                      )}
                       {confirmClearBlock === block.key ? (
                         <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl">
                           <span className="text-[11px] font-bold text-rose-800">
@@ -798,10 +894,8 @@ export function AdminPrioridades() {
                   <div className="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch content-start auto-rows-max">
                     {seats.map((seat, idx) => {
                       const seatNumber = idx + 1;
-                      const resolved = seat
-                        ? entriesBySlug.get(seat.slug) ||
-                          (typeof seat.id === "number" ? entriesById.get(seat.id) : undefined)
-                        : undefined;
+                      const isReportajeBlock = block.key === "reportajes";
+                      const resolved = resolveSeatEntry(block.key, seat);
 
                       if (!seat || !resolved) {
                         return (
@@ -826,12 +920,12 @@ export function AdminPrioridades() {
                             <div className="my-3 flex flex-col items-center justify-center text-center">
                               <div
                                 className="w-10 h-10 rounded-xl flex items-center justify-center mb-2 transition-transform group-hover:scale-105"
-                                style={{ backgroundColor: "#00C8D4" }}
+                                style={{ backgroundColor: isReportajeBlock ? "#D4AF37" : "#00C8D4" }}
                               >
                                 <Plus className="w-5 h-5 text-white" />
                               </div>
                               <p className="text-xs font-bold text-[#0e011f]">
-                                Asignar establecimiento
+                                {isReportajeBlock ? "Asignar reportaje" : "Asignar establecimiento"}
                               </p>
                               <p className="text-[11px] text-slate-400 mt-0.5">
                                 Clic para elegir en Bloque {block.number}
@@ -866,7 +960,14 @@ export function AdminPrioridades() {
                               </span>
                             </div>
 
-                            {resolved.isPubliclyEnabledByPreReg ? (
+                            {isReportajeBlock ? (
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-900 text-[10px] font-black w-fit">
+                                <CheckCircle2 className="w-3 h-3 text-[#D4AF37] shrink-0" />
+                                <span>
+                                  Reportaje Publicado{resolved.readingTime ? ` · ${resolved.readingTime} min` : ""}
+                                </span>
+                              </div>
+                            ) : resolved.isPubliclyEnabledByPreReg ? (
                               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-black w-fit">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
                                 <span>
@@ -880,7 +981,7 @@ export function AdminPrioridades() {
                               </div>
                             )}
 
-                            {/* Contenido: Miniatura + Nombre + Ciudad */}
+                            {/* Contenido: Miniatura + Nombre + Ciudad / Fecha */}
                             <div className="flex items-center gap-3">
                               <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
                                 {resolved.primaryImage ? (
@@ -904,8 +1005,16 @@ export function AdminPrioridades() {
                                   {resolved.name}
                                 </p>
                                 <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 mt-1 truncate">
-                                  <MapPin className="w-3 h-3 text-[#00C8D4] shrink-0" />
-                                  <span className="truncate">{resolved.destinationName}</span>
+                                  {isReportajeBlock ? (
+                                    <Calendar className="w-3 h-3 text-[#D4AF37] shrink-0" />
+                                  ) : (
+                                    <MapPin className="w-3 h-3 text-[#00C8D4] shrink-0" />
+                                  )}
+                                  <span className="truncate">
+                                    {isReportajeBlock
+                                      ? resolved.formattedDate || `${resolved.readingTime || 6} min de lectura`
+                                      : resolved.destinationName}
+                                  </span>
                                 </p>
                               </div>
                             </div>
@@ -1030,8 +1139,8 @@ export function AdminPrioridades() {
                   <p className="text-xs text-slate-300 leading-relaxed">
                     Bloque 1 (Hoteles): <strong className="text-white">{occupancyStats.hoteles}/9</strong> ·{" "}
                     Bloque 2 (Posadas): <strong className="text-white">{occupancyStats.posadas}/9</strong> ·{" "}
-                    Bloque 3 (Complejos y Servicios):{" "}
-                    <strong className="text-white">{occupancyStats.complejos_servicios}/9</strong>
+                    Bloque 3 (Complejos): <strong className="text-white">{occupancyStats.complejos_servicios}/9</strong> ·{" "}
+                    Bloque 4 (Reportajes): <strong className="text-[#D4AF37]">{occupancyStats.reportajes}/9</strong>
                   </p>
 
                   <p className="text-[11px] text-slate-400">
@@ -1141,12 +1250,16 @@ export function AdminPrioridades() {
                   autoFocus
                   value={modalSearch}
                   onChange={(e) => setModalSearch(e.target.value)}
-                  placeholder={`Buscar en ${modalBlockMeta.shortTitle} por nombre, destino o categoría...`}
+                  placeholder={
+                    modalBlockMeta.key === "reportajes"
+                      ? "Buscar reportaje publicado por título, extracto o slug..."
+                      : `Buscar en ${modalBlockMeta.shortTitle} por nombre, destino o categoría...`
+                  }
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
                 />
               </div>
               <p className="text-[11px] text-slate-500 mt-2">
-                {modalBlockMeta.allowedDescription}. Los establecimientos ya asignados en otro puesto de este bloque aparecen bloqueados para evitar duplicados.
+                {modalBlockMeta.allowedDescription}. Los elementos ya asignados en otro puesto de este bloque aparecen bloqueados para evitar duplicados.
               </p>
             </div>
 
@@ -1155,14 +1268,19 @@ export function AdminPrioridades() {
               {modalCandidates.length === 0 ? (
                 <div className="py-12 text-center">
                   <p className="text-sm font-bold text-[#0e011f]">
-                    No se encontraron establecimientos disponibles para este bloque
+                    {modalBlockMeta.key === "reportajes"
+                      ? "No se encontraron reportajes publicados con ese filtro"
+                      : "No se encontraron establecimientos disponibles para este bloque"}
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Prueba con otro término de búsqueda o verifica la categoría del establecimiento.
+                    {modalBlockMeta.key === "reportajes"
+                      ? "Prueba con otro término de búsqueda o verifica que el artículo esté publicado."
+                      : "Prueba con otro término de búsqueda o verifica la categoría del establecimiento."}
                   </p>
                 </div>
               ) : (
                 modalCandidates.map((candidate) => {
+                  const isReportajeCandidate = modalBlockMeta.key === "reportajes";
                   const blockSeats = seatConfig.blocks[selectorModal.blockKey];
                   const existingSeatIndex = blockSeats.findIndex(
                     (s) => s?.slug === candidate.slug
@@ -1170,11 +1288,11 @@ export function AdminPrioridades() {
                   const isCurrentSeat = existingSeatIndex === selectorModal.seatIndex;
                   const isAlreadyInOtherSeat =
                     existingSeatIndex !== -1 && existingSeatIndex !== selectorModal.seatIndex;
-                  const isBlockedNoPreReg = !candidate.isPubliclyEnabledByPreReg;
+                  const isBlockedNoPreReg = !isReportajeCandidate && !candidate.isPubliclyEnabledByPreReg;
 
                   return (
                     <button
-                      key={candidate.slug}
+                      key={`${candidate.blockKey}-${candidate.slug}`}
                       type="button"
                       disabled={isAlreadyInOtherSeat || isBlockedNoPreReg}
                       onClick={() =>
@@ -1200,18 +1318,25 @@ export function AdminPrioridades() {
                             <img
                               src={candidate.primaryImage}
                               alt={candidate.name}
+                              loading="lazy"
                               className="w-full h-full object-cover"
                             />
+                          ) : isReportajeCandidate ? (
+                            <BookOpen className="w-5 h-5 text-[#D4AF37]" />
                           ) : (
                             <Building2 className="w-5 h-5 text-slate-400" />
                           )}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <p className="text-sm font-black text-[#0e011f] truncate">
+                            <p className="text-sm font-black text-[#0e011f] line-clamp-1">
                               {candidate.name}
                             </p>
-                            {candidate.isPubliclyEnabledByPreReg ? (
+                            {isReportajeCandidate ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[9px] font-black">
+                                Publicado
+                              </span>
+                            ) : candidate.isPubliclyEnabledByPreReg ? (
                               <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-black">
                                 Pre-Registro{candidate.preRegFolio ? ` · ${candidate.preRegFolio}` : ""}
                               </span>
@@ -1223,7 +1348,11 @@ export function AdminPrioridades() {
                           </div>
                           <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-slate-500 font-semibold">
                             <span className="inline-flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-[#00C8D4]" />
+                              {isReportajeCandidate ? (
+                                <Clock className="w-3 h-3 text-[#D4AF37]" />
+                              ) : (
+                                <MapPin className="w-3 h-3 text-[#00C8D4]" />
+                              )}
                               {candidate.destinationName}
                             </span>
                             <span>·</span>

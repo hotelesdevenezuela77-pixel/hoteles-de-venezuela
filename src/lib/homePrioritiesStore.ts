@@ -5,12 +5,79 @@ import {
   type SalesPreRegistrationReceipt,
 } from "./salesDepartmentStore";
 
-export type HomePriorityBlockKey = "hoteles" | "posadas" | "complejos_servicios";
+export type HomeEstablishmentBlockKey = "hoteles" | "posadas" | "complejos_servicios";
+export type HomePriorityBlockKey = HomeEstablishmentBlockKey | "reportajes";
 
 export const HOME_PRIORITY_SEATS_PER_BLOCK = 9;
-export const HOME_PRIORITY_TOTAL_SEATS = 27;
+export const HOME_PRIORITY_TOTAL_SEATS = 36;
 export const HOME_PRIORITIES_SETTING_KEY = "hdv_home_priority_seats_v1";
 export const HOME_PRIORITIES_LOCAL_KEY = "hdv_home_priority_seats_v1";
+
+export const DEFAULT_REPORTAJES_PRIORITY_SEATS: HomePrioritySeatEntry[] = [
+  {
+    id: 24,
+    slug: "guia-de-viaje-a-la-isla-de-margarita-vuelos-ferries-y-hoteles-de-lujo",
+    name: "Guía de Viaje a la Isla de Margarita: Vuelos, Ferries y Hoteles de Lujo",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 8,
+    slug: "guia-salto-angel-canaima",
+    name: "Guía Completa para Visitar el Salto Ángel en Canaima",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 21,
+    slug: "guia-de-viaje-a-morrocoy-posadas-exclusivas-vuelos-y-rutas-via-maiquetia",
+    name: "Guía de Viaje a Morrocoy: Posadas Exclusivas, Vuelos y Rutas Vía Maiquetía",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 23,
+    slug: "viajar-a-merida-desde-el-extranjero-guia-de-vuelos-a-el-vigia-y-los-andes",
+    name: "Viajar a Mérida desde el Extranjero: Guía de Vuelos a El Vigía y los Andes",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 25,
+    slug: "guia-para-viajar-a-los-llanos-venezolanos-hatos-safaris-y-rutas-via-maiquetia",
+    name: "Guía para Viajar a los Llanos Venezolanos: Hatos, Safaris y Rutas Vía Maiquetía",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 49,
+    slug: "joyas-de-la-hoteleria-venezolana-historia-vanguardia-y-naturaleza",
+    name: "Joyas de la Hotelería Venezolana: Historia, Vanguardia y Naturaleza",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 202,
+    slug: "guia-sierra-de-la-culata-paramo-valle-hermoso-posadas-merida",
+    name: "Guía del Parque Nacional Sierra de La Culata y Valle Hermoso: Glaciares, Frailejones Gigantes, Paseos a Caballo y Cabañas de Altura en Mérida",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 204,
+    slug: "guia-chichiriviche-de-la-costa-buceo-puerto-cruz-posadas-la-guaira",
+    name: "Guía de Chichiriviche de la Costa y Puerto Cruz: La Meca del Buceo Submarino, Playas Escondidas y Posadas Acogedoras en La Guaira",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+  {
+    id: 203,
+    slug: "guia-golfo-de-cariaco-aguas-de-moises-aguas-calientes-posadas-sucre",
+    name: "Guía del Golfo de Cariaco y Aguas de Moisés: Pozas Termales Azules, Cascadas, Manantiales y Posadas Exóticas en Sucre",
+    categorySlug: "reportajes",
+    categoryName: "Reportaje & Guía",
+  },
+];
 
 export interface HomePrioritySeatEntry {
   slug: string;
@@ -29,7 +96,7 @@ export interface HomePrioritySeatsConfig {
 
 export interface HomeBlockMeta {
   key: HomePriorityBlockKey;
-  number: 1 | 2 | 3;
+  number: 1 | 2 | 3 | 4;
   title: string;
   shortTitle: string;
   eyebrow: string;
@@ -38,9 +105,16 @@ export interface HomeBlockMeta {
   ctaLabel: string;
   ctaHref: string;
   allowedDescription: string;
+  entityType: "establishment" | "blog";
 }
 
-export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
+export interface HomeEstablishmentBlockMeta extends HomeBlockMeta {
+  key: HomeEstablishmentBlockKey;
+  number: 1 | 2 | 3;
+  entityType: "establishment";
+}
+
+export const HOME_ESTABLISHMENT_BLOCKS_META: HomeEstablishmentBlockMeta[] = [
   {
     key: "hoteles",
     number: 1,
@@ -54,6 +128,7 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
     ctaHref: "/establecimientos?category=hoteles",
     allowedDescription:
       "Solo establecimientos de categoría Hoteles y Resorts habilitados en el inventario de pre-registro",
+    entityType: "establishment",
   },
   {
     key: "posadas",
@@ -68,6 +143,7 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
     ctaHref: "/establecimientos?category=posadas",
     allowedDescription:
       "Solo establecimientos de categoría Posadas habilitados en el inventario de pre-registro",
+    entityType: "establishment",
   },
   {
     key: "complejos_servicios",
@@ -82,11 +158,41 @@ export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
     ctaHref: "/establecimientos",
     allowedDescription:
       "Complejos turísticos, restaurantes, parques acuáticos, agencias, yates, carros, marinas y demás categorías (excepto hoteles, resorts y posadas) en inventario de pre-registro",
+    entityType: "establishment",
   },
+];
+
+export const HOME_REPORTAJES_BLOCK_META: HomeBlockMeta = {
+  key: "reportajes",
+  number: 4,
+  title: "Consejos de Turismo & Guías / Reportajes",
+  shortTitle: "Reportajes & Guías",
+  eyebrow: "Bloque 4 · Consejos de Turismo & Guías",
+  description:
+    "Reportajes editoriales y guías turísticas con fotografía realista que se muestran en la sección Consejos de Turismo & Guías del Home.",
+  accentHex: "#D4AF37",
+  ctaLabel: "Ver todos los reportajes",
+  ctaHref: "/blog",
+  allowedDescription:
+    "Reportajes publicados en el blog editorial (blog_posts con estado published)",
+  entityType: "blog",
+};
+
+export const HOME_PRIORITY_BLOCKS_META: HomeBlockMeta[] = [
+  ...HOME_ESTABLISHMENT_BLOCKS_META,
+  HOME_REPORTAJES_BLOCK_META,
 ];
 
 function createEmptySeats(): Array<HomePrioritySeatEntry | null> {
   return Array.from({ length: HOME_PRIORITY_SEATS_PER_BLOCK }, () => null);
+}
+
+export function createDefaultReportajesSeats(): Array<HomePrioritySeatEntry | null> {
+  const seats = createEmptySeats();
+  for (let i = 0; i < Math.min(HOME_PRIORITY_SEATS_PER_BLOCK, DEFAULT_REPORTAJES_PRIORITY_SEATS.length); i++) {
+    seats[i] = { ...DEFAULT_REPORTAJES_PRIORITY_SEATS[i] };
+  }
+  return seats;
 }
 
 export function createEmptyHomePriorityConfig(): HomePrioritySeatsConfig {
@@ -97,11 +203,13 @@ export function createEmptyHomePriorityConfig(): HomePrioritySeatsConfig {
       hoteles: false,
       posadas: false,
       complejos_servicios: false,
+      reportajes: true,
     },
     blocks: {
       hoteles: createEmptySeats(),
       posadas: createEmptySeats(),
       complejos_servicios: createEmptySeats(),
+      reportajes: createDefaultReportajesSeats(),
     },
   };
 }
@@ -150,7 +258,7 @@ export function classifyEstablishmentBlock(est: {
   categorySlug?: string | null;
   category_name?: string | null;
   categoryName?: string | null;
-}): HomePriorityBlockKey {
+}): HomeEstablishmentBlockKey {
   const slug = normalizeText(est.category_slug ?? est.categorySlug);
   const name = normalizeText(est.category_name ?? est.categoryName);
 
@@ -223,6 +331,12 @@ export function sanitizeHomePriorityConfig(raw: unknown): HomePrioritySeatsConfi
   const hoteles = sanitizeSeatArray(rawBlocks.hoteles);
   const posadas = sanitizeSeatArray(rawBlocks.posadas);
   const complejos_servicios = sanitizeSeatArray(rawBlocks.complejos_servicios);
+  const hasPersistedReportajes =
+    Object.prototype.hasOwnProperty.call(rawBlocks, "reportajes") ||
+    typeof rawConfigured.reportajes === "boolean";
+  const reportajes = hasPersistedReportajes
+    ? sanitizeSeatArray(rawBlocks.reportajes)
+    : createDefaultReportajesSeats();
 
   return {
     version: 1,
@@ -240,11 +354,16 @@ export function sanitizeHomePriorityConfig(raw: unknown): HomePrioritySeatsConfi
         typeof rawConfigured.complejos_servicios === "boolean"
           ? rawConfigured.complejos_servicios
           : complejos_servicios.some(Boolean),
+      reportajes:
+        typeof rawConfigured.reportajes === "boolean"
+          ? rawConfigured.reportajes
+          : reportajes.some(Boolean),
     },
     blocks: {
       hoteles,
       posadas,
       complejos_servicios,
+      reportajes,
     },
   };
 }
@@ -350,11 +469,11 @@ export async function saveHomePriorityConfig(
   // 1. Guardar en site_settings (fuente de verdad retrocompatible, sin migraciones SQL)
   const serialized = JSON.stringify(sanitized);
   let settingErr: any = null;
-  const res1 = await supabase.from("site_settings").upsert(
+    const res1 = await supabase.from("site_settings").upsert(
     {
       setting_key: HOME_PRIORITIES_SETTING_KEY,
       setting_value: serialized,
-      setting_label: "Mapa de Prioridades de Portada (3 Bloques x 9 Puestos)",
+      setting_label: "Mapa de Prioridades de Portada (4 Bloques x 9 Puestos)",
       setting_group: "homepage_priorities",
     },
     { onConflict: "setting_key" }
@@ -380,7 +499,7 @@ export async function saveHomePriorityConfig(
       }
     }
 
-    (["hoteles", "posadas", "complejos_servicios"] as HomePriorityBlockKey[]).forEach(
+    (["hoteles", "posadas", "complejos_servicios"] as HomeEstablishmentBlockKey[]).forEach(
       (blockKey) => {
         sanitized.blocks[blockKey].forEach((seat, idx) => {
           if (!seat) return;
@@ -437,7 +556,7 @@ export function resolveHomeBlocksForPublic(
   allEstablishments: Establishment[],
   config: HomePrioritySeatsConfig | null,
   receiptsOverride?: SalesPreRegistrationReceipt[] | null
-): Record<HomePriorityBlockKey, Establishment[]> {
+): Record<HomeEstablishmentBlockKey, Establishment[]> {
   // Blindaje global: solo establecimientos habilitados en el inventario de pre-registro
   const eligibleEstablishments = filterPublicEstablishmentsByPreRegistration(
     allEstablishments,
@@ -447,7 +566,7 @@ export function resolveHomeBlocksForPublic(
   const bySlugLower = new Map<string, Establishment>();
   const byId = new Map<number, Establishment>();
   const byNormalizedName = new Map<string, Establishment>();
-  const grouped: Record<HomePriorityBlockKey, Establishment[]> = {
+  const grouped: Record<HomeEstablishmentBlockKey, Establishment[]> = {
     hoteles: [],
     posadas: [],
     complejos_servicios: [],
@@ -476,7 +595,7 @@ export function resolveHomeBlocksForPublic(
   const effectiveConfig =
     config || buildInitialConfigFromLegacyEstablishments(eligibleEstablishments);
 
-  const resolveBlock = (blockKey: HomePriorityBlockKey): Establishment[] => {
+  const resolveBlock = (blockKey: HomeEstablishmentBlockKey): Establishment[] => {
     const seats = effectiveConfig.blocks[blockKey] || [];
     const hasOccupiedSeats = seats.some(Boolean);
     const isExplicitlyConfigured =
@@ -561,7 +680,7 @@ export function orderEstablishmentsByHomePriorities(
   };
 
   // 1. Puestos explícitos / prioritarios de los 3 bloques en orden exacto (#1..#9)
-  (["hoteles", "posadas", "complejos_servicios"] as HomePriorityBlockKey[]).forEach(
+  (["hoteles", "posadas", "complejos_servicios"] as HomeEstablishmentBlockKey[]).forEach(
     (blockKey) => {
       for (const est of blocks[blockKey]) {
         pushUnique(est);
@@ -593,4 +712,67 @@ export function orderEstablishmentsByHomePriorities(
   }
 
   return ordered;
+}
+
+/**
+ * Resuelve hasta 9 reportajes publicados para la sección "Consejos de Turismo & Guías" del Home
+ * respetando el orden exacto de Puesto #1..#9 configurado en /admin/prioridades (Bloque 4),
+ * sin tarjetas vacías ni duplicados.
+ */
+export function resolveHomeReportajesForPublic<
+  T extends {
+    id: number;
+    slug: string;
+    title: string;
+    published_at?: string | null;
+    created_at?: string | null;
+  }
+>(allPosts: T[], config: HomePrioritySeatsConfig | null): T[] {
+  if (!Array.isArray(allPosts) || allPosts.length === 0) return [];
+
+  const bySlug = new Map<string, T>();
+  const bySlugLower = new Map<string, T>();
+  const byId = new Map<number, T>();
+  const byNormTitle = new Map<string, T>();
+
+  for (const post of allPosts) {
+    if (!post || !post.slug) continue;
+    const cleanSlug = post.slug.trim();
+    const lowerSlug = cleanSlug.toLowerCase();
+    bySlug.set(cleanSlug, post);
+    if (!bySlugLower.has(lowerSlug)) bySlugLower.set(lowerSlug, post);
+    if (typeof post.id === "number" && !byId.has(post.id)) byId.set(post.id, post);
+    const normTitle = normalizeText(post.title);
+    if (normTitle && !byNormTitle.has(normTitle)) byNormTitle.set(normTitle, post);
+  }
+
+  const effectiveSeats = config?.blocks?.reportajes ?? createDefaultReportajesSeats();
+  const hasOccupiedSeats = effectiveSeats.some(Boolean);
+  const isConfigured =
+    config === null ? true : Boolean(config.blockConfigured?.reportajes) || hasOccupiedSeats;
+
+  if (isConfigured) {
+    const ordered: T[] = [];
+    const seen = new Set<string>();
+    for (const seat of effectiveSeats) {
+      if (!seat) continue;
+      const cleanSeatSlug = String(seat.slug || "").trim();
+      const lowerSeatSlug = cleanSeatSlug.toLowerCase();
+      const normSeatName = normalizeText(seat.name);
+      const matched =
+        bySlug.get(cleanSeatSlug) ||
+        bySlugLower.get(lowerSeatSlug) ||
+        (typeof seat.id === "number" ? byId.get(seat.id) : undefined) ||
+        (normSeatName ? byNormTitle.get(normSeatName) : undefined);
+      if (!matched) continue;
+      const key = matched.slug.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ordered.push(matched);
+      if (ordered.length >= HOME_PRIORITY_SEATS_PER_BLOCK) break;
+    }
+    return ordered;
+  }
+
+  return allPosts.slice(0, HOME_PRIORITY_SEATS_PER_BLOCK);
 }

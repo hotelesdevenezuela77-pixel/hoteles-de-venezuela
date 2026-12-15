@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { supabase } from "../lib/supabase";
-import { 
-  ArrowLeft, Clock, User, Calendar, Loader2, Compass, MessageSquare 
+import { formatSafeBlogDate, getSafeBlogIsoDate } from "../lib/blogDate";
+import {
+  ArrowLeft, Clock, User, Calendar, Loader2, Compass, MessageSquare
 } from "lucide-react";
 import { OFFICIAL_WHATSAPP_URL } from "@/config/whatsapp";
 import { SeoHead } from "@/components/seo/SeoHead";
@@ -152,7 +153,13 @@ export function BlogDetalle() {
             authorName: matched.author_name || matched.authorName || "Equipo HDV",
             readingTime: matched.reading_time || matched.readingTime || 5,
             status: matched.status || "published",
-            publishedAt: matched.published_at || matched.publishedAt || matched.created_at || new Date().toISOString()
+            publishedAt:
+              getSafeBlogIsoDate(
+                matched.published_at,
+                matched.publishedAt,
+                matched.created_at,
+                matched.updated_at
+              ) || ""
           };
           setPost(mapped);
         } else {
@@ -220,13 +227,15 @@ export function BlogDetalle() {
     .slice(0, 160)
     .trim();
 
+  const formattedPublishedDate = formatSafeBlogDate(post.publishedAt);
+
   const seoSchemas = buildClusterSchemas({
     contentType: "blog",
     slug: post.slug,
     title: post.title,
     description: cleanDescription || `${post.title} - Reportaje oficial en Hoteles de Venezuela.`,
     imageUrl: post.featuredImage,
-    publishedAt: post.publishedAt,
+    publishedAt: post.publishedAt || undefined,
     authorName: post.authorName,
     categoryName: "Reportajes y Guías Turísticas",
   });
@@ -241,13 +250,13 @@ export function BlogDetalle() {
         ogType="article"
         schemas={seoSchemas}
       />
-      
+
       {/* Portada en Cabecera (Full-Bleed) */}
       <div className="w-full relative h-[400px] md:h-[500px] overflow-hidden">
         {post.featuredImage ? (
-          <img 
-            src={post.featuredImage} 
-            alt={post.title} 
+          <img
+            src={post.featuredImage}
+            alt={post.title}
             className="w-full h-full object-cover scale-[1.08]"
             onError={(e) => {
               (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200&auto=format&fit=crop";
@@ -274,22 +283,26 @@ export function BlogDetalle() {
 
       {/* Cuerpo del Artículo */}
       <div className="max-w-4xl mx-auto px-6 mt-8 mb-16">
-        
+
         {/* Enlace de regreso y metadatos */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-6 mb-8">
           <Link href="/" rel="dofollow" className="inline-flex items-center gap-2 text-xs font-black text-gray-500 hover:text-[#FF0096] transition-colors cursor-pointer self-start">
             <ArrowLeft className="w-4 h-4" />
             <span>VOLVER AL INICIO · HOTELES EN VENEZUELA</span>
           </Link>
-          
+
           <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400 font-semibold">
             <span className="flex items-center gap-1">
               <User className="w-3.5 h-3.5 text-[#00C8D4]" /> {post.authorName}
             </span>
-            <span className="opacity-30">•</span>
-            <span className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-[#9B00CC]" /> {new Date(post.publishedAt).toLocaleDateString("es-VE", { day: 'numeric', month: 'long', year: 'numeric' })}
-            </span>
+            {formattedPublishedDate && (
+              <>
+                <span className="opacity-30">•</span>
+                <span className="flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-[#9B00CC]" /> {formattedPublishedDate}
+                </span>
+              </>
+            )}
             <span className="opacity-30">•</span>
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-[#FF0096]" /> {post.readingTime} Min de lectura
@@ -300,9 +313,9 @@ export function BlogDetalle() {
         {/* Caja de contenido de alta gama */}
         <div className="bg-white border border-gray-100 rounded-3xl p-8 md:p-12 shadow-lg shadow-gray-200/20 text-left">
           {isHtmlContent ? (
-            <div 
+            <div
               className="prose max-w-none text-gray-800 text-sm leading-relaxed whitespace-pre-wrap"
-              dangerouslySetInnerHTML={{ __html: post.content || "" }} 
+              dangerouslySetInnerHTML={{ __html: post.content || "" }}
             />
           ) : (
             <div className="text-gray-850 text-sm md:text-base leading-relaxed whitespace-pre-line font-medium space-y-4">
@@ -314,7 +327,7 @@ export function BlogDetalle() {
 
       {/* CTA de Cierre - WhatsApp (Directrices del Consumidor) */}
       <div className="max-w-4xl mx-auto px-6 mt-16">
-        <div 
+        <div
           className="rounded-3xl p-8 md:p-10 text-center text-white relative overflow-hidden shadow-xl"
           style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
         >
@@ -328,10 +341,10 @@ export function BlogDetalle() {
           <p className="!text-white/95 text-xs md:text-sm font-medium max-w-lg mx-auto mb-6 relative z-10 leading-relaxed drop-shadow-xs">
             Escríbenos directamente y te pondremos en contacto con los hospedajes y operadores verificados de la zona para que reserves al mejor precio garantizado.
           </p>
-          
-          <a 
-            href={OFFICIAL_WHATSAPP_URL} 
-            target="_blank" 
+
+          <a
+            href={OFFICIAL_WHATSAPP_URL}
+            target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-white text-[#FF0096] hover:bg-gray-50 transition-all font-black text-xs px-6 py-3.5 rounded-2xl shadow-lg hover:scale-102 active:scale-98 cursor-pointer relative z-10"
           >

@@ -14,7 +14,8 @@ import {
   HOME_PRIORITIES_LOCAL_KEY,
   type HomePrioritySeatsConfig,
   readLocalHomePriorityConfig,
-  resolveHomeBlocksForPublic
+  resolveHomeBlocksForPublic,
+  resolveHomeReportajesForPublic
 } from "../lib/homePrioritiesStore";
 import { optimizeImageUrl } from "../lib/utils";
 import { DESTINOS_MOCK } from "../lib/destinosMock";
@@ -51,7 +52,8 @@ interface BlogPost {
   slug: string;
   excerpt: string;
   featured_image: string;
-  published_at: string;
+  published_at?: string | null;
+  created_at?: string | null;
   reading_time: number;
 }
 
@@ -314,7 +316,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
           `).eq("status", "approved"),
           supabase.from("destinations").select("id, name, slug, state, image_url, description, is_featured, status"),
           supabase.from("site_sections").select("*").order("id"),
-          supabase.from("blog_posts").select("id, title, slug, excerpt, featured_image, published_at, reading_time").order("published_at", { ascending: false }).limit(9),
+          supabase.from("blog_posts").select("id, title, slug, excerpt, featured_image, published_at, created_at, reading_time").eq("status", "published").order("id", { ascending: false }),
           supabase.from("tourist_sites").select("id, name, slug, short_description, image_url, category, highlights").order("sort_order").limit(3),
           supabase.from("categories").select("id, name, slug").order("name"),
           fetchHomePriorityConfig()
@@ -1276,7 +1278,7 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
-            {blogs.slice(0, 9).map((blog) => (
+            {resolveHomeReportajesForPublic(blogs, homePriorityConfig).map((blog) => (
               <article key={blog.id} className="group flex flex-col justify-between bg-white border border-gray-100 rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300 h-full text-left">
                 <div>
                   <div className="h-44 overflow-hidden relative">

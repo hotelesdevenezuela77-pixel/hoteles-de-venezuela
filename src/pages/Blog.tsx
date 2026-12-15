@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { supabase } from "../lib/supabase";
+import { formatSafeBlogDate } from "../lib/blogDate";
 import { BookOpen, Search, Clock, ChevronRight, Loader2, ArrowLeft } from "lucide-react";
 
 interface BlogPost {
@@ -10,7 +11,9 @@ interface BlogPost {
   excerpt: string;
   featured_image: string;
   reading_time: number;
-  published_at: string;
+  published_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 const DEFAULT_BLOGS_MOCK: BlogPost[] = [
@@ -54,8 +57,10 @@ export function Blog() {
         setLoading(true);
         const { data, error } = await supabase
           .from("blog_posts")
-          .select("id, title, slug, excerpt, featured_image, published_at, reading_time")
-          .order("published_at", { ascending: false });
+          .select("id, title, slug, excerpt, featured_image, published_at, created_at, updated_at, reading_time")
+          .eq("status", "published")
+          .order("published_at", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false });
 
         if (error) throw error;
 
@@ -144,13 +149,20 @@ export function Blog() {
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filtered.map((blog) => (
+            {filtered.map((blog) => {
+              const safeDateLabel = formatSafeBlogDate(
+                blog.published_at,
+                blog.created_at,
+                blog.updated_at
+              );
+              return (
               <article key={blog.id} className="group flex flex-col justify-between bg-white border border-gray-100 rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300 h-full text-left">
                 <div>
                   <div className="h-48 overflow-hidden relative bg-slate-100">
                     <img 
                       src={blog.featured_image} 
                       alt={blog.title} 
+                      loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500" 
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800";
@@ -163,9 +175,11 @@ export function Blog() {
                     )}
                   </div>
                   <div className="p-5">
-                    <span className="text-[10px] text-gray-400 font-bold block mb-1">
-                      {new Date(blog.published_at).toLocaleDateString("es-VE", { year: "numeric", month: "long", day: "numeric" })}
-                    </span>
+                    {safeDateLabel && (
+                      <span className="text-[10px] text-gray-400 font-bold block mb-1">
+                        {safeDateLabel}
+                      </span>
+                    )}
                     <h3 className="font-extrabold text-base text-gray-850 line-clamp-2 leading-tight group-hover:text-brand-magenta transition-colors">
                       {blog.title}
                     </h3>
@@ -182,7 +196,8 @@ export function Blog() {
                   </Link>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

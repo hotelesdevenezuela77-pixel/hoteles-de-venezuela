@@ -13,12 +13,13 @@ import {
 } from "../lib/salesDepartmentStore";
 import {
   fetchHomePriorityConfig,
+  HOME_ESTABLISHMENT_BLOCKS_META,
   HOME_PRIORITIES_LOCAL_KEY,
-  HOME_PRIORITY_BLOCKS_META,
   type HomePrioritySeatsConfig,
   orderEstablishmentsByHomePriorities,
   readLocalHomePriorityConfig,
-  resolveHomeBlocksForPublic
+  resolveHomeBlocksForPublic,
+  resolveHomeReportajesForPublic
 } from "../lib/homePrioritiesStore";
 
 import { HeroSectionV2 } from "../components/homeV2/HeroSectionV2";
@@ -40,7 +41,8 @@ interface BlogPost {
   slug: string;
   excerpt: string;
   featured_image: string;
-  published_at: string;
+  published_at?: string | null;
+  created_at?: string | null;
   reading_time: number;
 }
 
@@ -184,7 +186,7 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           supabase.from("destinations").select("id, name, slug, state, image_url, description, is_featured, status"),
           supabase.from("categories").select("id, name, slug"),
           supabase.from("site_sections").select("*").order("id"),
-          supabase.from("blog_posts").select("id, title, slug, excerpt, featured_image, published_at, reading_time").order("id", { ascending: false }).limit(9),
+          supabase.from("blog_posts").select("id, title, slug, excerpt, featured_image, published_at, created_at, reading_time").eq("status", "published").order("id", { ascending: false }),
           supabase.from("tourist_sites").select("id, name, slug, short_description, image_url, category, highlights").order("sort_order").limit(6),
           supabase.from("seo_settings").select("*").in("page_key", ["home-v2", "home"]),
           fetchHomePriorityConfig()
@@ -322,6 +324,12 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
   const homePriorityBlocks = React.useMemo(
     () => resolveHomeBlocksForPublic(establishments, homePriorityConfig),
     [establishments, homePriorityConfig]
+  );
+
+  // Bloque 4: Reportajes ordenados según Puesto #1..#9 configurado en /admin/prioridades (sin tarjetas vacías)
+  const prioritizedBlogs = React.useMemo(
+    () => resolveHomeReportajesForPublic(blogs, homePriorityConfig),
+    [blogs, homePriorityConfig]
   );
 
   // Lista base ordenada estrictamente según los puestos configurados en /admin/prioridades
@@ -579,94 +587,94 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
 
       {/* 2. BLOQUE 1 — HOTELES Y RESORTS (UNA SOLA VEZ ARRIBA, DEBAJO DEL BUSCADOR PRINCIPAL) */}
       {(loading || filteredEstablishments.length > 0 || activeTab !== "all") && (
-      <section className="relative z-10 py-20 max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+        <section className="relative z-10 py-20 max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
 
-        {/* Encabezado y Categorías de Filtro */}
-        <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
-          <div className="space-y-2 text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-xs font-black uppercase tracking-wider text-slate-700 shadow-2xs">
-              <span
-                className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
-                style={{ backgroundColor: "#FF0096" }}
-              >
-                <Building2 className="w-3 h-3 text-white" />
-              </span>
-              <span>BLOQUE 1 · HOTELES Y RESORTS · 0% COMISIONES</span>
+          {/* Encabezado y Categorías de Filtro */}
+          <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-6">
+            <div className="space-y-2 text-left">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-slate-200 text-xs font-black uppercase tracking-wider text-slate-700 shadow-2xs">
+                <span
+                  className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: "#FF0096" }}
+                >
+                  <Building2 className="w-3 h-3 text-white" />
+                </span>
+                <span>BLOQUE 1 · HOTELES Y RESORTS · 0% COMISIONES</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-display font-black text-slate-900 tracking-tight">
+                Hoteles y Resorts en Venezuela <span className="text-gradient-brand">con Trato Directo</span>
+              </h2>
+              <p className="text-slate-600 text-xs sm:text-sm max-w-2xl font-medium leading-relaxed">
+                Explora nuestro catálogo verificado de <strong>hoteles en Venezuela</strong>, resorts de playa, posadas boutique y campamentos en Los Roques, Morrocoy, Mérida, Margarita y Canaima. Realiza tus reservas directas por WhatsApp con los anfitriones sin intermediarios (0% comisiones).
+              </p>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-display font-black text-slate-900 tracking-tight">
-              Hoteles y Resorts en Venezuela <span className="text-gradient-brand">con Trato Directo</span>
-            </h2>
-            <p className="text-slate-600 text-xs sm:text-sm max-w-2xl font-medium leading-relaxed">
-              Explora nuestro catálogo verificado de <strong>hoteles en Venezuela</strong>, resorts de playa, posadas boutique y campamentos en Los Roques, Morrocoy, Mérida, Margarita y Canaima. Realiza tus reservas directas por WhatsApp con los anfitriones sin intermediarios (0% comisiones).
-            </p>
-          </div>
 
-          {/* Selector de Pestañas de Filtros Rápidos */}
-          <div className="flex flex-wrap items-center gap-2 bg-slate-200/60 p-1.5 rounded-2xl border border-slate-200">
-            {[
-              { id: "all", label: "Todos", icon: Flame, solidBg: "#FF0096" },
-              { id: "playa", label: "Playa & Cayos", icon: Waves, solidBg: "#00C8D4" },
-              { id: "montana", label: "Montaña & Frío", icon: Mountain, solidBg: "#10b981" },
-              { id: "selva", label: "Canaima & Selva", icon: Trees, solidBg: "#f59e0b" },
-              { id: "boutique", label: "Sello HDV", icon: ShieldCheck, solidBg: "#9B00CC" }
-            ].map(tab => {
-              const IconComp = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${isActive
+            {/* Selector de Pestañas de Filtros Rápidos */}
+            <div className="flex flex-wrap items-center gap-2 bg-slate-200/60 p-1.5 rounded-2xl border border-slate-200">
+              {[
+                { id: "all", label: "Todos", icon: Flame, solidBg: "#FF0096" },
+                { id: "playa", label: "Playa & Cayos", icon: Waves, solidBg: "#00C8D4" },
+                { id: "montana", label: "Montaña & Frío", icon: Mountain, solidBg: "#10b981" },
+                { id: "selva", label: "Canaima & Selva", icon: Trees, solidBg: "#f59e0b" },
+                { id: "boutique", label: "Sello HDV", icon: ShieldCheck, solidBg: "#9B00CC" }
+              ].map(tab => {
+                const IconComp = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${isActive
                       ? "bg-white text-slate-900 shadow-md scale-[1.02]"
                       : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
-                    }`}
-                >
-                  <div
-                    className="w-4 h-4 rounded-md flex items-center justify-center text-white shrink-0"
-                    style={{ backgroundColor: tab.solidBg }}
+                      }`}
                   >
-                    <IconComp className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-                  </div>
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+                    <div
+                      className="w-4 h-4 rounded-md flex items-center justify-center text-white shrink-0"
+                      style={{ backgroundColor: tab.solidBg }}
+                    >
+                      <IconComp className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+                    </div>
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        {/* Grid de Tarjetas Luxe (Sección B) */}
-        {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div key={idx} className="bg-white rounded-3xl h-[420px] animate-pulse border border-slate-200 p-4 space-y-4">
-                <div className="w-full h-48 bg-slate-200 rounded-2xl" />
-                <div className="h-4 bg-slate-200 rounded w-3/4" />
-                <div className="h-3 bg-slate-100 rounded w-1/2" />
-                <div className="h-10 bg-slate-200 rounded-xl mt-6" />
-              </div>
-            ))}
+          {/* Grid de Tarjetas Luxe (Sección B) */}
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="bg-white rounded-3xl h-[420px] animate-pulse border border-slate-200 p-4 space-y-4">
+                  <div className="w-full h-48 bg-slate-200 rounded-2xl" />
+                  <div className="h-4 bg-slate-200 rounded w-3/4" />
+                  <div className="h-3 bg-slate-100 rounded w-1/2" />
+                  <div className="h-10 bg-slate-200 rounded-xl mt-6" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredEstablishments.slice(0, 9).map(est => (
+                <BoutiqueEstablishmentCard key={est.id} establishment={est} />
+              ))}
+            </div>
+          )}
+
+          {/* CTA Ver Catálogo Completo */}
+          <div className="pt-6 text-center">
+            <Link
+              href="/establecimientos?category=hoteles"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider shadow-xl hover:scale-105 transition-all cursor-pointer"
+            >
+              <span>Ver Todos los Hoteles y Resorts</span>
+              <ArrowRight className="w-4 h-4 text-[#00C8D4]" />
+            </Link>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredEstablishments.slice(0, 9).map(est => (
-              <BoutiqueEstablishmentCard key={est.id} establishment={est} />
-            ))}
-          </div>
-        )}
 
-        {/* CTA Ver Catálogo Completo */}
-        <div className="pt-6 text-center">
-          <Link
-            href="/establecimientos?category=hoteles"
-            className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider shadow-xl hover:scale-105 transition-all cursor-pointer"
-          >
-            <span>Ver Todos los Hoteles y Resorts</span>
-            <ArrowRight className="w-4 h-4 text-[#00C8D4]" />
-          </Link>
-        </div>
-
-      </section>
+        </section>
       )}
 
       {/* 3. Sección de Experiencias Reales de Viajeros (Lo que Dicen Nuestros Turistas) */}
@@ -679,7 +687,7 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
       {/* BLOQUE 2 (POSADAS BOUTIQUE) Y BLOQUE 3 (COMPLEJOS, GASTRONOMÍA & OTROS)  */}
       {/* Sin repetir el Bloque 1 de Hoteles y Resorts que ya aparece arriba        */}
       {/* ========================================================================= */}
-      {HOME_PRIORITY_BLOCKS_META.filter((blockMeta) => blockMeta.key !== "hoteles").map((blockMeta) => {
+      {HOME_ESTABLISHMENT_BLOCKS_META.filter((blockMeta) => blockMeta.key !== "hoteles").map((blockMeta) => {
         const blockItems = homePriorityBlocks[blockMeta.key];
         // Regla estricta: si ya cargó y hay 0 fichas, no renderizar sección vacía ni rota
         if (!loading && blockItems.length === 0) {
@@ -695,9 +703,8 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
         return (
           <section
             key={blockMeta.key}
-            className={`py-16 sm:py-20 ${
-              blockMeta.number === 2 ? "bg-white border-y border-slate-200/70" : "bg-slate-50"
-            }`}
+            className={`py-16 sm:py-20 ${blockMeta.number === 2 ? "bg-white border-y border-slate-200/70" : "bg-slate-50"
+              }`}
           >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-9">
               <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-4">
@@ -955,43 +962,45 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {blogs.slice(0, 9).map((blog) => (
-            <article key={blog.id} className="group flex flex-col justify-between bg-white border border-slate-200/80 rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300 h-full text-left">
-              <div>
-                <div className="h-48 overflow-hidden relative">
-                  <img
-                    src={optimizeImageUrl(getCleanedImageUrl(blog.featured_image, blog.title), 600)}
-                    alt={blog.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600";
-                    }}
-                  />
-                  <div className="absolute top-4 left-4 bg-[#00C8D4] text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-xl shadow-xs">
-                    {blog.reading_time} Min de lectura
+        {prioritizedBlogs.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {prioritizedBlogs.map((blog) => (
+              <article key={blog.id} className="group flex flex-col justify-between bg-white border border-slate-200/80 rounded-3xl overflow-hidden hover:shadow-xl transition-all duration-300 h-full text-left">
+                <div>
+                  <div className="h-48 overflow-hidden relative">
+                    <img
+                      src={optimizeImageUrl(getCleanedImageUrl(blog.featured_image, blog.title), 600)}
+                      alt={blog.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      loading="lazy"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600";
+                      }}
+                    />
+                    <div className="absolute top-4 left-4 bg-[#00C8D4] text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 rounded-xl shadow-xs">
+                      {blog.reading_time || 6} Min de lectura
+                    </div>
+                  </div>
+                  <div className="p-6">
+                    <h3 className="font-extrabold text-base text-slate-900 line-clamp-2 leading-snug group-hover:text-[#FF0096] transition-colors">
+                      {blog.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-2.5 line-clamp-3 leading-relaxed font-medium">
+                      {blog.excerpt}
+                    </p>
                   </div>
                 </div>
-                <div className="p-6">
-                  <h3 className="font-extrabold text-base text-slate-900 line-clamp-2 leading-snug group-hover:text-[#FF0096] transition-colors">
-                    {blog.title}
-                  </h3>
-                  <p className="text-xs text-slate-600 mt-2.5 line-clamp-3 leading-relaxed font-medium">
-                    {blog.excerpt}
-                  </p>
+                <div className="p-6 pt-0">
+                  <Link href={`/blog/${blog.slug}`}>
+                    <span className="text-xs font-extrabold text-[#FF0096] hover:underline flex items-center gap-1 cursor-pointer">
+                      Leer reportaje completo →
+                    </span>
+                  </Link>
                 </div>
-              </div>
-              <div className="p-6 pt-0">
-                <Link href={`/blog/${blog.slug}`}>
-                  <span className="text-xs font-extrabold text-[#FF0096] hover:underline flex items-center gap-1 cursor-pointer">
-                    Leer reportaje completo →
-                  </span>
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 11. PROGRAMAS Y ALIANZAS: PROGRAMAS Y OPORTUNIDADES */}
