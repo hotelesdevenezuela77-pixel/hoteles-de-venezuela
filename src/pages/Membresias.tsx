@@ -1,15 +1,20 @@
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
   Award,
   BarChart3,
   BookOpen,
   Building2,
+  Calculator,
+  Camera,
   Check,
   ChevronRight,
   CreditCard,
   Crown,
   Globe,
+  HelpCircle,
   Layers,
+  Loader2,
   MapPin,
   Megaphone,
   MessageCircle,
@@ -18,6 +23,8 @@ import {
   Smartphone,
   Sparkles,
   Star,
+  Tag,
+  Ticket,
   TrendingUp,
   Users,
   X,
@@ -29,6 +36,7 @@ import {
   trackB2BNavigationClick,
 } from "@/components/layout/B2BWhatsAppLeadButton";
 import { SeoHead } from "@/components/seo/SeoHead";
+import { supabase } from "@/lib/supabase";
 
 const MAGENTA = "#FF0096";
 const TURQUOISE = "#00C8D4";
@@ -47,21 +55,21 @@ const AUTHORITY_METRICS = [
   {
     value: "0%",
     label: "Comisiones por reserva",
-    detail: "El 100% del monto de cada huésped va directo a tu negocio",
+    detail: "Conservas el 100% de cada reserva directa por WhatsApp o web",
     icon: ShieldCheck,
     accent: MAGENTA,
   },
   {
     value: "100/100",
     label: "Rendimiento técnico SEO",
-    detail: "Arquitectura Edge optimizada para liderar búsquedas en Google",
+    detail: "Infraestructura Edge optimizada para posicionar en Google",
     icon: TrendingUp,
     accent: GOLD,
   },
   {
     value: "50 Cupos",
     label: "Programa Fundadores",
-    detail: "Tarifa anual preferencial y prioridad estratégica garantizada",
+    detail: "Tarifa anual fundacional y prioridad estratégica garantizada",
     icon: Crown,
     accent: PURPLE,
   },
@@ -71,7 +79,8 @@ interface MembershipPlan {
   id: string;
   tierLabel: string;
   name: string;
-  price: string;
+  annualPriceUsd: number;
+  monthlyEquivalent: string;
   period: string;
   badgeText?: string;
   recommended?: boolean;
@@ -82,143 +91,161 @@ interface MembershipPlan {
   summary: string;
   features: string[];
   cta: string;
-  whatsappMessage: string;
 }
 
 const MEMBERSHIP_PLANS: MembershipPlan[] = [
   {
     id: "hdv-esencial",
-    tierLabel: "Plan 1 · Presencia Oficial",
+    tierLabel: "Plan 1 · Presencia Verificada",
     name: "HDV Esencial",
-    price: "$150",
+    annualPriceUsd: 180,
+    monthlyEquivalent: "Equivalente a $15/mes",
     period: "/ año",
     accent: TURQUOISE,
     icon: Globe,
-    roiNote: "Se paga solo con 1 o 2 reservas directas frente al 15%–20% que cobran las OTAs.",
+    roiNote: "Recuperas toda la inversión anual con tu primera reserva directa sin comisiones OTA.",
     summary:
-      "Presencia verificada en el directorio líder de Venezuela para captar huéspedes de Google sin pagar comisiones por reserva.",
+      "Presencia oficial en el directorio líder de Venezuela para recibir consultas directas de viajeros desde Google sin intermediarios.",
     features: [
-      "Presencia directa en el directorio verificado HDV",
+      "Ficha verificada en el directorio oficial de Hoteles de Venezuela",
       "Geolocalización exacta en el mapa interactivo nacional",
-      "Galería de fotos HD y presentación de servicios clave",
-      "Enlace directo a tu WhatsApp oficial (0% comisiones)",
-      "Visibilidad en búsquedas orgánicas por destino y categoría",
-      "Acceso al panel base de perfil y verificación comercial",
+      "Galería de fotos HD y atributos clave de tu establecimiento",
+      "Contacto directo por WhatsApp (0% comisiones por reserva)",
+      "Visibilidad orgánica por destino y categoría turística",
+      "Panel base de seguimiento de leads y gestión de perfil",
     ],
     cta: "Activar Membresía",
-    whatsappMessage:
-      "Hola, deseo activar la Membresía Anual HDV Esencial ($150/año · 0% comisiones) para mi establecimiento en Hoteles de Venezuela.",
   },
   {
     id: "hdv-pro-fundador",
-    tierLabel: "Plan 2 · Limitado a 50 Cupos Fundadores",
+    tierLabel: "Plan 2 · 50 Cupos Fundadores",
     name: "HDV Pro · Cupo Fundador",
-    price: "$320",
+    annualPriceUsd: 390,
+    monthlyEquivalent: "Equivalente a $32.50/mes",
     period: "/ año",
     badgeText: "Recomendado · 50 Cupos Fundadores",
     recommended: true,
     accent: MAGENTA,
     icon: Smartphone,
-    roiNote: "Se paga solo con 1 o 2 reservas directas frente al 15%–20% que cobran las OTAs.",
+    roiNote: "El plan más rentable: se paga solo con 2 reservas directas frente al 15%–20% de las OTAs.",
     summary:
-      "Tu propia infraestructura hotelera digital: aplicación web independiente, motor de reservas directas y posicionamiento prioritario.",
+      "Tu ecosistema hotelero completo con Aplicación Web Propia, Dashboard Ejecutivo integral y prioridad en tu destino bajo cupo fundador.",
     features: [
       "Todo lo incluido en HDV Esencial",
-      "Aplicación Web Propia personalizada con identidad de marca",
-      "Motor de reservas directas sin intermediarios ni comisiones",
-      "Posicionamiento prioritario en tu destino y búsquedas",
-      "Insignia Oficial Verificada HDV de confianza al viajero",
-      "Panel de gestión integral (tarifas, calendario, CRM WhatsApp)",
-      "Soporte técnico y comercial preferencial",
+      "Aplicación Web Propia personalizada con tu identidad de marca",
+      "Dashboard Ejecutivo completo (Inventario y Tarifas, Agenda y Reservas, CRM Leads WhatsApp, Radar de Rendimiento, Analíticas y Finanzas)",
+      "Posicionamiento prioritario en tu destino y búsquedas clave",
+      "Insignia Oficial Verificada HDV de máxima confianza al viajero",
+      "Soporte técnico y acompañamiento comercial preferencial",
     ],
     cta: "Asegurar Cupo Fundador",
-    whatsappMessage:
-      "Hola, quiero asegurar uno de los 50 Cupos Fundadores con la Membresía Anual HDV Pro ($320/año · App Web Propia + 0% comisiones) para mi establecimiento.",
   },
   {
     id: "hdv-elite-corporativo",
     tierLabel: "Plan 3 · Posicionamiento Total",
     name: "HDV Elite · Corporativo",
-    price: "$650",
+    annualPriceUsd: 790,
+    monthlyEquivalent: "Equivalente a $65.80/mes",
     period: "/ año",
     badgeText: "Hoteles Boutique & Resorts",
     elite: true,
     accent: GOLD,
     icon: Crown,
-    roiNote: "Se paga solo con 1 o 2 reservas directas frente al 15%–20% que cobran las OTAs.",
+    roiNote: "Pensado para propiedades de alto ticket que buscan dominar portada nacional, Google y captación directa.",
     summary:
-      "Solución corporativa llave en mano para hoteles, resorts y complejos turísticos que buscan liderar la portada nacional y Google.",
+      "Infraestructura corporativa llave en mano con dominio .com propio, presencia estelar en portada y despliegue editorial y publicitario.",
     features: [
       "Todo lo incluido en HDV Pro · Cupo Fundador",
       "Dominio .com dedicado con configuración DNS y SSL Edge",
       "Destacado Estelar en Portada (Home principal de HDV)",
-      "Reportaje editorial SEO dedicado en el blog corporativo",
-      "Campaña segmentada en redes sociales hacia viajeros activos",
-      "Acompañamiento ejecutivo de onboarding y métricas trimestrales",
+      "Reportaje editorial SEO dedicado en el blog oficial",
+      "Acompañamiento ejecutivo trimestral de conversión y métricas",
+      "1 Campaña de lanzamiento en canales oficiales HDV y configuración de Meta Ads (presupuesto de pauta pagada directo a cargo del establecimiento)",
     ],
     cta: "Solicitar Plan Elite",
-    whatsappMessage:
-      "Hola, deseo solicitar la Membresía Anual HDV Elite Corporativo ($650/año · Dominio .com + Destacado en Home + Reportaje SEO) para mi propiedad.",
   },
 ];
 
 const MEMBER_ADDONS = [
   {
-    id: "addon-dominio",
-    icon: Globe,
+    id: "addon-audiovisual",
+    icon: Camera,
     accent: TURQUOISE,
-    name: "Configuración de Dominio a Medida",
-    price: "$75",
-    billing: "implementación y enlace anual",
-    desc: "Vinculación de tu dominio .com en infraestructura Cloudflare Edge, certificado SSL y conexión directa a tu Aplicación Web HDV.",
+    name: "Producción Audiovisual y Fotografía HD",
+    price: "$240",
+    billing: "sesión profesional de instalaciones",
+    desc: "Fotografía arquitectónica, habitaciones, gastronomía y cápsulas verticales optimizadas para tu Aplicación Web HDV y ficha oficial.",
+  },
+  {
+    id: "addon-meta-ads",
+    icon: Megaphone,
+    accent: MAGENTA,
+    name: "Campaña Extra y Configuración Meta Ads",
+    price: "$190",
+    billing: "estrategia + configuración + difusión HDV",
+    desc: "Diseño creativo, segmentación de viajeros y difusión en canales HDV. El presupuesto de pauta pagada en Meta Ads corre directamente por cuenta del establecimiento.",
+  },
+  {
+    id: "addon-reportaje-seo",
+    icon: BookOpen,
+    accent: PURPLE,
+    name: "Reportaje Editorial SEO Adicional",
+    price: "$140",
+    billing: "publicación permanente en blog HDV",
+    desc: "Guía periodística de destino enfocada en búsquedas orgánicas de Google con enlaces directos hacia tu ficha y botón de WhatsApp.",
   },
   {
     id: "addon-destacado-home",
     icon: Star,
     accent: GOLD,
     name: "Destacado Extra en Portada (Home)",
-    price: "$95",
-    billing: "ciclo de 30 días en posición prioritaria",
-    desc: "Presencia estelar en los primeros puestos del mapa de prioridades del Home para temporadas altas, feriados y lanzamientos.",
-  },
-  {
-    id: "addon-reportaje-seo",
-    icon: BookOpen,
-    accent: PURPLE,
-    name: "Reportaje Editorial Patrocinado SEO",
-    price: "$120",
-    billing: "publicación permanente en el blog HDV",
-    desc: "Artículo periodístico y guía de destino redactada para posicionar tu hotel en Google con enlaces directos a tu ficha y WhatsApp.",
-  },
-  {
-    id: "addon-campana-rrss",
-    icon: Megaphone,
-    accent: MAGENTA,
-    name: "Campaña de Redes Sociales Segmentada",
-    price: "$180",
-    billing: "campaña dirigida de alto alcance",
-    desc: "Producción creativa y difusión segmentada en Instagram y Facebook orientada a viajeros nacionales e internacionales con 0% comisiones.",
+    price: "$110",
+    billing: "ciclo prioritario de 30 días",
+    desc: "Presencia estelar en los primeros puestos del Home durante feriados, temporada alta, carnavales, Semana Santa o vacaciones.",
   },
 ];
 
 const WEB_COMPARISON = {
   tradicional: [
-    "Página estática difícil y costosa de actualizar",
-    "Sin motor ni calendario de reservas directas",
-    "Sin panel de control de habitaciones ni tarifas",
-    "Dependencia de terceros y mantenimiento por hora",
-    "Sin posicionamiento orgánico en red turística nacional",
-    "Sin analíticas de intención de viaje ni CRM WhatsApp",
+    "Página estática costosa y lenta de actualizar",
+    "Sin calendario ni motor de reservas directas",
+    "Sin panel de inventario de habitaciones ni tarifas",
+    "Dependencia de terceros y pagos por cada cambio",
+    "Sin tráfico orgánico ni red turística nacional",
+    "Sin CRM WhatsApp ni analíticas de intención de viaje",
   ],
   hdv: [
-    "Actualización en tiempo real desde tu panel propietario",
-    "Motor de reservas directas por WhatsApp con 0% comisiones",
-    "Gestión integrada de unidades, disponibilidad y tarifas",
-    "Infraestructura Cloudflare Edge con soporte técnico incluido",
+    "Actualización inmediata desde tu Dashboard Ejecutivo",
+    "Reservas directas por WhatsApp con 0% comisiones",
+    "Control integrado de unidades, agenda, tarifas y finanzas",
+    "Infraestructura Cloudflare Edge con SSL y soporte incluido",
     "Respaldada por la autoridad SEO de Hoteles de Venezuela",
-    "Analíticas reales de visitas, clics y leads WhatsApp",
+    "Radar de Rendimiento, CRM Leads WhatsApp y analíticas reales",
   ],
 };
+
+const EXECUTIVE_FAQS = [
+  {
+    question: "¿Realmente cobran 0% de comisiones por cada reserva?",
+    answer:
+      "Sí. Nunca cobramos porcentaje ni cargo por noche reservada. El viajero contacta directo con tu recepción por WhatsApp o desde tu Aplicación Web Propia y el 100% del pago ingresa directo a tu establecimiento.",
+  },
+  {
+    question: "¿Cómo funciona la campaña y configuración de Meta Ads en el Plan Elite o Potenciadores?",
+    answer:
+      "Nuestro equipo realiza la estrategia, el despliegue en canales oficiales de Hoteles de Venezuela y la configuración técnica de tu campaña en Meta Ads. El presupuesto de pauta pagada a Meta (Instagram/Facebook) lo invierte directamente el establecimiento desde su propia cuenta publicitaria, con total transparencia y sin sobreprecios ocultos.",
+  },
+  {
+    question: "¿Cómo aplico un código de Club y Cupones o beneficio de Cupo Fundador?",
+    answer:
+      "Solo ingresa tu código en el validador de Club y Cupones antes de seleccionar tu membresía. Al validarse, el beneficio queda vinculado automáticamente a tu solicitud comercial por WhatsApp para el cierre inmediato.",
+  },
+  {
+    question: "¿Qué métodos de pago aceptan y cuánto tarda la activación?",
+    answer:
+      "Aceptamos Zelle, tarjeta internacional (VISA/Mastercard), PayPal, Binance USDT, Bizum y Pago Móvil/Transferencia en bolívares a tasa oficial BCV. Una vez validado el pago, tu ficha y panel quedan operativos en menos de 24 a 48 horas hábiles.",
+  },
+];
 
 const PAYMENT_METHODS = [
   { name: "Zelle (USA)", detail: "Acreditación inmediata en USD" },
@@ -229,12 +256,215 @@ const PAYMENT_METHODS = [
   { name: "Pago Móvil / Transferencia", detail: "Bolívares (VES) tasa oficial BCV" },
 ];
 
+interface AppliedCouponState {
+  code: string;
+  discountPercent: number;
+  discountAmountUsd?: number;
+  label: string;
+  source: "supabase" | "club_local" | "programa_fundadores";
+}
+
+function formatUsd(amount: number): string {
+  return `$${Math.round(amount).toLocaleString("en-US")}`;
+}
+
 export function Membresias() {
+  // Calculadora interactiva de ROI (0% HDV vs 18% intermediarios OTA)
+  const [avgStayUsd, setAvgStayUsd] = useState<number>(220);
+  const [monthlyBookings, setMonthlyBookings] = useState<number>(6);
+  const otaCommissionRate = 0.18;
+
+  const roiMetrics = useMemo(() => {
+    const annualGrossRevenue = avgStayUsd * monthlyBookings * 12;
+    const annualOtaFeesLost = annualGrossRevenue * otaCommissionRate;
+    const hdvProCost = 390;
+    const annualNetSavingsVsPro = Math.max(0, annualOtaFeesLost - hdvProCost);
+    const bookingsToPayPro = Math.max(1, Math.ceil(hdvProCost / Math.max(1, avgStayUsd)));
+    const bookingsToPayEsencial = Math.max(1, Math.ceil(180 / Math.max(1, avgStayUsd)));
+    return {
+      annualGrossRevenue,
+      annualOtaFeesLost,
+      annualNetSavingsVsPro,
+      bookingsToPayPro,
+      bookingsToPayEsencial,
+    };
+  }, [avgStayUsd, monthlyBookings]);
+
+  // Estado de integración con Club y Cupones
+  const [couponInput, setCouponInput] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCouponState | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string>("hdv-pro-fundador");
+
+  const getDiscountedPrice = (basePrice: number): number => {
+    if (!appliedCoupon) return basePrice;
+    if (appliedCoupon.discountAmountUsd && appliedCoupon.discountAmountUsd > 0) {
+      return Math.max(0, basePrice - appliedCoupon.discountAmountUsd);
+    }
+    if (appliedCoupon.discountPercent > 0) {
+      return Math.max(0, Math.round(basePrice * (1 - appliedCoupon.discountPercent / 100)));
+    }
+    return basePrice;
+  };
+
+  const buildPlanWhatsAppMessage = (plan: MembershipPlan): string => {
+    const finalPrice = getDiscountedPrice(plan.annualPriceUsd);
+    const couponSuffix = appliedCoupon
+      ? ` Tengo el código de Club y Cupones "${appliedCoupon.code}" (${appliedCoupon.label}, estimado con beneficio: $${finalPrice}/año).`
+      : "";
+    const metaNote = plan.elite
+      ? " Entiendo que la configuración de Meta Ads está incluida y el presupuesto de pauta pagada corre directo por cuenta del establecimiento."
+      : "";
+    return `Hola, quiero activar la Membresía Anual ${plan.name} ($${plan.annualPriceUsd}/año · 0% comisiones por reserva) en Hoteles de Venezuela.${couponSuffix}${metaNote}`;
+  };
+
+  const handleApplyCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalized = couponInput.trim().toUpperCase().replace(/\s+/g, "");
+    if (!normalized) {
+      setCouponError("Ingresa un código de Club y Cupones para validarlo.");
+      return;
+    }
+
+    setCouponLoading(true);
+    setCouponError(null);
+
+    try {
+      const now = Date.now();
+
+      // 1. Validar contra tabla `discount_codes` en Supabase
+      const { data: dbDiscountCodes } = await supabase
+        .from("discount_codes")
+        .select("*")
+        .ilike("code", normalized)
+        .limit(5);
+
+      const matchedDiscount = (dbDiscountCodes || []).find((row: any) => {
+        const active = row.is_active !== false && row.active !== false;
+        const notExpired = !row.expires_at || new Date(row.expires_at).getTime() > now;
+        const withinUses =
+          !row.max_uses || Number(row.current_uses || row.uses_count || 0) < Number(row.max_uses);
+        return active && notExpired && withinUses;
+      });
+
+      if (matchedDiscount) {
+        const pct = Number(matchedDiscount.discount_percent || matchedDiscount.percent || 0);
+        const fixed = Number(matchedDiscount.discount_amount || matchedDiscount.amount || 0);
+        setAppliedCoupon({
+          code: normalized,
+          discountPercent: pct > 0 ? Math.min(pct, 50) : 0,
+          discountAmountUsd: pct > 0 ? undefined : fixed > 0 ? fixed : undefined,
+          label:
+            pct > 0
+              ? `${pct}% de beneficio promocional`
+              : fixed > 0
+                ? `$${fixed} USD de beneficio promocional`
+                : "Beneficio Club y Cupones verificado",
+          source: "supabase",
+        });
+        setCouponInput(normalized);
+        return;
+      }
+
+      // 2. Validar contra tabla `last_minute_coupons` (módulo Admin Club & Cupones)
+      const { data: dbClubCoupons } = await supabase
+        .from("last_minute_coupons")
+        .select("*")
+        .ilike("code", normalized)
+        .eq("is_active", true)
+        .limit(5);
+
+      const matchedClub = (dbClubCoupons || []).find((row: any) => {
+        const notExpired = !row.expires_at || new Date(row.expires_at).getTime() > now;
+        const withinUses =
+          !row.max_uses || Number(row.current_uses || 0) < Number(row.max_uses);
+        return notExpired && withinUses;
+      });
+
+      if (matchedClub) {
+        const pct = Math.min(Number(matchedClub.discount_percent || 10), 50);
+        setAppliedCoupon({
+          code: normalized,
+          discountPercent: pct,
+          label: `${pct}% de beneficio Club y Cupones`,
+          source: "supabase",
+        });
+        setCouponInput(normalized);
+        return;
+      }
+
+      // 3. Validar códigos creados en almacenamiento local de Admin (`hdv_mock_discount_codes`)
+      try {
+        const localRaw = localStorage.getItem("hdv_mock_discount_codes");
+        const localList = JSON.parse(localRaw || "[]");
+        if (Array.isArray(localList)) {
+          const localMatch = localList.find(
+            (c: any) => String(c?.code || "").toUpperCase().trim() === normalized && c?.is_active !== false
+          );
+          if (localMatch) {
+            const pct = Math.min(Number(localMatch.discount_percent || localMatch.percent || 10), 50);
+            setAppliedCoupon({
+              code: normalized,
+              discountPercent: pct,
+              label: `${pct}% de beneficio Club y Cupones`,
+              source: "club_local",
+            });
+            setCouponInput(normalized);
+            return;
+          }
+        }
+      } catch {
+        // Ignorar error de lectura localStorage
+      }
+
+      // 4. Códigos oficiales del Programa 50 Cupos Fundadores / Club HDV
+      const officialClubCodes: Record<string, { discountPercent: number; label: string }> = {
+        FUNDADOR50: {
+          discountPercent: 10,
+          label: "10% beneficio Alianza 50 Cupos Fundadores",
+        },
+        CLUBHDV: {
+          discountPercent: 10,
+          label: "10% beneficio Club y Cupones HDV",
+        },
+        ALIANZAHDV: {
+          discountPercent: 15,
+          label: "15% beneficio Alianza Comercial HDV",
+        },
+      };
+
+      if (officialClubCodes[normalized]) {
+        setAppliedCoupon({
+          code: normalized,
+          discountPercent: officialClubCodes[normalized].discountPercent,
+          label: officialClubCodes[normalized].label,
+          source: "programa_fundadores",
+        });
+        setCouponInput(normalized);
+        return;
+      }
+
+      setAppliedCoupon(null);
+      setCouponError(
+        `El código "${normalized}" no está activo o venció. Verifica con tu asesor comercial de Hoteles de Venezuela.`
+      );
+    } catch {
+      setAppliedCoupon(null);
+      setCouponError("No se pudo validar el código en este momento. Intenta de nuevo o compártelo por WhatsApp.");
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const activeSelectedPlan =
+    MEMBERSHIP_PLANS.find((p) => p.id === selectedPlanId) || MEMBERSHIP_PLANS[1];
+
   return (
-    <div className="min-h-screen bg-[#0e011f] text-white font-sans selection:bg-[#FF0096] selection:text-white">
+    <div className="min-h-screen bg-[#0e011f] text-white font-sans selection:bg-[#FF0096] selection:text-white pb-20 md:pb-0">
       <SeoHead
         title="Membresías Anuales para Hoteles y Posadas | 0% Comisiones | Hoteles de Venezuela"
-        description="Eleva la rentabilidad de tu hotel o posada en Venezuela: presencia verificada en Google, Aplicación Web Propia y reservas directas por WhatsApp con 0% comisiones. Membresías anuales desde $150/año."
+        description="Captura reservas directas por WhatsApp con 0% comisiones, Aplicación Web Propia y posicionamiento en Google. Membresías Anuales desde $180/año · 50 Cupos Fundadores."
         canonicalUrl="https://hotelesdevenezuela.com/membresias"
       />
 
@@ -246,27 +476,27 @@ export function Membresias() {
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5 text-[#D4AF37] font-black uppercase tracking-widest text-[10px]">
             <Crown className="w-3.5 h-3.5" />
-            Alianza 50 Cupos Fundadores
+            50 Cupos Fundadores
           </span>
-          <span className="text-white/80">
-            Membresías anuales desde <strong className="text-white">$150/año</strong> ·{" "}
-            <strong className="text-[#00C8D4]">0% comisiones por reserva</strong>
+          <span className="text-white/85">
+            Membresías Anuales desde <strong className="text-white">$180/año</strong> ·{" "}
+            <strong className="text-[#00C8D4]">0% Comisiones por Reserva</strong>
           </span>
           <a
             href="#planes"
             className="text-[#FF0096] hover:text-white font-bold underline underline-offset-4 transition-colors"
           >
-            Ver los 3 planes anuales →
+            Ver planes ($180 · $390 · $790) →
           </a>
         </div>
       </div>
 
-      {/* ── 1. HERO SUPERIOR EJECUTIVO ────────────────────────────────────── */}
+      {/* ── 1. HERO DE ALTO IMPACTO + BLOQUE DE RENTABILIDAD (ROI) ───────── */}
       <section
-        className="relative overflow-hidden pt-16 pb-20 sm:pt-20 sm:pb-24"
+        className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-24"
         style={{
           background:
-            "radial-gradient(circle at 18% 20%, rgba(255, 0, 150, 0.18), transparent 44%), radial-gradient(circle at 82% 28%, rgba(0, 200, 212, 0.16), transparent 46%), linear-gradient(155deg, #0e011f 0%, #1a0533 58%, #0e011f 100%)",
+            "radial-gradient(circle at 18% 18%, rgba(255, 0, 150, 0.2), transparent 45%), radial-gradient(circle at 84% 25%, rgba(0, 200, 212, 0.16), transparent 46%), linear-gradient(155deg, #0e011f 0%, #1a0533 58%, #0e011f 100%)",
         }}
       >
         <div
@@ -277,11 +507,12 @@ export function Membresias() {
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-[0.18em] mb-6 bg-white/8 border border-[#D4AF37]/35 text-[#D4AF37] backdrop-blur-md">
             <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
-            <span>Plataforma Tecnológica Hotelera · Sin Intermediarios</span>
+            <span>Plataforma SaaS Hotelera · Trato Directo Sin Intermediarios</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.12] font-serif tracking-tight max-w-4xl mx-auto">
-            Destaca tu Hotel en{" "}
+            Captura Reservas Directas por WhatsApp con{" "}
+            <span className="text-[#00C8D4]">0% Comisiones</span>, Web Propia y Posicionamiento en{" "}
             <span
               style={{
                 background: `linear-gradient(90deg, ${MAGENTA}, ${TURQUOISE})`,
@@ -291,105 +522,193 @@ export function Membresias() {
             >
               Google
             </span>
-            , lanza tu Aplicación Web Propia y recibe reservas con{" "}
-            <span className="text-[#00C8D4]">0% Comisiones</span>
           </h1>
 
-          <p className="text-slate-300 text-base sm:text-lg mt-6 max-w-3xl mx-auto leading-relaxed font-normal">
-            Recupera la autonomía comercial de tu hotel, posada boutique o resort. Conecta directo con
-            viajeros nacionales e internacionales por WhatsApp y motor propio, sin ceder el{" "}
-            <strong className="text-white">15% a 20% por reserva</strong> a agencias intermediarias.
+          <p className="text-slate-200 text-base sm:text-lg mt-6 max-w-3xl mx-auto leading-relaxed font-medium">
+            Membresías Anuales desde <strong className="text-[#D4AF37]">$180/año</strong> ·{" "}
+            <strong className="text-[#00C8D4]">0% Comisiones por Reserva</strong> ·{" "}
+            <strong className="text-white">50 Cupos Fundadores</strong>
           </p>
 
-          {/* Pill de coherencia exacta de precios */}
-          <div className="mt-7 inline-flex flex-wrap items-center justify-center gap-2.5 px-5 py-2.5 rounded-2xl bg-white/[0.06] border border-white/15 backdrop-blur-md text-xs sm:text-sm font-bold text-white">
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#00C8D4] text-white shrink-0">
-              <ShieldCheck className="w-3.5 h-3.5" />
-            </span>
-            <span>
-              Membresías Anuales desde <strong className="text-[#D4AF37]">$150/año</strong> ·{" "}
-              <strong className="text-[#00C8D4]">0% Comisiones por Reserva</strong> · Trato Directo
-            </span>
-          </div>
-
-          {/* Dos pilares ejecutivos coherentes con los planes anuales */}
-          <div className="grid sm:grid-cols-2 gap-4 max-w-3xl mx-auto mt-9">
-            <div className="rounded-3xl p-6 text-left bg-white/[0.05] border border-white/12 backdrop-blur-md hover:border-[#00C8D4]/40 transition-colors">
-              <div className="flex items-center justify-between gap-3 mb-3">
-                <div
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                  style={{ backgroundColor: TURQUOISE }}
-                >
-                  <Globe className="w-5 h-5 text-white" />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-white/10 text-[#00C8D4] border border-[#00C8D4]/30">
-                  HDV Esencial
-                </span>
-              </div>
-              <h2 className="text-white font-serif font-bold text-lg">
-                Presencia Verificada en Google
-              </h2>
-              <p className="text-slate-300 text-xs sm:text-sm mt-1.5 leading-relaxed">
-                Ficha oficial en el directorio, mapa interactivo, galería HD y contacto directo por
-                WhatsApp sin comisiones.
-              </p>
-              <p className="text-2xl font-extrabold text-white mt-4 tabular-nums">
-                $150 <span className="text-xs font-semibold text-slate-400">/ año · 0% comisiones</span>
-              </p>
-            </div>
-
-            <div className="rounded-3xl p-6 text-left bg-white/[0.07] border border-[#FF0096]/40 backdrop-blur-md shadow-[0_20px_50px_-24px_rgba(255,0,150,0.45)]">
-              <div className="flex items-center justify-between gap-3 mb-3">
-                <div
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                  style={{ backgroundColor: MAGENTA }}
-                >
-                  <Smartphone className="w-5 h-5 text-white" />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-[#D4AF37]/20 text-[#D4AF37] border border-[#D4AF37]/40">
-                  Cupo Fundador
-                </span>
-              </div>
-              <h2 className="text-white font-serif font-bold text-lg">
-                Aplicación Web Propia + Motor Directo
-              </h2>
-              <p className="text-slate-300 text-xs sm:text-sm mt-1.5 leading-relaxed">
-                Tu app web independiente, panel de gestión, insignia verificada y prioridad en tu
-                destino (limitado a 50 Cupos Fundadores).
-              </p>
-              <p className="text-2xl font-extrabold text-white mt-4 tabular-nums">
-                $320 <span className="text-xs font-semibold text-slate-400">/ año · 0% comisiones</span>
-              </p>
-            </div>
-          </div>
+          <p className="text-slate-300 text-sm sm:text-base mt-3 max-w-2xl mx-auto leading-relaxed">
+            Deja atrás las comisiones del <strong className="text-white">15% al 20%</strong> que
+            cobran los intermediarios. Conserva el 100% de cada huésped con tu propia infraestructura
+            digital y visibilidad orgánica en toda Venezuela.
+          </p>
 
           {/* CTAs principales del Hero */}
-          <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <a
               href="#planes"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl font-black text-white text-sm shadow-xl hover:opacity-95 transition-all"
               style={{ background: `linear-gradient(135deg, ${MAGENTA} 0%, ${PURPLE} 100%)` }}
             >
-              <span>Comparar Membresías Anuales</span>
+              <span>Asegurar Cupo Fundador ($390/año)</span>
               <ChevronRight className="w-4 h-4" />
             </a>
 
             <B2BWhatsAppLeadButton
               originClick="Membresias · Hero Asesoria Ejecutiva"
               whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-              message="Hola, quiero conocer las Membresías Anuales (Esencial $150, Pro Cupo Fundador $320 o Elite $650) con 0% comisiones de Hoteles de Venezuela para mi establecimiento."
+              message="Hola, quiero conocer las Membresías Anuales (Esencial $180, Pro Cupo Fundador $390 o Elite $790) con 0% comisiones de Hoteles de Venezuela para mi establecimiento."
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl font-bold text-white text-sm bg-white/[0.07] hover:bg-white/[0.12] border border-white/20 backdrop-blur-md transition-all cursor-pointer"
             >
               <MessageCircle className="w-4 h-4 text-[#00C8D4]" />
-              <span>Asesoría Ejecutiva · {PHONE}</span>
+              <span>Asesoría Comercial · {PHONE}</span>
             </B2BWhatsAppLeadButton>
+          </div>
+
+          {/* ── CALCULADORA / COMPARATIVA VISUAL DE RENTABILIDAD (ROI) ─────── */}
+          <div className="mt-12 rounded-3xl p-6 sm:p-8 bg-white/[0.05] border border-white/15 backdrop-blur-xl shadow-2xl text-left">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-white/10">
+              <div className="flex items-start gap-3.5">
+                <div
+                  className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+                  style={{ backgroundColor: GOLD }}
+                >
+                  <Calculator className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#D4AF37]">
+                    Comparativa de Rentabilidad · Retorno de Inversión Real
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-serif font-bold text-white mt-0.5">
+                    0% Comisión HDV vs. Intermediarios (18% promedio)
+                  </h2>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00C8D4]/15 border border-[#00C8D4]/30 text-[#00C8D4] text-xs font-extrabold self-start lg:self-auto">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Conservas el 100% de cada reserva directa</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6 items-center">
+              {/* Controles interactivos ligeros */}
+              <div className="lg:col-span-5 space-y-5">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className="text-slate-300">Valor promedio de estadía (USD)</span>
+                    <span className="text-white font-black tabular-nums px-2.5 py-0.5 rounded-lg bg-white/10">
+                      ${avgStayUsd} USD
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={80}
+                    max={600}
+                    step={20}
+                    value={avgStayUsd}
+                    onChange={(e) => setAvgStayUsd(Number(e.target.value))}
+                    aria-label="Valor promedio de estadía en dólares"
+                    className="w-full accent-[#00C8D4] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-400 font-semibold mt-1 tabular-nums">
+                    <span>$80</span>
+                    <span>$220</span>
+                    <span>$400</span>
+                    <span>$600</span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className="text-slate-300">Reservas directas estimadas al mes</span>
+                    <span className="text-white font-black tabular-nums px-2.5 py-0.5 rounded-lg bg-white/10">
+                      {monthlyBookings} reservas / mes
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={25}
+                    step={1}
+                    value={monthlyBookings}
+                    onChange={(e) => setMonthlyBookings(Number(e.target.value))}
+                    aria-label="Reservas directas estimadas al mes"
+                    className="w-full accent-[#FF0096] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-400 font-semibold mt-1 tabular-nums">
+                    <span>2 / mes</span>
+                    <span>6 / mes</span>
+                    <span>15 / mes</span>
+                    <span>25 / mes</span>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-slate-300 leading-relaxed bg-white/[0.04] border border-white/10 rounded-xl p-3">
+                  Con estadías de <strong className="text-white">${avgStayUsd}</strong>, recuperas{" "}
+                  <strong className="text-[#00C8D4]">HDV Esencial ($180/año)</strong> con{" "}
+                  <strong className="text-white">
+                    {roiMetrics.bookingsToPayEsencial}{" "}
+                    {roiMetrics.bookingsToPayEsencial === 1 ? "reserva" : "reservas"}
+                  </strong>{" "}
+                  y <strong className="text-[#FF0096]">HDV Pro ($390/año)</strong> con solo{" "}
+                  <strong className="text-white">
+                    {roiMetrics.bookingsToPayPro}{" "}
+                    {roiMetrics.bookingsToPayPro === 1 ? "reserva directa" : "reservas directas"}
+                  </strong>{" "}
+                  al año.
+                </p>
+              </div>
+
+              {/* Tarjetas de contraste financiero */}
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl p-5 bg-white/[0.04] border border-rose-400/25 flex flex-col justify-between">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-rose-300">
+                      <X className="w-3.5 h-3.5" />
+                      Intermediarios / OTAs (18%)
+                    </span>
+                    <p className="text-3xl font-black text-rose-300 mt-3 tabular-nums">
+                      -{formatUsd(roiMetrics.annualOtaFeesLost)}
+                      <span className="text-xs font-semibold text-slate-400"> / año</span>
+                    </p>
+                    <p className="text-xs text-slate-300 mt-2 leading-relaxed">
+                      En comisiones cedidas al año sobre{" "}
+                      <strong className="text-white tabular-nums">
+                        {formatUsd(roiMetrics.annualGrossRevenue)}
+                      </strong>{" "}
+                      de facturación anual.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-white/10 text-[11px] font-semibold text-rose-200/80">
+                    Cuanto más vendes, más pagas en comisiones.
+                  </div>
+                </div>
+
+                <div
+                  className="rounded-2xl p-5 border border-[#00C8D4]/50 shadow-lg flex flex-col justify-between"
+                  style={{ background: "linear-gradient(145deg, rgba(0,200,212,0.16), rgba(155,0,204,0.18))" }}
+                >
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-[#00C8D4]">
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      HDV Pro · 0% Comisiones
+                    </span>
+                    <p className="text-3xl font-black text-white mt-3 tabular-nums">
+                      +{formatUsd(roiMetrics.annualNetSavingsVsPro)}
+                      <span className="text-xs font-semibold text-[#00C8D4]"> ahorro neto/año</span>
+                    </p>
+                    <p className="text-xs text-white/90 mt-2 leading-relaxed">
+                      Pagas una sola cuota fija de{" "}
+                      <strong className="text-[#D4AF37]">$390/año</strong> y conservas el{" "}
+                      <strong className="text-[#00C8D4]">100%</strong> de tus reservas directas.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-white/15 text-[11px] font-extrabold text-[#D4AF37]">
+                    Inversión fija anual · 0% sobre tus ingresos
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ── BARRA DE AUTORIDAD Y PRUEBA SOCIAL (ANTES DE LOS PRECIOS) ────── */}
-      <section className="relative z-20 -mt-8 pb-16 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto rounded-3xl p-5 sm:p-7 bg-[#1a0533]/90 border border-white/15 backdrop-blur-xl shadow-2xl">
+      {/* ── BARRA DE AUTORIDAD Y MÉTRICAS REALES (JUSTO ANTES DE PRECIOS) ─── */}
+      <section className="relative z-20 -mt-8 pb-14 px-4 sm:px-6">
+        <div className="max-w-6xl mx-auto rounded-3xl p-5 sm:p-7 bg-[#1a0533]/92 border border-white/15 backdrop-blur-xl shadow-2xl">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {AUTHORITY_METRICS.map((metric) => {
               const Icon = metric.icon;
@@ -420,39 +739,43 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* ── 2. LAS 3 MEMBRESÍAS ANUALES DE ALTA GAMA ──────────────────────── */}
+      {/* ── 2. LAS 3 MEMBRESÍAS ANUALES + INTEGRACIÓN CLUB Y CUPONES ──────── */}
       <section
         id="planes"
-        className="py-16 sm:py-20 px-4 sm:px-6 relative overflow-hidden"
+        className="py-14 sm:py-20 px-4 sm:px-6 relative overflow-hidden"
         style={{ background: "linear-gradient(180deg, #0e011f 0%, #150429 100%)" }}
       >
         <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-3xl mx-auto mb-14">
+          <div className="text-center max-w-3xl mx-auto mb-10">
             <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-black uppercase tracking-[0.18em] bg-[#00C8D4]/15 text-[#00C8D4] border border-[#00C8D4]/30 mb-4">
               <Layers className="w-3.5 h-3.5" />
-              Membresías Anuales B2B
+              Membresías Anuales B2B · 0% Comisiones
             </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold text-white tracking-tight">
-              3 Niveles Diseñados para Escalar tus Reservas Directas
+              3 Niveles Anuales para Multiplicar tus Reservas Directas
             </h2>
             <p className="text-slate-300 text-sm sm:text-base mt-3 leading-relaxed">
-              Inversión anual transparente, sin costos ocultos ni comisiones por noche reservada.
-              Elige el nivel que acompaña la operación y ambición de tu propiedad.
+              Sin tarifas mensuales infladas ni porcentajes sobre tus habitaciones. Elige el plan
+              que impulsa la operación digital de tu propiedad durante todo el año.
             </p>
           </div>
 
+          {/* ── GRILLA DE 3 PLANES ANUALES ($180 / $390 / $790) ────────────── */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
             {MEMBERSHIP_PLANS.map((plan) => {
               const Icon = plan.icon;
               const isRec = Boolean(plan.recommended);
               const isElite = Boolean(plan.elite);
+              const finalPrice = getDiscountedPrice(plan.annualPriceUsd);
+              const hasAppliedBenefit = Boolean(appliedCoupon && finalPrice < plan.annualPriceUsd);
 
               return (
                 <div
                   key={plan.id}
+                  onMouseEnter={() => setSelectedPlanId(plan.id)}
                   className={`relative rounded-3xl p-7 sm:p-8 flex flex-col text-left transition-all duration-300 ${
                     isRec
-                      ? "bg-[#1a0533] border-2 border-[#FF0096] shadow-[0_24px_65px_-20px_rgba(255,0,150,0.45)] lg:-translate-y-2"
+                      ? "bg-[#1a0533] border-2 border-[#FF0096] shadow-[0_24px_65px_-20px_rgba(255,0,150,0.48)] lg:-translate-y-2"
                       : isElite
                         ? "bg-white/[0.06] border border-[#D4AF37]/45 backdrop-blur-xl hover:border-[#D4AF37]/75 shadow-xl"
                         : "bg-white/[0.05] border border-white/15 backdrop-blur-xl hover:border-[#00C8D4]/50 shadow-xl"
@@ -494,14 +817,27 @@ export function Membresias() {
                     </div>
                   </div>
 
-                  {/* Precio anual limpio (sin precios tachados) */}
+                  {/* Precio anual limpio + equivalente mensual (sin descuentos tachados masivos) */}
                   <div className="pb-5 mb-5 border-b border-white/10">
                     <div className="flex items-baseline gap-2">
                       <span className="text-4xl sm:text-5xl font-black text-white tracking-tight tabular-nums">
-                        {plan.price}
+                        ${plan.annualPriceUsd}
                       </span>
                       <span className="text-sm font-bold text-slate-300">{plan.period}</span>
                     </div>
+                    <p className="text-xs font-bold text-slate-300 mt-1 tabular-nums">
+                      {plan.monthlyEquivalent}
+                    </p>
+
+                    {hasAppliedBenefit && appliedCoupon && (
+                      <div className="mt-3 px-3 py-2 rounded-xl bg-[#D4AF37]/15 border border-[#D4AF37]/40 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#D4AF37] inline-flex items-center gap-1.5">
+                          <Ticket className="w-3.5 h-3.5 shrink-0" />
+                          Con cupón {appliedCoupon.code}:
+                        </span>
+                        <span className="font-black text-white tabular-nums">${finalPrice} / año</span>
+                      </div>
+                    )}
 
                     {/* Sello obligatorio 0% comisiones */}
                     <div className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#00C8D4]/15 border border-[#00C8D4]/35 text-[#00C8D4] text-[11px] font-extrabold">
@@ -509,7 +845,7 @@ export function Membresias() {
                       <span>0% Comisiones · Trato Directo con el Huésped</span>
                     </div>
 
-                    {/* Subtítulo de Retorno de Inversión */}
+                    {/* Subtítulo de ROI */}
                     <p className="mt-3 text-xs font-semibold text-[#D4AF37] leading-relaxed">
                       {plan.roiNote}
                     </p>
@@ -522,7 +858,7 @@ export function Membresias() {
                   {/* Lista de beneficios */}
                   <ul className="space-y-3 mb-8 flex-1">
                     {plan.features.map((feat, idx) => (
-                      <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-[13px] text-white/90">
+                      <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-[13px] text-white/92">
                         <span
                           className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5"
                           style={{ backgroundColor: plan.accent }}
@@ -536,10 +872,10 @@ export function Membresias() {
 
                   {/* CTA */}
                   <B2BWhatsAppLeadButton
-                    originClick={`Membresias Anuales · ${plan.name}`}
-                    subtitle={`${plan.price} ${plan.period} · 0% Comisiones`}
+                    originClick={`Membresias Anuales · ${plan.name}${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
+                    subtitle={`$${finalPrice} ${plan.period} · 0% Comisiones`}
                     whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                    message={plan.whatsappMessage}
+                    message={buildPlanWhatsAppMessage(plan)}
                     className="w-full py-4 px-5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider text-white flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-all cursor-pointer"
                     style={{
                       background: isRec
@@ -556,34 +892,144 @@ export function Membresias() {
               );
             })}
           </div>
+
+          {/* ── CONEXIÓN LIMPIA CON CLUB Y CUPONES (APLICACIÓN DE CÓDIGO) ───── */}
+          <div
+            id="cupones"
+            className="mt-10 rounded-3xl p-6 sm:p-8 bg-white/[0.05] border border-[#D4AF37]/30 backdrop-blur-xl shadow-xl"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center text-left">
+              <div className="lg:col-span-6 flex items-start gap-4">
+                <div
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+                  style={{ backgroundColor: PURPLE }}
+                >
+                  <Ticket className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-[#D4AF37]">
+                    <Tag className="w-3 h-3" />
+                    Club y Cupones · Beneficio Promocional / Cupos Fundadores
+                  </span>
+                  <h3 className="text-lg sm:text-xl font-serif font-bold text-white mt-1">
+                    ¿Cuentas con un Código de Cupón o Invitación de Fundador?
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+                    Valida aquí tu código del módulo <strong className="text-white">Club y Cupones</strong>{" "}
+                    para calcular tu beneficio anual y adjuntarlo automáticamente al activar tu plan.
+                  </p>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                {appliedCoupon ? (
+                  <div className="rounded-2xl p-4 bg-[#00C8D4]/12 border border-[#00C8D4]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-wider text-[#00C8D4] flex items-center gap-1.5">
+                        <Check className="w-4 h-4 stroke-[3]" />
+                        Cupón activo: {appliedCoupon.code}
+                      </p>
+                      <p className="text-xs text-white/90 mt-1 font-semibold">
+                        {appliedCoupon.label} — aplicado al abrir cualquiera de los 3 planes anuales.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon(null);
+                        setCouponInput("");
+                        setCouponError(null);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Quitar</span>
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleApplyCoupon} className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        if (couponError) setCouponError(null);
+                      }}
+                      placeholder="Ej. FUNDADOR50 o código Club y Cupones"
+                      aria-label="Código de cupón de Club y Cupones"
+                      className="flex-1 px-4 py-3.5 rounded-2xl bg-[#0e011f]/80 border border-white/20 text-white placeholder:text-slate-400 text-xs sm:text-sm font-bold uppercase tracking-wider focus:outline-none focus:border-[#00C8D4]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={couponLoading}
+                      className="px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider text-white flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-all cursor-pointer disabled:opacity-60 shrink-0"
+                      style={{ background: `linear-gradient(135deg, ${TURQUOISE} 0%, ${PURPLE} 100%)` }}
+                    >
+                      {couponLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Ticket className="w-4 h-4" />
+                      )}
+                      <span>Validar Cupón</span>
+                    </button>
+                  </form>
+                )}
+
+                {couponError && (
+                  <p className="text-xs text-rose-300 font-semibold mt-2.5">{couponError}</p>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* ── 3. POTENCIADORES EXCLUSIVOS PARA MIEMBROS ACTIVOS (ADD-ONS) ──── */}
+      {/* ── 3. POTENCIADORES EXCLUSIVOS PARA MIEMBROS ─────────────────────── */}
       <section
         id="potenciadores"
         className="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/10"
         style={{ background: "linear-gradient(180deg, #150429 0%, #0e011f 100%)" }}
       >
         <div className="max-w-6xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12 text-left">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 text-left">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.18em] bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
-                Servicios Complementarios B2B
+                Servicios Adicionales B2B
               </span>
               <h2 className="text-2xl sm:text-4xl font-serif font-bold text-white tracking-tight">
-                Potenciadores Exclusivos para Miembros Activos
+                Potenciadores Exclusivos para Miembros
               </h2>
               <p className="text-slate-300 text-sm mt-2 leading-relaxed">
-                Acelera la ocupación en temporadas clave o refuerza tu autoridad digital con servicios
-                de agencia y tecnología diseñados exclusivamente para propiedades afiliadas.
+                Complementa tu membresía anual con producción visual profesional, campañas
+                adicionales o exposición prioritaria en temporadas de alta demanda.
               </p>
             </div>
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/[0.05] border border-white/12 text-xs font-bold text-[#00C8D4] shrink-0 self-start md:self-auto">
               <ShieldCheck className="w-4 h-4" />
-              <span>Sin comisiones sobre reservas generadas</span>
+              <span>0% comisiones sobre reservas generadas</span>
             </div>
+          </div>
+
+          {/* Aclaratoria transparente sobre pauta pagada en Meta Ads */}
+          <div className="mb-8 rounded-2xl p-4 sm:p-5 bg-[#1a0533]/80 border border-[#D4AF37]/30 flex items-start gap-3.5 text-left">
+            <div
+              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
+              style={{ backgroundColor: MAGENTA }}
+            >
+              <Megaphone className="w-4 h-4 text-white" />
+            </div>
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              <strong className="text-white">Transparencia en Meta Ads:</strong> Tanto en el plan{" "}
+              <strong className="text-[#D4AF37]">HDV Elite ($790/año)</strong> como en los
+              potenciadores de campañas extra, Hoteles de Venezuela incluye la estrategia, difusión
+              en canales oficiales y configuración técnica;{" "}
+              <strong className="text-[#00C8D4]">
+                el presupuesto de pauta pagada en Meta Ads corre directamente por cuenta del
+                establecimiento
+              </strong>
+              .
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -624,7 +1070,7 @@ export function Membresias() {
                       originClick={`Potenciadores Miembros · ${addon.name}`}
                       subtitle={`${addon.price} USD`}
                       whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                      message={`Hola, soy miembro (o quiero afiliarme) en Hoteles de Venezuela y deseo solicitar el potenciador "${addon.name}" (${addon.price} USD).`}
+                      message={`Hola, deseo información sobre el potenciador "${addon.name}" (${addon.price} USD) para miembros de Hoteles de Venezuela.${addon.id === "addon-meta-ads" ? " Entiendo que el presupuesto de pauta pagada en Meta Ads corre directamente por cuenta de mi establecimiento." : ""}`}
                       className="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
                       <span>Solicitar Potenciador</span>
@@ -651,7 +1097,7 @@ export function Membresias() {
             </h2>
             <p className="text-slate-600 text-sm mt-2">
               Por qué los hoteles y posadas modernos están migrando de sitios estáticos a una
-              plataforma conectada con reservas directas.
+              plataforma conectada con reservas directas y 0% comisiones.
             </p>
           </div>
 
@@ -727,7 +1173,7 @@ export function Membresias() {
 
               <div className="mt-7 pt-4 border-t border-white/15 flex items-center justify-between gap-2 flex-wrap">
                 <p className="text-sm font-black text-[#00C8D4]">
-                  Incluida desde HDV Pro · $320/año
+                  Incluida desde HDV Pro · $390/año
                 </p>
                 <span className="text-[11px] font-bold text-[#D4AF37]">
                   0% Comisiones · Mantenimiento incluido
@@ -738,17 +1184,47 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* ── SECCIÓN: ¿TU HOTEL O POSADA YA ESTÁ EN LA PLATAFORMA? ─────────── */}
+      {/* ── 5. OBJECIONES RESUELTAS + RECLAMO DE FICHAS + MÉTODOS DE PAGO ── */}
       <section
         className="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/10"
         style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}
       >
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-5xl mx-auto space-y-10">
+          {/* Bloque de Objeciones Resueltas */}
+          <div>
+            <div className="text-center max-w-2xl mx-auto mb-8">
+              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.18em] bg-[#00C8D4]/15 text-[#00C8D4] border border-[#00C8D4]/30 mb-3">
+                <HelpCircle className="w-3.5 h-3.5" />
+                Decisiones Claras · Sin Letra Pequeña
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-serif font-bold text-white">
+                Preguntas Frecuentes de Propietarios y Gerentes
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
+              {EXECUTIVE_FAQS.map((faq) => (
+                <div
+                  key={faq.question}
+                  className="rounded-2xl p-6 bg-white/[0.05] border border-white/12 backdrop-blur-md"
+                >
+                  <h3 className="text-sm sm:text-base font-serif font-bold text-white leading-snug">
+                    {faq.question}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 mt-2.5 leading-relaxed">
+                    {faq.answer}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Bloque: ¿Tu hotel o posada ya está en la plataforma? */}
           <div className="rounded-3xl p-7 sm:p-10 bg-white/[0.06] border border-white/15 backdrop-blur-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
             <div className="lg:col-span-7 space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00C8D4]/15 border border-[#00C8D4]/30 text-[#00C8D4] text-[10px] font-black uppercase tracking-widest">
                 <Search className="w-3.5 h-3.5" />
-                <span>Reclamo de Fichas Pre-Registradas</span>
+                <span>Reclamo de Fichas en el Directorio</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-serif font-bold text-white leading-tight">
                 ¿Tu hotel o posada ya está en la plataforma?
@@ -757,7 +1233,8 @@ export function Membresias() {
                 Si tu establecimiento ya cuenta con una ficha pre-registrada en{" "}
                 <strong className="text-white">Hoteles de Venezuela</strong>, puedes validar tu
                 titularidad en minutos para actualizar tarifas, fotografías, enlaces de WhatsApp
-                directo y activar tu Cupo Fundador con <strong className="text-[#00C8D4]">0% comisiones</strong>.
+                directo y asegurar tu Cupo Fundador con{" "}
+                <strong className="text-[#00C8D4]">0% comisiones</strong>.
               </p>
               <div className="flex flex-wrap gap-3 pt-1 text-xs text-slate-300 font-semibold">
                 <span className="inline-flex items-center gap-1.5">
@@ -767,7 +1244,7 @@ export function Membresias() {
                   <Award className="w-3.5 h-3.5 text-[#D4AF37]" /> Sello Verificado HDV
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-[#FF0096]" /> Control total del panel
+                  <Building2 className="w-3.5 h-3.5 text-[#FF0096]" /> Control total del Dashboard
                 </span>
               </div>
             </div>
@@ -793,8 +1270,8 @@ export function Membresias() {
             </div>
           </div>
 
-          {/* ── MÉTODOS DE PAGO INTERNACIONALES Y NACIONALES ────────────── */}
-          <div className="mt-10 rounded-3xl p-7 sm:p-9 bg-white/[0.04] border border-white/12 backdrop-blur-md">
+          {/* Métodos de Pago Internacionales y Nacionales */}
+          <div className="rounded-3xl p-7 sm:p-9 bg-white/[0.04] border border-white/12 backdrop-blur-md">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10 text-left">
               <div className="flex items-center gap-3.5">
                 <div
@@ -853,17 +1330,18 @@ export function Membresias() {
               <h2 className="text-2xl sm:text-4xl font-serif font-bold text-white leading-tight">
                 Asegura tu posición en la red hotelera líder de Venezuela
               </h2>
-              <p className="text-white/90 text-sm sm:text-base mt-3 mb-8 leading-relaxed">
-                Conversa directamente con nuestro equipo comercial para activar tu membresía anual
-                (Esencial $150, Pro Cupo Fundador $320 o Elite $650) y empezar a recibir reservas
-                directas con <strong>0% comisiones</strong>.
+              <p className="text-white/92 text-sm sm:text-base mt-3 mb-8 leading-relaxed">
+                Conversa directo con nuestro equipo comercial para activar tu membresía anual (
+                <strong>Esencial $180</strong>, <strong>Pro Cupo Fundador $390</strong> o{" "}
+                <strong>Elite $790</strong>) y recibir reservas directas con{" "}
+                <strong>0% comisiones</strong>.
               </p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
                 <B2BWhatsAppLeadButton
-                  originClick="Membresias · Cierre WhatsApp Comercial"
+                  originClick={`Membresias · Cierre WhatsApp Comercial${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
                   whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                  message="Hola, deseo hablar con el equipo comercial de Hoteles de Venezuela para activar mi Membresía Anual (0% comisiones) y asegurar mi cupo."
+                  message={`Hola, deseo hablar con el equipo comercial de Hoteles de Venezuela para activar mi Membresía Anual (Esencial $180, Pro Cupo Fundador $390 o Elite $790 · 0% comisiones).${appliedCoupon ? ` Cuento con el cupón "${appliedCoupon.code}" (${appliedCoupon.label}).` : ""}`}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-9 py-4 bg-white rounded-2xl font-black text-sm shadow-xl hover:bg-slate-50 transition-all cursor-pointer"
                   style={{ color: MAGENTA }}
                 >
@@ -879,6 +1357,30 @@ export function Membresias() {
           </div>
         </div>
       </section>
+
+      {/* ── STICKY CTA MÓVIL (CONVERSIÓN MOBILE-FIRST SIN OBSTRUIR) ──────── */}
+      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0e011f]/95 border-t border-white/15 backdrop-blur-xl px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 text-left">
+            <p className="text-[10px] font-black uppercase tracking-wider text-[#00C8D4] truncate">
+              {activeSelectedPlan.name} · 0% Comisiones
+            </p>
+            <p className="text-sm font-black text-white tabular-nums">
+              ${getDiscountedPrice(activeSelectedPlan.annualPriceUsd)} / año
+            </p>
+          </div>
+          <B2BWhatsAppLeadButton
+            originClick={`Membresias · Sticky Mobile · ${activeSelectedPlan.name}`}
+            whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+            message={buildPlanWhatsAppMessage(activeSelectedPlan)}
+            className="px-4 py-2.5 rounded-xl font-black text-xs text-white shrink-0 flex items-center gap-1.5 shadow-lg cursor-pointer"
+            style={{ background: `linear-gradient(135deg, ${MAGENTA} 0%, ${PURPLE} 100%)` }}
+          >
+            <span>{activeSelectedPlan.cta}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </B2BWhatsAppLeadButton>
+        </div>
+      </div>
     </div>
   );
 }

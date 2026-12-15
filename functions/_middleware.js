@@ -844,6 +844,51 @@ async function resolveRouteSeo(pathname, env) {
       };
     }
 
+    if (cleanPath === "/membresias") {
+      const memTitle = "Membresías Anuales para Hoteles y Posadas | 0% Comisiones | Hoteles de Venezuela";
+      const memDesc = clampDescription(
+        "Captura reservas directas por WhatsApp con 0% comisiones, Aplicación Web Propia y posicionamiento en Google. Membresías Anuales desde $180/año (Esencial $180, Pro Cupo Fundador $390, Elite $790)."
+      );
+      return {
+        exists: true,
+        title: memTitle,
+        description: memDesc,
+        canonical,
+        ogImage: DEFAULT_OG_IMAGE,
+        ogType: "website",
+        prerender: {
+          h1: "Membresías Anuales para Hoteles y Posadas con 0% Comisiones",
+          summary: memDesc,
+          paragraphs: [
+            "HDV Esencial ($180/año), HDV Pro · Cupo Fundador ($390/año con Aplicación Web Propia y Dashboard Ejecutivo) y HDV Elite · Corporativo ($790/año con dominio .com, destacado en portada y configuración de Meta Ads con pauta pagada directa a cargo del establecimiento)."
+          ],
+          links: [
+            { href: "/", label: "Inicio · Hoteles de Venezuela" },
+            { href: "/hoteles-en-venezuela", label: "Hoteles en Venezuela" },
+            { href: "/50-fundadores", label: "Programa 50 Cupos Fundadores" },
+            { href: "/establecimientos", label: "Catálogo de Alojamientos" }
+          ]
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: memTitle,
+            description: memDesc,
+            url: canonical
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              { "@type": "ListItem", position: 2, name: "Membresías", item: canonical }
+            ]
+          }
+        ]
+      };
+    }
+
     if (cleanPath === "/zoologicos-y-acuarios") {
       const zooDirTitle = "Zoológicos y Acuarios en Venezuela | Parques Marinos y Conservación | Hoteles de Venezuela";
       const zooDirDesc = clampDescription(
