@@ -37,12 +37,19 @@ import {
 } from "@/components/layout/B2BWhatsAppLeadButton";
 import { SeoHead } from "@/components/seo/SeoHead";
 import { supabase } from "@/lib/supabase";
+import {
+  GoldHexArcBackdrop,
+  GoldSilkWavesBackdrop,
+} from "@/components/membresias/LuxuryGoldBackdrops";
 
 const MAGENTA = "#FF0096";
 const TURQUOISE = "#00C8D4";
 const PURPLE = "#9B00CC";
 const GOLD = "#D4AF37";
+const GOLD_LIGHT = "#F7E3A1";
 const PHONE = OFFICIAL_WHATSAPP_DISPLAY;
+const CINZEL_FONT = { fontFamily: "'Cinzel', 'Playfair Display', serif" };
+const PLAYFAIR_FONT = { fontFamily: "'Playfair Display', serif" };
 
 const AUTHORITY_METRICS = [
   {
@@ -461,61 +468,79 @@ export function Membresias() {
     MEMBERSHIP_PLANS.find((p) => p.id === selectedPlanId) || MEMBERSHIP_PLANS[1];
 
   return (
-    <div className="min-h-screen bg-[#0e011f] text-white font-sans selection:bg-[#FF0096] selection:text-white pb-20 md:pb-0">
+    <div className="min-h-screen bg-[#0b0711] text-white font-sans selection:bg-[#D4AF37] selection:text-[#0b0711] pb-20 md:pb-0">
       <SeoHead
         title="Membresías Anuales para Hoteles y Posadas | 0% Comisiones | Hoteles de Venezuela"
         description="Captura reservas directas por WhatsApp con 0% comisiones, Aplicación Web Propia y posicionamiento en Google. Membresías Anuales desde $180/año · 50 Cupos Fundadores."
         canonicalUrl="https://hotelesdevenezuela.com/membresias"
       />
 
-      {/* ── FRANJA SUPERIOR EJECUTIVA ─────────────────────────────────────── */}
+      {/* ── FRANJA SUPERIOR EJECUTIVA (HILO DORADO LUXURY) ────────────────── */}
       <div
-        className="py-2.5 px-4 text-center text-xs font-semibold border-b border-white/10"
-        style={{ background: "linear-gradient(90deg, #1a0533 0%, #2a0a4e 50%, #1a0533 100%)" }}
+        className="py-2.5 px-4 text-center text-xs font-semibold border-b border-[#D4AF37]/25"
+        style={{
+          background:
+            "linear-gradient(90deg, #0b0711 0%, #160c22 50%, #0b0711 100%)",
+        }}
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 text-[#D4AF37] font-black uppercase tracking-widest text-[10px]">
-            <Crown className="w-3.5 h-3.5" />
+          <span
+            className="inline-flex items-center gap-1.5 text-[#F7E3A1] font-bold uppercase tracking-[0.2em] text-[10px]"
+            style={CINZEL_FONT}
+          >
+            <Crown className="w-3.5 h-3.5 text-[#D4AF37]" />
             50 Cupos Fundadores
           </span>
           <span className="text-white/85">
-            Membresías Anuales desde <strong className="text-white">$180/año</strong> ·{" "}
+            Membresías Anuales desde <strong className="text-[#F7E3A1]">$180/año</strong> ·{" "}
             <strong className="text-[#00C8D4]">0% Comisiones por Reserva</strong>
           </span>
           <a
             href="#planes"
-            className="text-[#FF0096] hover:text-white font-bold underline underline-offset-4 transition-colors"
+            className="text-[#D4AF37] hover:text-[#F7E3A1] font-bold underline underline-offset-4 transition-colors"
           >
             Ver planes ($180 · $390 · $790) →
           </a>
         </div>
       </div>
 
-      {/* ── 1. HERO DE ALTO IMPACTO + BLOQUE DE RENTABILIDAD (ROI) ───────── */}
+      {/* ── 1. HERO DE ALTO IMPACTO (MATIZ 1: ONDAS E HILOS DORADOS FLUIDOS) ─ */}
       <section
         className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-24"
         style={{
           background:
-            "radial-gradient(circle at 18% 18%, rgba(255, 0, 150, 0.2), transparent 45%), radial-gradient(circle at 84% 25%, rgba(0, 200, 212, 0.16), transparent 46%), linear-gradient(155deg, #0e011f 0%, #1a0533 58%, #0e011f 100%)",
+            "radial-gradient(circle at 16% 18%, rgba(212, 175, 55, 0.14), transparent 46%), radial-gradient(circle at 86% 24%, rgba(255, 0, 150, 0.13), transparent 44%), radial-gradient(circle at 52% 90%, rgba(0, 200, 212, 0.11), transparent 48%), linear-gradient(160deg, #09060e 0%, #12091c 54%, #0b0711 100%)",
         }}
       >
-        <div
-          className="pointer-events-none absolute -top-24 right-1/3 w-96 h-96 rounded-full blur-3xl opacity-15"
-          style={{ background: GOLD }}
-        />
+        <GoldSilkWavesBackdrop idPrefix="membresias-hero" />
 
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-[0.18em] mb-6 bg-white/8 border border-[#D4AF37]/35 text-[#D4AF37] backdrop-blur-md">
+          <div
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] mb-6 bg-[#0e0916]/80 border border-[#D4AF37]/45 text-[#F7E3A1] backdrop-blur-md shadow-[0_0_24px_rgba(212,175,55,0.16)]"
+            style={CINZEL_FONT}
+          >
             <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
             <span>Plataforma SaaS Hotelera · Trato Directo Sin Intermediarios</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.12] font-serif tracking-tight max-w-4xl mx-auto">
+          <h1
+            className="text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.12] tracking-tight max-w-4xl mx-auto"
+            style={PLAYFAIR_FONT}
+          >
             Captura Reservas Directas por WhatsApp con{" "}
-            <span className="text-[#00C8D4]">0% Comisiones</span>, Web Propia y Posicionamiento en{" "}
             <span
               style={{
-                background: `linear-gradient(90deg, ${MAGENTA}, ${TURQUOISE})`,
+                background: `linear-gradient(90deg, ${GOLD_LIGHT}, ${GOLD})`,
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+              }}
+            >
+              0% Comisiones
+            </span>
+            , Web Propia y Posicionamiento en{" "}
+            <span
+              style={{
+                background: `linear-gradient(90deg, ${TURQUOISE}, ${MAGENTA})`,
                 WebkitBackgroundClip: "text",
                 WebkitTextFillColor: "transparent",
               }}
@@ -525,7 +550,7 @@ export function Membresias() {
           </h1>
 
           <p className="text-slate-200 text-base sm:text-lg mt-6 max-w-3xl mx-auto leading-relaxed font-medium">
-            Membresías Anuales desde <strong className="text-[#D4AF37]">$180/año</strong> ·{" "}
+            Membresías Anuales desde <strong className="text-[#F7E3A1]">$180/año</strong> ·{" "}
             <strong className="text-[#00C8D4]">0% Comisiones por Reserva</strong> ·{" "}
             <strong className="text-white">50 Cupos Fundadores</strong>
           </p>
@@ -540,7 +565,7 @@ export function Membresias() {
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <a
               href="#planes"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl font-black text-white text-sm shadow-xl hover:opacity-95 transition-all"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl font-black text-white text-sm shadow-[0_14px_38px_-12px_rgba(255,0,150,0.55)] border border-[#D4AF37]/40 hover:opacity-95 transition-all"
               style={{ background: `linear-gradient(135deg, ${MAGENTA} 0%, ${PURPLE} 100%)` }}
             >
               <span>Asegurar Cupo Fundador ($390/año)</span>
@@ -551,16 +576,18 @@ export function Membresias() {
               originClick="Membresias · Hero Asesoria Ejecutiva"
               whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
               message="Hola, quiero conocer las Membresías Anuales (Esencial $180, Pro Cupo Fundador $390 o Elite $790) con 0% comisiones de Hoteles de Venezuela para mi establecimiento."
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl font-bold text-white text-sm bg-white/[0.07] hover:bg-white/[0.12] border border-white/20 backdrop-blur-md transition-all cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl font-bold text-[#F7E3A1] text-sm bg-[#120a1a]/85 hover:bg-[#1a0f26] border border-[#D4AF37]/40 backdrop-blur-md transition-all cursor-pointer"
             >
               <MessageCircle className="w-4 h-4 text-[#00C8D4]" />
               <span>Asesoría Comercial · {PHONE}</span>
             </B2BWhatsAppLeadButton>
           </div>
 
-          {/* ── CALCULADORA / COMPARATIVA VISUAL DE RENTABILIDAD (ROI) ─────── */}
-          <div className="mt-12 rounded-3xl p-6 sm:p-8 bg-white/[0.05] border border-white/15 backdrop-blur-xl shadow-2xl text-left">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-white/10">
+          {/* ── CALCULADORA / COMPARATIVA VISUAL DE RENTABILIDAD (MATIZ 2: HEXAGONAL + CURVA DORADA) ─ */}
+          <div className="relative overflow-hidden mt-12 rounded-3xl p-6 sm:p-8 bg-[#100a18]/92 border border-[#D4AF37]/30 backdrop-blur-xl shadow-[0_24px_70px_-24px_rgba(0,0,0,0.85)] text-left">
+            <GoldHexArcBackdrop idPrefix="membresias-roi" variant="roi" />
+            <div className="relative z-10">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-[#D4AF37]/20">
               <div className="flex items-start gap-3.5">
                 <div
                   className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
@@ -569,15 +596,21 @@ export function Membresias() {
                   <Calculator className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#D4AF37]">
+                  <span
+                    className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#F7E3A1]"
+                    style={CINZEL_FONT}
+                  >
                     Comparativa de Rentabilidad · Retorno de Inversión Real
                   </span>
-                  <h2 className="text-xl sm:text-2xl font-serif font-bold text-white mt-0.5">
+                  <h2
+                    className="text-xl sm:text-2xl font-bold text-white mt-0.5"
+                    style={PLAYFAIR_FONT}
+                  >
                     0% Comisión HDV vs. Intermediarios (18% promedio)
                   </h2>
                 </div>
               </div>
-              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00C8D4]/15 border border-[#00C8D4]/30 text-[#00C8D4] text-xs font-extrabold self-start lg:self-auto">
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00C8D4]/15 border border-[#00C8D4]/35 text-[#00C8D4] text-xs font-extrabold self-start lg:self-auto">
                 <ShieldCheck className="w-4 h-4 shrink-0" />
                 <span>Conservas el 100% de cada reserva directa</span>
               </div>
@@ -696,11 +729,12 @@ export function Membresias() {
                       <strong className="text-[#00C8D4]">100%</strong> de tus reservas directas.
                     </p>
                   </div>
-                  <div className="mt-4 pt-3 border-t border-white/15 text-[11px] font-extrabold text-[#D4AF37]">
+                  <div className="mt-4 pt-3 border-t border-white/15 text-[11px] font-extrabold text-[#F7E3A1]">
                     Inversión fija anual · 0% sobre tus ingresos
                   </div>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </div>
@@ -708,14 +742,14 @@ export function Membresias() {
 
       {/* ── BARRA DE AUTORIDAD Y MÉTRICAS REALES (JUSTO ANTES DE PRECIOS) ─── */}
       <section className="relative z-20 -mt-8 pb-14 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto rounded-3xl p-5 sm:p-7 bg-[#1a0533]/92 border border-white/15 backdrop-blur-xl shadow-2xl">
+        <div className="max-w-6xl mx-auto rounded-3xl p-5 sm:p-7 bg-[#120b1b]/95 border border-[#D4AF37]/30 backdrop-blur-xl shadow-2xl">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {AUTHORITY_METRICS.map((metric) => {
               const Icon = metric.icon;
               return (
                 <div
                   key={metric.label}
-                  className="rounded-2xl p-4 bg-white/[0.04] border border-white/10 flex items-start gap-3.5 text-left"
+                  className="rounded-2xl p-4 bg-white/[0.03] border border-[#D4AF37]/15 flex items-start gap-3.5 text-left"
                 >
                   <div
                     className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-md"
@@ -727,7 +761,10 @@ export function Membresias() {
                     <p className="text-2xl font-black text-white leading-none tabular-nums">
                       {metric.value}
                     </p>
-                    <p className="text-xs font-extrabold uppercase tracking-wider text-[#00C8D4] mt-1.5">
+                    <p
+                      className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F7E3A1] mt-1.5"
+                      style={CINZEL_FONT}
+                    >
                       {metric.label}
                     </p>
                     <p className="text-[11px] text-slate-300 mt-1 leading-snug">{metric.detail}</p>
@@ -743,15 +780,21 @@ export function Membresias() {
       <section
         id="planes"
         className="py-14 sm:py-20 px-4 sm:px-6 relative overflow-hidden"
-        style={{ background: "linear-gradient(180deg, #0e011f 0%, #150429 100%)" }}
+        style={{ background: "linear-gradient(180deg, #0b0711 0%, #12091b 100%)" }}
       >
-        <div className="max-w-6xl mx-auto">
+        <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center max-w-3xl mx-auto mb-10">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-black uppercase tracking-[0.18em] bg-[#00C8D4]/15 text-[#00C8D4] border border-[#00C8D4]/30 mb-4">
-              <Layers className="w-3.5 h-3.5" />
+            <span
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.22em] bg-[#D4AF37]/12 text-[#F7E3A1] border border-[#D4AF37]/35 mb-4"
+              style={CINZEL_FONT}
+            >
+              <Layers className="w-3.5 h-3.5 text-[#D4AF37]" />
               Membresías Anuales B2B · 0% Comisiones
             </span>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold text-white tracking-tight">
+            <h2
+              className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight"
+              style={PLAYFAIR_FONT}
+            >
               3 Niveles Anuales para Multiplicar tus Reservas Directas
             </h2>
             <p className="text-slate-300 text-sm sm:text-base mt-3 leading-relaxed">
@@ -775,42 +818,55 @@ export function Membresias() {
                   onMouseEnter={() => setSelectedPlanId(plan.id)}
                   className={`relative rounded-3xl p-7 sm:p-8 flex flex-col text-left transition-all duration-300 ${
                     isRec
-                      ? "bg-[#1a0533] border-2 border-[#FF0096] shadow-[0_24px_65px_-20px_rgba(255,0,150,0.48)] lg:-translate-y-2"
+                      ? "bg-[#150b21] border-2 border-[#D4AF37] shadow-[0_26px_70px_-20px_rgba(212,175,55,0.34),0_20px_50px_-24px_rgba(255,0,150,0.42)] lg:-translate-y-2"
                       : isElite
-                        ? "bg-white/[0.06] border border-[#D4AF37]/45 backdrop-blur-xl hover:border-[#D4AF37]/75 shadow-xl"
-                        : "bg-white/[0.05] border border-white/15 backdrop-blur-xl hover:border-[#00C8D4]/50 shadow-xl"
+                        ? "bg-[#120b1c] border border-[#D4AF37]/55 backdrop-blur-xl hover:border-[#F7E3A1]/80 shadow-[0_20px_55px_-22px_rgba(212,175,55,0.28)]"
+                        : "bg-[#100a18]/90 border border-white/15 backdrop-blur-xl hover:border-[#00C8D4]/50 shadow-xl"
                   }`}
                 >
+                  {/* Matiz 2 (Patrón hexagonal + curva dorada) en tarjetas de mayor jerarquía (Pro y Elite) */}
+                  {(isRec || isElite) && (
+                    <GoldHexArcBackdrop idPrefix={`plan-${plan.id}`} variant="card" />
+                  )}
+
                   {plan.badgeText && (
                     <div
-                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-white whitespace-nowrap shadow-lg"
+                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 px-4 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.18em] text-white whitespace-nowrap shadow-lg border border-[#F7E3A1]/40"
                       style={{
+                        ...CINZEL_FONT,
                         background: isRec
                           ? `linear-gradient(90deg, ${MAGENTA}, ${PURPLE})`
-                          : `linear-gradient(90deg, #B8860B, ${GOLD})`,
+                          : `linear-gradient(90deg, #9B7014, ${GOLD})`,
                       }}
                     >
                       {plan.badgeText}
                     </div>
                   )}
 
+                  <div className="relative z-10 flex flex-col flex-1">
                   {/* Cabecera del plan */}
                   <div className="flex items-start justify-between gap-3 mb-5 pt-1">
                     <div className="flex items-center gap-3.5">
                       <div
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+                        className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md border border-white/15"
                         style={{ backgroundColor: plan.accent }}
                       >
                         <Icon className="w-6 h-6 text-white" />
                       </div>
                       <div>
                         <p
-                          className="text-[10px] font-black uppercase tracking-widest"
-                          style={{ color: isRec ? TURQUOISE : isElite ? GOLD : TURQUOISE }}
+                          className="text-[10px] font-bold uppercase tracking-[0.18em]"
+                          style={{
+                            ...CINZEL_FONT,
+                            color: isRec ? GOLD_LIGHT : isElite ? GOLD_LIGHT : TURQUOISE,
+                          }}
                         >
                           {plan.tierLabel}
                         </p>
-                        <h3 className="text-xl font-serif font-bold text-white leading-tight mt-0.5">
+                        <h3
+                          className="text-xl font-bold text-white leading-tight mt-0.5"
+                          style={PLAYFAIR_FONT}
+                        >
                           {plan.name}
                         </h3>
                       </div>
@@ -888,17 +944,19 @@ export function Membresias() {
                     <span>{plan.cta}</span>
                     <ChevronRight className="w-4 h-4" />
                   </B2BWhatsAppLeadButton>
+                  </div>
                 </div>
               );
             })}
           </div>
 
-          {/* ── CONEXIÓN LIMPIA CON CLUB Y CUPONES (APLICACIÓN DE CÓDIGO) ───── */}
+          {/* ── CONEXIÓN LIMPIA CON CLUB Y CUPONES (MATIZ 2 HEXAGONAL SUTIL) ─ */}
           <div
             id="cupones"
-            className="mt-10 rounded-3xl p-6 sm:p-8 bg-white/[0.05] border border-[#D4AF37]/30 backdrop-blur-xl shadow-xl"
+            className="relative overflow-hidden mt-10 rounded-3xl p-6 sm:p-8 bg-[#120b1b]/95 border border-[#D4AF37]/35 backdrop-blur-xl shadow-xl"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center text-left">
+            <GoldHexArcBackdrop idPrefix="membresias-cupones" variant="card" />
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center text-left">
               <div className="lg:col-span-6 flex items-start gap-4">
                 <div
                   className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
@@ -907,11 +965,17 @@ export function Membresias() {
                   <Ticket className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-[#D4AF37]">
-                    <Tag className="w-3 h-3" />
+                  <span
+                    className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-[#F7E3A1]"
+                    style={CINZEL_FONT}
+                  >
+                    <Tag className="w-3 h-3 text-[#D4AF37]" />
                     Club y Cupones · Beneficio Promocional / Cupos Fundadores
                   </span>
-                  <h3 className="text-lg sm:text-xl font-serif font-bold text-white mt-1">
+                  <h3
+                    className="text-lg sm:text-xl font-bold text-white mt-1"
+                    style={PLAYFAIR_FONT}
+                  >
                     ¿Cuentas con un Código de Cupón o Invitación de Fundador?
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
@@ -987,17 +1051,23 @@ export function Membresias() {
       {/* ── 3. POTENCIADORES EXCLUSIVOS PARA MIEMBROS ─────────────────────── */}
       <section
         id="potenciadores"
-        className="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/10"
-        style={{ background: "linear-gradient(180deg, #150429 0%, #0e011f 100%)" }}
+        className="py-16 sm:py-20 px-4 sm:px-6 border-t border-[#D4AF37]/20"
+        style={{ background: "linear-gradient(180deg, #12091b 0%, #0b0711 100%)" }}
       >
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 text-left">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-[0.18em] bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30 mb-3">
-                <Sparkles className="w-3.5 h-3.5" />
+              <span
+                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] bg-[#D4AF37]/15 text-[#F7E3A1] border border-[#D4AF37]/35 mb-3"
+                style={CINZEL_FONT}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
                 Servicios Adicionales B2B
               </span>
-              <h2 className="text-2xl sm:text-4xl font-serif font-bold text-white tracking-tight">
+              <h2
+                className="text-2xl sm:text-4xl font-bold text-white tracking-tight"
+                style={PLAYFAIR_FONT}
+              >
                 Potenciadores Exclusivos para Miembros
               </h2>
               <p className="text-slate-300 text-sm mt-2 leading-relaxed">
@@ -1132,19 +1202,20 @@ export function Membresias() {
               </div>
             </div>
 
-            {/* Opción destacada: gradiente oscuro #0e011f -> #1a0533 + etiqueta Recomendado */}
+            {/* Opción destacada: fondo carbón-obsidiana + patrón hexagonal dorado + etiqueta Recomendado */}
             <div
-              className="relative rounded-3xl p-7 sm:p-8 text-white shadow-2xl border border-[#FF0096]/40 flex flex-col justify-between text-left"
-              style={{ background: "linear-gradient(145deg, #0e011f 0%, #1a0533 100%)" }}
+              className="relative overflow-hidden rounded-3xl p-7 sm:p-8 text-white shadow-2xl border border-[#D4AF37]/45 flex flex-col justify-between text-left"
+              style={{ background: "linear-gradient(145deg, #0b0711 0%, #170b24 100%)" }}
             >
+              <GoldHexArcBackdrop idPrefix="membresias-webapp-cmp" variant="card" />
               <div
-                className="absolute -top-3.5 right-6 px-4 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-white shadow-md"
-                style={{ backgroundColor: MAGENTA }}
+                className="absolute top-4 right-5 z-20 px-3.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.18em] text-white shadow-md border border-[#F7E3A1]/30"
+                style={{ ...CINZEL_FONT, backgroundColor: MAGENTA }}
               >
                 Recomendado
               </div>
 
-              <div>
+              <div className="relative z-10">
                 <div className="flex items-center gap-3 mb-6">
                   <div
                     className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-md"
@@ -1171,11 +1242,11 @@ export function Membresias() {
                 </ul>
               </div>
 
-              <div className="mt-7 pt-4 border-t border-white/15 flex items-center justify-between gap-2 flex-wrap">
+              <div className="relative z-10 mt-7 pt-4 border-t border-[#D4AF37]/25 flex items-center justify-between gap-2 flex-wrap">
                 <p className="text-sm font-black text-[#00C8D4]">
                   Incluida desde HDV Pro · $390/año
                 </p>
-                <span className="text-[11px] font-bold text-[#D4AF37]">
+                <span className="text-[11px] font-bold text-[#F7E3A1]">
                   0% Comisiones · Mantenimiento incluido
                 </span>
               </div>
@@ -1186,8 +1257,8 @@ export function Membresias() {
 
       {/* ── 5. OBJECIONES RESUELTAS + RECLAMO DE FICHAS + MÉTODOS DE PAGO ── */}
       <section
-        className="py-16 sm:py-20 px-4 sm:px-6 border-t border-white/10"
-        style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}
+        className="py-16 sm:py-20 px-4 sm:px-6 border-t border-[#D4AF37]/20"
+        style={{ background: "linear-gradient(135deg, #0b0711 0%, #150b21 100%)" }}
       >
         <div className="max-w-5xl mx-auto space-y-10">
           {/* Bloque de Objeciones Resueltas */}
@@ -1220,10 +1291,14 @@ export function Membresias() {
           </div>
 
           {/* Bloque: ¿Tu hotel o posada ya está en la plataforma? */}
-          <div className="rounded-3xl p-7 sm:p-10 bg-white/[0.06] border border-white/15 backdrop-blur-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
-            <div className="lg:col-span-7 space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00C8D4]/15 border border-[#00C8D4]/30 text-[#00C8D4] text-[10px] font-black uppercase tracking-widest">
-                <Search className="w-3.5 h-3.5" />
+          <div className="relative overflow-hidden rounded-3xl p-7 sm:p-10 bg-[#120b1b]/95 border border-[#D4AF37]/30 backdrop-blur-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
+            <GoldHexArcBackdrop idPrefix="membresias-claim" variant="card" />
+            <div className="relative z-10 lg:col-span-7 space-y-4">
+              <div
+                className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D4AF37]/15 border border-[#D4AF37]/35 text-[#F7E3A1] text-[10px] font-bold uppercase tracking-[0.18em]"
+                style={CINZEL_FONT}
+              >
+                <Search className="w-3.5 h-3.5 text-[#D4AF37]" />
                 <span>Reclamo de Fichas en el Directorio</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-serif font-bold text-white leading-tight">
@@ -1249,7 +1324,7 @@ export function Membresias() {
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col gap-3">
+            <div className="relative z-10 lg:col-span-5 flex flex-col gap-3">
               <Link
                 href="/pre-registro"
                 onClick={() => trackB2BNavigationClick("Membresias · Reclamar o Pre-Registrar Ficha")}
@@ -1315,13 +1390,14 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* ── CIERRE DE CONVERSIÓN B2B (BOTTOM CTA OFICIAL HDV) ─────────────── */}
-      <section className="py-16 px-4 sm:px-6 bg-[#0e011f]">
+      {/* ── CIERRE DE CONVERSIÓN B2B (BOTTOM CTA OFICIAL HDV + MATIZ HEXAGONAL DORADO) ─ */}
+      <section className="py-16 px-4 sm:px-6 bg-[#0b0711]">
         <div className="max-w-5xl mx-auto">
           <div
-            className="rounded-3xl p-8 sm:p-12 text-center shadow-2xl relative overflow-hidden"
+            className="rounded-3xl p-8 sm:p-12 text-center shadow-2xl relative overflow-hidden border border-[#D4AF37]/40"
             style={{ background: `linear-gradient(135deg, ${MAGENTA} 0%, ${PURPLE} 100%)` }}
           >
+            <GoldHexArcBackdrop idPrefix="membresias-bottom-cta" variant="banner" />
             <div className="relative z-10 max-w-2xl mx-auto">
               <div className="w-14 h-14 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center mx-auto mb-5">
                 <Crown className="w-7 h-7 text-white" />
@@ -1359,7 +1435,7 @@ export function Membresias() {
       </section>
 
       {/* ── STICKY CTA MÓVIL (CONVERSIÓN MOBILE-FIRST SIN OBSTRUIR) ──────── */}
-      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0e011f]/95 border-t border-white/15 backdrop-blur-xl px-4 py-3">
+      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0b0711]/95 border-t border-[#D4AF37]/30 backdrop-blur-xl px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 text-left">
             <p className="text-[10px] font-black uppercase tracking-wider text-[#00C8D4] truncate">
