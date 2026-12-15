@@ -30,8 +30,26 @@ import {
   type AmenityItem
 } from "@/lib/amenitiesList";
 import { PropertyRegistrationSelectorModal } from "@/components/admin/PropertyRegistrationSelectorModal";
+import {
+  DEFAULT_ZOO_AQUARIUM_METADATA,
+  extractZooAquariumMetadata,
+  saveZooAquariumMetadata,
+  ZOO_AQUARIUM_CATEGORY_NAME,
+  ZOO_AQUARIUM_CATEGORY_SLUG,
+  ZOO_ESTADO_OPERATIVO_META,
+  ZOO_GESTION_LABELS,
+  ZOO_REGIMEN_FAUNA_LABELS,
+  ZOO_SUGGESTED_FAUNA,
+  ZOO_SUGGESTED_SERVICES,
+  ZOO_TIPO_RECINTO_LABELS,
+  type ZooAquariumMetadata,
+  type ZooEstadoOperativoType,
+  type ZooGestionType,
+  type ZooRecintoType,
+  type ZooRegimenFaunaType,
+} from "@/types/zooAquarium";
 
-interface Category { id: number; name: string; }
+interface Category { id: number; name: string; slug?: string; }
 interface Destination { id: number; name: string; }
 interface PhotoEntry { url: string; isPrimary: boolean; }
 interface PointOfInterest { id: string; category: string; name: string; distance: string; }
@@ -107,9 +125,14 @@ export function AdminEstablecimientoNuevo() {
     queryKey: ["admin-categories-list"],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase.from("categories").select("id, name").order("name");
+        const { data, error } = await supabase.from("categories").select("id, name, slug").order("name");
         if (error) throw error;
-        return data || [];
+        const rows = (data || []) as Category[];
+        if (!rows.some((c) => c.slug === ZOO_AQUARIUM_CATEGORY_SLUG || c.name.toLowerCase().includes("zool"))) {
+          rows.push({ id: 14, name: ZOO_AQUARIUM_CATEGORY_NAME, slug: ZOO_AQUARIUM_CATEGORY_SLUG });
+          rows.sort((a, b) => a.name.localeCompare(b.name, "es"));
+        }
+        return rows;
       } catch {
         const localCats = JSON.parse(localStorage.getItem("hdv_mock_categories") || "[]");
         return localCats;
@@ -143,6 +166,25 @@ export function AdminEstablecimientoNuevo() {
   });
   const [categoryId, setCategoryId] = useState("");
   const [destinationId, setDestinationId] = useState("");
+  const [zooMetadata, setZooMetadata] = useState<ZooAquariumMetadata>({
+    ...DEFAULT_ZOO_AQUARIUM_METADATA,
+  });
+  const [zooFaunaInput, setZooFaunaInput] = useState("");
+
+  const selectedCategoryObj = useMemo(
+    () => categories.find((c) => String(c.id) === String(categoryId)) || null,
+    [categories, categoryId]
+  );
+  const isZooAquariumSelected = useMemo(() => {
+    if (!selectedCategoryObj) return false;
+    const slugLower = (selectedCategoryObj.slug || "").toLowerCase();
+    const nameLower = (selectedCategoryObj.name || "").toLowerCase();
+    return (
+      slugLower === ZOO_AQUARIUM_CATEGORY_SLUG ||
+      nameLower.includes("zool") ||
+      nameLower.includes("acuar")
+    );
+  }, [selectedCategoryObj]);
   const [website, setWebsite] = useState("");
   const [description, setDescription] = useState("");
   const [yearBuilt, setYearBuilt] = useState("");
@@ -424,6 +466,9 @@ export function AdminEstablecimientoNuevo() {
       setDescription(establishment.description || "");
       setLatitude(establishment.latitude ? String(establishment.latitude) : "");
       setLongitude(establishment.longitude ? String(establishment.longitude) : "");
+      if (establishment.category_metadata) {
+        setZooMetadata(extractZooAquariumMetadata(establishment));
+      }
 
       if (establishment.services) {
         setSelectedServices(parseServicesList(establishment.services));
@@ -684,11 +729,13 @@ export function AdminEstablecimientoNuevo() {
       setToastMessage("Sincronizando información con Documento 77 V.10...");
       const fullAddress = `${roadType} ${roadName} ${roadNumber ? "Nº " + roadNumber : ""}${portal ? ", Portal " + portal : ""}${block ? ", Blq. " + block : ""}${staircase ? ", Esc. " + staircase : ""}${floor ? ", Piso " + floor : ""}${door ? ", Pta. " + door : ""}${neighborhood ? ", " + neighborhood : ""}, ${city}, Edo. ${state}`.trim();
 
-      const mergedServices = Array.from(new Set([
-        ...selectedServices,
-        ...certifications,
-        `region_${region.toLowerCase().replace(/\./g, "_")}`
-      ]));
+      const mergedServices = isZooAquariumSelected
+        ? Array.from(new Set([...zooMetadata.servicios_visitante, ...selectedServices]))
+        : Array.from(new Set([
+            ...selectedServices,
+            ...certifications,
+            `region_${region.toLowerCase().replace(/\./g, "_")}`
+          ]));
 
       const payload: Record<string, any> = {
         name,
@@ -702,7 +749,8 @@ export function AdminEstablecimientoNuevo() {
         whatsapp: clientWhatsapp || hdvWhatsapp,
         email: clientReservationsEmail || hdvEmail || billingEmail,
         website,
-        price_level: priceLevel,
+        price_level: isZooAquariumSelected ? "" : priceLevel,
+        hours: isZooAquariumSelected ? (zooMetadata.horario_referencial || "") : undefined,
         description: description.slice(0, 500),
         latitude: latitude ? parseFloat(latitude) : null,
         longitude: longitude ? parseFloat(longitude) : null,
@@ -753,9 +801,16 @@ export function AdminEstablecimientoNuevo() {
         }
       }
 
-      // Guardar puntos de interés y habitaciones en almacenamiento extendido
+      // Guardar puntos de interés y habitaciones en almacenamiento extendido (o JSONB de Zoológicos y Acuarios)
       localStorage.setItem(`hdv_poi_v10_${establishmentId}`, JSON.stringify(pointsOfInterest));
-      if (activeButtonGroup === "boton2") {
+      if (isZooAquariumSelected) {
+        await saveZooAquariumMetadata(establishmentId, payload.slug, zooMetadata, {
+          description: payload.description,
+          hours: zooMetadata.horario_referencial || "",
+          whatsapp: payload.whatsapp,
+          address: payload.address,
+        });
+      } else if (activeButtonGroup === "boton2") {
         localStorage.setItem(`hdv_rooms_v10_${establishmentId}`, JSON.stringify({
           mode: roomConfigMode,
           global: {
@@ -1275,25 +1330,295 @@ export function AdminEstablecimientoNuevo() {
 
                   <div>
                     <label className="block text-[11px] uppercase font-bold text-slate-700 tracking-wider mb-1">
-                      C00.1. Tipo de Establecimiento *
+                      Categoría Oficial del Directorio *
                     </label>
                     <select
-                      required
-                      value={propertyType}
-                      onChange={(e) => setPropertyType(e.target.value)}
+                      value={categoryId}
+                      onChange={(e) => setCategoryId(e.target.value)}
                       className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4] cursor-pointer shadow-xs"
                     >
-                      {activeButtonGroup === "boton1" && BUTTON_1_PROPERTY_TYPES.map(t => (
-                        <option key={t.id} value={t.id}>{t.code} - {t.label}</option>
-                      ))}
-                      {activeButtonGroup === "boton2" && BUTTON_2_PROPERTY_TYPES.map(t => (
-                        <option key={t.id} value={t.id}>{t.code} - {t.label}</option>
-                      ))}
-                      {activeButtonGroup === "boton4" && BUTTON_4_PROPERTY_TYPES.map(t => (
-                        <option key={t.id} value={t.id}>{t.code} - {t.label}</option>
+                      <option value="">Selecciona categoría (ej. Hoteles, Posadas, Zoológicos y Acuarios)...</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={String(c.id)}>
+                          {c.name}
+                        </option>
                       ))}
                     </select>
                   </div>
+
+                  {!isZooAquariumSelected && (
+                    <div>
+                      <label className="block text-[11px] uppercase font-bold text-slate-700 tracking-wider mb-1">
+                        C00.1. Tipo de Establecimiento *
+                      </label>
+                      <select
+                        required
+                        value={propertyType}
+                        onChange={(e) => setPropertyType(e.target.value)}
+                        className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4] cursor-pointer shadow-xs"
+                      >
+                        {activeButtonGroup === "boton1" && BUTTON_1_PROPERTY_TYPES.map(t => (
+                          <option key={t.id} value={t.id}>{t.code} - {t.label}</option>
+                        ))}
+                        {activeButtonGroup === "boton2" && BUTTON_2_PROPERTY_TYPES.map(t => (
+                          <option key={t.id} value={t.id}>{t.code} - {t.label}</option>
+                        ))}
+                        {activeButtonGroup === "boton4" && BUTTON_4_PROPERTY_TYPES.map(t => (
+                          <option key={t.id} value={t.id}>{t.code} - {t.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {isZooAquariumSelected && (
+                    <div className="sm:col-span-2 lg:col-span-3 rounded-2xl p-5 bg-[#0e011f] text-white border border-[#D4AF37]/40 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] block">
+                            Metadatos Estructurados JSONB · Sin Tarifas de Hospedaje ni Comisiones
+                          </span>
+                          <h4 className="text-sm font-black text-white mt-0.5">
+                            Ficha Técnica de Zoológico / Acuario / Centro de Conservación
+                          </h4>
+                        </div>
+                        <span className="px-3 py-1 rounded-full bg-[#00C8D4]/20 text-[#00C8D4] text-[10px] font-black uppercase">
+                          0% Comisiones · Trato Directo
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Tipo de Recinto
+                          </label>
+                          <select
+                            value={zooMetadata.tipo_recinto}
+                            onChange={(e) =>
+                              setZooMetadata((prev) => ({
+                                ...prev,
+                                tipo_recinto: e.target.value as ZooRecintoType,
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
+                          >
+                            {(Object.keys(ZOO_TIPO_RECINTO_LABELS) as ZooRecintoType[]).map((k) => (
+                              <option key={k} value={k}>
+                                {ZOO_TIPO_RECINTO_LABELS[k]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Gestión
+                          </label>
+                          <select
+                            value={zooMetadata.gestion}
+                            onChange={(e) =>
+                              setZooMetadata((prev) => ({
+                                ...prev,
+                                gestion: e.target.value as ZooGestionType,
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
+                          >
+                            {(Object.keys(ZOO_GESTION_LABELS) as ZooGestionType[]).map((k) => (
+                              <option key={k} value={k}>
+                                {ZOO_GESTION_LABELS[k]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Régimen de Fauna
+                          </label>
+                          <select
+                            value={zooMetadata.regimen_fauna}
+                            onChange={(e) =>
+                              setZooMetadata((prev) => ({
+                                ...prev,
+                                regimen_fauna: e.target.value as ZooRegimenFaunaType,
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
+                          >
+                            {(Object.keys(ZOO_REGIMEN_FAUNA_LABELS) as ZooRegimenFaunaType[]).map(
+                              (k) => (
+                                <option key={k} value={k}>
+                                  {ZOO_REGIMEN_FAUNA_LABELS[k]}
+                                </option>
+                              )
+                            )}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Estado Operativo
+                          </label>
+                          <select
+                            value={zooMetadata.estado_operativo}
+                            onChange={(e) =>
+                              setZooMetadata((prev) => ({
+                                ...prev,
+                                estado_operativo: e.target.value as ZooEstadoOperativoType,
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
+                          >
+                            {(Object.keys(ZOO_ESTADO_OPERATIVO_META) as ZooEstadoOperativoType[]).map(
+                              (k) => (
+                                <option key={k} value={k}>
+                                  {ZOO_ESTADO_OPERATIVO_META[k].shortLabel}
+                                </option>
+                              )
+                            )}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Enfoque de Conservación (Resumen editorial)
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={zooMetadata.enfoque_conservacion}
+                            onChange={(e) =>
+                              setZooMetadata((prev) => ({
+                                ...prev,
+                                enfoque_conservacion: e.target.value,
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Horario Referencial
+                          </label>
+                          <input
+                            type="text"
+                            value={zooMetadata.horario_referencial || ""}
+                            onChange={(e) =>
+                              setZooMetadata((prev) => ({
+                                ...prev,
+                                horario_referencial: e.target.value,
+                              }))
+                            }
+                            placeholder="Martes a Domingo · 9:00 AM – 4:30 PM"
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1.5">
+                          Fauna Destacada ({zooMetadata.fauna_destacada.length})
+                        </label>
+                        <div className="flex flex-wrap gap-1.5 mb-2">
+                          {zooMetadata.fauna_destacada.map((sp) => (
+                            <span
+                              key={sp}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-amber-100 text-[11px] font-bold"
+                            >
+                              {sp}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setZooMetadata((prev) => ({
+                                    ...prev,
+                                    fauna_destacada: prev.fauna_destacada.filter((x) => x !== sp),
+                                  }))
+                                }
+                                className="text-amber-200 hover:text-white cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <input
+                            type="text"
+                            value={zooFaunaInput}
+                            onChange={(e) => setZooFaunaInput(e.target.value)}
+                            placeholder="Añadir especie (ej. Manatíes)..."
+                            className="px-3 py-1.5 rounded-lg bg-[#1a0533] border border-white/15 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const clean = zooFaunaInput.trim();
+                              if (clean && !zooMetadata.fauna_destacada.includes(clean)) {
+                                setZooMetadata((prev) => ({
+                                  ...prev,
+                                  fauna_destacada: [...prev.fauna_destacada, clean],
+                                }));
+                                setZooFaunaInput("");
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#00C8D4] text-white text-xs font-black cursor-pointer"
+                          >
+                            + Añadir
+                          </button>
+                          {ZOO_SUGGESTED_FAUNA.slice(0, 5).map((sp) => (
+                            <button
+                              key={sp}
+                              type="button"
+                              onClick={() => {
+                                if (!zooMetadata.fauna_destacada.includes(sp)) {
+                                  setZooMetadata((prev) => ({
+                                    ...prev,
+                                    fauna_destacada: [...prev.fauna_destacada, sp],
+                                  }));
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-slate-200 cursor-pointer"
+                            >
+                              + {sp}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1.5">
+                          Servicios para el Visitante
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {ZOO_SUGGESTED_SERVICES.map((srv) => {
+                            const active = zooMetadata.servicios_visitante.includes(srv);
+                            return (
+                              <button
+                                key={srv}
+                                type="button"
+                                onClick={() =>
+                                  setZooMetadata((prev) => ({
+                                    ...prev,
+                                    servicios_visitante: active
+                                      ? prev.servicios_visitante.filter((x) => x !== srv)
+                                      : [...prev.servicios_visitante, srv],
+                                  }))
+                                }
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                                  active
+                                    ? "bg-[#00C8D4] text-white border-[#00C8D4]"
+                                    : "bg-white/5 text-slate-300 border-white/15"
+                                }`}
+                              >
+                                {srv}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-[11px] uppercase font-bold text-slate-700 tracking-wider mb-1">

@@ -11,7 +11,7 @@ import {
   ShoppingCart, TreePine, Waves, Home, Utensils, MapPin,
   Sparkles, Map, Bus, Coffee, Landmark, Building2, Building,
   Star, Camera, Heart, Fish, Tent, Mountain, Bike, Music,
-  Globe, Plane, UtensilsCrossed, Truck, Zap, Leaf, Dumbbell, Loader2
+  Globe, Plane, UtensilsCrossed, Truck, Zap, Leaf, Dumbbell, PawPrint, Loader2
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -27,7 +27,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   ShoppingCart, TreePine, Waves, Home, Utensils, MapPin,
   Sparkles, Map, Bus, Coffee, Landmark, Building2, Building,
   Star, Camera, Heart, Fish, Tent, Mountain, Bike, Music,
-  Globe, Plane, UtensilsCrossed, Truck, Zap, Leaf, Dumbbell,
+  Globe, Plane, UtensilsCrossed, Truck, Zap, Leaf, Dumbbell, PawPrint,
   Tag,
 };
 

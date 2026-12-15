@@ -245,6 +245,7 @@ export async function buildDynamicSitemapXml(env) {
     { url: "/guia", freq: "weekly" },
     { url: "/sitios-turisticos", freq: "weekly" },
     { url: "/parques", freq: "weekly" },
+    { url: "/zoologicos-y-acuarios", freq: "weekly" },
     { url: "/mapa", freq: "weekly" },
     { url: "/paquetes", freq: "weekly" },
     { url: "/prestigio-2026", freq: "weekly" },
@@ -280,8 +281,8 @@ export async function buildDynamicSitemapXml(env) {
     addUrlEntry(route.url, "0.5", route.freq, today);
   }
 
-  // 5-10. CONSULTAS EN TIEMPO REAL A SUPABASE
-  const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows, guideRows] =
+  // 5-11. CONSULTAS EN TIEMPO REAL A SUPABASE
+  const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows, guideRows, zooRows] =
     await Promise.all([
       fetchSupabaseTable("destinations?select=slug,updated_at,created_at&order=id.asc", env),
       fetchSupabaseTable("blog_posts?select=slug,updated_at,published_at,created_at&status=eq.published&order=id.asc", env),
@@ -290,6 +291,7 @@ export async function buildDynamicSitemapXml(env) {
       fetchSupabaseTable("custom_pages?select=slug,updated_at,created_at&is_published=eq.true&order=id.asc", env),
       fetchSupabaseTable("site_settings?select=setting_value&setting_key=eq.hdv_sales_v13_state", env).catch(() => []),
       fetchSupabaseTable("expedition_guides?select=slug,updated_at,field_updated_at,expedition_recorded_at&status=eq.published&order=expedition_recorded_at.desc", env).catch(() => []),
+      fetchSupabaseTable("establishments?select=slug,status,updated_at,created_at,categories!inner(slug)&status=eq.approved&categories.slug=eq.zoologicos-y-acuarios&order=id.asc", env).catch(() => []),
     ]);
 
   for (const row of destRows || []) {
@@ -333,6 +335,15 @@ export async function buildDynamicSitemapXml(env) {
     }
   } catch {
     // Continuar con el resto del sitemap si site_settings no responde
+  }
+
+  for (const row of zooRows || []) {
+    if (row.slug && row.status === "approved") {
+      const safeZooSlug = slugifyGeoText(row.slug);
+      if (safeZooSlug) {
+        addUrlEntry(`/establecimiento/${safeZooSlug}`, "0.8", "weekly", formatLastMod(row, today));
+      }
+    }
   }
 
   for (const row of blogRows || []) {

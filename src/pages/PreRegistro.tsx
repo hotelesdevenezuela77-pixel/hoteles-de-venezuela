@@ -133,8 +133,9 @@ export const UNIFIED_PLATFORM_CATEGORIES: UnifiedPreRegCategoryOption[] = [
   { id: "cafeterias-bares-tapas", label: "Cafeterías, Bistró & Bares de Tapas", directorySlug: "restaurantes", groupCode: "CS-05", groupTitle: "Restaurantes, Beach Clubs & Gastronomía", serviceCategoryId: 5, subcategoryId: 32 },
   { id: "discotecas-rooftop-lounge", label: "Rooftop, Lounge & Vida Nocturna", directorySlug: "restaurantes", groupCode: "CS-06", groupTitle: "Restaurantes, Beach Clubs & Gastronomía", serviceCategoryId: 6, subcategoryId: 34 },
 
-  // CS-07, CS-08 & CS-09: Parques, Transporte, Agencias y Creadores Oficiales
+  // CS-07, CS-08 & CS-09: Parques, Zoológicos, Transporte, Agencias y Creadores Oficiales
   { id: "parques-acuaticos-tematicos", label: "Parques Acuáticos & Atracciones Turísticas", directorySlug: "parques", groupCode: "CS-07", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 7, subcategoryId: 35 },
+  { id: "zoologicos-y-acuarios", label: "Zoológicos y Acuarios", directorySlug: "zoologicos-y-acuarios", groupCode: "CS-07", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 7, subcategoryId: 35 },
   { id: "agencias-tour-operadores", label: "Agencias de Viajes, Tour Operadores & DMC", directorySlug: "agencias", groupCode: "CS-09", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 9, subcategoryId: 37 },
   { id: "rent-a-car-transporte", label: "Rent-a-Car & Transporte Turístico / Lanchas", directorySlug: "transporte", groupCode: "CS-08", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 8, subcategoryId: 39 },
   { id: "creadores-influencers", label: "Creadores de Contenido & Influencers Oficiales", directorySlug: "influencers", groupCode: "CS-09", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 9, subcategoryId: 38 }

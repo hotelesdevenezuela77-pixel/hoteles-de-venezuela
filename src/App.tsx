@@ -277,6 +277,7 @@ const BlogDetalle = lazyNamed(() => import("./pages/BlogDetalle"), "BlogDetalle"
 const SitioDetalle = lazyNamed(() => import("./pages/SitioDetalle"), "SitioDetalle");
 const GuiaRutasIndex = lazyNamed(() => import("./pages/GuiaRutasIndex"), "GuiaRutasIndex");
 const ExpeditionGuideView = lazyNamed(() => import("./components/guides/ExpeditionGuideView"), "ExpeditionGuideView");
+const ZoologicosYAcuarios = lazyNamed(() => import("./pages/ZoologicosYAcuarios"), "ZoologicosYAcuarios");
 const ExcelenciaLanding = lazyNamed(() => import("./pages/ExcelenciaLanding"), "ExcelenciaLanding");
 const Top10Hoteles = lazyNamed(() => import("./pages/Top10Hoteles"), "Top10Hoteles");
 const LegalUploadResolution = lazyNamed(() => import("./pages/legal/LegalUploadResolution"), "LegalUploadResolution");
@@ -571,6 +572,9 @@ function App() {
             {/* Guías prácticas de expedición GPS (/guia y /guia/:slug) */}
             <Route path="/guia" component={GuiaRutasIndex} />
             <Route path="/guia/:slug" component={ExpeditionGuideView} />
+
+            {/* Categoría nativa: Zoológicos y Acuarios */}
+            <Route path="/zoologicos-y-acuarios" component={ZoologicosYAcuarios} />
 
             {/* Atajos y Catch-all */}
             <Route path="/blog/:slug" component={BlogDetalle} />

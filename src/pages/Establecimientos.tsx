@@ -14,8 +14,9 @@ import {
   syncSalesStateFromSupabase
 } from "../lib/salesDepartmentStore";
 import { getRealEstablishmentBadgesAndTags } from "../lib/amenitiesList";
-import { 
-  Search, MapPin, ChevronDown, ChevronUp, X, Filter, Grid, List, Compass, Loader2, 
+import { isZooOrAquarium } from "../types/zooAquarium";
+import {
+  Search, MapPin, ChevronDown, ChevronUp, X, Filter, Grid, List, Compass, Loader2,
   Wifi, Car, Waves, Wind, Palmtree, Zap, Droplets, Dog, Star, Sparkles, RotateCcw,
   ShieldCheck, Award, CreditCard, Coffee, Utensils, Bed, Users, Accessibility,
   Sun, Tv, Bath, Flame, Wine, Heart, Smile, Check, DollarSign, Building2, Map
@@ -355,7 +356,7 @@ export function Establecimientos() {
   const handleSmartSearch = (phrase: string) => {
     if (!phrase.trim()) return;
     const phraseLower = phrase.toLowerCase();
-    
+
     // Limpiar todos los filtros antes de aplicar la búsqueda inteligente
     clearFilters();
     setSmartQuery(phrase);
@@ -425,7 +426,19 @@ export function Establecimientos() {
           supabase.from("destinations").select("id, slug, name, state").order("name")
         ]);
 
-        if (catsRes.data) setCategories(catsRes.data as Category[]);
+        if (catsRes.data) {
+          const list = [...(catsRes.data as Category[])];
+          if (!list.some((c) => c.slug === "zoologicos-y-acuarios")) {
+            list.push({
+              id: 14,
+              slug: "zoologicos-y-acuarios",
+              name: "Zoológicos y Acuarios",
+              icon: "PawPrint",
+            });
+            list.sort((a, b) => a.name.localeCompare(b.name, "es"));
+          }
+          setCategories(list);
+        }
         if (destsRes.data) setDestinations(destsRes.data as Destination[]);
       } catch (err) {
         console.error("Error fetching filter options:", err);
@@ -504,9 +517,9 @@ export function Establecimientos() {
                   : 0,
               review_count:
                 typeof item.review_count === "number" &&
-                Number.isFinite(item.review_count) &&
-                item.review_count > 0 &&
-                item.review_count !== 12
+                  Number.isFinite(item.review_count) &&
+                  item.review_count > 0 &&
+                  item.review_count !== 12
                   ? item.review_count
                   : 0,
               price_level: item.price_level || "",
@@ -580,26 +593,38 @@ export function Establecimientos() {
             };
           });
 
-          setEstablishments(
-            consolidateAndDeduplicatePublicEstablishments(
-              [
-                ...mapped,
-                ...mappedPublishedReceipts,
-                ...mappedLocal
-              ],
-              syncedReceipts
-            )
+          const consolidated = consolidateAndDeduplicatePublicEstablishments(
+            [
+              ...mapped,
+              ...mappedPublishedReceipts,
+              ...mappedLocal
+            ],
+            syncedReceipts
           );
+          const seenSlugs = new Set(consolidated.map((e: any) => String(e.slug || "").toLowerCase()));
+          const approvedZoos = [...mapped, ...mappedLocal].filter(
+            (e: any) =>
+              isZooOrAquarium(e) &&
+              (!e.status || e.status === "approved") &&
+              !seenSlugs.has(String(e.slug || "").toLowerCase())
+          );
+          setEstablishments([...consolidated, ...approvedZoos]);
         } else {
-          setEstablishments(
-            consolidateAndDeduplicatePublicEstablishments(
-              [
-                ...mappedPublishedReceipts,
-                ...mappedLocal
-              ],
-              syncedReceipts
-            )
+          const consolidated = consolidateAndDeduplicatePublicEstablishments(
+            [
+              ...mappedPublishedReceipts,
+              ...mappedLocal
+            ],
+            syncedReceipts
           );
+          const seenSlugs = new Set(consolidated.map((e: any) => String(e.slug || "").toLowerCase()));
+          const approvedZoos = mappedLocal.filter(
+            (e: any) =>
+              isZooOrAquarium(e) &&
+              (!e.status || e.status === "approved") &&
+              !seenSlugs.has(String(e.slug || "").toLowerCase())
+          );
+          setEstablishments([...consolidated, ...approvedZoos]);
         }
       } catch (err) {
         console.warn("Error consultando Supabase para establecimientos:", err);
@@ -620,7 +645,7 @@ export function Establecimientos() {
 
     // 1. Filtro estricto por destino/ciudad/estado normalizado (independiente de la búsqueda por palabra clave)
     const matchesDestination = matchesDestinationFilter(est, selectedDestination, destinations);
-    
+
     // 2. Filtro por Zona Turística Estratégica (usando el mismo criterio estricto de destino)
     const activeZoneObj = TOURIST_ZONES.find(z => z.id === selectedZone);
     const matchesZone = !selectedZone || Boolean(
@@ -645,7 +670,7 @@ export function Establecimientos() {
     const matchesRating = est.rating_avg >= minRating;
     const matchesCapacity = (adults + children) <= getVirtualCapacity(est);
     const matchesSubtype = !selectedSubtype || getSubtype(est) === selectedSubtype;
-    
+
     // Parse únicamente los servicios y etiquetas reales del establecimiento (sin rellenos simulados por id % 2)
     const estServices = getRealEstablishmentFilterTokens(est);
     const nameLower = est.name.toLowerCase();
@@ -680,16 +705,16 @@ export function Establecimientos() {
   const getCategoryName = (slug: string) => categories.find(c => c.slug === slug)?.name || slug;
   const getDestinationName = (slug: string) => destinations.find(d => d.slug === slug)?.name || slug;
 
-  const activeFiltersCount = 
-    (selectedCategory ? 1 : 0) + 
-    (selectedDestination ? 1 : 0) + 
+  const activeFiltersCount =
+    (selectedCategory ? 1 : 0) +
+    (selectedDestination ? 1 : 0) +
     (selectedZone ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0) +
-    (minPrice > 0 ? 1 : 0) + 
-    (maxPrice < 1000 ? 1 : 0) + 
-    (minRating > 0 ? 1 : 0) + 
-    (adults > 1 || children > 0 ? 1 : 0) + 
-    (selectedSubtype ? 1 : 0) + 
+    (minPrice > 0 ? 1 : 0) +
+    (maxPrice < 1000 ? 1 : 0) +
+    (minRating > 0 ? 1 : 0) +
+    (adults > 1 || children > 0 ? 1 : 0) +
+    (selectedSubtype ? 1 : 0) +
     (selectedStars.length) +
     (selectedCertifications.length) +
     (selectedInfra.length) +
@@ -715,7 +740,7 @@ export function Establecimientos() {
           alt="Explora Establecimientos"
           className="absolute inset-0 w-full h-full object-cover scale-[1.08] pointer-events-none"
         />
-        
+
         {/* Capa de contraste oscuro (sin negro puro, usando los morados profundos oficiales) */}
         <div className="absolute inset-0 bg-gradient-to-b from-[#0e011f]/85 via-[#1a0533]/80 to-transparent z-10" />
 
@@ -739,7 +764,7 @@ export function Establecimientos() {
       {/* Contenedor Principal con Diseño de 2 Columnas (Sidebar Filtros Izquierdo + Resultados Derecho) */}
       <div className="max-w-7xl mx-auto px-6 -mt-8 relative z-20">
         <div className="flex flex-col lg:flex-row gap-8 items-start">
-          
+
           {/* COLUMNA IZQUIERDA: Filtros (Sticky inteligente en desktop con scroll interno, colapsable en móvil) */}
           <aside className={`w-full lg:w-80 shrink-0 bg-white border border-gray-100 rounded-3xl p-5 shadow-xl shadow-gray-200/40 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto no-scrollbar transition-all duration-300 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
@@ -760,7 +785,7 @@ export function Establecimientos() {
                   </button>
                 )}
                 {/* Botón para cerrar filtros en móvil */}
-                <button 
+                <button
                   type="button"
                   onClick={() => setShowFilters(false)}
                   className="lg:hidden p-1.5 rounded-xl hover:bg-gray-50 text-gray-500 cursor-pointer"
@@ -771,7 +796,7 @@ export function Establecimientos() {
             </div>
 
             <div className="space-y-4 text-left divide-y divide-gray-100">
-              
+
               {/* Filtros Básicos de Categoría, Destino y Rango de Precios */}
               <div className="space-y-4 pb-4">
                 {/* Zonas Turísticas Estratégicas & Mini Mapa de Venezuela */}
@@ -879,7 +904,7 @@ export function Establecimientos() {
                     <Utensils className="w-4 h-4 text-[#FF0096]" />
                     <span className="text-xs font-black text-gray-800 tracking-tight uppercase">Filtros Gastronómicos (C01.6)</span>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <span className="text-[10px] font-bold uppercase text-gray-500 block">Formato de Mesas (C01.6.1)</span>
                     <div className="grid grid-cols-1 gap-1.5 pl-1">
@@ -1014,11 +1039,10 @@ export function Establecimientos() {
                         key={item.rating}
                         type="button"
                         onClick={() => setMinRating(minRating === item.rating ? 0 : item.rating)}
-                        className={`w-full text-left px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
-                          minRating === item.rating
-                            ? "bg-amber-50 border-amber-300 text-amber-900 shadow-xs"
-                            : "bg-white border-transparent text-gray-600 hover:bg-gray-50"
-                        }`}
+                        className={`w-full text-left px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${minRating === item.rating
+                          ? "bg-amber-50 border-amber-300 text-amber-900 shadow-xs"
+                          : "bg-white border-transparent text-gray-600 hover:bg-gray-50"
+                          }`}
                       >
                         {item.label}
                       </button>
@@ -1601,10 +1625,10 @@ export function Establecimientos() {
 
           {/* COLUMNA DERECHA: Buscador superior y resultados reactivos */}
           <div className="flex-1 w-full space-y-6">
-            
+
             {/* Panel de Control de Búsqueda y Visualización */}
             <div className="bg-white border border-gray-100 rounded-3xl p-4 shadow-xl shadow-gray-200/40 flex flex-col md:flex-row items-center gap-4">
-              
+
               {/* Input principal de búsqueda */}
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-4 top-3.5 text-gray-400 w-5 h-5" />
@@ -1619,7 +1643,7 @@ export function Establecimientos() {
 
               {/* Controles para Móviles y Visualización */}
               <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end">
-                
+
                 {/* Botón para abrir filtros en móvil */}
                 <button
                   onClick={() => setShowFilters(!showFilters)}
@@ -1752,9 +1776,9 @@ export function Establecimientos() {
               ) : viewMode === "grid" ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                   {filtered.map((est) => (
-                    <EstablishmentCard 
-                      key={est.id} 
-                      establishment={est} 
+                    <EstablishmentCard
+                      key={est.id}
+                      establishment={est}
                       isComparing={comparedIds.includes(est.id)}
                       onCompareToggle={() => handleCompareToggle(est.id)}
                       isPriority={est.is_featured}
@@ -1764,9 +1788,9 @@ export function Establecimientos() {
               ) : (
                 <div className="space-y-6">
                   {filtered.map((est) => (
-                    <EstablishmentListItem 
-                      key={est.id} 
-                      establishment={est} 
+                    <EstablishmentListItem
+                      key={est.id}
+                      establishment={est}
                       isComparing={comparedIds.includes(est.id)}
                       onCompareToggle={() => handleCompareToggle(est.id)}
                       isPriority={est.is_featured}

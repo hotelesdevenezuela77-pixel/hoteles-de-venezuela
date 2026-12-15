@@ -39,6 +39,13 @@ import { SeoHead } from "@/components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 import { EstablishmentV15DetailSections } from "@/components/establishment/EstablishmentV15DetailSections";
 import { DirectWhatsAppReservationSection } from "@/components/establishment/DirectWhatsAppReservationSection";
+import { ZooAquariumPublicSection } from "@/components/zoo/ZooAquariumPublicSection";
+import {
+  extractZooAquariumMetadata,
+  isZooOrAquarium,
+  ZOO_ESTADO_OPERATIVO_META,
+  ZOO_TIPO_RECINTO_LABELS,
+} from "@/types/zooAquarium";
 
 const ROOM_AMENITIES_MAP: Record<string, string> = {
   toallas: "Toallas",
@@ -120,6 +127,7 @@ interface EstablishmentDetail {
   whatsapp?: string;
   has_reservations_enabled?: boolean;
   status?: string;
+  category_metadata?: unknown;
 }
 
 export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: string]: any }) {
@@ -719,7 +727,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             longitude: dbData.longitude,
             hours: dbData.hours,
             whatsapp: validatedReceipt?.whatsappNumber || tenantContact?.whatsapp || dbData.whatsapp,
-            status: dbData.status || "approved"
+            status: dbData.status || "approved",
+            category_metadata: dbData.category_metadata || null
           };
 
           setEstablishment(mapped);
@@ -898,11 +907,22 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           isEstablishmentAllowedForRestrictedOwner(establishment, viewerEmail)))
   );
 
+  const isZooAquariumCategory = isZooOrAquarium(establishment);
+  const zooMeta = isZooAquariumCategory ? extractZooAquariumMetadata(establishment) : null;
+  const isApprovedZooAquariumPublic =
+    isZooAquariumCategory && (establishment.status === "approved" || !establishment.status);
+
   const preRegStatus = getPreRegistrationInventoryStatus(establishment);
   const isPubliclyEnabledByPreReg =
     preRegStatus.isPubliclyEnabled && !preRegStatus.isSuspendedForDelinquency;
 
-  if (!isPubliclyEnabledByPreReg && !isAdminViewer && !isOwnEstablishmentViewer && !tenantSlug) {
+  if (
+    !isPubliclyEnabledByPreReg &&
+    !isApprovedZooAquariumPublic &&
+    !isAdminViewer &&
+    !isOwnEstablishmentViewer &&
+    !tenantSlug
+  ) {
     const isDelinquencySuspended = preRegStatus.isSuspendedForDelinquency;
     return (
       <div className="min-h-screen bg-white pt-24 pb-12">
@@ -993,34 +1013,116 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
       )}
 
       {/* ── 1. BANNER DE PORTADA FULL-BLEED CON FOTO 100% ANCHO Y CAJA TRANSLÚCIDA (ESTILO SAAS APARTO POSADA DEL MAR) ── */}
-      <SeoHead
-        title={`${establishment.name} (${establishment.destination_name || establishment.city}) | Hoteles en Venezuela`}
-        description={
-          (establishment.description || "").slice(0, 160) ||
-          `Reserva directa en ${establishment.name} (${establishment.destination_name || establishment.city}) sin comisiones en Hoteles de Venezuela.`
-        }
-        canonicalUrl={`https://hotelesdevenezuela.com/establecimiento/${establishment.slug}`}
-        ogImage={establishment.primary_image || undefined}
-        ogType="place"
-        schemas={buildClusterSchemas({
-          contentType: "establecimiento",
-          slug: establishment.slug,
-          title: establishment.name,
-          description:
-            establishment.description ||
-            `Reserva directa en ${establishment.name} (${establishment.destination_name || establishment.city}) en Hoteles de Venezuela.`,
-          imageUrl: establishment.primary_image,
-          stateOrRegion: establishment.destination_name || establishment.state || establishment.city,
-          categoryName: establishment.category_name,
-          address: establishment.address,
-          telephone: establishment.whatsapp || establishment.phone,
-          priceRange: establishment.price_level || "$$",
-          ratingValue: establishment.rating_avg || 5.0,
-          reviewCount: Number(establishment.review_count) || 0,
-          latitude: establishment.latitude,
-          longitude: establishment.longitude,
-        })}
-      />
+      {isZooAquariumCategory && zooMeta ? (
+        <SeoHead
+          title={`${establishment.name} (${ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto]}) en ${establishment.destination_name || establishment.city || "Venezuela"} | Hoteles de Venezuela`}
+          description={
+            (establishment.description || "").slice(0, 160) ||
+            `${establishment.name} en ${establishment.destination_name || establishment.city || "Venezuela"}. Estado: ${ZOO_ESTADO_OPERATIVO_META[zooMeta.estado_operativo].label}. Fauna destacada, horarios y dónde hospedarte cerca sin comisiones.`
+          }
+          canonicalUrl={`https://hotelesdevenezuela.com/establecimiento/${establishment.slug}`}
+          ogImage={establishment.primary_image || undefined}
+          ogType="place"
+          schemas={[
+            {
+              "@context": "https://schema.org",
+              "@type": "Zoo",
+              name: establishment.name,
+              description:
+                establishment.description ||
+                `${ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto]} en ${establishment.destination_name || establishment.city || "Venezuela"}.`,
+              url: `https://hotelesdevenezuela.com/establecimiento/${establishment.slug}`,
+              image: establishment.primary_image || undefined,
+              telephone: establishment.whatsapp || establishment.phone || undefined,
+              address: {
+                "@type": "PostalAddress",
+                streetAddress: establishment.address || undefined,
+                addressLocality: establishment.destination_name || establishment.city || undefined,
+                addressRegion: establishment.state || undefined,
+                addressCountry: "VE",
+              },
+              ...(establishment.latitude && establishment.longitude
+                ? {
+                    geo: {
+                      "@type": "GeoCoordinates",
+                      latitude: establishment.latitude,
+                      longitude: establishment.longitude,
+                    },
+                  }
+                : {}),
+              additionalProperty: [
+                {
+                  "@type": "PropertyValue",
+                  name: "Tipo de Recinto",
+                  value: ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto],
+                },
+                {
+                  "@type": "PropertyValue",
+                  name: "Estado Operativo",
+                  value: ZOO_ESTADO_OPERATIVO_META[zooMeta.estado_operativo].label,
+                },
+                ...(zooMeta.fauna_destacada.length > 0
+                  ? [
+                      {
+                        "@type": "PropertyValue",
+                        name: "Fauna Destacada",
+                        value: zooMeta.fauna_destacada.join(", "),
+                      },
+                    ]
+                  : []),
+              ],
+            },
+            {
+              "@context": "https://schema.org",
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Inicio", item: "https://hotelesdevenezuela.com/" },
+                {
+                  "@type": "ListItem",
+                  position: 2,
+                  name: "Zoológicos y Acuarios",
+                  item: "https://hotelesdevenezuela.com/zoologicos-y-acuarios",
+                },
+                {
+                  "@type": "ListItem",
+                  position: 3,
+                  name: establishment.name,
+                  item: `https://hotelesdevenezuela.com/establecimiento/${establishment.slug}`,
+                },
+              ],
+            },
+          ]}
+        />
+      ) : (
+        <SeoHead
+          title={`${establishment.name} (${establishment.destination_name || establishment.city}) | Hoteles en Venezuela`}
+          description={
+            (establishment.description || "").slice(0, 160) ||
+            `Reserva directa en ${establishment.name} (${establishment.destination_name || establishment.city}) sin comisiones en Hoteles de Venezuela.`
+          }
+          canonicalUrl={`https://hotelesdevenezuela.com/establecimiento/${establishment.slug}`}
+          ogImage={establishment.primary_image || undefined}
+          ogType="place"
+          schemas={buildClusterSchemas({
+            contentType: "establecimiento",
+            slug: establishment.slug,
+            title: establishment.name,
+            description:
+              establishment.description ||
+              `Reserva directa en ${establishment.name} (${establishment.destination_name || establishment.city}) en Hoteles de Venezuela.`,
+            imageUrl: establishment.primary_image,
+            stateOrRegion: establishment.destination_name || establishment.state || establishment.city,
+            categoryName: establishment.category_name,
+            address: establishment.address,
+            telephone: establishment.whatsapp || establishment.phone,
+            priceRange: establishment.price_level || "$$",
+            ratingValue: establishment.rating_avg || 5.0,
+            reviewCount: Number(establishment.review_count) || 0,
+            latitude: establishment.latitude,
+            longitude: establishment.longitude,
+          })}
+        />
+      )}
       <div className="w-full relative h-[420px] sm:h-[480px] md:h-[540px] overflow-hidden flex items-center justify-center bg-slate-100">
         {/* Foto de portada 100% full ancho (absolute inset-0) */}
         <img
@@ -1108,7 +1210,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#00C8D4]/10 border border-[#00C8D4]/25 text-[#00C8D4] text-[10px] font-black uppercase tracking-[0.2em]">
               <Sparkles className="w-3.5 h-3.5 text-[#00C8D4]" />
               <span>
-                {isGastronomyCategory
+                {isZooAquariumCategory && zooMeta
+                  ? `${ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto].toUpperCase()} · BIODIVERSIDAD Y CONSERVACIÓN`
+                  : isGastronomyCategory
                   ? "GASTRONOMÍA & ESPACIOS EXCLUSIVOS"
                   : isCreatorCategory
                     ? "CREADOR DE CONTENIDO & EXPEDICIONES VIP"
@@ -1120,7 +1224,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               className="text-3xl sm:text-4xl font-bold text-slate-900 leading-tight"
               style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
             >
-              {isCreatorCategory ? (
+              {isZooAquariumCategory ? (
+                <>Guía Oficial de <span className="italic text-[#00C8D4]">Fauna y Visita</span> en Venezuela</>
+              ) : isCreatorCategory ? (
                 <>Portafolio de <span className="italic text-[#00C8D4]">Coberturas 4K</span> y Alianzas</>
               ) : isGastronomyCategory ? (
                 <>Experiencia <span className="italic text-[#00C8D4]">Gastronómica</span> de Selección</>
@@ -1217,15 +1323,19 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     establishmentSlug={establishment.slug}
                     buttonLocation="whatsapp_establecimiento_detalle_superior"
                     isPriority={true}
-                    customMessage={`Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad directa.`}
+                    customMessage={
+                      isZooAquariumCategory
+                        ? `Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría confirmar horarios de visita y detalles de acceso.`
+                        : `Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad directa.`
+                    }
                     className="!py-3.5 !px-6 !rounded-xl !text-xs !font-black uppercase tracking-wider"
                   >
-                    Consultar precio por WhatsApp
+                    {isZooAquariumCategory ? "Consultar horarios por WhatsApp" : "Consultar precio por WhatsApp"}
                   </TrackedWhatsAppButton>
                 </div>
               )}
 
-              {(isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)) && (
+              {!isZooAquariumCategory && (isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1255,13 +1365,21 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 </div>
                 <div className="text-left">
                   <span className="text-[10px] uppercase tracking-[0.2em] text-white/85 font-bold block">
-                    {isCreatorCategory ? "PERFIL OFICIAL VERIFICADO HDV" : "FICHA VERIFICADA HDV"}
+                    {isZooAquariumCategory
+                      ? "FICHA DE FAUNA Y CONSERVACIÓN HDV"
+                      : isCreatorCategory
+                      ? "PERFIL OFICIAL VERIFICADO HDV"
+                      : "FICHA VERIFICADA HDV"}
                   </span>
                   <h3
                     className="text-lg sm:text-xl font-bold !text-white leading-tight"
                     style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
                   >
-                    {isCreatorCategory ? "Alcance & Estándares" : "Garantía & Estándares"}
+                    {isZooAquariumCategory
+                      ? "Estado & Datos de Visita"
+                      : isCreatorCategory
+                      ? "Alcance & Estándares"
+                      : "Garantía & Estándares"}
                   </h3>
                 </div>
               </div>
@@ -1269,10 +1387,12 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               <div className="grid grid-cols-2 gap-3.5">
                 <div className="bg-white/15 backdrop-blur-md rounded-2xl p-4 text-left border border-white/15">
                   <span
-                    className="text-2xl sm:text-3xl font-bold !text-white block"
+                    className="text-xl sm:text-2xl font-bold !text-white block truncate"
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
-                    {isGastronomyCategory
+                    {isZooAquariumCategory && zooMeta
+                      ? ZOO_ESTADO_OPERATIVO_META[zooMeta.estado_operativo].label
+                      : isGastronomyCategory
                       ? "4+ Áreas"
                       : isCreatorCategory
                       ? "4+ Servicios"
@@ -1281,7 +1401,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                       : "Verificado"}
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block">
-                    {isGastronomyCategory
+                    {isZooAquariumCategory
+                      ? "Estado Operativo Actual"
+                      : isGastronomyCategory
                       ? "Espacios Gastronómicos"
                       : isCreatorCategory
                       ? "Coberturas & Alianzas"
@@ -1296,10 +1418,18 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     className="text-2xl sm:text-3xl font-bold !text-white block"
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
-                    {establishment.rating_avg > 0 ? `${establishment.rating_avg.toFixed(1)}★` : "Directo"}
+                    {isZooAquariumCategory && zooMeta
+                      ? `${zooMeta.fauna_destacada.length || 3}+`
+                      : establishment.rating_avg > 0
+                      ? `${establishment.rating_avg.toFixed(1)}★`
+                      : "Directo"}
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block">
-                    {isCreatorCategory ? "Marcas & Hoteles" : "Calificación Oficial"}
+                    {isZooAquariumCategory
+                      ? "Especies Destacadas"
+                      : isCreatorCategory
+                      ? "Marcas & Hoteles"
+                      : "Calificación Oficial"}
                   </span>
                 </div>
 
@@ -1311,16 +1441,22 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     0%
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block">
-                    {isCreatorCategory ? "Intermediarios • Trato Directo" : "Comisiones OTA • Trato Directo"}
+                    {isZooAquariumCategory
+                      ? "Comisiones • Consulta Directa"
+                      : isCreatorCategory
+                      ? "Intermediarios • Trato Directo"
+                      : "Comisiones OTA • Trato Directo"}
                   </span>
                 </div>
 
                 <div className="bg-white/15 backdrop-blur-md rounded-2xl p-4 text-left border border-white/15">
                   <span
-                    className="text-2xl sm:text-3xl font-bold !text-white block truncate"
+                    className="text-xl sm:text-2xl font-bold !text-white block truncate"
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
-                    {isCreatorCategory
+                    {isZooAquariumCategory && zooMeta
+                      ? ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto]
+                      : isCreatorCategory
                       ? "4K Drone"
                       : realTags.hasStarlink
                       ? "Starlink"
@@ -1331,7 +1467,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                       : "Directo"}
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block truncate">
-                    {isCreatorCategory
+                    {isZooAquariumCategory
+                      ? "Tipo de Recinto"
+                      : isCreatorCategory
                       ? "Producción Audiovisual"
                       : realTags.hasStarlink
                       ? "Wi-Fi Satelital Activo"
@@ -1346,7 +1484,13 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
 
               <div className="mt-5 pt-4 border-t border-white/20 flex items-center gap-2 text-xs font-bold text-white/95">
                 <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
-                <span>{isCreatorCategory ? "Agenda fechas en línea o contacta directo por WhatsApp" : "Atención directa por WhatsApp con el propietario"}</span>
+                <span>
+                  {isZooAquariumCategory
+                    ? "Información verificada y hospedajes cercanos con trato directo"
+                    : isCreatorCategory
+                    ? "Agenda fechas en línea o contacta directo por WhatsApp"
+                    : "Atención directa por WhatsApp con el propietario"}
+                </span>
               </div>
             </div>
           </div>
@@ -1585,6 +1729,24 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
         </div>
       </div>
 
+      {/* ── 2. SECCIÓN ESPECIALIZADA PARA ZOOLÓGICOS Y ACUARIOS (FAUNA, ESTADO OPERATIVO, CROSS-SELLING Y REPORTAJES) ── */}
+      {isZooAquariumCategory ? (
+        <section className="max-w-7xl mx-auto px-6 mb-12">
+          <ZooAquariumPublicSection
+            establishment={{
+              id: establishment.id,
+              slug: establishment.slug,
+              name: establishment.name,
+              destination_name: establishment.destination_name,
+              city: establishment.city,
+              state: establishment.state,
+              hours: establishment.hours,
+              category_metadata: establishment.category_metadata,
+            }}
+          />
+        </section>
+      ) : (
+      <>
       {/* ── 2. SECCIÓN: PROPUESTA DE VALOR / PILARES (ESTILO LIGHT TARJETAS LIMPIAS) ── */}
       <section className="max-w-7xl mx-auto px-6 mb-12">
         <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-10 shadow-sm space-y-8">
@@ -1739,6 +1901,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           </div>
         </div>
       </section>
+      </>
+      )}
 
       {/* ── MAIN CONTENT GRID (2 COLUMNAS) ── */}
       <div className="max-w-7xl mx-auto px-6">
@@ -2511,7 +2675,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
         </div>
 
         {/* ── 7.4. SISTEMA DE RESERVA DIRECTA PRECARGADA POR WHATSAPP (EXCLUSIVAMENTE ESTABLECIMIENTOS DEL PRE-REGISTRO CON HABITACIONES REALES CONFIGURADAS) ── */}
-        {!isCreatorCategory && !isGastronomyCategory && isPreRegVerified && rooms.length > 0 && (
+        {!isZooAquariumCategory && !isCreatorCategory && !isGastronomyCategory && isPreRegVerified && rooms.length > 0 && (
           <div className="mt-10">
             <DirectWhatsAppReservationSection
               establishment={{
@@ -2532,7 +2696,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
         )}
 
         {/* ── 7.5. FICHA DE DETALLE DE LA PROPIEDAD V15 (VISTA GENERAL, INFO Y PRECIOS USD/VES, SERVICIOS, NORMAS DE LA CASA, INFORMACIÓN LEGAL DEPURADA SIN CADIVI/COVID, COMENTARIOS Y GUÍA DE LA ZONA) ── */}
-        {!isCreatorCategory && !isGastronomyCategory && (
+        {!isZooAquariumCategory && !isCreatorCategory && !isGastronomyCategory && (
           <EstablishmentV15DetailSections
             establishment={{
               id: establishment.id,
@@ -2572,20 +2736,28 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
         >
           <div className="relative z-10 max-w-3xl mx-auto space-y-5">
             <span className="text-[10px] uppercase tracking-[0.3em] font-black bg-white/20 text-white px-4 py-1.5 rounded-full inline-block">
-              {isCreatorCategory ? "COBERTURAS & ALIANZAS DIRECTAS" : "RESERVA DIRECTA GARANTIZADA"}
+              {isZooAquariumCategory
+                ? "GUÍA DE FAUNA & HOSPEDAJE DIRECTO"
+                : isCreatorCategory
+                ? "COBERTURAS & ALIANZAS DIRECTAS"
+                : "RESERVA DIRECTA GARANTIZADA"}
             </span>
             <h2
               className="text-3xl md:text-5xl font-bold !text-white drop-shadow-md"
               style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
             >
-              {isCreatorCategory
+              {isZooAquariumCategory
+                ? "¿Planificando tu Visita al Recinto?"
+                : isCreatorCategory
                 ? "¿Listo para Impulsar tu Marca o Agendar una Cobertura?"
                 : isGastronomyCategory
                   ? "¿Listo para tu Experiencia Gastronómica?"
                   : "¿Listo para tu Escapada Inolvidable?"}
             </h2>
             <p className="!text-white/95 text-sm md:text-base font-medium max-w-xl mx-auto leading-relaxed drop-shadow-sm">
-              {isCreatorCategory
+              {isZooAquariumCategory
+                ? `Confirma horarios y requisitos directamente con ${establishment.name}, y coordina tu hospedaje cercano con 0% comisiones en Hoteles de Venezuela.`
+                : isCreatorCategory
                 ? `Reserva fechas disponibles en el calendario o conversa directamente con ${establishment.name} para coordinar tu próxima producción audiovisual o alianza comercial.`
                 : `Consulta disponibilidad en tiempo real directamente con el anfitrión de ${establishment.name} sin intermediarios ni comisiones adicionales.`}
             </p>

@@ -57,9 +57,11 @@ import { CarRentalDashboard } from "@/components/car_rental/CarRentalDashboard";
 import { isCarRentalOrFleet } from "@/types/carRentalFleet";
 import { YachtCharterDashboard } from "@/components/yacht_charter/YachtCharterDashboard";
 import { isYachtCharterOrBoatRental } from "@/types/yachtCharter";
+import { ZooAquariumDashboard } from "@/components/zoo/ZooAquariumDashboard";
+import { isZooOrAquarium } from "@/types/zooAquarium";
 import { SecurityAuditDashboard } from "@/components/security/SecurityAuditDashboard";
 import { getHotelSpaces } from "@/lib/hospitalityOperationsSync";
-import { Waves, Compass, Camera, Utensils, Anchor, Car, Ship } from "lucide-react";
+import { Waves, Compass, Camera, Utensils, Anchor, Car, Ship, PawPrint } from "lucide-react";
 
 
 
@@ -87,6 +89,8 @@ interface Establishment {
   membership_tier?: string;
   has_hdv_seal?: boolean;
   is_circuito_excelencia?: boolean;
+  hours?: string;
+  category_metadata?: unknown;
   rif?: string;
   razon_social?: string;
   rtn_licencia?: string;
@@ -412,8 +416,9 @@ export function getEstablishmentDashboardMode(est?: {
   slug?: string;
   name?: string;
   property_type?: string;
-} | null): 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter' {
+} | null): 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter' | 'zoo_aquarium' {
   if (!est) return 'hotel';
+  if (isZooOrAquarium(est)) return 'zoo_aquarium';
   if (isTouristComplexOrWaterPark(est)) return 'park';
   if (isTravelAgencyOrTourOperator(est)) return 'agency';
   if (isCreatorOrInfluencer(est)) return 'creator';
@@ -427,6 +432,14 @@ export function getEstablishmentDashboardMode(est?: {
 export function getEstablishmentCategoryBadge(est: Establishment) {
   const mode = getEstablishmentDashboardMode(est);
   switch (mode) {
+    case 'zoo_aquarium':
+      return {
+        label: "Zoológicos y Acuarios",
+        badgeClass: "bg-[#D4AF37] text-[#0e011f] shadow-2xs",
+        btnClass: "bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white hover:opacity-95 shadow-md",
+        icon: PawPrint,
+        actionLabel: "Abrir Suite Zoológico / Acuario"
+      };
     case 'park':
       return {
         label: "Parque Acuático & Complejo",
@@ -595,11 +608,11 @@ export function OwnerDashboard() {
   }, [isInternalHdvTeam]);
   const [operacionesSubTab, setOperacionesSubTab] = useState<"reservas" | "disponibilidad" | "timeline">("reservas");
   const [marketingSubTab, setMarketingSubTab] = useState<"descuentos" | "leads" | "reviews" | "channel-manager">("leads");
-  const [viewModeOverride, setViewModeOverride] = useState<'auto' | 'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter'>(() => {
+  const [viewModeOverride, setViewModeOverride] = useState<'auto' | 'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter' | 'zoo_aquarium'>(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const viewParam = params.get("view");
-      if (viewParam && ['matriz', 'hotel', 'park', 'agency', 'creator', 'restaurant', 'marina', 'car_rental', 'yacht_charter'].includes(viewParam)) {
+      if (viewParam && ['matriz', 'hotel', 'park', 'agency', 'creator', 'restaurant', 'marina', 'car_rental', 'yacht_charter', 'zoo_aquarium'].includes(viewParam)) {
         return viewParam as any;
       }
     }
@@ -648,7 +661,7 @@ export function OwnerDashboard() {
     (
       nextEstId: number,
       options?: {
-        forceMode?: 'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter';
+        forceMode?: 'matriz' | 'hotel' | 'park' | 'agency' | 'creator' | 'restaurant' | 'marina' | 'car_rental' | 'yacht_charter' | 'zoo_aquarium';
         listOverride?: Establishment[];
       }
     ) => {
@@ -1763,7 +1776,9 @@ export function OwnerDashboard() {
             services: e.services,
             membership_tier: e.membership_tier || "basico",
             has_hdv_seal: Boolean(e.has_hdv_seal),
-            is_circuito_excelencia: !!e.is_circuito_excelencia
+            is_circuito_excelencia: !!e.is_circuito_excelencia,
+            hours: e.hours || "",
+            category_metadata: e.category_metadata || null
           }));
         }
       } catch (dbErr) {
@@ -2351,7 +2366,8 @@ export function OwnerDashboard() {
   }, [selectedCalendarEst, establishments]);
 
   // Sector classification helpers for view mode routing
-  const hasHotels = establishments.some(e => !isTouristComplexOrWaterPark(e) && !isTravelAgencyOrTourOperator(e) && !isCreatorOrInfluencer(e) && !isRestaurantOrGastronomy(e) && !isMarinaOrNauticalClub(e) && !isCarRentalOrFleet(e) && !isYachtCharterOrBoatRental(e));
+  const hasHotels = establishments.some(e => !isZooOrAquarium(e) && !isTouristComplexOrWaterPark(e) && !isTravelAgencyOrTourOperator(e) && !isCreatorOrInfluencer(e) && !isRestaurantOrGastronomy(e) && !isMarinaOrNauticalClub(e) && !isCarRentalOrFleet(e) && !isYachtCharterOrBoatRental(e));
+  const hasZooAquariums = establishments.some(e => isZooOrAquarium(e));
   const hasParks = establishments.some(e => isTouristComplexOrWaterPark(e));
   const hasAgencies = establishments.some(e => isTravelAgencyOrTourOperator(e));
   const hasCreators = establishments.some(e => isCreatorOrInfluencer(e));
@@ -2362,7 +2378,9 @@ export function OwnerDashboard() {
 
   useEffect(() => {
     if (establishments.length > 0 && viewModeOverride !== 'matriz') {
-      if (viewModeOverride === 'park' && !hasParks && (!isAdmin || !impersonateEstablishmentId)) {
+      if (viewModeOverride === 'zoo_aquarium' && !hasZooAquariums && (!isAdmin || !impersonateEstablishmentId)) {
+        setViewModeOverride('matriz');
+      } else if (viewModeOverride === 'park' && !hasParks && (!isAdmin || !impersonateEstablishmentId)) {
         setViewModeOverride('matriz');
       } else if (viewModeOverride === 'agency' && !hasAgencies && (!isAdmin || !impersonateEstablishmentId)) {
         setViewModeOverride('matriz');
@@ -2380,7 +2398,7 @@ export function OwnerDashboard() {
         setViewModeOverride('matriz');
       }
     }
-  }, [establishments, viewModeOverride, hasParks, hasAgencies, hasCreators, hasRestaurants, hasMarinas, hasCarRentals, hasYachtCharters, hasHotels, isAdmin, impersonateEstablishmentId]);
+  }, [establishments, viewModeOverride, hasZooAquariums, hasParks, hasAgencies, hasCreators, hasRestaurants, hasMarinas, hasCarRentals, hasYachtCharters, hasHotels, isAdmin, impersonateEstablishmentId]);
 
   const compressImage = (file: File, maxWidth: number, quality: number = 0.8): Promise<string> => {
     return new Promise((resolve, reject) => {
@@ -4335,6 +4353,27 @@ export function OwnerDashboard() {
                 </button>
               )}
 
+              {(hasZooAquariums || (isAdmin && !impersonateEstablishmentId)) && (
+                <button
+                  onClick={() => {
+                    const firstZoo = establishments.find(e => isZooOrAquarium(e));
+                    if (firstZoo) {
+                      handleSelectEstablishment(firstZoo.id, { forceMode: 'zoo_aquarium' });
+                    } else {
+                      setViewModeOverride('zoo_aquarium');
+                    }
+                  }}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-extrabold transition-all border cursor-pointer shrink-0 ${
+                    viewModeOverride === 'zoo_aquarium'
+                      ? "bg-[#D4AF37] text-[#0e011f] border-[#D4AF37] shadow-sm font-black"
+                      : "bg-[#F8FAFC] hover:bg-slate-100 text-slate-500 border-[#E2E8F0]"
+                  }`}
+                >
+                  <PawPrint className="w-4 h-4" />
+                  <span>Zoo & Acuario</span>
+                </button>
+              )}
+
               <div className="flex items-center gap-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl px-3 py-1.5 text-xs text-slate-500 shrink-0 shadow-2xs ml-auto sm:ml-0">
                 <div className="text-right hidden sm:block">
                   <p className="text-[9px] uppercase font-black text-emerald-600 tracking-wider">CONECTADO</p>
@@ -4350,7 +4389,13 @@ export function OwnerDashboard() {
       </div>
 
       {/* BODY DISPATCHER FOR SPECIALIZED PANELS */}
-      {viewModeOverride === 'creator' ? (
+      {viewModeOverride === 'zoo_aquarium' ? (
+        <ZooAquariumDashboard
+          key={`zoo-${activeEstablishment.id}`}
+          establishment={activeEstablishment}
+          onSwitchToTraditionalDashboard={() => setViewModeOverride('matriz')}
+        />
+      ) : viewModeOverride === 'creator' ? (
         <CreatorDashboard
           key={`creator-${activeEstablishment.id}`}
           establishment={activeEstablishment}
