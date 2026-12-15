@@ -1,39 +1,50 @@
 import React from "react";
 
+export const GOLD_METALLIC_GRADIENT =
+  "linear-gradient(135deg, #7C5812 0%, #D4AF37 32%, #FFF3B0 50%, #C59B27 72%, #8A6216 100%)";
+
+export const GOLD_METALLIC_HORIZONTAL =
+  "linear-gradient(90deg, #7C5812 0%, #D4AF37 30%, #FFF3B0 50%, #C59B27 72%, #8A6216 100%)";
+
+export const GOLD_HAIRLINE_DIVIDER =
+  "linear-gradient(90deg, transparent 0%, rgba(124,88,18,0.45) 16%, rgba(212,175,55,0.75) 36%, rgba(255,243,176,0.95) 50%, rgba(197,155,39,0.75) 66%, rgba(138,98,22,0.45) 84%, transparent 100%)";
+
 /**
- * Matiz 1 (Fluido): Ondas e hilos dorados finos de corte elegante sobre fondo carbón/obsidiana.
- * 100% SVG inline liviano (<3 KB), sin imágenes externas ni impacto en LCP/red.
+ * Fondo principal de ondas e hilos dorados finos y fluidos sobre negro carbón profundo (#08070B).
+ * 100% SVG/CSS liviano, sin figuras geométricas (sin hexágonos, rombos ni cuadrículas),
+ * sin imágenes externas y optimizado para Microsoft Edge y todos los navegadores.
  */
 export const GoldSilkWavesBackdrop: React.FC<{ idPrefix?: string; className?: string }> = ({
   idPrefix = "hdv-silk",
   className = "",
 }) => {
-  const gradPrimary = `${idPrefix}-gold-primary`;
+  const gradMain = `${idPrefix}-gold-main`;
+  const gradMid = `${idPrefix}-gold-mid`;
   const gradSoft = `${idPrefix}-gold-soft`;
-  const gradSheen = `${idPrefix}-gold-sheen`;
+  const gradGlow = `${idPrefix}-gold-glow`;
 
   return (
     <div
       aria-hidden="true"
       className={`pointer-events-none select-none absolute inset-0 overflow-hidden ${className}`}
     >
-      {/* Brillo ambiental champán sumamente contenido en bordes */}
+      {/* Resplandor dorado suave contenido detrás del Hero */}
       <div
-        className="absolute -top-32 left-1/4 w-[520px] h-[340px] rounded-full blur-3xl opacity-15"
+        className="absolute -top-28 left-1/2 -translate-x-1/2 w-[680px] h-[340px] rounded-full blur-3xl opacity-22"
         style={{
           background:
-            "radial-gradient(circle, rgba(247,227,161,0.55) 0%, rgba(212,175,55,0.18) 45%, transparent 72%)",
+            "radial-gradient(ellipse at center, rgba(255,243,176,0.34) 0%, rgba(212,175,55,0.16) 44%, transparent 74%)",
         }}
       />
       <div
-        className="absolute bottom-0 right-1/6 w-[460px] h-[280px] rounded-full blur-3xl opacity-12"
+        className="absolute bottom-6 right-1/5 w-[440px] h-[260px] rounded-full blur-3xl opacity-16"
         style={{
           background:
-            "radial-gradient(circle, rgba(212,175,55,0.45) 0%, rgba(155,0,204,0.16) 55%, transparent 75%)",
+            "radial-gradient(ellipse at center, rgba(212,175,55,0.28) 0%, rgba(124,88,18,0.12) 52%, transparent 76%)",
         }}
       />
 
-      {/* Hilos y ondas doradas fluidas */}
+      {/* Ondas e hilos dorados metálicos fluidos */}
       <svg
         viewBox="0 0 1440 760"
         fill="none"
@@ -41,185 +52,157 @@ export const GoldSilkWavesBackdrop: React.FC<{ idPrefix?: string; className?: st
         className="absolute inset-0 w-full h-full opacity-55"
       >
         <defs>
-          <linearGradient id={gradPrimary} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#D4AF37" stopOpacity="0" />
-            <stop offset="18%" stopColor="#F9E7A8" stopOpacity="0.58" />
-            <stop offset="50%" stopColor="#D4AF37" stopOpacity="0.82" />
-            <stop offset="82%" stopColor="#F5D98B" stopOpacity="0.52" />
-            <stop offset="100%" stopColor="#8C6214" stopOpacity="0" />
+          <linearGradient id={gradMain} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#7C5812" stopOpacity="0" />
+            <stop offset="22%" stopColor="#D4AF37" stopOpacity="0.62" />
+            <stop offset="50%" stopColor="#FFF3B0" stopOpacity="0.92" />
+            <stop offset="76%" stopColor="#C59B27" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#8A6216" stopOpacity="0" />
           </linearGradient>
 
-          <linearGradient id={gradSoft} x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#8C6214" stopOpacity="0" />
-            <stop offset="28%" stopColor="#D4AF37" stopOpacity="0.34" />
-            <stop offset="65%" stopColor="#FCE9B0" stopOpacity="0.46" />
-            <stop offset="100%" stopColor="#D4AF37" stopOpacity="0" />
+          <linearGradient id={gradMid} x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#7C5812" stopOpacity="0" />
+            <stop offset="30%" stopColor="#D4AF37" stopOpacity="0.4" />
+            <stop offset="55%" stopColor="#FFF3B0" stopOpacity="0.56" />
+            <stop offset="80%" stopColor="#C59B27" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#8A6216" stopOpacity="0" />
           </linearGradient>
 
-          <radialGradient id={gradSheen} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#FFF4CC" stopOpacity="0.9" />
-            <stop offset="55%" stopColor="#D4AF37" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#D4AF37" stopOpacity="0" />
+          <linearGradient id={gradSoft} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#7C5812" stopOpacity="0" />
+            <stop offset="48%" stopColor="#D4AF37" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#8A6216" stopOpacity="0" />
+          </linearGradient>
+
+          <radialGradient id={gradGlow} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FFF3B0" stopOpacity="0.95" />
+            <stop offset="45%" stopColor="#D4AF37" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="#7C5812" stopOpacity="0" />
           </radialGradient>
         </defs>
 
-        {/* Haz superior izquierdo fluido */}
+        {/* Haz fluido superior */}
         <path
-          d="M-60 155 C 210 65, 420 265, 760 148 C 1035 52, 1245 182, 1500 96"
-          stroke={`url(#${gradPrimary})`}
-          strokeWidth="1.45"
+          d="M-80 148 C 210 48, 460 258, 780 132 C 1060 22, 1260 176, 1520 82"
+          stroke={`url(#${gradMain})`}
+          strokeWidth="1.5"
         />
         <path
-          d="M-60 174 C 225 90, 440 282, 775 166 C 1045 72, 1260 198, 1500 118"
-          stroke={`url(#${gradSoft})`}
+          d="M-80 166 C 228 72, 476 274, 796 150 C 1074 42, 1274 192, 1520 104"
+          stroke={`url(#${gradMid})`}
           strokeWidth="0.95"
         />
         <path
-          d="M-60 192 C 240 112, 460 298, 790 184 C 1060 92, 1275 214, 1500 138"
+          d="M-80 184 C 244 96, 494 290, 814 168 C 1090 62, 1288 208, 1520 124"
           stroke={`url(#${gradSoft})`}
           strokeWidth="0.65"
-          strokeOpacity="0.7"
         />
 
-        {/* Haz inferior fluido envolvente */}
+        {/* Haz fluido envolvente inferior */}
         <path
-          d="M-80 615 C 260 495, 520 695, 860 558 C 1120 452, 1295 572, 1520 485"
-          stroke={`url(#${gradPrimary})`}
-          strokeWidth="1.35"
+          d="M-80 610 C 260 486, 540 692, 875 552 C 1130 446, 1300 568, 1520 476"
+          stroke={`url(#${gradMain})`}
+          strokeWidth="1.4"
         />
         <path
-          d="M-80 634 C 275 518, 535 712, 875 578 C 1135 475, 1310 590, 1520 508"
-          stroke={`url(#${gradSoft})`}
+          d="M-80 628 C 276 508, 556 710, 892 572 C 1146 468, 1316 586, 1520 498"
+          stroke={`url(#${gradMid})`}
           strokeWidth="0.85"
         />
         <path
-          d="M-80 652 C 290 540, 550 728, 890 596 C 1150 496, 1325 608, 1520 530"
+          d="M-80 646 C 292 530, 572 726, 908 590 C 1162 490, 1332 604, 1520 518"
           stroke={`url(#${gradSoft})`}
           strokeWidth="0.6"
-          strokeOpacity="0.65"
         />
 
-        {/* Micro destellos puntuales sobre los hilos (muy sutiles y fuera del bloque de texto) */}
-        <circle cx="212" cy="116" r="2.2" fill={`url(#${gradSheen})`} />
-        <circle cx="1188" cy="134" r="2.5" fill={`url(#${gradSheen})`} />
-        <circle cx="1084" cy="508" r="2.2" fill={`url(#${gradSheen})`} />
+        {/* Puntos de luz circular suave a lo largo de los hilos (sin figuras geométricas) */}
+        <circle cx="242" cy="112" r="2.6" fill={`url(#${gradGlow})`} />
+        <circle cx="1162" cy="114" r="2.8" fill={`url(#${gradGlow})`} />
+        <circle cx="1078" cy="500" r="2.4" fill={`url(#${gradGlow})`} />
       </svg>
     </div>
   );
 };
 
 /**
- * Matiz 2 (Estructurado): Patrón geométrico/hexagonal sutil con curva dorada y destellos contenidos.
- * Ideal para tarjetas destacadas (HDV Pro / HDV Elite), bloque ROI, Club y Cupones y franjas focales.
+ * Resplandor dorado suave + hilos curvos fluidos para tarjetas y bloques focales.
+ * Cero hexágonos, cero rombos, cero cuadrículas y cero líneas cruzadas.
  */
-export const GoldHexArcBackdrop: React.FC<{
+export const GoldCardSilkGlowBackdrop: React.FC<{
   idPrefix: string;
-  variant?: "card" | "roi" | "banner";
+  intensity?: "subtle" | "featured" | "banner";
   className?: string;
-}> = ({ idPrefix, variant = "card", className = "" }) => {
-  const hexPatternId = `${idPrefix}-hex-pattern`;
-  const maskGradId = `${idPrefix}-mask-grad`;
-  const maskId = `${idPrefix}-hex-mask`;
-  const arcGradId = `${idPrefix}-arc-grad`;
-  const sparkleGradId = `${idPrefix}-sparkle-grad`;
+}> = ({ idPrefix, intensity = "featured", className = "" }) => {
+  const ribbonGradId = `${idPrefix}-ribbon-grad`;
+  const softRibbonGradId = `${idPrefix}-soft-ribbon-grad`;
+  const orbGradId = `${idPrefix}-orb-grad`;
 
-  const hexOpacity = variant === "banner" ? 0.2 : variant === "roi" ? 0.16 : 0.19;
+  const waveOpacity = intensity === "banner" ? 0.52 : intensity === "featured" ? 0.42 : 0.28;
 
   return (
     <div
       aria-hidden="true"
       className={`pointer-events-none select-none absolute inset-0 overflow-hidden rounded-[inherit] ${className}`}
     >
+      {/* Resplandor dorado ambiental en esquina superior */}
+      <div
+        className="absolute -top-20 -right-16 w-64 h-64 rounded-full blur-3xl"
+        style={{
+          opacity: intensity === "banner" ? 0.24 : intensity === "featured" ? 0.18 : 0.12,
+          background:
+            "radial-gradient(circle, rgba(255,243,176,0.5) 0%, rgba(212,175,55,0.22) 45%, transparent 72%)",
+        }}
+      />
+
+      {/* Hilos curvos dorados suaves (sin geometría ni patrones) */}
       <svg
         viewBox="0 0 600 420"
         fill="none"
-        preserveAspectRatio="xMidYMid slice"
+        preserveAspectRatio="none"
         className="absolute inset-0 w-full h-full"
+        style={{ opacity: waveOpacity }}
       >
         <defs>
-          {/* Teselación hexagonal geométrica fina */}
-          <pattern
-            id={hexPatternId}
-            width="44"
-            height="38.1"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M11 0 L33 0 L44 19.05 L33 38.1 L11 38.1 L0 19.05 Z"
-              fill="none"
-              stroke="#D4AF37"
-              strokeWidth="0.65"
-              strokeOpacity={hexOpacity}
-            />
-          </pattern>
-
-          {/* Máscara radial/esquina para mantener el centro 100% limpio para texto y precios */}
-          <radialGradient id={maskGradId} cx="86%" cy="16%" r="72%">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-            <stop offset="52%" stopColor="#FFFFFF" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-          </radialGradient>
-          <mask id={maskId}>
-            <rect width="600" height="420" fill={`url(#${maskGradId})`} />
-          </mask>
-
-          {/* Curva metálica dorada */}
-          <linearGradient id={arcGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D4AF37" stopOpacity="0" />
-            <stop offset="30%" stopColor="#FCE9B0" stopOpacity="0.65" />
-            <stop offset="68%" stopColor="#D4AF37" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#8C6214" stopOpacity="0" />
+          <linearGradient id={ribbonGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#7C5812" stopOpacity="0" />
+            <stop offset="28%" stopColor="#D4AF37" stopOpacity="0.65" />
+            <stop offset="52%" stopColor="#FFF3B0" stopOpacity="0.95" />
+            <stop offset="76%" stopColor="#C59B27" stopOpacity="0.62" />
+            <stop offset="100%" stopColor="#8A6216" stopOpacity="0" />
           </linearGradient>
 
-          <radialGradient id={sparkleGradId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#FFF7DA" stopOpacity="1" />
-            <stop offset="45%" stopColor="#D4AF37" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#D4AF37" stopOpacity="0" />
+          <linearGradient id={softRibbonGradId} x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#7C5812" stopOpacity="0" />
+            <stop offset="45%" stopColor="#D4AF37" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#8A6216" stopOpacity="0" />
+          </linearGradient>
+
+          <radialGradient id={orbGradId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#FFF3B0" stopOpacity="0.95" />
+            <stop offset="50%" stopColor="#D4AF37" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="#7C5812" stopOpacity="0" />
           </radialGradient>
         </defs>
 
-        {/* Malla hexagonal contenida hacia la esquina superior derecha */}
-        <rect width="600" height="420" fill={`url(#${hexPatternId})`} mask={`url(#${maskId})`} />
-
-        {/* Curva dorada arquitectónica doble */}
         <path
-          d="M 290 -18 C 365 88, 475 138, 622 152"
-          stroke={`url(#${arcGradId})`}
-          strokeWidth="1.5"
+          d="M 245 -14 C 340 82, 468 122, 622 138"
+          stroke={`url(#${ribbonGradId})`}
+          strokeWidth="1.45"
         />
         <path
-          d="M 332 -22 C 402 72, 498 118, 626 128"
-          stroke={`url(#${arcGradId})`}
-          strokeWidth="0.75"
-          strokeOpacity="0.65"
+          d="M 288 -18 C 378 68, 492 104, 626 116"
+          stroke={`url(#${softRibbonGradId})`}
+          strokeWidth="0.85"
+        />
+        <path
+          d="M -24 358 C 145 306, 285 388, 472 330"
+          stroke={`url(#${softRibbonGradId})`}
+          strokeWidth="0.8"
         />
 
-        {/* Destellos geométricos puntuales (estrella de 4 puntas contenida en esquina superior derecha) */}
-        <g transform="translate(524 128)" opacity="0.85">
-          <circle r="11" fill={`url(#${sparkleGradId})`} />
-          <path
-            d="M0 -7 L1.4 -1.4 L7 0 L1.4 1.4 L0 7 L-1.4 1.4 L-7 0 L-1.4 -1.4 Z"
-            fill="#FFF3C4"
-          />
-        </g>
-
-        <g transform="translate(424 72)" opacity="0.65">
-          <circle r="7" fill={`url(#${sparkleGradId})`} />
-          <path
-            d="M0 -4.5 L0.9 -0.9 L4.5 0 L0.9 0.9 L0 4.5 L-0.9 0.9 L-4.5 0 L-0.9 -0.9 Z"
-            fill="#F7E3A1"
-          />
-        </g>
-
-        {variant === "banner" && (
-          <g transform="translate(86 336)" opacity="0.6">
-            <circle r="8" fill={`url(#${sparkleGradId})`} />
-            <path
-              d="M0 -5 L1 -1 L5 0 L1 1 L0 5 L-1 1 L-5 0 L-1 -1 Z"
-              fill="#FFF3C4"
-            />
-          </g>
-        )}
+        {/* Punto de luz circular suave sobre la curva */}
+        <circle cx="496" cy="116" r="5" fill={`url(#${orbGradId})`} />
+        <circle cx="496" cy="116" r="1.6" fill="#FFF3B0" />
       </svg>
     </div>
   );
