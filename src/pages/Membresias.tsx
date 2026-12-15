@@ -45,12 +45,10 @@ import {
   GoldSilkWavesBackdrop,
 } from "@/components/membresias/LuxuryGoldBackdrops";
 
-const MAGENTA = "#FF0096";
-const TURQUOISE = "#00C8D4";
-const CHARCOAL_DEEP = "#08070B";
-const CHARCOAL_CARD = "#0E0C12";
-const CHARCOAL_ELEVATED = "#14111A";
+const PURE_BLACK = "#000000";
+const SURFACE_BLACK = "#050505";
 const GOLD_TEXT_LIGHT = "#FFF3B0";
+const GOLD_ACCENT = "#D4AF37";
 const PHONE = OFFICIAL_WHATSAPP_DISPLAY;
 
 const CINZEL_FONT = { fontFamily: "'Cinzel', 'Playfair Display', serif" };
@@ -64,11 +62,8 @@ const GOLD_TEXT_GRADIENT_STYLE: React.CSSProperties = {
   WebkitTextFillColor: "transparent",
 };
 
-const TURQUOISE_GOLD_GRADIENT =
-  "linear-gradient(135deg, #009FB0 0%, #00C8D4 55%, #7CECF2 100%)";
-
-const MAGENTA_LUXURY_GRADIENT =
-  "linear-gradient(135deg, #C80074 0%, #FF0096 52%, #FF4BB8 100%)";
+const GOLD_SUBTLE_BORDER =
+  "linear-gradient(135deg, rgba(124,88,18,0.55) 0%, rgba(212,175,55,0.45) 50%, rgba(138,98,22,0.45) 100%)";
 
 const AUTHORITY_METRICS = [
   {
@@ -76,32 +71,28 @@ const AUTHORITY_METRICS = [
     label: "Visitantes orgánicos",
     detail: "Tráfico real cualificado buscando hospedaje en Venezuela",
     icon: Users,
-    iconBg: TURQUOISE_GOLD_GRADIENT,
-    iconColor: "#FFFFFF",
+    featuredIcon: false,
   },
   {
     value: "0%",
     label: "Comisiones por reserva",
     detail: "Conservas el 100% de cada reserva directa por WhatsApp o web",
     icon: ShieldCheck,
-    iconBg: GOLD_METALLIC_GRADIENT,
-    iconColor: CHARCOAL_DEEP,
+    featuredIcon: true,
   },
   {
     value: "100/100",
     label: "Rendimiento técnico SEO",
     detail: "Infraestructura Edge optimizada para posicionar en Google",
     icon: TrendingUp,
-    iconBg: GOLD_METALLIC_GRADIENT,
-    iconColor: CHARCOAL_DEEP,
+    featuredIcon: true,
   },
   {
     value: "50 Cupos",
     label: "Programa Fundadores",
     detail: "Tarifa anual fundacional y prioridad estratégica garantizada",
     icon: Crown,
-    iconBg: MAGENTA_LUXURY_GRADIENT,
-    iconColor: "#FFFFFF",
+    featuredIcon: true,
   },
 ];
 
@@ -115,10 +106,6 @@ interface MembershipPlan {
   badgeText?: string;
   recommended?: boolean;
   elite?: boolean;
-  iconBg: string;
-  iconColor: string;
-  checkBg: string;
-  checkColor: string;
   icon: typeof Globe;
   roiNote: string;
   summary: string;
@@ -134,10 +121,6 @@ const MEMBERSHIP_PLANS: MembershipPlan[] = [
     annualPriceUsd: 180,
     monthlyEquivalent: "Equivalente a $15/mes",
     period: "/ año",
-    iconBg: TURQUOISE_GOLD_GRADIENT,
-    iconColor: "#FFFFFF",
-    checkBg: TURQUOISE_GOLD_GRADIENT,
-    checkColor: "#FFFFFF",
     icon: Globe,
     roiNote: "Recuperas toda la inversión anual con tu primera reserva directa sin comisiones OTA.",
     summary:
@@ -161,10 +144,6 @@ const MEMBERSHIP_PLANS: MembershipPlan[] = [
     period: "/ año",
     badgeText: "Recomendado · Cupo Fundador",
     recommended: true,
-    iconBg: GOLD_METALLIC_GRADIENT,
-    iconColor: CHARCOAL_DEEP,
-    checkBg: GOLD_METALLIC_GRADIENT,
-    checkColor: CHARCOAL_DEEP,
     icon: Smartphone,
     roiNote: "El plan más rentable: se paga solo con 2 reservas directas frente al 15%–20% de las OTAs.",
     summary:
@@ -188,10 +167,6 @@ const MEMBERSHIP_PLANS: MembershipPlan[] = [
     period: "/ año",
     badgeText: "ELITE · Hoteles Boutique & Resorts",
     elite: true,
-    iconBg: GOLD_METALLIC_GRADIENT,
-    iconColor: CHARCOAL_DEEP,
-    checkBg: GOLD_METALLIC_GRADIENT,
-    checkColor: CHARCOAL_DEEP,
     icon: Crown,
     roiNote: "Pensado para propiedades de alto ticket que buscan dominar portada nacional, Google y captación directa.",
     summary:
@@ -212,8 +187,6 @@ const MEMBER_ADDONS = [
   {
     id: "addon-audiovisual",
     icon: Camera,
-    iconBg: TURQUOISE_GOLD_GRADIENT,
-    iconColor: "#FFFFFF",
     name: "Producción Audiovisual y Fotografía HD",
     price: "$240",
     billing: "sesión profesional de instalaciones",
@@ -222,8 +195,6 @@ const MEMBER_ADDONS = [
   {
     id: "addon-meta-ads",
     icon: Megaphone,
-    iconBg: MAGENTA_LUXURY_GRADIENT,
-    iconColor: "#FFFFFF",
     name: "Campaña Extra y Configuración Meta Ads",
     price: "$190",
     billing: "estrategia + configuración + difusión HDV",
@@ -232,8 +203,6 @@ const MEMBER_ADDONS = [
   {
     id: "addon-reportaje-seo",
     icon: BookOpen,
-    iconBg: GOLD_METALLIC_GRADIENT,
-    iconColor: CHARCOAL_DEEP,
     name: "Reportaje Editorial SEO Adicional",
     price: "$140",
     billing: "publicación permanente en blog HDV",
@@ -242,8 +211,6 @@ const MEMBER_ADDONS = [
   {
     id: "addon-destacado-home",
     icon: Star,
-    iconBg: GOLD_METALLIC_GRADIENT,
-    iconColor: CHARCOAL_DEEP,
     name: "Destacado Extra en Portada (Home)",
     price: "$110",
     billing: "ciclo prioritario de 30 días",
@@ -512,7 +479,7 @@ export function Membresias() {
   return (
     <div
       className="min-h-screen text-white font-sans pb-20 md:pb-0"
-      style={{ backgroundColor: CHARCOAL_DEEP }}
+      style={{ backgroundColor: PURE_BLACK }}
     >
       <SeoHead
         title="Membresías Anuales para Hoteles y Posadas | 0% Comisiones | Hoteles de Venezuela"
@@ -520,23 +487,23 @@ export function Membresias() {
         canonicalUrl="https://hotelesdevenezuela.com/membresias"
       />
 
-      {/* ── FRANJA SUPERIOR EJECUTIVA (NEGRO CARBÓN + LÍNEA DORADA METÁLICA) ─ */}
+      {/* ── FRANJA SUPERIOR EJECUTIVA (NEGRO #000000 + DORADO METÁLICO) ──── */}
       <div
         className="relative py-2.5 px-4 text-center text-xs font-semibold"
-        style={{ backgroundColor: CHARCOAL_CARD }}
+        style={{ backgroundColor: PURE_BLACK }}
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <span
-            className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.2em] text-[10px] px-2.5 py-0.5 rounded-full text-[#08070B]"
+            className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.2em] text-[10px] px-2.5 py-0.5 rounded-full text-black"
             style={{ ...CINZEL_FONT, background: GOLD_METALLIC_GRADIENT }}
           >
-            <Crown className="w-3 h-3 text-[#08070B]" />
+            <Crown className="w-3 h-3 text-black" />
             50 Cupos Fundadores
           </span>
-          <span className="text-slate-200">
+          <span className="text-neutral-200">
             Membresías Anuales desde{" "}
             <strong style={{ color: GOLD_TEXT_LIGHT }}>$180/año</strong> ·{" "}
-            <strong className="text-[#00C8D4]">0% Comisiones por Reserva</strong>
+            <strong style={{ color: GOLD_TEXT_LIGHT }}>0% Comisiones por Reserva</strong>
           </span>
           <a
             href="#planes"
@@ -553,12 +520,12 @@ export function Membresias() {
         />
       </div>
 
-      {/* ── 1. HERO LUXURY: NEGRO CARBÓN + ONDAS E HILOS DORADOS FLUIDOS ──── */}
+      {/* ── 1. HERO LUXURY: NEGRO #000000 + ONDAS E HILOS DORADOS FLUIDOS ── */}
       <section
         className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-24"
         style={{
           background:
-            "radial-gradient(ellipse 70% 45% at 50% 0%, rgba(212,175,55,0.12), transparent 72%), linear-gradient(180deg, #08070B 0%, #0E0C12 58%, #08070B 100%)",
+            "radial-gradient(ellipse 68% 42% at 50% 0%, rgba(212,175,55,0.13), transparent 72%), #000000",
         }}
       >
         <GoldSilkWavesBackdrop idPrefix="membresias-hero" />
@@ -571,9 +538,9 @@ export function Membresias() {
           >
             <div
               className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em]"
-              style={{ ...CINZEL_FONT, backgroundColor: CHARCOAL_CARD, color: GOLD_TEXT_LIGHT }}
+              style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <Sparkles className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
               <span>Plataforma SaaS Hotelera · Trato Directo Sin Intermediarios</span>
             </div>
           </div>
@@ -587,31 +554,28 @@ export function Membresias() {
             Posicionamiento en <span style={GOLD_TEXT_GRADIENT_STYLE}>Google</span>
           </h1>
 
-          <p className="text-slate-200 text-base sm:text-lg mt-6 max-w-3xl mx-auto leading-relaxed font-medium">
+          <p className="text-neutral-200 text-base sm:text-lg mt-6 max-w-3xl mx-auto leading-relaxed font-medium">
             Membresías Anuales desde{" "}
             <strong style={{ color: GOLD_TEXT_LIGHT }}>$180/año</strong> ·{" "}
-            <strong className="text-[#00C8D4]">0% Comisiones por Reserva</strong> ·{" "}
+            <strong style={{ color: GOLD_TEXT_LIGHT }}>0% Comisiones por Reserva</strong> ·{" "}
             <strong className="text-white">50 Cupos Fundadores</strong>
           </p>
 
-          <p className="text-slate-300 text-sm sm:text-base mt-3 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-neutral-300 text-sm sm:text-base mt-3 max-w-2xl mx-auto leading-relaxed">
             Deja atrás las comisiones del <strong className="text-white">15% al 20%</strong> que
             cobran los intermediarios. Conserva el 100% de cada huésped con tu propia infraestructura
             digital y visibilidad orgánica en toda Venezuela.
           </p>
 
-          {/* CTAs principales del Hero */}
+          {/* CTAs principales del Hero (Exclusivamente Negro #000000 + Gradiente Dorado) */}
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <a
               href="#planes"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl font-black text-sm shadow-[0_14px_38px_-12px_rgba(212,175,55,0.45)] hover:brightness-105 transition-all"
-              style={{
-                background: GOLD_METALLIC_GRADIENT,
-                color: CHARCOAL_DEEP,
-              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl font-black text-sm text-black shadow-[0_14px_38px_-12px_rgba(212,175,55,0.45)] hover:brightness-105 transition-all"
+              style={{ background: GOLD_METALLIC_GRADIENT }}
             >
               <span>Asegurar Cupo Fundador ($390/año)</span>
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 text-black" />
             </a>
 
             <div
@@ -622,23 +586,23 @@ export function Membresias() {
                 originClick="Membresias · Hero Asesoria Ejecutiva"
                 whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
                 message="Hola, quiero conocer las Membresías Anuales (Esencial $180, Pro Cupo Fundador $390 o Elite $790) con 0% comisiones de Hoteles de Venezuela para mi establecimiento."
-                className="w-full inline-flex items-center justify-center gap-2 px-7 py-4 rounded-[15px] font-bold text-sm transition-colors cursor-pointer hover:bg-[#16131D]"
-                style={{ backgroundColor: CHARCOAL_CARD, color: GOLD_TEXT_LIGHT }}
+                className="w-full inline-flex items-center justify-center gap-2 px-7 py-4 rounded-[15px] font-bold text-sm transition-colors cursor-pointer hover:bg-neutral-950"
+                style={{ backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
               >
-                <MessageCircle className="w-4 h-4 text-[#00C8D4]" />
+                <MessageCircle className="w-4 h-4" style={{ color: GOLD_ACCENT }} />
                 <span>Asesoría Comercial · {PHONE}</span>
               </B2BWhatsAppLeadButton>
             </div>
           </div>
 
-          {/* ── CALCULADORA / COMPARATIVA VISUAL DE RENTABILIDAD (BORDE METÁLICO + ONDAS SUAVES) ─ */}
+          {/* ── CALCULADORA / COMPARATIVA VISUAL DE RENTABILIDAD (NEGRO #000000 + DORADO) ─ */}
           <div
             className="mt-12 p-[1px] rounded-3xl shadow-[0_24px_70px_-24px_rgba(212,175,55,0.22)]"
             style={{ background: GOLD_METALLIC_GRADIENT }}
           >
             <div
               className="relative overflow-hidden rounded-[23px] p-6 sm:p-8 text-left"
-              style={{ backgroundColor: CHARCOAL_CARD }}
+              style={{ backgroundColor: PURE_BLACK }}
             >
               <GoldCardSilkGlowBackdrop idPrefix="membresias-roi" intensity="featured" />
 
@@ -649,7 +613,7 @@ export function Membresias() {
                       className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
                       style={{ background: GOLD_METALLIC_GRADIENT }}
                     >
-                      <Calculator className="w-5 h-5 text-[#08070B]" />
+                      <Calculator className="w-5 h-5 text-black" />
                     </div>
                     <div>
                       <span
@@ -667,10 +631,10 @@ export function Membresias() {
                     </div>
                   </div>
                   <div
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold self-start lg:self-auto border border-[#D4AF37]/35"
-                    style={{ backgroundColor: CHARCOAL_ELEVATED, color: GOLD_TEXT_LIGHT }}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold self-start lg:self-auto border border-[#D4AF37]/40"
+                    style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
                   >
-                    <ShieldCheck className="w-4 h-4 shrink-0 text-[#00C8D4]" />
+                    <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: GOLD_ACCENT }} />
                     <span>Conservas el 100% de cada reserva directa</span>
                   </div>
                 </div>
@@ -687,10 +651,10 @@ export function Membresias() {
                   <div className="lg:col-span-5 space-y-5">
                     <div>
                       <div className="flex items-center justify-between text-xs font-bold mb-2">
-                        <span className="text-slate-300">Valor promedio de estadía (USD)</span>
+                        <span className="text-neutral-300">Valor promedio de estadía (USD)</span>
                         <span
-                          className="font-black tabular-nums px-2.5 py-0.5 rounded-lg border border-[#D4AF37]/35"
-                          style={{ backgroundColor: CHARCOAL_ELEVATED, color: GOLD_TEXT_LIGHT }}
+                          className="font-black tabular-nums px-2.5 py-0.5 rounded-lg border border-[#D4AF37]/40"
+                          style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
                         >
                           ${avgStayUsd} USD
                         </span>
@@ -705,7 +669,7 @@ export function Membresias() {
                         aria-label="Valor promedio de estadía en dólares"
                         className="w-full accent-[#D4AF37] cursor-pointer"
                       />
-                      <div className="flex justify-between text-[10px] text-slate-400 font-semibold mt-1 tabular-nums">
+                      <div className="flex justify-between text-[10px] text-neutral-400 font-semibold mt-1 tabular-nums">
                         <span>$80</span>
                         <span>$220</span>
                         <span>$400</span>
@@ -715,10 +679,10 @@ export function Membresias() {
 
                     <div>
                       <div className="flex items-center justify-between text-xs font-bold mb-2">
-                        <span className="text-slate-300">Reservas directas estimadas al mes</span>
+                        <span className="text-neutral-300">Reservas directas estimadas al mes</span>
                         <span
-                          className="font-black tabular-nums px-2.5 py-0.5 rounded-lg border border-[#D4AF37]/35"
-                          style={{ backgroundColor: CHARCOAL_ELEVATED, color: GOLD_TEXT_LIGHT }}
+                          className="font-black tabular-nums px-2.5 py-0.5 rounded-lg border border-[#D4AF37]/40"
+                          style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
                         >
                           {monthlyBookings} reservas / mes
                         </span>
@@ -731,9 +695,9 @@ export function Membresias() {
                         value={monthlyBookings}
                         onChange={(e) => setMonthlyBookings(Number(e.target.value))}
                         aria-label="Reservas directas estimadas al mes"
-                        className="w-full accent-[#00C8D4] cursor-pointer"
+                        className="w-full accent-[#D4AF37] cursor-pointer"
                       />
-                      <div className="flex justify-between text-[10px] text-slate-400 font-semibold mt-1 tabular-nums">
+                      <div className="flex justify-between text-[10px] text-neutral-400 font-semibold mt-1 tabular-nums">
                         <span>2 / mes</span>
                         <span>6 / mes</span>
                         <span>15 / mes</span>
@@ -742,17 +706,17 @@ export function Membresias() {
                     </div>
 
                     <p
-                      className="text-[11px] text-slate-300 leading-relaxed border border-white/10 rounded-xl p-3"
-                      style={{ backgroundColor: CHARCOAL_ELEVATED }}
+                      className="text-[11px] text-neutral-300 leading-relaxed border border-[#D4AF37]/25 rounded-xl p-3"
+                      style={{ backgroundColor: SURFACE_BLACK }}
                     >
                       Con estadías de <strong className="text-white">${avgStayUsd}</strong>, recuperas{" "}
-                      <strong className="text-[#00C8D4]">HDV Esencial ($180/año)</strong> con{" "}
+                      <strong style={{ color: GOLD_TEXT_LIGHT }}>HDV Esencial ($180/año)</strong>{" "}
+                      con{" "}
                       <strong className="text-white">
                         {roiMetrics.bookingsToPayEsencial}{" "}
                         {roiMetrics.bookingsToPayEsencial === 1 ? "reserva" : "reservas"}
                       </strong>{" "}
-                      y{" "}
-                      <strong style={{ color: GOLD_TEXT_LIGHT }}>HDV Pro ($390/año)</strong> con
+                      y <strong style={{ color: GOLD_TEXT_LIGHT }}>HDV Pro ($390/año)</strong> con
                       solo{" "}
                       <strong className="text-white">
                         {roiMetrics.bookingsToPayPro}{" "}
@@ -765,22 +729,22 @@ export function Membresias() {
                   {/* Tarjetas de contraste financiero */}
                   <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div
-                      className="rounded-2xl p-5 border border-rose-400/25 flex flex-col justify-between"
-                      style={{ backgroundColor: CHARCOAL_ELEVATED }}
+                      className="rounded-2xl p-5 border border-neutral-800 flex flex-col justify-between"
+                      style={{ backgroundColor: SURFACE_BLACK }}
                     >
                       <div>
                         <span
-                          className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-rose-300"
+                          className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-400"
                           style={CINZEL_FONT}
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <X className="w-3.5 h-3.5 text-neutral-400" />
                           Intermediarios / OTAs (18%)
                         </span>
-                        <p className="text-3xl font-black text-rose-300 mt-3 tabular-nums">
+                        <p className="text-3xl font-black text-neutral-200 mt-3 tabular-nums">
                           -{formatUsd(roiMetrics.annualOtaFeesLost)}
-                          <span className="text-xs font-semibold text-slate-400"> / año</span>
+                          <span className="text-xs font-semibold text-neutral-400"> / año</span>
                         </p>
-                        <p className="text-xs text-slate-300 mt-2 leading-relaxed">
+                        <p className="text-xs text-neutral-300 mt-2 leading-relaxed">
                           En comisiones cedidas al año sobre{" "}
                           <strong className="text-white tabular-nums">
                             {formatUsd(roiMetrics.annualGrossRevenue)}
@@ -788,7 +752,7 @@ export function Membresias() {
                           de facturación anual.
                         </p>
                       </div>
-                      <div className="mt-4 pt-3 border-t border-white/10 text-[11px] font-semibold text-rose-200/80">
+                      <div className="mt-4 pt-3 border-t border-neutral-800 text-[11px] font-semibold text-neutral-400">
                         Cuanto más vendes, más pagas en comisiones.
                       </div>
                     </div>
@@ -801,7 +765,7 @@ export function Membresias() {
                         className="rounded-[15px] p-5 h-full flex flex-col justify-between"
                         style={{
                           background:
-                            "radial-gradient(circle at 85% 15%, rgba(212,175,55,0.16), transparent 60%), #110F16",
+                            "radial-gradient(circle at 85% 15%, rgba(212,175,55,0.16), transparent 60%), #000000",
                         }}
                       >
                         <div>
@@ -809,7 +773,7 @@ export function Membresias() {
                             className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em]"
                             style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
                           >
-                            <Check className="w-3.5 h-3.5 stroke-[3] text-[#00C8D4]" />
+                            <Check className="w-3.5 h-3.5 stroke-[3]" style={{ color: GOLD_TEXT_LIGHT }} />
                             HDV Pro · 0% Comisiones
                           </span>
                           <p
@@ -817,18 +781,21 @@ export function Membresias() {
                             style={GOLD_TEXT_GRADIENT_STYLE}
                           >
                             +{formatUsd(roiMetrics.annualNetSavingsVsPro)}
-                            <span className="text-xs font-semibold text-slate-200 block sm:inline sm:ml-1">
+                            <span className="text-xs font-semibold text-neutral-200 block sm:inline sm:ml-1">
                               ahorro neto/año
                             </span>
                           </p>
-                          <p className="text-xs text-slate-200 mt-2 leading-relaxed">
+                          <p className="text-xs text-neutral-200 mt-2 leading-relaxed">
                             Pagas una sola cuota fija de{" "}
                             <strong style={{ color: GOLD_TEXT_LIGHT }}>$390/año</strong> y conservas
-                            el <strong className="text-[#00C8D4]">100%</strong> de tus reservas
-                            directas.
+                            el <strong style={{ color: GOLD_TEXT_LIGHT }}>100%</strong> de tus
+                            reservas directas.
                           </p>
                         </div>
-                        <div className="mt-4 pt-3 border-t border-[#D4AF37]/25 text-[11px] font-extrabold text-[#FFF3B0]">
+                        <div
+                          className="mt-4 pt-3 border-t border-[#D4AF37]/30 text-[11px] font-extrabold"
+                          style={{ color: GOLD_TEXT_LIGHT }}
+                        >
                           Inversión fija anual · 0% sobre tus ingresos
                         </div>
                       </div>
@@ -848,8 +815,8 @@ export function Membresias() {
           style={{ background: GOLD_HAIRLINE_DIVIDER }}
         >
           <div
-            className="rounded-[23px] p-5 sm:p-7 border border-white/10"
-            style={{ backgroundColor: CHARCOAL_CARD }}
+            className="rounded-[23px] p-5 sm:p-7 border border-[#D4AF37]/20"
+            style={{ backgroundColor: PURE_BLACK }}
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {AUTHORITY_METRICS.map((metric) => {
@@ -857,14 +824,20 @@ export function Membresias() {
                 return (
                   <div
                     key={metric.label}
-                    className="rounded-2xl p-4 border border-[#D4AF37]/20 flex items-start gap-3.5 text-left"
-                    style={{ backgroundColor: CHARCOAL_ELEVATED }}
+                    className="rounded-2xl p-4 border border-[#D4AF37]/25 flex items-start gap-3.5 text-left"
+                    style={{ backgroundColor: SURFACE_BLACK }}
                   >
                     <div
                       className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-md"
-                      style={{ background: metric.iconBg }}
+                      style={{
+                        background: metric.featuredIcon ? GOLD_METALLIC_GRADIENT : PURE_BLACK,
+                        border: metric.featuredIcon ? undefined : "1px solid rgba(212,175,55,0.55)",
+                      }}
                     >
-                      <Icon className="w-5 h-5" style={{ color: metric.iconColor }} />
+                      <Icon
+                        className="w-5 h-5"
+                        style={{ color: metric.featuredIcon ? PURE_BLACK : GOLD_TEXT_LIGHT }}
+                      />
                     </div>
                     <div className="min-w-0">
                       <p className="text-2xl font-black text-white leading-none tabular-nums">
@@ -876,7 +849,9 @@ export function Membresias() {
                       >
                         {metric.label}
                       </p>
-                      <p className="text-[11px] text-slate-300 mt-1 leading-snug">{metric.detail}</p>
+                      <p className="text-[11px] text-neutral-300 mt-1 leading-snug">
+                        {metric.detail}
+                      </p>
                     </div>
                   </div>
                 );
@@ -892,16 +867,16 @@ export function Membresias() {
         className="py-14 sm:py-20 px-4 sm:px-6 relative overflow-hidden"
         style={{
           background:
-            "radial-gradient(ellipse 65% 35% at 50% 8%, rgba(212,175,55,0.09), transparent 70%), linear-gradient(180deg, #08070B 0%, #0E0C12 100%)",
+            "radial-gradient(ellipse 65% 35% at 50% 6%, rgba(212,175,55,0.09), transparent 70%), #000000",
         }}
       >
         <div className="max-w-6xl mx-auto relative z-10">
           <div className="text-center max-w-3xl mx-auto mb-12">
             <span
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.22em] border border-[#D4AF37]/40 mb-4"
-              style={{ ...CINZEL_FONT, backgroundColor: CHARCOAL_CARD, color: GOLD_TEXT_LIGHT }}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.22em] border border-[#D4AF37]/45 mb-4"
+              style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
             >
-              <Layers className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <Layers className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
               Membresías Anuales B2B · 0% Comisiones
             </span>
             <h2
@@ -910,7 +885,7 @@ export function Membresias() {
             >
               3 Niveles Anuales para Multiplicar tus Reservas Directas
             </h2>
-            <p className="text-slate-300 text-sm sm:text-base mt-3 leading-relaxed">
+            <p className="text-neutral-300 text-sm sm:text-base mt-3 leading-relaxed">
               Sin tarifas mensuales infladas ni porcentajes sobre tus habitaciones. Elige el plan
               que impulsa la operación digital de tu propiedad durante todo el año.
             </p>
@@ -922,6 +897,7 @@ export function Membresias() {
               const Icon = plan.icon;
               const isRec = Boolean(plan.recommended);
               const isElite = Boolean(plan.elite);
+              const isGoldFilled = isRec || isElite;
               const finalPrice = getDiscountedPrice(plan.annualPriceUsd);
               const hasAppliedBenefit = Boolean(appliedCoupon && finalPrice < plan.annualPriceUsd);
 
@@ -937,19 +913,15 @@ export function Membresias() {
                         : "p-[1px] shadow-xl"
                   }`}
                   style={{
-                    background:
-                      isRec || isElite
-                        ? GOLD_METALLIC_GRADIENT
-                        : "linear-gradient(135deg, rgba(255,255,255,0.16), rgba(212,175,55,0.28), rgba(255,255,255,0.1))",
+                    background: isGoldFilled ? GOLD_METALLIC_GRADIENT : GOLD_SUBTLE_BORDER,
                   }}
                 >
                   {plan.badgeText && (
                     <div
-                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 px-4 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.18em] whitespace-nowrap shadow-lg"
+                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 px-4 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.18em] text-black whitespace-nowrap shadow-lg"
                       style={{
                         ...CINZEL_FONT,
                         background: GOLD_METALLIC_GRADIENT,
-                        color: CHARCOAL_DEEP,
                       }}
                     >
                       {plan.badgeText}
@@ -958,11 +930,9 @@ export function Membresias() {
 
                   <div
                     className="relative overflow-hidden rounded-[22px] p-7 sm:p-8 flex flex-col flex-1 text-left"
-                    style={{
-                      backgroundColor: isRec ? "#110F16" : CHARCOAL_CARD,
-                    }}
+                    style={{ backgroundColor: PURE_BLACK }}
                   >
-                    {(isRec || isElite) && (
+                    {isGoldFilled && (
                       <GoldCardSilkGlowBackdrop
                         idPrefix={`plan-${plan.id}`}
                         intensity={isRec ? "featured" : "subtle"}
@@ -975,17 +945,24 @@ export function Membresias() {
                         <div className="flex items-center gap-3.5">
                           <div
                             className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                            style={{ background: plan.iconBg }}
+                            style={
+                              isGoldFilled
+                                ? { background: GOLD_METALLIC_GRADIENT }
+                                : {
+                                    backgroundColor: PURE_BLACK,
+                                    border: "1px solid rgba(212,175,55,0.6)",
+                                  }
+                            }
                           >
-                            <Icon className="w-6 h-6" style={{ color: plan.iconColor }} />
+                            <Icon
+                              className="w-6 h-6"
+                              style={{ color: isGoldFilled ? PURE_BLACK : GOLD_TEXT_LIGHT }}
+                            />
                           </div>
                           <div>
                             <p
                               className="text-[10px] font-bold uppercase tracking-[0.18em]"
-                              style={{
-                                ...CINZEL_FONT,
-                                color: isRec || isElite ? GOLD_TEXT_LIGHT : TURQUOISE,
-                              }}
+                              style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
                             >
                               {plan.tierLabel}
                             </p>
@@ -1004,26 +981,26 @@ export function Membresias() {
                         <div className="flex items-baseline gap-2">
                           <span
                             className="text-4xl sm:text-5xl font-black tracking-tight tabular-nums"
-                            style={isRec || isElite ? GOLD_TEXT_GRADIENT_STYLE : { color: "#FFFFFF" }}
+                            style={isGoldFilled ? GOLD_TEXT_GRADIENT_STYLE : { color: "#FFFFFF" }}
                           >
                             ${plan.annualPriceUsd}
                           </span>
-                          <span className="text-sm font-bold text-slate-300">{plan.period}</span>
+                          <span className="text-sm font-bold text-neutral-300">{plan.period}</span>
                         </div>
-                        <p className="text-xs font-semibold text-slate-400 mt-1 tabular-nums">
+                        <p className="text-xs font-semibold text-neutral-400 mt-1 tabular-nums">
                           {plan.monthlyEquivalent}
                         </p>
 
                         {hasAppliedBenefit && appliedCoupon && (
                           <div
-                            className="mt-3 px-3 py-2 rounded-xl border border-[#D4AF37]/45 flex items-center justify-between gap-2 text-xs"
-                            style={{ backgroundColor: CHARCOAL_ELEVATED }}
+                            className="mt-3 px-3 py-2 rounded-xl border border-[#D4AF37]/50 flex items-center justify-between gap-2 text-xs"
+                            style={{ backgroundColor: SURFACE_BLACK }}
                           >
                             <span
                               className="font-bold inline-flex items-center gap-1.5"
                               style={{ color: GOLD_TEXT_LIGHT }}
                             >
-                              <Ticket className="w-3.5 h-3.5 shrink-0 text-[#D4AF37]" />
+                              <Ticket className="w-3.5 h-3.5 shrink-0" style={{ color: GOLD_ACCENT }} />
                               Con cupón {appliedCoupon.code}:
                             </span>
                             <span className="font-black text-white tabular-nums">
@@ -1032,21 +1009,21 @@ export function Membresias() {
                           </div>
                         )}
 
-                        {/* Sello obligatorio 0% comisiones con acento dorado metálico */}
+                        {/* Sello obligatorio 0% comisiones en negro + dorado metálico */}
                         <div
-                          className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#D4AF37]/35 text-[10px] font-bold uppercase tracking-[0.12em]"
+                          className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#D4AF37]/40 text-[10px] font-bold uppercase tracking-[0.12em]"
                           style={{
                             ...CINZEL_FONT,
-                            backgroundColor: CHARCOAL_ELEVATED,
+                            backgroundColor: SURFACE_BLACK,
                             color: GOLD_TEXT_LIGHT,
                           }}
                         >
-                          <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[#00C8D4]" />
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" style={{ color: GOLD_ACCENT }} />
                           <span>0% Comisiones · Trato Directo</span>
                         </div>
 
                         {/* Subtítulo de ROI */}
-                        <p className="mt-3 text-xs font-semibold text-slate-300 leading-relaxed">
+                        <p className="mt-3 text-xs font-semibold text-neutral-300 leading-relaxed">
                           {plan.roiNote}
                         </p>
                       </div>
@@ -1058,24 +1035,31 @@ export function Membresias() {
                         style={{ background: GOLD_HAIRLINE_DIVIDER }}
                       />
 
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-6">
+                      <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed mb-6">
                         {plan.summary}
                       </p>
 
-                      {/* Lista de beneficios */}
+                      {/* Lista de beneficios (checks en dorado metálico + negro) */}
                       <ul className="space-y-3 mb-8 flex-1">
                         {plan.features.map((feat, idx) => (
                           <li
                             key={idx}
-                            className="flex items-start gap-2.5 text-xs sm:text-[13px] text-slate-100"
+                            className="flex items-start gap-2.5 text-xs sm:text-[13px] text-neutral-100"
                           >
                             <span
                               className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5"
-                              style={{ background: plan.checkBg }}
+                              style={
+                                isGoldFilled
+                                  ? { background: GOLD_METALLIC_GRADIENT }
+                                  : {
+                                      backgroundColor: PURE_BLACK,
+                                      border: "1px solid rgba(212,175,55,0.6)",
+                                    }
+                              }
                             >
                               <Check
                                 className="w-3.5 h-3.5 stroke-[3]"
-                                style={{ color: plan.checkColor }}
+                                style={{ color: isGoldFilled ? PURE_BLACK : GOLD_TEXT_LIGHT }}
                               />
                             </span>
                             <span className="leading-snug">{feat}</span>
@@ -1083,27 +1067,37 @@ export function Membresias() {
                         ))}
                       </ul>
 
-                      {/* CTA */}
-                      <B2BWhatsAppLeadButton
-                        originClick={`Membresias Anuales · ${plan.name}${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
-                        subtitle={`$${finalPrice} ${plan.period} · 0% Comisiones`}
-                        whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                        message={buildPlanWhatsAppMessage(plan)}
-                        className="w-full py-4 px-5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all cursor-pointer"
-                        style={
-                          isRec
-                            ? { background: GOLD_METALLIC_GRADIENT, color: CHARCOAL_DEEP }
-                            : isElite
-                              ? {
-                                  background: GOLD_METALLIC_GRADIENT,
-                                  color: CHARCOAL_DEEP,
-                                }
-                              : { background: TURQUOISE_GOLD_GRADIENT, color: "#FFFFFF" }
-                        }
-                      >
-                        <span>{plan.cta}</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </B2BWhatsAppLeadButton>
+                      {/* CTA (Negro + Dorado metálico de alto contraste) */}
+                      {isGoldFilled ? (
+                        <B2BWhatsAppLeadButton
+                          originClick={`Membresias Anuales · ${plan.name}${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
+                          subtitle={`$${finalPrice} ${plan.period} · 0% Comisiones`}
+                          whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+                          message={buildPlanWhatsAppMessage(plan)}
+                          className="w-full py-4 px-5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider text-black flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all cursor-pointer"
+                          style={{ background: GOLD_METALLIC_GRADIENT }}
+                        >
+                          <span>{plan.cta}</span>
+                          <ChevronRight className="w-4 h-4 text-black" />
+                        </B2BWhatsAppLeadButton>
+                      ) : (
+                        <div
+                          className="p-[1px] rounded-2xl"
+                          style={{ background: GOLD_METALLIC_GRADIENT }}
+                        >
+                          <B2BWhatsAppLeadButton
+                            originClick={`Membresias Anuales · ${plan.name}${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
+                            subtitle={`$${finalPrice} ${plan.period} · 0% Comisiones`}
+                            whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+                            message={buildPlanWhatsAppMessage(plan)}
+                            className="w-full py-4 px-5 rounded-[15px] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-neutral-950 transition-all cursor-pointer"
+                            style={{ backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
+                          >
+                            <span>{plan.cta}</span>
+                            <ChevronRight className="w-4 h-4" style={{ color: GOLD_TEXT_LIGHT }} />
+                          </B2BWhatsAppLeadButton>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1111,7 +1105,7 @@ export function Membresias() {
             })}
           </div>
 
-          {/* ── CONEXIÓN LIMPIA CON CLUB Y CUPONES (NEGRO CARBÓN + BORDE DORADO) ─ */}
+          {/* ── CONEXIÓN LIMPIA CON CLUB Y CUPONES (NEGRO #000000 + DORADO) ─ */}
           <div
             id="cupones"
             className="mt-10 p-[1px] rounded-3xl shadow-xl"
@@ -1119,7 +1113,7 @@ export function Membresias() {
           >
             <div
               className="relative overflow-hidden rounded-[23px] p-6 sm:p-8"
-              style={{ backgroundColor: CHARCOAL_CARD }}
+              style={{ backgroundColor: PURE_BLACK }}
             >
               <GoldCardSilkGlowBackdrop idPrefix="membresias-cupones" intensity="subtle" />
 
@@ -1129,14 +1123,14 @@ export function Membresias() {
                     className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
                     style={{ background: GOLD_METALLIC_GRADIENT }}
                   >
-                    <Ticket className="w-6 h-6 text-[#08070B]" />
+                    <Ticket className="w-6 h-6 text-black" />
                   </div>
                   <div>
                     <span
                       className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em]"
                       style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
                     >
-                      <Tag className="w-3 h-3 text-[#D4AF37]" />
+                      <Tag className="w-3 h-3" style={{ color: GOLD_ACCENT }} />
                       Club y Cupones · Beneficio Promocional / Cupos Fundadores
                     </span>
                     <h3
@@ -1145,7 +1139,7 @@ export function Membresias() {
                     >
                       ¿Cuentas con un Código de Cupón o Invitación de Fundador?
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-neutral-300 mt-1 leading-relaxed">
                       Valida aquí tu código del módulo{" "}
                       <strong className="text-white">Club y Cupones</strong> para calcular tu
                       beneficio anual y adjuntarlo automáticamente al activar tu plan.
@@ -1156,15 +1150,18 @@ export function Membresias() {
                 <div className="lg:col-span-6">
                   {appliedCoupon ? (
                     <div
-                      className="rounded-2xl p-4 border border-[#00C8D4]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                      style={{ backgroundColor: CHARCOAL_ELEVATED }}
+                      className="rounded-2xl p-4 border border-[#D4AF37]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      style={{ backgroundColor: SURFACE_BLACK }}
                     >
                       <div>
-                        <p className="text-xs font-black uppercase tracking-wider text-[#00C8D4] flex items-center gap-1.5">
-                          <Check className="w-4 h-4 stroke-[3]" />
+                        <p
+                          className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
+                          style={{ color: GOLD_TEXT_LIGHT }}
+                        >
+                          <Check className="w-4 h-4 stroke-[3]" style={{ color: GOLD_TEXT_LIGHT }} />
                           Cupón activo: {appliedCoupon.code}
                         </p>
-                        <p className="text-xs text-slate-200 mt-1 font-semibold">
+                        <p className="text-xs text-neutral-200 mt-1 font-semibold">
                           {appliedCoupon.label} — aplicado al abrir cualquiera de los 3 planes
                           anuales.
                         </p>
@@ -1176,7 +1173,7 @@ export function Membresias() {
                           setCouponInput("");
                           setCouponError(null);
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors shrink-0 cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D4AF37]/40 hover:bg-neutral-900 text-xs font-bold text-white transition-colors shrink-0 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>Quitar</span>
@@ -1193,19 +1190,19 @@ export function Membresias() {
                         }}
                         placeholder="Ej. FUNDADOR50 o código Club y Cupones"
                         aria-label="Código de cupón de Club y Cupones"
-                        className="flex-1 px-4 py-3.5 rounded-2xl border border-[#D4AF37]/30 text-white placeholder:text-slate-400 text-xs sm:text-sm font-bold uppercase tracking-wider focus:outline-none focus:border-[#FFF3B0]"
-                        style={{ backgroundColor: CHARCOAL_DEEP }}
+                        className="flex-1 px-4 py-3.5 rounded-2xl border border-[#D4AF37]/35 text-white placeholder:text-neutral-500 text-xs sm:text-sm font-bold uppercase tracking-wider focus:outline-none focus:border-[#FFF3B0]"
+                        style={{ backgroundColor: SURFACE_BLACK }}
                       />
                       <button
                         type="submit"
                         disabled={couponLoading}
-                        className="px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all cursor-pointer disabled:opacity-60 shrink-0"
-                        style={{ background: GOLD_METALLIC_GRADIENT, color: CHARCOAL_DEEP }}
+                        className="px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider text-black flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all cursor-pointer disabled:opacity-60 shrink-0"
+                        style={{ background: GOLD_METALLIC_GRADIENT }}
                       >
                         {couponLoading ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <Loader2 className="w-4 h-4 animate-spin text-black" />
                         ) : (
-                          <Ticket className="w-4 h-4" />
+                          <Ticket className="w-4 h-4 text-black" />
                         )}
                         <span>Validar Cupón</span>
                       </button>
@@ -1213,7 +1210,7 @@ export function Membresias() {
                   )}
 
                   {couponError && (
-                    <p className="text-xs text-rose-300 font-semibold mt-2.5">{couponError}</p>
+                    <p className="text-xs text-amber-200 font-semibold mt-2.5">{couponError}</p>
                   )}
                 </div>
               </div>
@@ -1233,16 +1230,16 @@ export function Membresias() {
       <section
         id="potenciadores"
         className="py-16 sm:py-20 px-4 sm:px-6"
-        style={{ background: "linear-gradient(180deg, #0E0C12 0%, #08070B 100%)" }}
+        style={{ backgroundColor: PURE_BLACK }}
       >
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 text-left">
             <div className="max-w-2xl">
               <span
-                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/35 mb-3"
-                style={{ ...CINZEL_FONT, backgroundColor: CHARCOAL_CARD, color: GOLD_TEXT_LIGHT }}
+                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/40 mb-3"
+                style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <Sparkles className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
                 Servicios Adicionales B2B
               </span>
               <h2
@@ -1251,37 +1248,37 @@ export function Membresias() {
               >
                 Potenciadores Exclusivos para Miembros
               </h2>
-              <p className="text-slate-300 text-sm mt-2 leading-relaxed">
+              <p className="text-neutral-300 text-sm mt-2 leading-relaxed">
                 Complementa tu membresía anual con producción visual profesional, campañas
                 adicionales o exposición prioritaria en temporadas de alta demanda.
               </p>
             </div>
             <div
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-[#D4AF37]/30 text-xs font-bold text-[#00C8D4] shrink-0 self-start md:self-auto"
-              style={{ backgroundColor: CHARCOAL_CARD }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-[#D4AF37]/40 text-xs font-bold shrink-0 self-start md:self-auto"
+              style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
             >
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck className="w-4 h-4" style={{ color: GOLD_ACCENT }} />
               <span>0% comisiones sobre reservas generadas</span>
             </div>
           </div>
 
           {/* Aclaratoria transparente sobre pauta pagada en Meta Ads */}
           <div
-            className="mb-8 rounded-2xl p-4 sm:p-5 border border-[#D4AF37]/35 flex items-start gap-3.5 text-left"
-            style={{ backgroundColor: CHARCOAL_CARD }}
+            className="mb-8 rounded-2xl p-4 sm:p-5 border border-[#D4AF37]/40 flex items-start gap-3.5 text-left"
+            style={{ backgroundColor: SURFACE_BLACK }}
           >
             <div
               className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
               style={{ background: GOLD_METALLIC_GRADIENT }}
             >
-              <Megaphone className="w-4 h-4 text-[#08070B]" />
+              <Megaphone className="w-4 h-4 text-black" />
             </div>
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
               <strong className="text-white">Transparencia en Meta Ads:</strong> Tanto en el plan{" "}
               <strong style={{ color: GOLD_TEXT_LIGHT }}>HDV Elite ($790/año)</strong> como en los
               potenciadores de campañas extra, Hoteles de Venezuela incluye la estrategia, difusión
               en canales oficiales y configuración técnica;{" "}
-              <strong className="text-[#00C8D4]">
+              <strong style={{ color: GOLD_TEXT_LIGHT }}>
                 el presupuesto de pauta pagada en Meta Ads corre directamente por cuenta del
                 establecimiento
               </strong>
@@ -1295,16 +1292,16 @@ export function Membresias() {
               return (
                 <div
                   key={addon.id}
-                  className="rounded-3xl p-6 border border-[#D4AF37]/25 hover:border-[#D4AF37]/60 flex flex-col justify-between text-left transition-all"
-                  style={{ backgroundColor: CHARCOAL_CARD }}
+                  className="rounded-3xl p-6 border border-[#D4AF37]/30 hover:border-[#FFF3B0]/70 flex flex-col justify-between text-left transition-all"
+                  style={{ backgroundColor: SURFACE_BLACK }}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-4">
                       <div
                         className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                        style={{ background: addon.iconBg }}
+                        style={{ background: GOLD_METALLIC_GRADIENT }}
                       >
-                        <Icon className="w-5 h-5" style={{ color: addon.iconColor }} />
+                        <Icon className="w-5 h-5 text-black" />
                       </div>
                       <div className="text-right">
                         <span
@@ -1313,7 +1310,7 @@ export function Membresias() {
                         >
                           {addon.price}
                         </span>
-                        <span className="text-[10px] font-semibold text-slate-400">USD</span>
+                        <span className="text-[10px] font-semibold text-neutral-400">USD</span>
                       </div>
                     </div>
 
@@ -1323,20 +1320,23 @@ export function Membresias() {
                     >
                       {addon.name}
                     </h3>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#00C8D4] mt-1">
+                    <p
+                      className="text-[10px] font-bold uppercase tracking-[0.14em] mt-1.5"
+                      style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
+                    >
                       {addon.billing}
                     </p>
-                    <p className="text-xs text-slate-300 mt-3 leading-relaxed">{addon.desc}</p>
+                    <p className="text-xs text-neutral-300 mt-3 leading-relaxed">{addon.desc}</p>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-white/10">
+                  <div className="mt-6 pt-4 border-t border-neutral-800">
                     <B2BWhatsAppLeadButton
                       originClick={`Potenciadores Miembros · ${addon.name}`}
                       subtitle={`${addon.price} USD`}
                       whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
                       message={`Hola, deseo información sobre el potenciador "${addon.name}" (${addon.price} USD) para miembros de Hoteles de Venezuela.${addon.id === "addon-meta-ads" ? " Entiendo que el presupuesto de pauta pagada en Meta Ads corre directamente por cuenta de mi establecimiento." : ""}`}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#D4AF37]/35 hover:border-[#FFF3B0]/70 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                      style={{ backgroundColor: CHARCOAL_ELEVATED, color: GOLD_TEXT_LIGHT }}
+                      className="w-full py-2.5 px-4 rounded-xl border border-[#D4AF37]/45 hover:border-[#FFF3B0]/80 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                      style={{ backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
                     >
                       <span>Solicitar Potenciador</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -1349,79 +1349,91 @@ export function Membresias() {
         </div>
       </section>
 
+      {/* Divisor dorado horizontal */}
+      <div
+        aria-hidden="true"
+        className="w-full h-[1px]"
+        style={{ background: GOLD_HAIRLINE_DIVIDER }}
+      />
+
       {/* ── 4. COMPARATIVO: PÁGINA WEB TRADICIONAL VS. APLICACIÓN WEB HDV ── */}
-      <section className="py-16 sm:py-20 px-4 sm:px-6 bg-slate-50 text-[#1e293b]">
+      <section
+        className="py-16 sm:py-20 px-4 sm:px-6"
+        style={{ backgroundColor: PURE_BLACK }}
+      >
         <div className="max-w-5xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <span
-              className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] bg-[#0E0C12] border border-[#D4AF37]/40 mb-3"
-              style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
+              className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/45 mb-3"
+              style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
             >
-              <BarChart3 className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <BarChart3 className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
               Tecnología Hotelera Real
             </span>
             <h2
-              className="text-2xl sm:text-4xl font-bold text-[#0f172a]"
+              className="text-2xl sm:text-4xl font-bold text-white"
               style={PLAYFAIR_FONT}
             >
               ¿Página Web tradicional vs. Aplicación Web HDV?
             </h2>
-            <p className="text-slate-600 text-sm mt-2">
+            <p className="text-neutral-300 text-sm mt-2">
               Por qué los hoteles y posadas modernos están migrando de sitios estáticos a una
               plataforma conectada con reservas directas y 0% comisiones.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-            {/* Opción por defecto: fondo blanco y borde gris sutil */}
-            <div className="rounded-3xl bg-white border border-slate-200 p-7 sm:p-8 shadow-xs flex flex-col justify-between text-left">
+            {/* Opción tradicional en negro sobrio sin brillo dorado */}
+            <div
+              className="rounded-3xl border border-neutral-800 p-7 sm:p-8 flex flex-col justify-between text-left"
+              style={{ backgroundColor: SURFACE_BLACK }}
+            >
               <div>
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl bg-slate-200 flex items-center justify-center shrink-0">
-                    <X className="w-5 h-5 text-slate-600" />
+                  <div className="w-10 h-10 rounded-xl bg-neutral-900 border border-neutral-700 flex items-center justify-center shrink-0">
+                    <X className="w-5 h-5 text-neutral-400" />
                   </div>
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    <p
+                      className="text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500"
+                      style={CINZEL_FONT}
+                    >
                       Modelo Obsoleto
                     </p>
-                    <h3
-                      className="font-bold text-[#0f172a] text-xl"
-                      style={PLAYFAIR_FONT}
-                    >
+                    <h3 className="font-bold text-neutral-200 text-xl" style={PLAYFAIR_FONT}>
                       Página Web Tradicional
                     </h3>
                   </div>
                 </div>
                 <ul className="space-y-3.5">
                   {WEB_COMPARISON.tradicional.map((item, i) => (
-                    <li key={i} className="flex items-start gap-3 text-sm text-slate-600">
-                      <X className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                    <li key={i} className="flex items-start gap-3 text-sm text-neutral-400">
+                      <X className="w-4 h-4 text-neutral-500 shrink-0 mt-0.5" />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="mt-7 pt-4 border-t border-slate-100 text-xs font-semibold text-slate-500">
+              <div className="mt-7 pt-4 border-t border-neutral-800 text-xs font-semibold text-neutral-500">
                 Requiere pagos recurrentes de diseño, hosting externo y comisiones aparte en OTAs.
               </div>
             </div>
 
-            {/* Opción destacada: negro carbón profundo + borde dorado metálico + ondas doradas suaves */}
+            {/* Opción destacada: negro #000000 + marco dorado metálico + ondas suaves */}
             <div
-              className="p-[2px] rounded-3xl shadow-2xl flex"
+              className="p-[2px] rounded-3xl shadow-[0_24px_65px_-22px_rgba(212,175,55,0.35)] flex"
               style={{ background: GOLD_METALLIC_GRADIENT }}
             >
               <div
                 className="relative overflow-hidden rounded-[22px] p-7 sm:p-8 text-white flex flex-col justify-between flex-1 text-left"
-                style={{ backgroundColor: CHARCOAL_CARD }}
+                style={{ backgroundColor: PURE_BLACK }}
               >
                 <GoldCardSilkGlowBackdrop idPrefix="membresias-webapp-cmp" intensity="featured" />
                 <div
-                  className="absolute top-4 right-5 z-20 px-3.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.18em] shadow-md"
+                  className="absolute top-4 right-5 z-20 px-3.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.18em] text-black shadow-md"
                   style={{
                     ...CINZEL_FONT,
                     background: GOLD_METALLIC_GRADIENT,
-                    color: CHARCOAL_DEEP,
                   }}
                 >
                   Recomendado
@@ -1433,7 +1445,7 @@ export function Membresias() {
                       className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-md"
                       style={{ background: GOLD_METALLIC_GRADIENT }}
                     >
-                      <Smartphone className="w-5 h-5 text-[#08070B]" />
+                      <Smartphone className="w-5 h-5 text-black" />
                     </div>
                     <div>
                       <p
@@ -1449,16 +1461,19 @@ export function Membresias() {
                   </div>
                   <ul className="space-y-3.5">
                     {WEB_COMPARISON.hdv.map((item, i) => (
-                      <li key={i} className="flex items-start gap-3 text-sm text-white/95">
-                        <Check className="w-4 h-4 text-[#FFF3B0] shrink-0 mt-0.5 stroke-[3]" />
+                      <li key={i} className="flex items-start gap-3 text-sm text-neutral-100">
+                        <Check
+                          className="w-4 h-4 shrink-0 mt-0.5 stroke-[3]"
+                          style={{ color: GOLD_TEXT_LIGHT }}
+                        />
                         <span>{item}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="relative z-10 mt-7 pt-4 border-t border-[#D4AF37]/25 flex items-center justify-between gap-2 flex-wrap">
-                  <p className="text-sm font-black text-[#00C8D4]">
+                <div className="relative z-10 mt-7 pt-4 border-t border-[#D4AF37]/30 flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-sm font-black" style={GOLD_TEXT_GRADIENT_STYLE}>
                     Incluida desde HDV Pro · $390/año
                   </p>
                   <span className="text-[11px] font-bold" style={{ color: GOLD_TEXT_LIGHT }}>
@@ -1471,26 +1486,30 @@ export function Membresias() {
         </div>
       </section>
 
+      {/* Divisor dorado horizontal */}
+      <div
+        aria-hidden="true"
+        className="w-full h-[1px]"
+        style={{ background: GOLD_HAIRLINE_DIVIDER }}
+      />
+
       {/* ── 5. OBJECIONES RESUELTAS + RECLAMO DE FICHAS + MÉTODOS DE PAGO ── */}
       <section
         className="py-16 sm:py-20 px-4 sm:px-6"
-        style={{ background: "linear-gradient(180deg, #08070B 0%, #0E0C12 100%)" }}
+        style={{ backgroundColor: PURE_BLACK }}
       >
         <div className="max-w-5xl mx-auto space-y-10">
           {/* Bloque de Objeciones Resueltas */}
           <div>
             <div className="text-center max-w-2xl mx-auto mb-8">
               <span
-                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/35 mb-3"
-                style={{ ...CINZEL_FONT, backgroundColor: CHARCOAL_CARD, color: GOLD_TEXT_LIGHT }}
+                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/40 mb-3"
+                style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
               >
-                <HelpCircle className="w-3.5 h-3.5 text-[#D4AF37]" />
+                <HelpCircle className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
                 Decisiones Claras · Sin Letra Pequeña
               </span>
-              <h2
-                className="text-2xl sm:text-3xl font-bold text-white"
-                style={PLAYFAIR_FONT}
-              >
+              <h2 className="text-2xl sm:text-3xl font-bold text-white" style={PLAYFAIR_FONT}>
                 Preguntas Frecuentes de Propietarios y Gerentes
               </h2>
             </div>
@@ -1499,8 +1518,8 @@ export function Membresias() {
               {EXECUTIVE_FAQS.map((faq) => (
                 <div
                   key={faq.question}
-                  className="rounded-2xl p-6 border border-[#D4AF37]/20"
-                  style={{ backgroundColor: CHARCOAL_CARD }}
+                  className="rounded-2xl p-6 border border-[#D4AF37]/25"
+                  style={{ backgroundColor: SURFACE_BLACK }}
                 >
                   <h3
                     className="text-sm sm:text-base font-bold text-white leading-snug"
@@ -1508,7 +1527,7 @@ export function Membresias() {
                   >
                     {faq.question}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-2.5 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-neutral-300 mt-2.5 leading-relaxed">
                     {faq.answer}
                   </p>
                 </div>
@@ -1523,16 +1542,20 @@ export function Membresias() {
           >
             <div
               className="relative overflow-hidden rounded-[23px] p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left"
-              style={{ backgroundColor: CHARCOAL_CARD }}
+              style={{ backgroundColor: PURE_BLACK }}
             >
               <GoldCardSilkGlowBackdrop idPrefix="membresias-claim" intensity="subtle" />
 
               <div className="relative z-10 lg:col-span-7 space-y-4">
                 <div
-                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#D4AF37]/35 text-[10px] font-bold uppercase tracking-[0.18em]"
-                  style={{ ...CINZEL_FONT, backgroundColor: CHARCOAL_ELEVATED, color: GOLD_TEXT_LIGHT }}
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#D4AF37]/40 text-[10px] font-bold uppercase tracking-[0.18em]"
+                  style={{
+                    ...CINZEL_FONT,
+                    backgroundColor: SURFACE_BLACK,
+                    color: GOLD_TEXT_LIGHT,
+                  }}
                 >
-                  <Search className="w-3.5 h-3.5 text-[#D4AF37]" />
+                  <Search className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
                   <span>Reclamo de Fichas en el Directorio</span>
                 </div>
                 <h2
@@ -1541,22 +1564,25 @@ export function Membresias() {
                 >
                   ¿Tu hotel o posada ya está en la plataforma?
                 </h2>
-                <p className="text-slate-300 text-sm leading-relaxed">
+                <p className="text-neutral-300 text-sm leading-relaxed">
                   Si tu establecimiento ya cuenta con una ficha pre-registrada en{" "}
                   <strong className="text-white">Hoteles de Venezuela</strong>, puedes validar tu
                   titularidad en minutos para actualizar tarifas, fotografías, enlaces de WhatsApp
                   directo y asegurar tu Cupo Fundador con{" "}
-                  <strong className="text-[#00C8D4]">0% comisiones</strong>.
+                  <strong style={{ color: GOLD_TEXT_LIGHT }}>0% comisiones</strong>.
                 </p>
-                <div className="flex flex-wrap gap-3 pt-1 text-xs text-slate-300 font-semibold">
+                <div className="flex flex-wrap gap-3 pt-1 text-xs text-neutral-300 font-semibold">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#00C8D4]" /> Verificación de titularidad
+                    <MapPin className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} /> Verificación de
+                    titularidad
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5 text-[#D4AF37]" /> Sello Verificado HDV
+                    <Award className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} /> Sello Verificado
+                    HDV
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-[#FF0096]" /> Control total del Dashboard
+                    <Building2 className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} /> Control
+                    total del Dashboard
                   </span>
                 </div>
               </div>
@@ -1567,18 +1593,18 @@ export function Membresias() {
                   onClick={() =>
                     trackB2BNavigationClick("Membresias · Reclamar o Pre-Registrar Ficha")
                   }
-                  className="w-full py-3.5 px-6 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all text-center"
-                  style={{ background: GOLD_METALLIC_GRADIENT, color: CHARCOAL_DEEP }}
+                  className="w-full py-3.5 px-6 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider text-black flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all text-center"
+                  style={{ background: GOLD_METALLIC_GRADIENT }}
                 >
                   <span>Reclamar o Pre-Registrar Ficha</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-4 h-4 text-black" />
                 </Link>
 
                 <Link
                   href="/mis-negocios"
                   onClick={() => trackB2BNavigationClick("Membresias · Acceder Panel Propietario")}
-                  className="w-full py-3.5 px-6 rounded-2xl font-bold text-xs sm:text-sm text-white border border-white/15 hover:border-[#D4AF37]/45 flex items-center justify-center gap-2 transition-all text-center"
-                  style={{ backgroundColor: CHARCOAL_ELEVATED }}
+                  className="w-full py-3.5 px-6 rounded-2xl font-bold text-xs sm:text-sm border border-[#D4AF37]/40 hover:border-[#FFF3B0]/80 flex items-center justify-center gap-2 transition-all text-center"
+                  style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
                 >
                   <span>Acceder a mi Panel de Propietario</span>
                 </Link>
@@ -1588,25 +1614,22 @@ export function Membresias() {
 
           {/* Métodos de Pago Internacionales y Nacionales */}
           <div
-            className="rounded-3xl p-7 sm:p-9 border border-[#D4AF37]/25"
-            style={{ backgroundColor: CHARCOAL_CARD }}
+            className="rounded-3xl p-7 sm:p-9 border border-[#D4AF37]/30"
+            style={{ backgroundColor: SURFACE_BLACK }}
           >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10 text-left">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-800 text-left">
               <div className="flex items-center gap-3.5">
                 <div
                   className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                  style={{ background: TURQUOISE_GOLD_GRADIENT }}
+                  style={{ background: GOLD_METALLIC_GRADIENT }}
                 >
-                  <CreditCard className="w-5 h-5 text-white" />
+                  <CreditCard className="w-5 h-5 text-black" />
                 </div>
                 <div>
-                  <h3
-                    className="text-lg sm:text-xl font-bold text-white"
-                    style={PLAYFAIR_FONT}
-                  >
+                  <h3 className="text-lg sm:text-xl font-bold text-white" style={PLAYFAIR_FONT}>
                     Métodos de Pago Internacionales y Nacionales
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                  <p className="text-xs sm:text-sm text-neutral-300 mt-0.5">
                     Facilidades de pago corporativo en divisas o bolívares con verificación inmediata.
                   </p>
                 </div>
@@ -1614,11 +1637,11 @@ export function Membresias() {
 
               <Link
                 href="/reportar-pago"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider text-white shadow-md hover:brightness-105 transition-all shrink-0"
-                style={{ background: TURQUOISE_GOLD_GRADIENT }}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider text-black shadow-md hover:brightness-105 transition-all shrink-0"
+                style={{ background: GOLD_METALLIC_GRADIENT }}
               >
                 <span>Reportar Pago Realizado</span>
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4 text-black" />
               </Link>
             </div>
 
@@ -1626,11 +1649,11 @@ export function Membresias() {
               {PAYMENT_METHODS.map((pm) => (
                 <div
                   key={pm.name}
-                  className="rounded-2xl p-3.5 border border-white/10"
-                  style={{ backgroundColor: CHARCOAL_ELEVATED }}
+                  className="rounded-2xl p-3.5 border border-[#D4AF37]/20"
+                  style={{ backgroundColor: PURE_BLACK }}
                 >
                   <p className="text-xs font-extrabold text-white">{pm.name}</p>
-                  <p className="text-[11px] text-slate-400 mt-1 leading-snug">{pm.detail}</p>
+                  <p className="text-[11px] text-neutral-400 mt-1 leading-snug">{pm.detail}</p>
                 </div>
               ))}
             </div>
@@ -1638,18 +1661,18 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* ── CIERRE DE CONVERSIÓN B2B (NEGRO CARBÓN + MARCO DORADO METÁLICO + ONDAS FLUIDAS) ─ */}
-      <section className="py-16 px-4 sm:px-6" style={{ backgroundColor: CHARCOAL_DEEP }}>
+      {/* ── CIERRE DE CONVERSIÓN B2B (EXCLUSIVO NEGRO #000000 + DORADO METÁLICO) ─ */}
+      <section className="py-16 px-4 sm:px-6" style={{ backgroundColor: PURE_BLACK }}>
         <div className="max-w-5xl mx-auto">
           <div
-            className="p-[2px] rounded-3xl shadow-[0_24px_70px_-22px_rgba(212,175,55,0.38)]"
+            className="p-[2px] rounded-3xl shadow-[0_24px_70px_-22px_rgba(212,175,55,0.4)]"
             style={{ background: GOLD_METALLIC_GRADIENT }}
           >
             <div
               className="rounded-[22px] p-8 sm:p-12 text-center relative overflow-hidden"
               style={{
                 background:
-                  "radial-gradient(ellipse 65% 55% at 50% 0%, rgba(212,175,55,0.16), transparent 70%), #0E0C12",
+                  "radial-gradient(ellipse 65% 55% at 50% 0%, rgba(212,175,55,0.16), transparent 70%), #000000",
               }}
             >
               <GoldCardSilkGlowBackdrop idPrefix="membresias-bottom-cta" intensity="banner" />
@@ -1658,7 +1681,7 @@ export function Membresias() {
                   className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg"
                   style={{ background: GOLD_METALLIC_GRADIENT }}
                 >
-                  <Crown className="w-7 h-7 text-[#08070B]" />
+                  <Crown className="w-7 h-7 text-black" />
                 </div>
 
                 <span
@@ -1674,12 +1697,12 @@ export function Membresias() {
                 >
                   Asegura tu posición en la red hotelera líder de Venezuela
                 </h2>
-                <p className="text-slate-200 text-sm sm:text-base mt-3 mb-8 leading-relaxed">
+                <p className="text-neutral-200 text-sm sm:text-base mt-3 mb-8 leading-relaxed">
                   Conversa directo con nuestro equipo comercial para activar tu membresía anual (
                   <strong style={{ color: GOLD_TEXT_LIGHT }}>Esencial $180</strong>,{" "}
                   <strong style={{ color: GOLD_TEXT_LIGHT }}>Pro Cupo Fundador $390</strong> o{" "}
                   <strong style={{ color: GOLD_TEXT_LIGHT }}>Elite $790</strong>) y recibir reservas
-                  directas con <strong className="text-[#00C8D4]">0% comisiones</strong>.
+                  directas con <strong style={{ color: GOLD_TEXT_LIGHT }}>0% comisiones</strong>.
                 </p>
 
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -1687,10 +1710,10 @@ export function Membresias() {
                     originClick={`Membresias · Cierre WhatsApp Comercial${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
                     whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
                     message={`Hola, deseo hablar con el equipo comercial de Hoteles de Venezuela para activar mi Membresía Anual (Esencial $180, Pro Cupo Fundador $390 o Elite $790 · 0% comisiones).${appliedCoupon ? ` Cuento con el cupón "${appliedCoupon.code}" (${appliedCoupon.label}).` : ""}`}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-9 py-4 bg-white rounded-2xl font-black text-sm shadow-xl hover:bg-slate-50 transition-all cursor-pointer"
-                    style={{ color: MAGENTA }}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-9 py-4 rounded-2xl font-black text-sm text-black shadow-xl hover:brightness-105 transition-all cursor-pointer"
+                    style={{ background: GOLD_METALLIC_GRADIENT }}
                   >
-                    <MessageCircle className="w-5 h-5" style={{ color: MAGENTA }} />
+                    <MessageCircle className="w-5 h-5 text-black" />
                     <span>Hablar por WhatsApp Comercial</span>
                   </B2BWhatsAppLeadButton>
 
@@ -1704,10 +1727,10 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* ── STICKY CTA MÓVIL (CONVERSIÓN MOBILE-FIRST) ────────────────────── */}
+      {/* ── STICKY CTA MÓVIL (NEGRO #000000 + DORADO METÁLICO) ────────────── */}
       <div
-        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[#D4AF37]/35 px-4 py-3"
-        style={{ backgroundColor: "rgba(8, 7, 11, 0.96)" }}
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[#D4AF37]/40 px-4 py-3"
+        style={{ backgroundColor: PURE_BLACK }}
       >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 text-left">
@@ -1725,11 +1748,11 @@ export function Membresias() {
             originClick={`Membresias · Sticky Mobile · ${activeSelectedPlan.name}`}
             whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
             message={buildPlanWhatsAppMessage(activeSelectedPlan)}
-            className="px-4 py-2.5 rounded-xl font-black text-xs shrink-0 flex items-center gap-1.5 shadow-lg cursor-pointer"
-            style={{ background: GOLD_METALLIC_GRADIENT, color: CHARCOAL_DEEP }}
+            className="px-4 py-2.5 rounded-xl font-black text-xs text-black shrink-0 flex items-center gap-1.5 shadow-lg cursor-pointer"
+            style={{ background: GOLD_METALLIC_GRADIENT }}
           >
             <span>{activeSelectedPlan.cta}</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            <ChevronRight className="w-3.5 h-3.5 text-black" />
           </B2BWhatsAppLeadButton>
         </div>
       </div>
