@@ -428,11 +428,17 @@ export function Establecimientos() {
 
         if (catsRes.data) {
           const list = [...(catsRes.data as Category[])];
-          if (!list.some((c) => c.slug === "zoologicos-y-acuarios")) {
+          if (
+            !list.some(
+              (c) =>
+                c.slug === "zoologicos-acuarios-parques-tematicos" ||
+                c.slug === "zoologicos-y-acuarios"
+            )
+          ) {
             list.push({
               id: 14,
-              slug: "zoologicos-y-acuarios",
-              name: "Zoológicos y Acuarios",
+              slug: "zoologicos-acuarios-parques-tematicos",
+              name: "Zoológicos, Acuarios y Parques Temáticos",
               icon: "PawPrint",
             });
             list.sort((a, b) => a.name.localeCompare(b.name, "es"));

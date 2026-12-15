@@ -1278,11 +1278,11 @@ export function AdminDepartamentoVentas() {
 
               <div>
                 <label className="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">
-                  WhatsApp Oficial Verificado *
+                  {/zool|acuar|parque/i.test(preloadCategory) ? "Teléfono / WhatsApp (Opcional)" : "WhatsApp Oficial Verificado *"}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={!/zool|acuar|parque/i.test(preloadCategory)}
                   value={preloadWhatsapp}
                   onChange={(e) => setPreloadWhatsapp(e.target.value)}
                   placeholder="+58 414 8882233"
@@ -2200,11 +2200,11 @@ export function AdminDepartamentoVentas() {
 
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1">
-                    Número de WhatsApp Directo *
+                    {/zool|acuar|parque/i.test(editCategory) ? "Teléfono / WhatsApp (Opcional)" : "Número de WhatsApp Directo *"}
                   </label>
                   <input
                     type="text"
-                    required
+                    required={!/zool|acuar|parque/i.test(editCategory)}
                     value={editWhatsapp}
                     onChange={(e) => setEditWhatsapp(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"

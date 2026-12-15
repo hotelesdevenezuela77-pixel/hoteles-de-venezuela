@@ -245,7 +245,7 @@ export async function buildDynamicSitemapXml(env) {
     { url: "/guia", freq: "weekly" },
     { url: "/sitios-turisticos", freq: "weekly" },
     { url: "/parques", freq: "weekly" },
-    { url: "/zoologicos-y-acuarios", freq: "weekly" },
+    { url: "/zoologicos-acuarios-parques-tematicos", freq: "weekly" },
     { url: "/mapa", freq: "weekly" },
     { url: "/paquetes", freq: "weekly" },
     { url: "/prestigio-2026", freq: "weekly" },
@@ -291,7 +291,7 @@ export async function buildDynamicSitemapXml(env) {
       fetchSupabaseTable("custom_pages?select=slug,updated_at,created_at&is_published=eq.true&order=id.asc", env),
       fetchSupabaseTable("site_settings?select=setting_value&setting_key=eq.hdv_sales_v13_state", env).catch(() => []),
       fetchSupabaseTable("expedition_guides?select=slug,updated_at,field_updated_at,expedition_recorded_at&status=eq.published&order=expedition_recorded_at.desc", env).catch(() => []),
-      fetchSupabaseTable("establishments?select=slug,status,updated_at,created_at,categories!inner(slug)&status=eq.approved&categories.slug=eq.zoologicos-y-acuarios&order=id.asc", env).catch(() => []),
+      fetchSupabaseTable("establishments?select=slug,status,updated_at,created_at,categories!inner(slug)&status=eq.approved&categories.slug=in.(zoologicos-acuarios-parques-tematicos,zoologicos-y-acuarios)&order=id.asc", env).catch(() => []),
     ]);
 
   for (const row of destRows || []) {

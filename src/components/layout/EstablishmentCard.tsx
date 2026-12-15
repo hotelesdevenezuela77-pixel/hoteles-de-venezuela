@@ -8,6 +8,13 @@ import {
 } from "@/lib/featuredCardPolicy";
 import { optimizeImageUrl } from "@/lib/utils";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
+import {
+  extractThemeParkZooMetadata,
+  hasVerifiedDirectContact,
+  isThemeParkOrZoo,
+  THEME_PARK_ZOO_ESTADO_META,
+  THEME_PARK_ZOO_SUBTIPO_LABELS,
+} from "@/types/zooAquarium";
 
 export interface Establishment {
   id: number;
@@ -49,6 +56,7 @@ export interface Establishment {
   homepage_priority?: number | null;
   has_reservations_enabled?: boolean;
   is_ads_enabled?: boolean;
+  category_metadata?: unknown;
 }
 
 const tierConfig: Record<string, { label: string; color: string; bgColor: string }> = {
@@ -144,11 +152,17 @@ export function EstablishmentCard({
 }) {
   const placeholderImage = "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=600&auto=format&fit=crop";
   const tier = tierConfig[establishment.membership_tier?.toLowerCase()] || tierConfig.basico;
+  const isThemeParkZoo = isThemeParkOrZoo(establishment);
+  const themeParkMeta = isThemeParkZoo ? extractThemeParkZooMetadata(establishment) : null;
+  const hasDirectContact = hasVerifiedDirectContact(establishment);
   const realTags = getRealEstablishmentBadgesAndTags(establishment);
-  const services = realTags.displayPills;
-  const hasAnyOperationalBadge =
-    realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
-  const realPrice = getRealEstablishmentPrice(establishment);
+  const services = isThemeParkZoo && themeParkMeta
+    ? themeParkMeta.destacados_clave
+    : realTags.displayPills;
+  const hasAnyOperationalBadge = isThemeParkZoo
+    ? Boolean(themeParkMeta && themeParkMeta.insignias_destacadas.length > 0)
+    : realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
+  const realPrice = isThemeParkZoo ? null : getRealEstablishmentPrice(establishment);
   const featuredExceptions = useFeaturedCardExceptions();
   const isPriority = shouldRenderFeaturedCardStyle(establishment, {
     isPriority: isPriorityProp,
@@ -180,8 +194,19 @@ export function EstablishmentCard({
             {/* Gradient Overlay */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
 
-            {/* Price Tag - Modo oficial o por defecto "Tarifa directa a consultar" */}
-            {realPrice !== null ? (
+            {/* Price Tag / Estado Operativo (para Zoológicos, Acuarios y Parques Temáticos omite tarifa por noche) */}
+            {isThemeParkZoo && themeParkMeta ? (
+              <div className="absolute bottom-3 left-4 bg-[#0e011f]/85 backdrop-blur-md border border-[#00C8D4]/40 text-white px-3 py-1.5 rounded-xl text-[10px] font-black shadow-md flex items-center gap-1.5 z-10 select-none">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: THEME_PARK_ZOO_ESTADO_META[themeParkMeta.estado_operativo].dotColor }}
+                />
+                <span>
+                  {THEME_PARK_ZOO_SUBTIPO_LABELS[themeParkMeta.subtipo]} ·{" "}
+                  {THEME_PARK_ZOO_ESTADO_META[themeParkMeta.estado_operativo].shortLabel}
+                </span>
+              </div>
+            ) : realPrice !== null ? (
               <div className="absolute bottom-3 left-4 bg-slate-900/80 backdrop-blur-md border border-white/10 text-white px-3 py-1.5 rounded-xl text-[11px] font-black shadow-md flex items-center gap-1 z-10 select-none">
                 Desde <span className="text-[#00C8D4] text-xs font-black">${realPrice}</span> / noche
               </div>
@@ -249,47 +274,64 @@ export function EstablishmentCard({
                 <span className={`truncate ${isPriority ? "text-gray-300" : "text-gray-400"}`}>{establishment.destination_name || establishment.address || "Venezuela"}</span>
               </div>
 
-              {/* Insignias Operativas Reales (Solo las que el establecimiento tiene verdaderamente activadas) */}
+              {/* Insignias Operativas Reales (Target específico para Zoológicos/Parques o badges hoteleros) */}
               {hasAnyOperationalBadge && (
                 <div className="flex flex-wrap gap-1.5 mt-2.5">
-                  {realTags.hasPowerPlant && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
-                      ? "bg-amber-500/20 border-amber-500/35 text-amber-300"
-                      : "bg-amber-50 border border-amber-200 text-amber-800"
-                      }`} title="Generador de energía continua respaldado 24/7">
-                      <Zap className="w-3 h-3 text-amber-500 fill-amber-400 shrink-0" />
-                      Planta Eléctrica
-                    </span>
-                  )}
+                  {isThemeParkZoo && themeParkMeta ? (
+                    themeParkMeta.insignias_destacadas.slice(0, 4).map((badgeLabel) => (
+                      <span
+                        key={badgeLabel}
+                        className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                          ? "bg-[#00C8D4]/20 border-[#00C8D4]/35 text-[#00C8D4]"
+                          : "bg-cyan-50 border border-cyan-200 text-cyan-800"
+                          }`}
+                      >
+                        <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                        {badgeLabel}
+                      </span>
+                    ))
+                  ) : (
+                    <>
+                      {realTags.hasPowerPlant && (
+                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                          ? "bg-amber-500/20 border-amber-500/35 text-amber-300"
+                          : "bg-amber-50 border border-amber-200 text-amber-800"
+                          }`} title="Generador de energía continua respaldado 24/7">
+                          <Zap className="w-3 h-3 text-amber-500 fill-amber-400 shrink-0" />
+                          Planta Eléctrica
+                        </span>
+                      )}
 
-                  {realTags.hasWater247 && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
-                      ? "bg-cyan-500/20 border-cyan-500/35 text-cyan-300"
-                      : "bg-cyan-50 border border-cyan-200 text-cyan-800"
-                      }`} title="Suministro de agua garantizado por tanque y sistema propio">
-                      <Droplets className="w-3 h-3 text-cyan-500 fill-cyan-400 shrink-0" />
-                      Agua 24/7
-                    </span>
-                  )}
+                      {realTags.hasWater247 && (
+                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                          ? "bg-cyan-500/20 border-cyan-500/35 text-cyan-300"
+                          : "bg-cyan-50 border border-cyan-200 text-cyan-800"
+                          }`} title="Suministro de agua garantizado por tanque y sistema propio">
+                          <Droplets className="w-3 h-3 text-cyan-500 fill-cyan-400 shrink-0" />
+                          Agua 24/7
+                        </span>
+                      )}
 
-                  {realTags.hasStarlink && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
-                      ? "bg-emerald-500/20 border-emerald-500/35 text-emerald-300"
-                      : "bg-emerald-50 border border-emerald-200 text-emerald-800"
-                      }`} title="Internet de alta velocidad vía satélite Starlink">
-                      <Wifi className="w-3 h-3 text-emerald-500 shrink-0" />
-                      Starlink
-                    </span>
-                  )}
+                      {realTags.hasStarlink && (
+                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                          ? "bg-emerald-500/20 border-emerald-500/35 text-emerald-300"
+                          : "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                          }`} title="Internet de alta velocidad vía satélite Starlink">
+                          <Wifi className="w-3 h-3 text-emerald-500 shrink-0" />
+                          Starlink
+                        </span>
+                      )}
 
-                  {realTags.isPetFriendly && (
-                    <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
-                      ? "bg-pink-500/20 border-pink-500/35 text-pink-300"
-                      : "bg-pink-50 border border-pink-200 text-pink-800"
-                      }`} title="Admite mascotas">
-                      <Heart className="w-3 h-3 text-pink-500 fill-pink-400 shrink-0" />
-                      Pet Friendly
-                    </span>
+                      {realTags.isPetFriendly && (
+                        <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider flex items-center gap-1 border ${isPriority
+                          ? "bg-pink-500/20 border-pink-500/35 text-pink-300"
+                          : "bg-pink-50 border border-pink-200 text-pink-800"
+                          }`} title="Admite mascotas">
+                          <Heart className="w-3 h-3 text-pink-500 fill-pink-400 shrink-0" />
+                          Pet Friendly
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -374,26 +416,32 @@ export function EstablishmentCard({
         {/* Action Buttons */}
         <div className="px-5 pb-5">
           <div className={`flex flex-col gap-2.5 pt-4 border-t mt-4 ${isPriority ? "border-white/10" : "border-gray-50"}`}>
-            {/* 1. Botón Principal Parpadeante de WhatsApp Directo con el Propietario */}
-            <TrackedWhatsAppButton
-              whatsappNumber={establishment.whatsapp || establishment.phone || OFFICIAL_WHATSAPP_NUMBER}
-              establishmentId={establishment.id}
-              establishmentName={establishment.name}
-              establishmentSlug={establishment.slug}
-              buttonLocation="whatsapp_establecimiento_catalogo"
-              customMessage={`Hola! Vi a ${establishment.name} en Hoteles de Venezuela (hotelesdevenezuela.com) y me gustaría consultar precio y disponibilidad directa.`}
-              isPriority={true}
-              className="w-full !bg-[#25D366] hover:!bg-[#1ebe57] text-white font-black text-xs py-3 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#25D366]/30 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer uppercase tracking-wider animate-whatsapp-priority"
-            >
-              <span>Consultar precio por WhatsApp</span>
-              <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-            </TrackedWhatsAppButton>
+            {/* 1. Botón Principal WhatsApp (oculto en Zoológicos/Parques sin WhatsApp/teléfono verificado) */}
+            {(!isThemeParkZoo || hasDirectContact) && (
+              <TrackedWhatsAppButton
+                whatsappNumber={establishment.whatsapp || establishment.phone || OFFICIAL_WHATSAPP_NUMBER}
+                establishmentId={establishment.id}
+                establishmentName={establishment.name}
+                establishmentSlug={establishment.slug}
+                buttonLocation="whatsapp_establecimiento_catalogo"
+                customMessage={
+                  isThemeParkZoo
+                    ? `Hola! Vi a ${establishment.name} en Hoteles de Venezuela (hotelesdevenezuela.com) y me gustaría consultar horarios y detalles de visita.`
+                    : `Hola! Vi a ${establishment.name} en Hoteles de Venezuela (hotelesdevenezuela.com) y me gustaría consultar precio y disponibilidad directa.`
+                }
+                isPriority={true}
+                className="w-full !bg-[#25D366] hover:!bg-[#1ebe57] text-white font-black text-xs py-3 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#25D366]/30 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer uppercase tracking-wider animate-whatsapp-priority"
+              >
+                <span>{isThemeParkZoo ? "Consultar horarios por WhatsApp" : "Consultar precio por WhatsApp"}</span>
+                <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+              </TrackedWhatsAppButton>
+            )}
 
-            {/* 2. Segundo Botón Debajo: Ver Ficha y Reservar */}
+            {/* 2. Segundo Botón Debajo: Ver Ficha */}
             <Link href={`/establecimiento/${establishment.slug}`} className="w-full">
               <button className="w-full bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white font-black text-xs py-3 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#FF0096]/20 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer uppercase tracking-wider">
                 <Eye className="w-3.5 h-3.5 text-[#00C8D4]" />
-                <span>Ver Ficha y Reservar</span>
+                <span>{isThemeParkZoo ? "Ver Ficha y Hospedaje Cercano" : "Ver Ficha y Reservar"}</span>
               </button>
             </Link>
 
@@ -403,7 +451,11 @@ export function EstablishmentCard({
               : "bg-emerald-50 border-emerald-200 text-emerald-700"
               }`}>
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span>0% Comisión · Trato Directo con Propietario</span>
+              <span>
+                {isThemeParkZoo
+                  ? "Guía Oficial HDV · Hospedajes Cercanos 0% Comisión"
+                  : "0% Comisión · Trato Directo con Propietario"}
+              </span>
             </div>
           </div>
         </div>
@@ -424,11 +476,17 @@ export function EstablishmentListItem({
 }) {
   const placeholderImage = "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?w=600&auto=format&fit=crop";
   const tier = tierConfig[establishment.membership_tier?.toLowerCase()] || tierConfig.basico;
+  const isThemeParkZoo = isThemeParkOrZoo(establishment);
+  const themeParkMeta = isThemeParkZoo ? extractThemeParkZooMetadata(establishment) : null;
+  const hasDirectContact = hasVerifiedDirectContact(establishment);
   const realTags = getRealEstablishmentBadgesAndTags(establishment);
-  const services = realTags.displayPills;
-  const hasAnyOperationalBadge =
-    realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
-  const realPrice = getRealEstablishmentPrice(establishment);
+  const services = isThemeParkZoo && themeParkMeta
+    ? themeParkMeta.destacados_clave
+    : realTags.displayPills;
+  const hasAnyOperationalBadge = isThemeParkZoo
+    ? Boolean(themeParkMeta && themeParkMeta.insignias_destacadas.length > 0)
+    : realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
+  const realPrice = isThemeParkZoo ? null : getRealEstablishmentPrice(establishment);
   const featuredExceptions = useFeaturedCardExceptions();
   const isPriority = shouldRenderFeaturedCardStyle(establishment, {
     isPriority: isPriorityProp,
@@ -651,26 +709,40 @@ export function EstablishmentListItem({
 
           {/* Action Buttons */}
           <div className={`flex flex-col sm:flex-row gap-2.5 pt-4 border-t mt-4 w-full ${isPriority ? "border-white/10" : "border-gray-50"}`}>
-            <div className="flex-1">
-              <TrackedWhatsAppButton
-                whatsappNumber={establishment.whatsapp || establishment.phone || OFFICIAL_WHATSAPP_NUMBER}
-                establishmentId={establishment.id}
-                establishmentName={establishment.name}
-                establishmentSlug={establishment.slug}
-                buttonLocation="whatsapp_establecimiento_catalogo"
-                customMessage={`Hola! Vi a ${establishment.name} en Hoteles de Venezuela (hotelesdevenezuela.com) y me gustaría consultar precio y disponibilidad directa.`}
-                isPriority={true}
-                className="w-full !bg-[#25D366] hover:!bg-[#1ebe57] text-white font-black text-xs py-3 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#25D366]/30 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer uppercase tracking-wider animate-whatsapp-priority"
-              >
-                <span>Consultar precio por WhatsApp</span>
-                <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-              </TrackedWhatsAppButton>
-            </div>
+            {(!isThemeParkOrZoo(establishment) || hasVerifiedDirectContact(establishment)) && (
+              <div className="flex-1">
+                <TrackedWhatsAppButton
+                  whatsappNumber={establishment.whatsapp || establishment.phone || OFFICIAL_WHATSAPP_NUMBER}
+                  establishmentId={establishment.id}
+                  establishmentName={establishment.name}
+                  establishmentSlug={establishment.slug}
+                  buttonLocation="whatsapp_establecimiento_catalogo"
+                  customMessage={
+                    isThemeParkOrZoo(establishment)
+                      ? `Hola! Vi a ${establishment.name} en Hoteles de Venezuela (hotelesdevenezuela.com) y me gustaría consultar horarios y detalles de visita.`
+                      : `Hola! Vi a ${establishment.name} en Hoteles de Venezuela (hotelesdevenezuela.com) y me gustaría consultar precio y disponibilidad directa.`
+                  }
+                  isPriority={true}
+                  className="w-full !bg-[#25D366] hover:!bg-[#1ebe57] text-white font-black text-xs py-3 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#25D366]/30 transition-all hover:scale-[1.02] active:scale-98 cursor-pointer uppercase tracking-wider animate-whatsapp-priority"
+                >
+                  <span>
+                    {isThemeParkOrZoo(establishment)
+                      ? "Consultar horarios por WhatsApp"
+                      : "Consultar precio por WhatsApp"}
+                  </span>
+                  <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+                </TrackedWhatsAppButton>
+              </div>
+            )}
 
             <Link href={`/establecimiento/${establishment.slug}`} className="flex-1">
               <button className="w-full bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black py-3 px-4 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-[#FF0096]/20 hover:scale-[1.02] transition-all cursor-pointer uppercase tracking-wider">
                 <Eye className="w-3.5 h-3.5 text-[#00C8D4]" />
-                <span>Ver Ficha y Reservar</span>
+                <span>
+                  {isThemeParkOrZoo(establishment)
+                    ? "Ver Ficha y Hospedaje Cercano"
+                    : "Ver Ficha y Reservar"}
+                </span>
               </button>
             </Link>
           </div>

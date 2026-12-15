@@ -434,11 +434,11 @@ export function getEstablishmentCategoryBadge(est: Establishment) {
   switch (mode) {
     case 'zoo_aquarium':
       return {
-        label: "Zoológicos y Acuarios",
+        label: "Zoológicos, Acuarios y Parques Temáticos",
         badgeClass: "bg-[#D4AF37] text-[#0e011f] shadow-2xs",
         btnClass: "bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white hover:opacity-95 shadow-md",
         icon: PawPrint,
-        actionLabel: "Abrir Suite Zoológico / Acuario"
+        actionLabel: "Abrir Suite Zoológicos & Parques"
       };
     case 'park':
       return {

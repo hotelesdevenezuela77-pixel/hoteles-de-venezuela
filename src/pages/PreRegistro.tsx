@@ -37,7 +37,10 @@ import {
   QrCode,
   Lock,
   ChevronDown,
-  Send
+  Send,
+  PawPrint,
+  Trees,
+  Waves
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
@@ -83,6 +86,23 @@ import {
 } from "../lib/salesDepartmentStore";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
 import { PreRegistrationReceiptModal } from "../components/sales/PreRegistrationReceiptModal";
+import {
+  DEFAULT_THEME_PARK_ZOO_METADATA,
+  THEME_PARK_ZOO_BADGES,
+  THEME_PARK_ZOO_CATEGORY_NAME,
+  THEME_PARK_ZOO_CATEGORY_SLUG,
+  THEME_PARK_ZOO_ESTADO_META,
+  THEME_PARK_ZOO_GESTION_LABELS,
+  THEME_PARK_ZOO_SUBTIPO_LABELS,
+  THEME_PARK_ZOO_SUGGESTED_HIGHLIGHTS,
+  hasVerifiedDirectContact,
+  isThemeParkOrZoo,
+  saveThemeParkZooMetadata,
+  type ThemeParkZooEstadoOperativo,
+  type ThemeParkZooGestion,
+  type ThemeParkZooMetadata,
+  type ThemeParkZooSubtipo
+} from "@/types/zooAquarium";
 
 export interface UnifiedPreRegCategoryOption {
   id: string;
@@ -134,11 +154,11 @@ export const UNIFIED_PLATFORM_CATEGORIES: UnifiedPreRegCategoryOption[] = [
   { id: "discotecas-rooftop-lounge", label: "Rooftop, Lounge & Vida Nocturna", directorySlug: "restaurantes", groupCode: "CS-06", groupTitle: "Restaurantes, Beach Clubs & Gastronomía", serviceCategoryId: 6, subcategoryId: 34 },
 
   // CS-07, CS-08 & CS-09: Parques, Zoológicos, Transporte, Agencias y Creadores Oficiales
-  { id: "parques-acuaticos-tematicos", label: "Parques Acuáticos & Atracciones Turísticas", directorySlug: "parques", groupCode: "CS-07", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 7, subcategoryId: 35 },
-  { id: "zoologicos-y-acuarios", label: "Zoológicos y Acuarios", directorySlug: "zoologicos-y-acuarios", groupCode: "CS-07", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 7, subcategoryId: 35 },
-  { id: "agencias-tour-operadores", label: "Agencias de Viajes, Tour Operadores & DMC", directorySlug: "agencias", groupCode: "CS-09", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 9, subcategoryId: 37 },
-  { id: "rent-a-car-transporte", label: "Rent-a-Car & Transporte Turístico / Lanchas", directorySlug: "transporte", groupCode: "CS-08", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 8, subcategoryId: 39 },
-  { id: "creadores-influencers", label: "Creadores de Contenido & Influencers Oficiales", directorySlug: "influencers", groupCode: "CS-09", groupTitle: "Parques, Agencias, Transporte y Creadores", serviceCategoryId: 9, subcategoryId: 38 }
+  { id: "zoologicos-acuarios-parques-tematicos", label: THEME_PARK_ZOO_CATEGORY_NAME, directorySlug: THEME_PARK_ZOO_CATEGORY_SLUG, groupCode: "CS-07", groupTitle: "Parques, Zoológicos, Agencias y Creadores", serviceCategoryId: 7, subcategoryId: 35 },
+  { id: "parques-acuaticos-tematicos", label: "Parques Acuáticos & Atracciones Turísticas", directorySlug: THEME_PARK_ZOO_CATEGORY_SLUG, groupCode: "CS-07", groupTitle: "Parques, Zoológicos, Agencias y Creadores", serviceCategoryId: 7, subcategoryId: 35 },
+  { id: "agencias-tour-operadores", label: "Agencias de Viajes, Tour Operadores & DMC", directorySlug: "agencias", groupCode: "CS-09", groupTitle: "Parques, Zoológicos, Agencias y Creadores", serviceCategoryId: 9, subcategoryId: 37 },
+  { id: "rent-a-car-transporte", label: "Rent-a-Car & Transporte Turístico / Lanchas", directorySlug: "transporte", groupCode: "CS-08", groupTitle: "Parques, Zoológicos, Agencias y Creadores", serviceCategoryId: 8, subcategoryId: 39 },
+  { id: "creadores-influencers", label: "Creadores de Contenido & Influencers Oficiales", directorySlug: "influencers", groupCode: "CS-09", groupTitle: "Parques, Zoológicos, Agencias y Creadores", serviceCategoryId: 9, subcategoryId: 38 }
 ];
 
 export function PreRegistro() {
@@ -230,6 +250,16 @@ export function PreRegistro() {
     loadUnifiedCategories();
   }, []);
 
+  const [themeParkMeta, setThemeParkMeta] = useState<ThemeParkZooMetadata>({
+    ...DEFAULT_THEME_PARK_ZOO_METADATA
+  });
+  const [themeParkHighlightInput, setThemeParkHighlightInput] = useState<string>("");
+
+  const isThemeParkZooSelected = useMemo(
+    () => isThemeParkOrZoo({ category_name: categoryName }),
+    [categoryName]
+  );
+
   const handleSelectCategoryByName = (selectedLabel: string) => {
     setCategoryName(selectedLabel);
     const found = dynamicCategories.find(
@@ -238,6 +268,11 @@ export function PreRegistro() {
     if (found) {
       setServiceCategoryId(found.serviceCategoryId);
       setSubcategoryId(found.subcategoryId);
+    }
+    if (isThemeParkOrZoo({ category_name: selectedLabel })) {
+      setShowOfficialPrice(false);
+      setBasePriceFrom(0);
+      setWhatsappNumber((prev) => (prev.trim() === "+58 412 1234567" ? "" : prev));
     }
   };
   const [title, setTitle] = useState<string>("Posada Paraíso Azul");
@@ -1077,9 +1112,11 @@ export function PreRegistro() {
     const effectivePublishDirectly = isClientInvitationMode ? true : publishDirectly;
     const effectiveIsAgentOrigin = effectiveOrigin === "agente_ventas";
 
-    if (!title.trim() || !destinationName.trim() || !whatsappNumber.trim()) {
+    if (!title.trim() || !destinationName.trim() || (!isThemeParkZooSelected && !whatsappNumber.trim())) {
       setValidationError(
-        "Por favor completa el Nombre Comercial, el Destino Turístico y el WhatsApp de Contacto."
+        isThemeParkZooSelected
+          ? "Por favor completa el Nombre Comercial y el Destino Turístico (el teléfono y WhatsApp son opcionales para esta categoría)."
+          : "Por favor completa el Nombre Comercial, el Destino Turístico y el WhatsApp de Contacto."
       );
       return;
     }
@@ -1337,7 +1374,9 @@ export function PreRegistro() {
       );
 
       // Arreglo consolidado únicamente con las pills seleccionadas (máx. 9) y los badges que estén verdaderamente activos
-      const consolidatedRealServices = buildConsolidatedServicesArray(sanitizedPills, effectiveBadgesToSave);
+      const consolidatedRealServices = isThemeParkZooSelected
+        ? Array.from(new Set([...themeParkMeta.insignias_destacadas, ...sanitizedPills]))
+        : buildConsolidatedServicesArray(sanitizedPills, effectiveBadgesToSave);
 
       // 2. ACTUALIZACIÓN Y CONSOLIDACIÓN EN SUPABASE (`properties`, `establishments` y `establishment_images`) SIN DUPLICAR
       let consolidatedDbId: number | string | null = existingEstId;
@@ -1391,10 +1430,13 @@ export function PreRegistro() {
             (catNorm.includes("posada") && c.slug === "posadas") ||
             (catNorm.includes("campamento") && c.slug === "campamentos") ||
             (catNorm.includes("restaurante") && c.slug === "restaurantes") ||
-            (catNorm.includes("glamping") && c.slug === "glamping")
+            (catNorm.includes("glamping") && c.slug === "glamping") ||
+            (isThemeParkZooSelected &&
+              (c.slug === THEME_PARK_ZOO_CATEGORY_SLUG || c.slug === "zoologicos-y-acuarios"))
           );
         });
 
+        const cleanContactPhone = whatsappNumber.trim();
         const establishmentRecordPayload: Record<string, any> = {
           name: title.trim(),
           slug,
@@ -1402,13 +1444,14 @@ export function PreRegistro() {
           address: `${city.trim()}, ${state.trim()}`,
           city: city.trim(),
           state: state.trim(),
-          phone: whatsappNumber.trim(),
-          whatsapp: whatsappNumber.trim(),
+          phone: isThemeParkZooSelected ? (cleanContactPhone || null) : cleanContactPhone,
+          whatsapp: isThemeParkZooSelected ? (cleanContactPhone || null) : cleanContactPhone,
           email: officialEmail.trim() || undefined,
           website: officialWebsiteOrInstagram.trim() || undefined,
           ...(effectiveRatingAvg !== undefined ? { rating_avg: effectiveRatingAvg } : {}),
-          price_min: effectiveBasePrice > 0 ? effectiveBasePrice : null,
-          base_price: effectiveBasePrice > 0 ? effectiveBasePrice : null,
+          price_min: !isThemeParkZooSelected && effectiveBasePrice > 0 ? effectiveBasePrice : null,
+          base_price: !isThemeParkZooSelected && effectiveBasePrice > 0 ? effectiveBasePrice : null,
+          ...(isThemeParkZooSelected ? { price_level: "", hours: themeParkMeta.horario_referencial || "" } : {}),
           is_featured: resolvedIsFeatured,
           has_hdv_seal: effectiveHdvSeal,
           membership_tier: resolvedTier,
@@ -1451,8 +1494,24 @@ export function PreRegistro() {
             }))
           );
         }
+        // Persistir metadatos JSONB específicos de Zoológicos, Acuarios y Parques Temáticos
+        if (isThemeParkZooSelected) {
+          await saveThemeParkZooMetadata(
+            typeof consolidatedDbId === "number" ? consolidatedDbId : 0,
+            slug,
+            themeParkMeta,
+            {
+              description: shortDescription.trim(),
+              hours: themeParkMeta.horario_referencial || "",
+              whatsapp: cleanContactPhone,
+              phone: cleanContactPhone,
+              address: `${city.trim()}, ${state.trim()}`
+            }
+          );
+        }
+
         // Sincronizar habitaciones reales si se registraron unidades en el Pre-Registro
-        if (consolidatedDbId && typeof consolidatedDbId === "number" && realRoomsInventory.length > 0) {
+        if (!isThemeParkZooSelected && consolidatedDbId && typeof consolidatedDbId === "number" && realRoomsInventory.length > 0) {
           for (const rm of realRoomsInventory) {
             await supabase.from("rooms").insert({
               establishment_id: consolidatedDbId,
@@ -1524,7 +1583,8 @@ export function PreRegistro() {
           email: officialEmail.trim(),
           website: officialWebsiteOrInstagram.trim(),
           category_name: categoryName,
-          category_slug: generateSlug(categoryName),
+          category_slug: isThemeParkZooSelected ? THEME_PARK_ZOO_CATEGORY_SLUG : generateSlug(categoryName),
+          ...(isThemeParkZooSelected ? { category_metadata: { theme_park_zoo: themeParkMeta }, hours: themeParkMeta.horario_referencial || "" } : {}),
           destination_name: destinationName.trim(),
           destination_slug: resolveCanonicalDestinationSlug(
             {
@@ -1602,9 +1662,11 @@ export function PreRegistro() {
     setValidationError(null);
     setClientDraftSentMsg(null);
 
-    if (!title.trim() || !destinationName.trim() || !whatsappNumber.trim()) {
+    if (!title.trim() || !destinationName.trim() || (!isThemeParkZooSelected && !whatsappNumber.trim())) {
       setValidationError(
-        "Por favor completa el Nombre Comercial, el Destino Turístico y el WhatsApp de Contacto."
+        isThemeParkZooSelected
+          ? "Por favor completa el Nombre Comercial y el Destino Turístico (el teléfono y WhatsApp son opcionales para esta categoría)."
+          : "Por favor completa el Nombre Comercial, el Destino Turístico y el WhatsApp de Contacto."
       );
       return;
     }
@@ -2370,42 +2432,273 @@ export function PreRegistro() {
               {/* 4. Insignias / Badges Destacados (Directriz AGENTS.md: Cajas de color sólido con SVG calado en blanco) */}
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">
-                  4. Insignias / Badges Destacados de la Tarjeta
+                  {isThemeParkZooSelected
+                    ? "4. Insignias / Badges Destacados (Zoológicos, Acuarios y Parques Temáticos)"
+                    : "4. Insignias / Badges Destacados de la Tarjeta"}
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  {[
-                    { key: "has_power_plant" as const, label: "Planta Eléctrica", desc: "Full Power 24/7", color: "bg-amber-500", icon: Zap },
-                    { key: "has_water_247" as const, label: "Agua 24/7", desc: "Tanque continuo", color: "bg-[#00C8D4]", icon: Droplets },
-                    { key: "has_starlink" as const, label: "Starlink", desc: "Internet Satelital", color: "bg-indigo-600", icon: Wifi },
-                    { key: "is_pet_friendly" as const, label: "Pet Friendly", desc: "Acepta mascotas", color: "bg-emerald-600", icon: Dog },
-                    { key: "has_hdv_seal" as const, label: "Sello HDV", desc: "Verificado Oficial", color: "bg-[#FF0096]", icon: ShieldCheck }
-                  ].map(b => {
-                    const IconComp = b.icon;
-                    const isActive = badges[b.key];
-                    return (
-                      <button
-                        key={b.key}
-                        type="button"
-                        onClick={() => toggleBadge(b.key)}
-                        className={`p-3 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${isActive
-                            ? "bg-slate-900 text-white border-slate-900 shadow-md scale-[1.02]"
-                            : "bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100"
-                          }`}
-                      >
-                        {/* Caja de color sólido con icono en blanco puro (Regla #3) */}
-                        <div className={`w-8 h-8 rounded-xl ${b.color} flex items-center justify-center text-white shrink-0 shadow-sm`}>
-                          <IconComp className="w-4 h-4 stroke-[2.5]" />
+
+                {isThemeParkZooSelected ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                      {THEME_PARK_ZOO_BADGES.map((b) => {
+                        const isActive = themeParkMeta.insignias_destacadas.includes(b.label);
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() =>
+                              setThemeParkMeta((prev) => ({
+                                ...prev,
+                                insignias_destacadas: isActive
+                                  ? prev.insignias_destacadas.filter((x) => x !== b.label)
+                                  : [...prev.insignias_destacadas, b.label]
+                              }))
+                            }
+                            className={`p-3 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
+                              isActive
+                                ? "bg-[#0e011f] text-white border-[#00C8D4] shadow-md scale-[1.01]"
+                                : "bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100"
+                            }`}
+                          >
+                            <div className={`w-8 h-8 rounded-xl ${b.color} flex items-center justify-center text-white shrink-0 shadow-sm`}>
+                              {b.id.includes("acuatic") ? (
+                                <Waves className="w-4 h-4 stroke-[2.5]" />
+                              ) : b.id.includes("jardin") || b.id.includes("verdes") ? (
+                                <Trees className="w-4 h-4 stroke-[2.5]" />
+                              ) : (
+                                <PawPrint className="w-4 h-4 stroke-[2.5]" />
+                              )}
+                            </div>
+                            <div className="overflow-hidden">
+                              <span className="block text-xs font-black truncate">{b.label}</span>
+                              <span className={`text-[10px] block truncate ${isActive ? "text-slate-300" : "text-slate-400"}`}>
+                                {b.desc}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Bloque JSONB estructurado para Zoológicos, Acuarios y Parques Temáticos */}
+                    <div className="p-4 rounded-2xl bg-[#0e011f] text-white border border-[#D4AF37]/35 space-y-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-[#D4AF37]">
+                          Ficha Estructurada del Recinto (JSONB · Sin Tarifas de Hospedaje)
+                        </span>
+                        <span className="text-[10px] font-bold text-[#00C8D4]">
+                          Teléfono y WhatsApp opcionales
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Subtipo
+                          </label>
+                          <select
+                            value={themeParkMeta.subtipo}
+                            onChange={(e) =>
+                              setThemeParkMeta((prev) => ({
+                                ...prev,
+                                subtipo: e.target.value as ThemeParkZooSubtipo
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
+                          >
+                            {(Object.keys(THEME_PARK_ZOO_SUBTIPO_LABELS) as ThemeParkZooSubtipo[]).map((k) => (
+                              <option key={k} value={k}>
+                                {THEME_PARK_ZOO_SUBTIPO_LABELS[k]}
+                              </option>
+                            ))}
+                          </select>
                         </div>
-                        <div className="overflow-hidden">
-                          <span className="block text-xs font-black truncate">{b.label}</span>
-                          <span className={`text-[10px] block truncate ${isActive ? "text-slate-300" : "text-slate-400"}`}>
-                            {b.desc}
-                          </span>
+
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Gestión
+                          </label>
+                          <select
+                            value={themeParkMeta.gestion}
+                            onChange={(e) =>
+                              setThemeParkMeta((prev) => ({
+                                ...prev,
+                                gestion: e.target.value as ThemeParkZooGestion
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
+                          >
+                            {(Object.keys(THEME_PARK_ZOO_GESTION_LABELS) as ThemeParkZooGestion[]).map((k) => (
+                              <option key={k} value={k}>
+                                {THEME_PARK_ZOO_GESTION_LABELS[k]}
+                              </option>
+                            ))}
+                          </select>
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
+
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Estado Operativo
+                          </label>
+                          <select
+                            value={themeParkMeta.estado_operativo}
+                            onChange={(e) =>
+                              setThemeParkMeta((prev) => ({
+                                ...prev,
+                                estado_operativo: e.target.value as ThemeParkZooEstadoOperativo
+                              }))
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
+                          >
+                            {(Object.keys(THEME_PARK_ZOO_ESTADO_META) as ThemeParkZooEstadoOperativo[]).map((k) => (
+                              <option key={k} value={k}>
+                                {THEME_PARK_ZOO_ESTADO_META[k].shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Enfoque / Resumen del Recinto
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={themeParkMeta.enfoque_resumen}
+                            onChange={(e) =>
+                              setThemeParkMeta((prev) => ({ ...prev, enfoque_resumen: e.target.value }))
+                            }
+                            placeholder="Ej. Parque zoológico, jardín botánico o parque acuático familiar..."
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
+                            Horario Referencial
+                          </label>
+                          <input
+                            type="text"
+                            value={themeParkMeta.horario_referencial || ""}
+                            onChange={(e) =>
+                              setThemeParkMeta((prev) => ({ ...prev, horario_referencial: e.target.value }))
+                            }
+                            placeholder="Ej. Martes a Domingo · 9:00 AM – 4:30 PM"
+                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1.5">
+                          Destacados Clave (Fauna, Atracciones Acuáticas, Zonas Temáticas, Flora)
+                        </label>
+                        <div className="flex flex-wrap gap-1.5 mb-2">
+                          {themeParkMeta.destacados_clave.map((item) => (
+                            <span
+                              key={item}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-amber-100 text-[11px] font-bold"
+                            >
+                              {item}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setThemeParkMeta((prev) => ({
+                                    ...prev,
+                                    destacados_clave: prev.destacados_clave.filter((x) => x !== item)
+                                  }))
+                                }
+                                className="text-amber-200 hover:text-white cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <input
+                            type="text"
+                            value={themeParkHighlightInput}
+                            onChange={(e) => setThemeParkHighlightInput(e.target.value)}
+                            placeholder="Añadir destacado (ej. Toboganes acuáticos, Oso frontino)..."
+                            className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-[#1a0533] border border-white/15 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const clean = themeParkHighlightInput.trim();
+                              if (clean && !themeParkMeta.destacados_clave.includes(clean)) {
+                                setThemeParkMeta((prev) => ({
+                                  ...prev,
+                                  destacados_clave: [...prev.destacados_clave, clean]
+                                }));
+                                setThemeParkHighlightInput("");
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#00C8D4] text-white text-xs font-black cursor-pointer"
+                          >
+                            + Añadir
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {THEME_PARK_ZOO_SUGGESTED_HIGHLIGHTS.slice(0, 8).map((sug) => (
+                            <button
+                              key={sug}
+                              type="button"
+                              onClick={() => {
+                                if (!themeParkMeta.destacados_clave.includes(sug)) {
+                                  setThemeParkMeta((prev) => ({
+                                    ...prev,
+                                    destacados_clave: [...prev.destacados_clave, sug]
+                                  }));
+                                }
+                              }}
+                              className="px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-slate-200 cursor-pointer"
+                            >
+                              + {sug}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {[
+                      { key: "has_power_plant" as const, label: "Planta Eléctrica", desc: "Full Power 24/7", color: "bg-amber-500", icon: Zap },
+                      { key: "has_water_247" as const, label: "Agua 24/7", desc: "Tanque continuo", color: "bg-[#00C8D4]", icon: Droplets },
+                      { key: "has_starlink" as const, label: "Starlink", desc: "Internet Satelital", color: "bg-indigo-600", icon: Wifi },
+                      { key: "is_pet_friendly" as const, label: "Pet Friendly", desc: "Acepta mascotas", color: "bg-emerald-600", icon: Dog },
+                      { key: "has_hdv_seal" as const, label: "Sello HDV", desc: "Verificado Oficial", color: "bg-[#FF0096]", icon: ShieldCheck }
+                    ].map(b => {
+                      const IconComp = b.icon;
+                      const isActive = badges[b.key];
+                      return (
+                        <button
+                          key={b.key}
+                          type="button"
+                          onClick={() => toggleBadge(b.key)}
+                          className={`p-3 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${isActive
+                              ? "bg-slate-900 text-white border-slate-900 shadow-md scale-[1.02]"
+                              : "bg-slate-50 border-slate-200 text-slate-400 hover:bg-slate-100"
+                            }`}
+                        >
+                          {/* Caja de color sólido con icono en blanco puro (Regla #3) */}
+                          <div className={`w-8 h-8 rounded-xl ${b.color} flex items-center justify-center text-white shrink-0 shadow-sm`}>
+                            <IconComp className="w-4 h-4 stroke-[2.5]" />
+                          </div>
+                          <div className="overflow-hidden">
+                            <span className="block text-xs font-black truncate">{b.label}</span>
+                            <span className={`text-[10px] block truncate ${isActive ? "text-slate-300" : "text-slate-400"}`}>
+                              {b.desc}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* 5 & 8. Calificación y Precio Base */}
@@ -2446,6 +2739,7 @@ export function PreRegistro() {
                   </div>
                 </div>
 
+                {!isThemeParkZooSelected && (
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
                     8. Modalidad de Visualización de Tarifas
@@ -2493,6 +2787,7 @@ export function PreRegistro() {
                     )}
                   </div>
                 </div>
+                )}
               </div>
 
               {/* 6. Pills / Etiquetas Secundarias de Servicios Clave */}
@@ -2597,7 +2892,9 @@ export function PreRegistro() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                      9. WhatsApp Oficial de Reservas *
+                      {isThemeParkZooSelected
+                        ? "9. Teléfono / WhatsApp (Opcional)"
+                        : "9. WhatsApp Oficial de Reservas *"}
                     </label>
                     <div className="relative">
                       <Phone className="w-4 h-4 absolute left-3 top-3 text-emerald-500" />
@@ -2605,10 +2902,19 @@ export function PreRegistro() {
                         type="text"
                         value={whatsappNumber}
                         onChange={(e) => setWhatsappNumber(e.target.value)}
-                        placeholder="+58 412 1234567"
+                        placeholder={
+                          isThemeParkZooSelected
+                            ? "Opcional (dejar vacío si no aplica)"
+                            : "+58 412 1234567"
+                        }
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-4 py-2.5 text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
+                    {isThemeParkZooSelected && (
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        Si se deja vacío, la ficha omite el botón de WhatsApp y destaca hospedajes cercanos.
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -2641,7 +2947,8 @@ export function PreRegistro() {
                   </div>
                 </div>
 
-                {/* Constructor Ágil de Habitaciones / Unidades Reales (Opcional, 100% Datos Reales) */}
+                {/* Constructor Ágil de Habitaciones / Unidades Reales (Oculto para Zoológicos, Acuarios y Parques Temáticos) */}
+                {!isThemeParkZooSelected && (
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -2722,6 +3029,7 @@ export function PreRegistro() {
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* Subida Directa de Imagen Principal + Galería de Múltiples Fotos */}
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-4">
@@ -3598,25 +3906,46 @@ export function PreRegistro() {
 
                   {/* Badges Operativos de la Ficha */}
                   <div className="flex flex-wrap gap-1.5">
-                    {badges.has_power_plant && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        <Zap className="w-3 h-3" /> Planta 24/7
-                      </span>
-                    )}
-                    {badges.has_water_247 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30">
-                        <Droplets className="w-3 h-3" /> Agua 24/7
-                      </span>
-                    )}
-                    {badges.has_starlink && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                        <Wifi className="w-3 h-3" /> Starlink
-                      </span>
-                    )}
-                    {badges.is_pet_friendly && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                        <Dog className="w-3 h-3" /> Pet Friendly
-                      </span>
+                    {isThemeParkZooSelected ? (
+                      <>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/35">
+                          <PawPrint className="w-3 h-3" /> {THEME_PARK_ZOO_SUBTIPO_LABELS[themeParkMeta.subtipo]}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
+                          {THEME_PARK_ZOO_ESTADO_META[themeParkMeta.estado_operativo].shortLabel}
+                        </span>
+                        {themeParkMeta.insignias_destacadas.slice(0, 4).map((bLabel) => (
+                          <span
+                            key={bLabel}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#D4AF37]/20 text-amber-200 border border-[#D4AF37]/35"
+                          >
+                            {bLabel}
+                          </span>
+                        ))}
+                      </>
+                    ) : (
+                      <>
+                        {badges.has_power_plant && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                            <Zap className="w-3 h-3" /> Planta 24/7
+                          </span>
+                        )}
+                        {badges.has_water_247 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30">
+                            <Droplets className="w-3 h-3" /> Agua 24/7
+                          </span>
+                        )}
+                        {badges.has_starlink && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                            <Wifi className="w-3 h-3" /> Starlink
+                          </span>
+                        )}
+                        {badges.is_pet_friendly && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            <Dog className="w-3 h-3" /> Pet Friendly
+                          </span>
+                        )}
+                      </>
                     )}
                   </div>
 
@@ -3641,40 +3970,44 @@ export function PreRegistro() {
                     {shortDescription || "Breve descripción comercial..."}
                   </p>
 
-                  {/* Precio y Botones de Acción Directos (Modo estándar: Tarifa directa a consultar) */}
+                  {/* Precio y Botones de Acción Directos */}
                   <div className="pt-3 border-t border-white/10 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[9px] uppercase font-black text-slate-400 block">Modalidad Oficial</span>
-                        <span className="text-[9px] text-[#00C8D4] font-black">0% Comisiones OTA</span>
-                      </div>
+                    {!isThemeParkZooSelected && (
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[9px] uppercase font-black text-slate-400 block">Modalidad Oficial</span>
+                          <span className="text-[9px] text-[#00C8D4] font-black">0% Comisiones OTA</span>
+                        </div>
 
-                      {showOfficialPrice && basePriceFrom > 0 ? (
-                        <div className="text-right">
-                          <span className="text-[9px] uppercase font-bold text-slate-400 block">Desde</span>
-                          <span className="text-base font-black text-[#FF0096]">${basePriceFrom}</span>
-                          <span className="text-[10px] text-slate-400 font-normal"> / noche</span>
-                        </div>
-                      ) : (
-                        <div className="text-right">
-                          <span className="text-xs font-black text-white block">Tarifa directa a consultar</span>
-                          <span className="text-[9px] font-bold text-[#25D366]">Trato directo con el anfitrión</span>
-                        </div>
-                      )}
-                    </div>
+                        {showOfficialPrice && basePriceFrom > 0 ? (
+                          <div className="text-right">
+                            <span className="text-[9px] uppercase font-bold text-slate-400 block">Desde</span>
+                            <span className="text-base font-black text-[#FF0096]">${basePriceFrom}</span>
+                            <span className="text-[10px] text-slate-400 font-normal"> / noche</span>
+                          </div>
+                        ) : (
+                          <div className="text-right">
+                            <span className="text-xs font-black text-white block">Tarifa directa a consultar</span>
+                            <span className="text-[9px] font-bold text-[#25D366]">Trato directo con el anfitrión</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex flex-col gap-2">
-                      {/* Botón Principal WhatsApp */}
-                      <a
-                        href={`https://wa.me/${whatsappNumber.replace(/[^0-9]/g, "")}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="w-full py-2.5 px-3 rounded-2xl bg-[#25D366] hover:bg-[#1ebe57] text-white font-black text-xs transition-all shadow-lg shadow-[#25D366]/30 flex items-center justify-center gap-2 uppercase tracking-wider"
-                        title="Consultar precio por WhatsApp"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        <span>Consultar precio por WhatsApp</span>
-                      </a>
+                      {/* Botón Principal WhatsApp (oculto en Zoológicos/Parques si no hay contacto directo) */}
+                      {(!isThemeParkZooSelected || hasVerifiedDirectContact({ whatsapp: whatsappNumber })) && (
+                        <a
+                          href={`https://wa.me/${whatsappNumber.replace(/[^0-9]/g, "")}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="w-full py-2.5 px-3 rounded-2xl bg-[#25D366] hover:bg-[#1ebe57] text-white font-black text-xs transition-all shadow-lg shadow-[#25D366]/30 flex items-center justify-center gap-2 uppercase tracking-wider"
+                          title={isThemeParkZooSelected ? "Consultar horarios por WhatsApp" : "Consultar precio por WhatsApp"}
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>{isThemeParkZooSelected ? "Consultar horarios por WhatsApp" : "Consultar precio por WhatsApp"}</span>
+                        </a>
+                      )}
 
                       {/* Botón Ver Ficha */}
                       <button
@@ -3682,7 +4015,7 @@ export function PreRegistro() {
                         className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-sm uppercase tracking-wider"
                       >
                         <Eye className="w-3.5 h-3.5 text-[#00C8D4]" />
-                        <span>Ver Ficha y Reservar</span>
+                        <span>{isThemeParkZooSelected ? "Ver Ficha y Hospedaje Cercano" : "Ver Ficha y Reservar"}</span>
                       </button>
                     </div>
                   </div>

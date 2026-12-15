@@ -573,7 +573,8 @@ function App() {
             <Route path="/guia" component={GuiaRutasIndex} />
             <Route path="/guia/:slug" component={ExpeditionGuideView} />
 
-            {/* Categoría nativa: Zoológicos y Acuarios */}
+            {/* Categoría nativa: Zoológicos, Acuarios y Parques Temáticos */}
+            <Route path="/zoologicos-acuarios-parques-tematicos" component={ZoologicosYAcuarios} />
             <Route path="/zoologicos-y-acuarios" component={ZoologicosYAcuarios} />
 
             {/* Atajos y Catch-all */}

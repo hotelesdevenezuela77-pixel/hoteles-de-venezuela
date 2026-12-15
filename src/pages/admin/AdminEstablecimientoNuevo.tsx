@@ -31,22 +31,21 @@ import {
 } from "@/lib/amenitiesList";
 import { PropertyRegistrationSelectorModal } from "@/components/admin/PropertyRegistrationSelectorModal";
 import {
-  DEFAULT_ZOO_AQUARIUM_METADATA,
-  extractZooAquariumMetadata,
-  saveZooAquariumMetadata,
-  ZOO_AQUARIUM_CATEGORY_NAME,
-  ZOO_AQUARIUM_CATEGORY_SLUG,
-  ZOO_ESTADO_OPERATIVO_META,
-  ZOO_GESTION_LABELS,
-  ZOO_REGIMEN_FAUNA_LABELS,
-  ZOO_SUGGESTED_FAUNA,
-  ZOO_SUGGESTED_SERVICES,
-  ZOO_TIPO_RECINTO_LABELS,
-  type ZooAquariumMetadata,
-  type ZooEstadoOperativoType,
-  type ZooGestionType,
-  type ZooRecintoType,
-  type ZooRegimenFaunaType,
+  DEFAULT_THEME_PARK_ZOO_METADATA,
+  extractThemeParkZooMetadata,
+  isThemeParkOrZoo,
+  saveThemeParkZooMetadata,
+  THEME_PARK_ZOO_BADGES,
+  THEME_PARK_ZOO_CATEGORY_NAME,
+  THEME_PARK_ZOO_CATEGORY_SLUG,
+  THEME_PARK_ZOO_ESTADO_META,
+  THEME_PARK_ZOO_GESTION_LABELS,
+  THEME_PARK_ZOO_SUBTIPO_LABELS,
+  THEME_PARK_ZOO_SUGGESTED_HIGHLIGHTS,
+  type ThemeParkZooEstadoOperativo,
+  type ThemeParkZooGestion,
+  type ThemeParkZooMetadata,
+  type ThemeParkZooSubtipo,
 } from "@/types/zooAquarium";
 
 interface Category { id: number; name: string; slug?: string; }
@@ -100,7 +99,7 @@ export function AdminEstablecimientoNuevo() {
   // Detectar grupo de botón desde query param (ej: ?btn=boton1 | boton2 | boton4)
   const searchParams = new URLSearchParams(window.location.search);
   const initialBtnParam = searchParams.get("btn") || "boton1";
-  
+
   const [activeButtonGroup, setActiveButtonGroup] = useState<string>(initialBtnParam);
   const [showTypeSelectorModal, setShowTypeSelectorModal] = useState<boolean>(false);
   const [showGpsHelpModal, setShowGpsHelpModal] = useState<boolean>(false);
@@ -128,8 +127,8 @@ export function AdminEstablecimientoNuevo() {
         const { data, error } = await supabase.from("categories").select("id, name, slug").order("name");
         if (error) throw error;
         const rows = (data || []) as Category[];
-        if (!rows.some((c) => c.slug === ZOO_AQUARIUM_CATEGORY_SLUG || c.name.toLowerCase().includes("zool"))) {
-          rows.push({ id: 14, name: ZOO_AQUARIUM_CATEGORY_NAME, slug: ZOO_AQUARIUM_CATEGORY_SLUG });
+        if (!rows.some((c) => c.slug === THEME_PARK_ZOO_CATEGORY_SLUG || c.name.toLowerCase().includes("zool"))) {
+          rows.push({ id: 14, name: THEME_PARK_ZOO_CATEGORY_NAME, slug: THEME_PARK_ZOO_CATEGORY_SLUG });
           rows.sort((a, b) => a.name.localeCompare(b.name, "es"));
         }
         return rows;
@@ -166,8 +165,8 @@ export function AdminEstablecimientoNuevo() {
   });
   const [categoryId, setCategoryId] = useState("");
   const [destinationId, setDestinationId] = useState("");
-  const [zooMetadata, setZooMetadata] = useState<ZooAquariumMetadata>({
-    ...DEFAULT_ZOO_AQUARIUM_METADATA,
+  const [zooMetadata, setZooMetadata] = useState<ThemeParkZooMetadata>({
+    ...DEFAULT_THEME_PARK_ZOO_METADATA,
   });
   const [zooFaunaInput, setZooFaunaInput] = useState("");
 
@@ -175,16 +174,10 @@ export function AdminEstablecimientoNuevo() {
     () => categories.find((c) => String(c.id) === String(categoryId)) || null,
     [categories, categoryId]
   );
-  const isZooAquariumSelected = useMemo(() => {
-    if (!selectedCategoryObj) return false;
-    const slugLower = (selectedCategoryObj.slug || "").toLowerCase();
-    const nameLower = (selectedCategoryObj.name || "").toLowerCase();
-    return (
-      slugLower === ZOO_AQUARIUM_CATEGORY_SLUG ||
-      nameLower.includes("zool") ||
-      nameLower.includes("acuar")
-    );
-  }, [selectedCategoryObj]);
+  const isZooAquariumSelected = useMemo(
+    () => isThemeParkOrZoo(selectedCategoryObj),
+    [selectedCategoryObj]
+  );
   const [website, setWebsite] = useState("");
   const [description, setDescription] = useState("");
   const [yearBuilt, setYearBuilt] = useState("");
@@ -467,7 +460,7 @@ export function AdminEstablecimientoNuevo() {
       setLatitude(establishment.latitude ? String(establishment.latitude) : "");
       setLongitude(establishment.longitude ? String(establishment.longitude) : "");
       if (establishment.category_metadata) {
-        setZooMetadata(extractZooAquariumMetadata(establishment));
+        setZooMetadata(extractThemeParkZooMetadata(establishment));
       }
 
       if (establishment.services) {
@@ -730,12 +723,15 @@ export function AdminEstablecimientoNuevo() {
       const fullAddress = `${roadType} ${roadName} ${roadNumber ? "Nº " + roadNumber : ""}${portal ? ", Portal " + portal : ""}${block ? ", Blq. " + block : ""}${staircase ? ", Esc. " + staircase : ""}${floor ? ", Piso " + floor : ""}${door ? ", Pta. " + door : ""}${neighborhood ? ", " + neighborhood : ""}, ${city}, Edo. ${state}`.trim();
 
       const mergedServices = isZooAquariumSelected
-        ? Array.from(new Set([...zooMetadata.servicios_visitante, ...selectedServices]))
+        ? Array.from(new Set([...zooMetadata.insignias_destacadas, ...selectedServices]))
         : Array.from(new Set([
-            ...selectedServices,
-            ...certifications,
-            `region_${region.toLowerCase().replace(/\./g, "_")}`
-          ]));
+          ...selectedServices,
+          ...certifications,
+          `region_${region.toLowerCase().replace(/\./g, "_")}`
+        ]));
+
+      const rawPhone = (clientEmergencyPhone || hdvPhone || "").trim();
+      const rawWhatsapp = (clientWhatsapp || hdvWhatsapp || "").trim();
 
       const payload: Record<string, any> = {
         name,
@@ -745,8 +741,8 @@ export function AdminEstablecimientoNuevo() {
         city,
         state,
         address: fullAddress,
-        phone: clientEmergencyPhone || hdvPhone,
-        whatsapp: clientWhatsapp || hdvWhatsapp,
+        phone: isZooAquariumSelected ? (rawPhone || null) : rawPhone,
+        whatsapp: isZooAquariumSelected ? (rawWhatsapp || null) : rawWhatsapp,
         email: clientReservationsEmail || hdvEmail || billingEmail,
         website,
         price_level: isZooAquariumSelected ? "" : priceLevel,
@@ -804,10 +800,11 @@ export function AdminEstablecimientoNuevo() {
       // Guardar puntos de interés y habitaciones en almacenamiento extendido (o JSONB de Zoológicos y Acuarios)
       localStorage.setItem(`hdv_poi_v10_${establishmentId}`, JSON.stringify(pointsOfInterest));
       if (isZooAquariumSelected) {
-        await saveZooAquariumMetadata(establishmentId, payload.slug, zooMetadata, {
+        await saveThemeParkZooMetadata(establishmentId, payload.slug, zooMetadata, {
           description: payload.description,
           hours: zooMetadata.horario_referencial || "",
-          whatsapp: payload.whatsapp,
+          whatsapp: payload.whatsapp || "",
+          phone: payload.phone || "",
           address: payload.address,
         });
       } else if (activeButtonGroup === "boton2") {
@@ -891,18 +888,16 @@ export function AdminEstablecimientoNuevo() {
                 e.preventDefault();
                 toggleAmenity(amenity.key);
               }}
-              className={`flex items-start gap-3 p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                isChecked
-                  ? "bg-cyan-500/10 border-[#00C8D4] text-white shadow-xs"
-                  : "bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800 hover:border-slate-600"
-              }`}
+              className={`flex items-start gap-3 p-3 rounded-xl border text-left cursor-pointer transition-all ${isChecked
+                ? "bg-cyan-500/10 border-[#00C8D4] text-white shadow-xs"
+                : "bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800 hover:border-slate-600"
+                }`}
             >
               <div
-                className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-all ${
-                  isChecked
-                    ? "bg-[#00C8D4] text-[#0e011f]"
-                    : "border border-slate-500 bg-slate-700/50"
-                }`}
+                className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition-all ${isChecked
+                  ? "bg-[#00C8D4] text-[#0e011f]"
+                  : "border border-slate-500 bg-slate-700/50"
+                  }`}
               >
                 {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
               </div>
@@ -923,7 +918,7 @@ export function AdminEstablecimientoNuevo() {
 
   return (
     <div className="w-full text-slate-800 font-sans pb-16 relative">
-      
+
       {/* Modal Selector de Tipo de Propiedad (Los 6 Botones) */}
       <PropertyRegistrationSelectorModal
         isOpen={showTypeSelectorModal}
@@ -1102,11 +1097,10 @@ export function AdminEstablecimientoNuevo() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label
                     onClick={() => setTempBathType("privado")}
-                    className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
-                      tempBathType === "privado"
-                        ? "bg-[#FF0096]/10 border-[#FF0096] text-slate-900 font-bold"
-                        : "bg-white border-slate-200 text-slate-600"
-                    }`}
+                    className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${tempBathType === "privado"
+                      ? "bg-[#FF0096]/10 border-[#FF0096] text-slate-900 font-bold"
+                      : "bg-white border-slate-200 text-slate-600"
+                      }`}
                   >
                     <input
                       type="radio"
@@ -1119,11 +1113,10 @@ export function AdminEstablecimientoNuevo() {
                   </label>
                   <label
                     onClick={() => setTempBathType("compartido")}
-                    className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
-                      tempBathType === "compartido"
-                        ? "bg-[#00C8D4]/10 border-[#00C8D4] text-slate-900 font-bold"
-                        : "bg-white border-slate-200 text-slate-600"
-                    }`}
+                    className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer ${tempBathType === "compartido"
+                      ? "bg-[#00C8D4]/10 border-[#00C8D4] text-slate-900 font-bold"
+                      : "bg-white border-slate-200 text-slate-600"
+                      }`}
                   >
                     <input
                       type="radio"
@@ -1256,22 +1249,20 @@ export function AdminEstablecimientoNuevo() {
                   key={sec.id}
                   type="button"
                   onClick={() => setCurrentSection(sec.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                    isActive
-                      ? "bg-[#00C8D4] text-white shadow-md scale-102"
-                      : isPast
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer shrink-0 ${isActive
+                    ? "bg-[#00C8D4] text-white shadow-md scale-102"
+                    : isPast
                       ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
-                      isActive
-                        ? "bg-white text-[#00C8D4]"
-                        : isPast
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${isActive
+                      ? "bg-white text-[#00C8D4]"
+                      : isPast
                         ? "bg-emerald-600 text-white"
                         : "bg-slate-200 text-slate-500"
-                    }`}
+                      }`}
                   >
                     {isPast ? "✓" : sec.id}
                   </span>
@@ -1284,7 +1275,7 @@ export function AdminEstablecimientoNuevo() {
 
         {/* FORMULARIO PRINCIPAL */}
         <form onSubmit={handleSubmit} className="space-y-6 text-left text-slate-800">
-          
+
           {/* ================================================================= */}
           {/* SECCIÓN 1: DATOS GENERALES / UBICACIÓN / LICENCIAS / TAMAÑO */}
           {/* ================================================================= */}
@@ -1309,7 +1300,7 @@ export function AdminEstablecimientoNuevo() {
                 <span className="text-xs font-black uppercase text-[#00C8D4] tracking-wider block">
                   Datos Generales de la Propiedad
                 </span>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="lg:col-span-2">
                     <label className="block text-[11px] uppercase font-bold text-slate-700 tracking-wider mb-1">
@@ -1375,35 +1366,35 @@ export function AdminEstablecimientoNuevo() {
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
                         <div>
                           <span className="text-[10px] font-black uppercase tracking-widest text-[#D4AF37] block">
-                            Metadatos Estructurados JSONB · Sin Tarifas de Hospedaje ni Comisiones
+                            Metadatos JSONB (ThemeParkZooMetadata) · Teléfono y WhatsApp Opcionales
                           </span>
                           <h4 className="text-sm font-black text-white mt-0.5">
-                            Ficha Técnica de Zoológico / Acuario / Centro de Conservación
+                            Ficha Técnica: Zoológico, Acuario, Parque Acuático o Temático
                           </h4>
                         </div>
                         <span className="px-3 py-1 rounded-full bg-[#00C8D4]/20 text-[#00C8D4] text-[10px] font-black uppercase">
-                          0% Comisiones · Trato Directo
+                          Sin habitaciones ni tarifa / noche · 0% Comisiones
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                           <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
-                            Tipo de Recinto
+                            Subtipo de Recinto
                           </label>
                           <select
-                            value={zooMetadata.tipo_recinto}
+                            value={zooMetadata.subtipo}
                             onChange={(e) =>
                               setZooMetadata((prev) => ({
                                 ...prev,
-                                tipo_recinto: e.target.value as ZooRecintoType,
+                                subtipo: e.target.value as ThemeParkZooSubtipo,
                               }))
                             }
                             className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
                           >
-                            {(Object.keys(ZOO_TIPO_RECINTO_LABELS) as ZooRecintoType[]).map((k) => (
+                            {(Object.keys(THEME_PARK_ZOO_SUBTIPO_LABELS) as ThemeParkZooSubtipo[]).map((k) => (
                               <option key={k} value={k}>
-                                {ZOO_TIPO_RECINTO_LABELS[k]}
+                                {THEME_PARK_ZOO_SUBTIPO_LABELS[k]}
                               </option>
                             ))}
                           </select>
@@ -1418,40 +1409,16 @@ export function AdminEstablecimientoNuevo() {
                             onChange={(e) =>
                               setZooMetadata((prev) => ({
                                 ...prev,
-                                gestion: e.target.value as ZooGestionType,
+                                gestion: e.target.value as ThemeParkZooGestion,
                               }))
                             }
                             className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
                           >
-                            {(Object.keys(ZOO_GESTION_LABELS) as ZooGestionType[]).map((k) => (
+                            {(Object.keys(THEME_PARK_ZOO_GESTION_LABELS) as ThemeParkZooGestion[]).map((k) => (
                               <option key={k} value={k}>
-                                {ZOO_GESTION_LABELS[k]}
+                                {THEME_PARK_ZOO_GESTION_LABELS[k]}
                               </option>
                             ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
-                            Régimen de Fauna
-                          </label>
-                          <select
-                            value={zooMetadata.regimen_fauna}
-                            onChange={(e) =>
-                              setZooMetadata((prev) => ({
-                                ...prev,
-                                regimen_fauna: e.target.value as ZooRegimenFaunaType,
-                              }))
-                            }
-                            className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
-                          >
-                            {(Object.keys(ZOO_REGIMEN_FAUNA_LABELS) as ZooRegimenFaunaType[]).map(
-                              (k) => (
-                                <option key={k} value={k}>
-                                  {ZOO_REGIMEN_FAUNA_LABELS[k]}
-                                </option>
-                              )
-                            )}
                           </select>
                         </div>
 
@@ -1464,15 +1431,15 @@ export function AdminEstablecimientoNuevo() {
                             onChange={(e) =>
                               setZooMetadata((prev) => ({
                                 ...prev,
-                                estado_operativo: e.target.value as ZooEstadoOperativoType,
+                                estado_operativo: e.target.value as ThemeParkZooEstadoOperativo,
                               }))
                             }
                             className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white font-semibold"
                           >
-                            {(Object.keys(ZOO_ESTADO_OPERATIVO_META) as ZooEstadoOperativoType[]).map(
+                            {(Object.keys(THEME_PARK_ZOO_ESTADO_META) as ThemeParkZooEstadoOperativo[]).map(
                               (k) => (
                                 <option key={k} value={k}>
-                                  {ZOO_ESTADO_OPERATIVO_META[k].shortLabel}
+                                  {THEME_PARK_ZOO_ESTADO_META[k].shortLabel}
                                 </option>
                               )
                             )}
@@ -1483,23 +1450,24 @@ export function AdminEstablecimientoNuevo() {
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
-                            Enfoque de Conservación (Resumen editorial)
+                            Enfoque / Resumen del Recinto
                           </label>
                           <textarea
                             rows={2}
-                            value={zooMetadata.enfoque_conservacion}
+                            value={zooMetadata.enfoque_resumen}
                             onChange={(e) =>
                               setZooMetadata((prev) => ({
                                 ...prev,
-                                enfoque_conservacion: e.target.value,
+                                enfoque_resumen: e.target.value,
                               }))
                             }
+                            placeholder="Ej. Parque zoológico y botánico ideal para familias, conservación de fauna y recorridos educativos..."
                             className="w-full px-3 py-2 rounded-xl bg-[#1a0533] border border-white/15 text-xs text-white"
                           />
                         </div>
                         <div>
                           <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1">
-                            Horario Referencial
+                            Horario Referencial (Teléfono y WhatsApp son opcionales)
                           </label>
                           <input
                             type="text"
@@ -1518,10 +1486,10 @@ export function AdminEstablecimientoNuevo() {
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1.5">
-                          Fauna Destacada ({zooMetadata.fauna_destacada.length})
+                          Destacados Clave — Fauna, Atracciones Acuáticas, Zonas Temáticas o Flora ({zooMetadata.destacados_clave.length})
                         </label>
                         <div className="flex flex-wrap gap-1.5 mb-2">
-                          {zooMetadata.fauna_destacada.map((sp) => (
+                          {zooMetadata.destacados_clave.map((sp) => (
                             <span
                               key={sp}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-amber-100 text-[11px] font-bold"
@@ -1532,7 +1500,7 @@ export function AdminEstablecimientoNuevo() {
                                 onClick={() =>
                                   setZooMetadata((prev) => ({
                                     ...prev,
-                                    fauna_destacada: prev.fauna_destacada.filter((x) => x !== sp),
+                                    destacados_clave: prev.destacados_clave.filter((x) => x !== sp),
                                   }))
                                 }
                                 className="text-amber-200 hover:text-white cursor-pointer"
@@ -1547,17 +1515,17 @@ export function AdminEstablecimientoNuevo() {
                             type="text"
                             value={zooFaunaInput}
                             onChange={(e) => setZooFaunaInput(e.target.value)}
-                            placeholder="Añadir especie (ej. Manatíes)..."
+                            placeholder="Ej. Toboganes acuáticos, Oso frontino, Bosque xerófilo..."
                             className="px-3 py-1.5 rounded-lg bg-[#1a0533] border border-white/15 text-xs text-white"
                           />
                           <button
                             type="button"
                             onClick={() => {
                               const clean = zooFaunaInput.trim();
-                              if (clean && !zooMetadata.fauna_destacada.includes(clean)) {
+                              if (clean && !zooMetadata.destacados_clave.includes(clean)) {
                                 setZooMetadata((prev) => ({
                                   ...prev,
-                                  fauna_destacada: [...prev.fauna_destacada, clean],
+                                  destacados_clave: [...prev.destacados_clave, clean],
                                 }));
                                 setZooFaunaInput("");
                               }
@@ -1566,15 +1534,15 @@ export function AdminEstablecimientoNuevo() {
                           >
                             + Añadir
                           </button>
-                          {ZOO_SUGGESTED_FAUNA.slice(0, 5).map((sp) => (
+                          {THEME_PARK_ZOO_SUGGESTED_HIGHLIGHTS.slice(0, 6).map((sp) => (
                             <button
                               key={sp}
                               type="button"
                               onClick={() => {
-                                if (!zooMetadata.fauna_destacada.includes(sp)) {
+                                if (!zooMetadata.destacados_clave.includes(sp)) {
                                   setZooMetadata((prev) => ({
                                     ...prev,
-                                    fauna_destacada: [...prev.fauna_destacada, sp],
+                                    destacados_clave: [...prev.destacados_clave, sp],
                                   }));
                                 }
                               }}
@@ -1588,30 +1556,29 @@ export function AdminEstablecimientoNuevo() {
 
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-slate-300 mb-1.5">
-                          Servicios para el Visitante
+                          Insignias / Badges Destacados del Recinto ({zooMetadata.insignias_destacadas.length})
                         </label>
                         <div className="flex flex-wrap gap-1.5">
-                          {ZOO_SUGGESTED_SERVICES.map((srv) => {
-                            const active = zooMetadata.servicios_visitante.includes(srv);
+                          {THEME_PARK_ZOO_BADGES.map((badge) => {
+                            const active = zooMetadata.insignias_destacadas.includes(badge.label);
                             return (
                               <button
-                                key={srv}
+                                key={badge.id}
                                 type="button"
                                 onClick={() =>
                                   setZooMetadata((prev) => ({
                                     ...prev,
-                                    servicios_visitante: active
-                                      ? prev.servicios_visitante.filter((x) => x !== srv)
-                                      : [...prev.servicios_visitante, srv],
+                                    insignias_destacadas: active
+                                      ? prev.insignias_destacadas.filter((x) => x !== badge.label)
+                                      : [...prev.insignias_destacadas, badge.label],
                                   }))
                                 }
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
-                                  active
-                                    ? "bg-[#00C8D4] text-white border-[#00C8D4]"
-                                    : "bg-white/5 text-slate-300 border-white/15"
-                                }`}
+                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${active
+                                  ? "bg-[#00C8D4] text-white border-[#00C8D4]"
+                                  : "bg-white/5 text-slate-300 border-white/15"
+                                  }`}
                               >
-                                {srv}
+                                {badge.label}
                               </button>
                             );
                           })}
@@ -1830,11 +1797,10 @@ export function AdminEstablecimientoNuevo() {
                         key={r.id}
                         type="button"
                         onClick={() => setRegion(r.code)}
-                        className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                          region === r.code
-                            ? "bg-[#00C8D4]/10 border-[#00C8D4] text-[#00C8D4] shadow-xs font-bold"
-                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                        }`}
+                        className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${region === r.code
+                          ? "bg-[#00C8D4]/10 border-[#00C8D4] text-[#00C8D4] shadow-xs font-bold"
+                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                          }`}
                       >
                         <span className="text-[10px] font-mono text-slate-400 block">{r.code}</span>
                         <span className="text-xs font-bold">{r.label}</span>
@@ -1941,11 +1907,10 @@ export function AdminEstablecimientoNuevo() {
                           key={star}
                           type="button"
                           onClick={() => setStarRating(star)}
-                          className={`flex-1 py-2 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                            starRating === star
-                              ? "bg-amber-400 text-slate-900 shadow-md font-bold"
-                              : "bg-slate-800 text-slate-400 hover:text-white"
-                          }`}
+                          className={`flex-1 py-2 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-1 cursor-pointer ${starRating === star
+                            ? "bg-amber-400 text-slate-900 shadow-md font-bold"
+                            : "bg-slate-800 text-slate-400 hover:text-white"
+                            }`}
                         >
                           <Star className="w-3.5 h-3.5 fill-current" />
                           <span>{star}</span>
@@ -1968,16 +1933,14 @@ export function AdminEstablecimientoNuevo() {
                           key={cert.id}
                           type="button"
                           onClick={() => toggleCertification(cert.code)}
-                          className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer ${
-                            isSelected
-                              ? "bg-slate-800 border-[#00C8D4] text-white ring-1 ring-[#00C8D4]"
-                              : "bg-slate-850 border-slate-750 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                          }`}
+                          className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer ${isSelected
+                            ? "bg-slate-800 border-[#00C8D4] text-white ring-1 ring-[#00C8D4]"
+                            : "bg-slate-850 border-slate-750 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                            }`}
                         >
                           <div
-                            className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${
-                              isSelected ? "bg-[#00C8D4] text-[#0e011f]" : "border border-slate-600 bg-slate-700/50"
-                            }`}
+                            className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${isSelected ? "bg-[#00C8D4] text-[#0e011f]" : "border border-slate-600 bg-slate-700/50"
+                              }`}
                           >
                             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                           </div>
@@ -2640,11 +2603,10 @@ export function AdminEstablecimientoNuevo() {
                         key={p.id}
                         type="button"
                         onClick={() => setPetPolicy(p.id)}
-                        className={`p-2.5 rounded-xl border text-xs font-bold text-center cursor-pointer transition-all ${
-                          petPolicy === p.id
-                            ? "bg-[#00C8D4]/10 border-[#00C8D4] text-[#00C8D4] font-bold shadow-xs"
-                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                        }`}
+                        className={`p-2.5 rounded-xl border text-xs font-bold text-center cursor-pointer transition-all ${petPolicy === p.id
+                          ? "bg-[#00C8D4]/10 border-[#00C8D4] text-[#00C8D4] font-bold shadow-xs"
+                          : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                          }`}
                       >
                         {p.label}
                       </button>
@@ -2736,11 +2698,10 @@ export function AdminEstablecimientoNuevo() {
                 <button
                   type="button"
                   onClick={() => setRoomConfigMode("same")}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-                    roomConfigMode === "same"
-                      ? "bg-[#00C8D4]/10 border-[#00C8D4] text-slate-900 shadow-xs ring-1 ring-[#00C8D4]"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${roomConfigMode === "same"
+                    ? "bg-[#00C8D4]/10 border-[#00C8D4] text-slate-900 shadow-xs ring-1 ring-[#00C8D4]"
+                    : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
                 >
                   <div className="flex items-center gap-2 mb-1.5">
                     <input
@@ -2760,11 +2721,10 @@ export function AdminEstablecimientoNuevo() {
                 <button
                   type="button"
                   onClick={() => setRoomConfigMode("individual")}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-                    roomConfigMode === "individual"
-                      ? "bg-[#FF0096]/10 border-[#FF0096] text-slate-900 shadow-xs ring-1 ring-[#FF0096]"
-                      : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
-                  }`}
+                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${roomConfigMode === "individual"
+                    ? "bg-[#FF0096]/10 border-[#FF0096] text-slate-900 shadow-xs ring-1 ring-[#FF0096]"
+                    : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                    }`}
                 >
                   <div className="flex items-center gap-2 mb-1.5">
                     <input
@@ -3078,196 +3038,195 @@ export function AdminEstablecimientoNuevo() {
           {((activeButtonGroup === "boton1" && currentSection === 7) ||
             (activeButtonGroup === "boton2" && currentSection === 9) ||
             (activeButtonGroup === "boton4" && currentSection === 8)) && (
-            <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 space-y-6 shadow-lg shadow-slate-100/80 animate-in fade-in">
-              <div className="flex items-center gap-3 pb-4 border-b border-slate-200">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-black">
-                  {currentSection}
+              <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 space-y-6 shadow-lg shadow-slate-100/80 animate-in fade-in">
+                <div className="flex items-center gap-3 pb-4 border-b border-slate-200">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-black">
+                    {currentSection}
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-black text-slate-900 font-serif">
+                      Sección {currentSection}: C00.5. Lugares de Interés Dinámicos & Galería Fotográfica
+                    </h2>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Puntos de interés cercanos informados por el propietario y fotos destacadas para la ficha.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-lg font-black text-slate-900 font-serif">
-                    Sección {currentSection}: C00.5. Lugares de Interés Dinámicos & Galería Fotográfica
-                  </h2>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Puntos de interés cercanos informados por el propietario y fotos destacadas para la ficha.
-                  </p>
-                </div>
-              </div>
 
-              {/* Lugares de Interés Dinámicos C00.5 */}
-              <div className="space-y-4">
-                <span className="text-xs font-black uppercase text-[#00C8D4] tracking-wider block">
-                  C00.5. Lugares de Interés en los Alrededores
-                </span>
+                {/* Lugares de Interés Dinámicos C00.5 */}
+                <div className="space-y-4">
+                  <span className="text-xs font-black uppercase text-[#00C8D4] tracking-wider block">
+                    C00.5. Lugares de Interés en los Alrededores
+                  </span>
 
-                <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[10px] uppercase font-bold text-slate-700 mb-1">
-                        C00.5.1. Tipo de Lugar *
-                      </label>
-                      <select
-                        value={newPoiCat}
-                        onChange={(e) => setNewPoiCat(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold cursor-pointer shadow-xs"
-                      >
-                        {POI_TYPES_V10.map(pt => (
-                          <option key={pt.code} value={pt.code}>{pt.label}</option>
-                        ))}
-                      </select>
-                    </div>
+                  <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-700 mb-1">
+                          C00.5.1. Tipo de Lugar *
+                        </label>
+                        <select
+                          value={newPoiCat}
+                          onChange={(e) => setNewPoiCat(e.target.value)}
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold cursor-pointer shadow-xs"
+                        >
+                          {POI_TYPES_V10.map(pt => (
+                            <option key={pt.code} value={pt.code}>{pt.label}</option>
+                          ))}
+                        </select>
+                      </div>
 
-                    <div>
-                      <label className="block text-[10px] uppercase font-bold text-slate-700 mb-1">
-                        C00.5.2. Nombre del Lugar *
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Ej: Playa El Yaque / Parque Nacional"
-                        value={newPoiName}
-                        onChange={(e) => setNewPoiName(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold shadow-xs"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] uppercase font-bold text-slate-700 mb-1">
-                        C00.5.3. Distancia (m, km) / Tiempo
-                      </label>
-                      <div className="flex items-center gap-2">
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-700 mb-1">
+                          C00.5.2. Nombre del Lugar *
+                        </label>
                         <input
                           type="text"
-                          placeholder="Ej: 300 m o 5 min a pie"
-                          value={newPoiDistance}
-                          onChange={(e) => setNewPoiDistance(e.target.value)}
+                          placeholder="Ej: Playa El Yaque / Parque Nacional"
+                          value={newPoiName}
+                          onChange={(e) => setNewPoiName(e.target.value)}
                           className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold shadow-xs"
                         />
-                        <button
-                          type="button"
-                          onClick={addPoi}
-                          className="px-4 py-2 rounded-xl text-xs font-bold text-white shrink-0 cursor-pointer shadow-sm"
-                          style={{ background: "linear-gradient(135deg, #00C8D4 0%, #0098A6 100%)" }}
-                        >
-                          + Añadir
-                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] uppercase font-bold text-slate-700 mb-1">
+                          C00.5.3. Distancia (m, km) / Tiempo
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="Ej: 300 m o 5 min a pie"
+                            value={newPoiDistance}
+                            onChange={(e) => setNewPoiDistance(e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold shadow-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={addPoi}
+                            className="px-4 py-2 rounded-xl text-xs font-bold text-white shrink-0 cursor-pointer shadow-sm"
+                            style={{ background: "linear-gradient(135deg, #00C8D4 0%, #0098A6 100%)" }}
+                          >
+                            + Añadir
+                          </button>
+                        </div>
                       </div>
                     </div>
+
+                    {/* Lista de Puntos de Interés Añadidos */}
+                    {pointsOfInterest.length > 0 && (
+                      <div className="pt-2 space-y-2">
+                        <span className="text-[10px] font-bold uppercase text-slate-600 block">
+                          Lugares Registrados ({pointsOfInterest.length}):
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {pointsOfInterest.map((poi) => {
+                            const poiTypeObj = POI_TYPES_V10.find(t => t.code === poi.category);
+                            return (
+                              <div
+                                key={poi.id}
+                                className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 shadow-xs"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <MapPin className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
+                                  <div className="truncate">
+                                    <span className="font-bold text-slate-900">{poi.name}</span>
+                                    <span className="text-[10px] text-slate-500 block truncate">
+                                      {poiTypeObj?.label || poi.category} • {poi.distance}
+                                    </span>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removePoi(poi.id)}
+                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Galería de Fotos */}
+                <div className="space-y-4 pt-4 border-t border-slate-200">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-xs font-black uppercase text-[#FF0096] tracking-wider block">
+                      Galería de Fotos del Establecimiento
+                    </span>
+
+                    <label className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 cursor-pointer shadow-sm flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>📸 Tomar o Subir Fotos</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        multiple
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
+                    </label>
                   </div>
 
-                  {/* Lista de Puntos de Interés Añadidos */}
-                  {pointsOfInterest.length > 0 && (
-                    <div className="pt-2 space-y-2">
-                      <span className="text-[10px] font-bold uppercase text-slate-600 block">
-                        Lugares Registrados ({pointsOfInterest.length}):
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {pointsOfInterest.map((poi) => {
-                          const poiTypeObj = POI_TYPES_V10.find(t => t.code === poi.category);
-                          return (
-                            <div
-                              key={poi.id}
-                              className="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 shadow-xs"
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="url"
+                      placeholder="Pega la URL de una foto (https://...)"
+                      value={photoUrl}
+                      onChange={(e) => setPhotoUrl(e.target.value)}
+                      className="flex-1 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold shadow-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={addPhoto}
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 cursor-pointer shadow-sm"
+                    >
+                      + Agregar URL
+                    </button>
+                  </div>
+
+                  {photos.length > 0 && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                      {photos.map((p, idx) => (
+                        <div
+                          key={idx}
+                          className={`relative rounded-2xl overflow-hidden border aspect-video group ${p.isPrimary ? "border-[#00C8D4] ring-2 ring-[#00C8D4]" : "border-slate-200"
+                            }`}
+                        >
+                          <img src={p.url} alt="Hotel" className="w-full h-full object-cover" />
+                          <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2">
+                            <button
+                              type="button"
+                              onClick={() => setPrimaryPhoto(idx)}
+                              className="px-2 py-1 rounded bg-[#00C8D4] text-slate-900 text-[10px] font-bold"
                             >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <MapPin className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
-                                <div className="truncate">
-                                  <span className="font-bold text-slate-900">{poi.name}</span>
-                                  <span className="text-[10px] text-slate-500 block truncate">
-                                    {poiTypeObj?.label || poi.category} • {poi.distance}
-                                  </span>
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => removePoi(poi.id)}
-                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
+                              {p.isPrimary ? "Principal" : "Hacer Principal"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removePhoto(idx)}
+                              className="p-1 rounded bg-rose-600 text-white"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {p.isPrimary && (
+                            <span className="absolute top-2 left-2 bg-[#00C8D4] text-slate-900 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow">
+                              Portada
+                            </span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
               </div>
-
-              {/* Galería de Fotos */}
-              <div className="space-y-4 pt-4 border-t border-slate-200">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="text-xs font-black uppercase text-[#FF0096] tracking-wider block">
-                    Galería de Fotos del Establecimiento
-                  </span>
-
-                  <label className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 cursor-pointer shadow-sm flex items-center gap-1.5">
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>📸 Tomar o Subir Fotos</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      multiple
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="url"
-                    placeholder="Pega la URL de una foto (https://...)"
-                    value={photoUrl}
-                    onChange={(e) => setPhotoUrl(e.target.value)}
-                    className="flex-1 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold shadow-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={addPhoto}
-                    className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 cursor-pointer shadow-sm"
-                  >
-                    + Agregar URL
-                  </button>
-                </div>
-
-                {photos.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                    {photos.map((p, idx) => (
-                      <div
-                        key={idx}
-                        className={`relative rounded-2xl overflow-hidden border aspect-video group ${
-                          p.isPrimary ? "border-[#00C8D4] ring-2 ring-[#00C8D4]" : "border-slate-200"
-                        }`}
-                      >
-                        <img src={p.url} alt="Hotel" className="w-full h-full object-cover" />
-                        <div className="absolute inset-0 bg-slate-900/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 p-2">
-                          <button
-                            type="button"
-                            onClick={() => setPrimaryPhoto(idx)}
-                            className="px-2 py-1 rounded bg-[#00C8D4] text-slate-900 text-[10px] font-bold"
-                          >
-                            {p.isPrimary ? "Principal" : "Hacer Principal"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removePhoto(idx)}
-                            className="p-1 rounded bg-rose-600 text-white"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        {p.isPrimary && (
-                          <span className="absolute top-2 left-2 bg-[#00C8D4] text-slate-900 text-[9px] font-black uppercase px-2 py-0.5 rounded-full shadow">
-                            Portada
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+            )}
 
           {/* BARRA DE NAVEGACIÓN Y ACCIÓN INFERIOR */}
           <div className="flex items-center justify-between gap-4 bg-white border border-slate-200 p-5 rounded-3xl shadow-lg flex-wrap">

@@ -245,6 +245,7 @@ const EXPLICIT_BLOCK_3_SLUGS = new Set([
   "servicios",
   "beach-club",
   "entertainment corporation",
+  "zoologicos-acuarios-parques-tematicos",
   "zoologicos-y-acuarios",
   "zoologicos",
   "acuarios",

@@ -41,10 +41,14 @@ import { EstablishmentV15DetailSections } from "@/components/establishment/Estab
 import { DirectWhatsAppReservationSection } from "@/components/establishment/DirectWhatsAppReservationSection";
 import { ZooAquariumPublicSection } from "@/components/zoo/ZooAquariumPublicSection";
 import {
-  extractZooAquariumMetadata,
-  isZooOrAquarium,
-  ZOO_ESTADO_OPERATIVO_META,
-  ZOO_TIPO_RECINTO_LABELS,
+  extractThemeParkZooMetadata,
+  getSchemaOrgTypeForSubtipo,
+  hasVerifiedDirectContact,
+  isThemeParkOrZoo,
+  THEME_PARK_ZOO_CATEGORY_NAME,
+  THEME_PARK_ZOO_CATEGORY_SLUG,
+  THEME_PARK_ZOO_ESTADO_META,
+  THEME_PARK_ZOO_SUBTIPO_LABELS,
 } from "@/types/zooAquarium";
 
 const ROOM_AMENITIES_MAP: Record<string, string> = {
@@ -907,8 +911,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           isEstablishmentAllowedForRestrictedOwner(establishment, viewerEmail)))
   );
 
-  const isZooAquariumCategory = isZooOrAquarium(establishment);
-  const zooMeta = isZooAquariumCategory ? extractZooAquariumMetadata(establishment) : null;
+  const isZooAquariumCategory = isThemeParkOrZoo(establishment);
+  const zooMeta = isZooAquariumCategory ? extractThemeParkZooMetadata(establishment) : null;
+  const hasDirectContact = hasVerifiedDirectContact(establishment);
   const isApprovedZooAquariumPublic =
     isZooAquariumCategory && (establishment.status === "approved" || !establishment.status);
 
@@ -1015,10 +1020,10 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
       {/* ── 1. BANNER DE PORTADA FULL-BLEED CON FOTO 100% ANCHO Y CAJA TRANSLÚCIDA (ESTILO SAAS APARTO POSADA DEL MAR) ── */}
       {isZooAquariumCategory && zooMeta ? (
         <SeoHead
-          title={`${establishment.name} (${ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto]}) en ${establishment.destination_name || establishment.city || "Venezuela"} | Hoteles de Venezuela`}
+          title={`${establishment.name} (${THEME_PARK_ZOO_SUBTIPO_LABELS[zooMeta.subtipo]}) en ${establishment.destination_name || establishment.city || "Venezuela"} | Hoteles de Venezuela`}
           description={
             (establishment.description || "").slice(0, 160) ||
-            `${establishment.name} en ${establishment.destination_name || establishment.city || "Venezuela"}. Estado: ${ZOO_ESTADO_OPERATIVO_META[zooMeta.estado_operativo].label}. Fauna destacada, horarios y dónde hospedarte cerca sin comisiones.`
+            `${establishment.name} en ${establishment.destination_name || establishment.city || "Venezuela"}. Estado: ${THEME_PARK_ZOO_ESTADO_META[zooMeta.estado_operativo].shortLabel}. Destacados, insignias y dónde hospedarte cerca con 0% comisiones.`
           }
           canonicalUrl={`https://hotelesdevenezuela.com/establecimiento/${establishment.slug}`}
           ogImage={establishment.primary_image || undefined}
@@ -1026,14 +1031,16 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           schemas={[
             {
               "@context": "https://schema.org",
-              "@type": "Zoo",
+              "@type": getSchemaOrgTypeForSubtipo(zooMeta.subtipo),
               name: establishment.name,
               description:
                 establishment.description ||
-                `${ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto]} en ${establishment.destination_name || establishment.city || "Venezuela"}.`,
+                `${THEME_PARK_ZOO_SUBTIPO_LABELS[zooMeta.subtipo]} en ${establishment.destination_name || establishment.city || "Venezuela"}.`,
               url: `https://hotelesdevenezuela.com/establecimiento/${establishment.slug}`,
               image: establishment.primary_image || undefined,
-              telephone: establishment.whatsapp || establishment.phone || undefined,
+              ...(hasDirectContact
+                ? { telephone: establishment.whatsapp || establishment.phone || undefined }
+                : {}),
               address: {
                 "@type": "PostalAddress",
                 streetAddress: establishment.address || undefined,
@@ -1053,20 +1060,20 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               additionalProperty: [
                 {
                   "@type": "PropertyValue",
-                  name: "Tipo de Recinto",
-                  value: ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto],
+                  name: "Subtipo de Recinto",
+                  value: THEME_PARK_ZOO_SUBTIPO_LABELS[zooMeta.subtipo],
                 },
                 {
                   "@type": "PropertyValue",
                   name: "Estado Operativo",
-                  value: ZOO_ESTADO_OPERATIVO_META[zooMeta.estado_operativo].label,
+                  value: THEME_PARK_ZOO_ESTADO_META[zooMeta.estado_operativo].label,
                 },
-                ...(zooMeta.fauna_destacada.length > 0
+                ...(zooMeta.destacados_clave.length > 0
                   ? [
                       {
                         "@type": "PropertyValue",
-                        name: "Fauna Destacada",
-                        value: zooMeta.fauna_destacada.join(", "),
+                        name: "Destacados Clave",
+                        value: zooMeta.destacados_clave.join(", "),
                       },
                     ]
                   : []),
@@ -1080,8 +1087,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 {
                   "@type": "ListItem",
                   position: 2,
-                  name: "Zoológicos y Acuarios",
-                  item: "https://hotelesdevenezuela.com/zoologicos-y-acuarios",
+                  name: THEME_PARK_ZOO_CATEGORY_NAME,
+                  item: `https://hotelesdevenezuela.com/${THEME_PARK_ZOO_CATEGORY_SLUG}`,
                 },
                 {
                   "@type": "ListItem",
@@ -1211,7 +1218,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               <Sparkles className="w-3.5 h-3.5 text-[#00C8D4]" />
               <span>
                 {isZooAquariumCategory && zooMeta
-                  ? `${ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto].toUpperCase()} · BIODIVERSIDAD Y CONSERVACIÓN`
+                  ? `${THEME_PARK_ZOO_SUBTIPO_LABELS[zooMeta.subtipo].toUpperCase()} · RECREACIÓN Y CONSERVACIÓN`
                   : isGastronomyCategory
                   ? "GASTRONOMÍA & ESPACIOS EXCLUSIVOS"
                   : isCreatorCategory
@@ -1225,7 +1232,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
             >
               {isZooAquariumCategory ? (
-                <>Guía Oficial de <span className="italic text-[#00C8D4]">Fauna y Visita</span> en Venezuela</>
+                <>Guía Oficial de <span className="italic text-[#00C8D4]">Visita y Recreación</span> en Venezuela</>
               ) : isCreatorCategory ? (
                 <>Portafolio de <span className="italic text-[#00C8D4]">Coberturas 4K</span> y Alianzas</>
               ) : isGastronomyCategory ? (
@@ -1260,8 +1267,22 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               </div>
             </div>
 
-            {/* Insignias Operativas y Etiquetas Reales del Establecimiento (Coherencia 1:1 con la Tarjeta del Directorio) */}
-            {(realTags.hasPowerPlant ||
+            {/* Insignias Operativas y Etiquetas Reales del Establecimiento */}
+            {isZooAquariumCategory && zooMeta ? (
+              zooMeta.insignias_destacadas.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {zooMeta.insignias_destacadas.map((badgeLabel) => (
+                    <span
+                      key={badgeLabel}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black bg-cyan-50 text-cyan-800 border border-cyan-200"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
+                      <span>{badgeLabel}</span>
+                    </span>
+                  ))}
+                </div>
+              )
+            ) : (realTags.hasPowerPlant ||
               realTags.hasWater247 ||
               realTags.hasStarlink ||
               realTags.isPetFriendly ||
@@ -1314,6 +1335,35 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                   <Utensils className="w-4 h-4 text-white" />
                   <span>Reservar Mesa en Línea</span>
                 </button>
+              ) : isZooAquariumCategory ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  {hasDirectContact && (
+                    <div className="w-full sm:w-auto min-w-[230px]">
+                      <TrackedWhatsAppButton
+                        whatsappNumber={establishment.whatsapp || establishment.phone}
+                        establishmentId={establishment.id}
+                        establishmentName={establishment.name}
+                        establishmentSlug={establishment.slug}
+                        buttonLocation="whatsapp_establecimiento_detalle_superior"
+                        isPriority={true}
+                        customMessage={`Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría confirmar horarios de visita y detalles de acceso.`}
+                        className="!py-3.5 !px-6 !rounded-xl !text-xs !font-black uppercase tracking-wider"
+                      >
+                        Consultar horarios por WhatsApp
+                      </TrackedWhatsAppButton>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document.getElementById("donde-hospedarte-cerca")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="px-6 py-3.5 bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md transition-all cursor-pointer flex items-center gap-2"
+                  >
+                    <Bed className="w-4 h-4 text-white" />
+                    <span>Dónde hospedarte cerca (0% Comisión)</span>
+                  </button>
+                </div>
               ) : (
                 <div className="w-full sm:w-auto min-w-[230px]">
                   <TrackedWhatsAppButton
@@ -1323,14 +1373,10 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     establishmentSlug={establishment.slug}
                     buttonLocation="whatsapp_establecimiento_detalle_superior"
                     isPriority={true}
-                    customMessage={
-                      isZooAquariumCategory
-                        ? `Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría confirmar horarios de visita y detalles de acceso.`
-                        : `Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad directa.`
-                    }
+                    customMessage={`Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad directa.`}
                     className="!py-3.5 !px-6 !rounded-xl !text-xs !font-black uppercase tracking-wider"
                   >
-                    {isZooAquariumCategory ? "Consultar horarios por WhatsApp" : "Consultar precio por WhatsApp"}
+                    Consultar precio por WhatsApp
                   </TrackedWhatsAppButton>
                 </div>
               )}
@@ -1391,7 +1437,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
                     {isZooAquariumCategory && zooMeta
-                      ? ZOO_ESTADO_OPERATIVO_META[zooMeta.estado_operativo].label
+                      ? THEME_PARK_ZOO_ESTADO_META[zooMeta.estado_operativo].shortLabel
                       : isGastronomyCategory
                       ? "4+ Áreas"
                       : isCreatorCategory
@@ -1419,14 +1465,14 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
                     {isZooAquariumCategory && zooMeta
-                      ? `${zooMeta.fauna_destacada.length || 3}+`
+                      ? `${zooMeta.destacados_clave.length || 3}+`
                       : establishment.rating_avg > 0
                       ? `${establishment.rating_avg.toFixed(1)}★`
                       : "Directo"}
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block">
                     {isZooAquariumCategory
-                      ? "Especies Destacadas"
+                      ? "Destacados Clave"
                       : isCreatorCategory
                       ? "Marcas & Hoteles"
                       : "Calificación Oficial"}
@@ -1455,7 +1501,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     style={{ fontFamily: "'Playfair Display', serif" }}
                   >
                     {isZooAquariumCategory && zooMeta
-                      ? ZOO_TIPO_RECINTO_LABELS[zooMeta.tipo_recinto]
+                      ? THEME_PARK_ZOO_SUBTIPO_LABELS[zooMeta.subtipo]
                       : isCreatorCategory
                       ? "4K Drone"
                       : realTags.hasStarlink
@@ -2641,7 +2687,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
 
               {/* Action Buttons */}
               <div className="space-y-3 pt-4 border-t border-slate-100 mt-4">
-                {(establishment.whatsapp || establishment.phone) && (
+                {(!isZooAquariumCategory || hasDirectContact) && (establishment.whatsapp || establishment.phone) && (
                   <TrackedWhatsAppButton
                     whatsappNumber={establishment.whatsapp || establishment.phone}
                     establishmentId={establishment.id}
@@ -2650,8 +2696,21 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     buttonLocation="whatsapp_establecimiento_detalle_lateral"
                     isPriority={true}
                   >
-                    Consultar precio por WhatsApp
+                    {isZooAquariumCategory ? "Consultar horarios por WhatsApp" : "Consultar precio por WhatsApp"}
                   </TrackedWhatsAppButton>
+                )}
+
+                {isZooAquariumCategory && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document.getElementById("donde-hospedarte-cerca")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="w-full bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer uppercase tracking-wider shadow-sm"
+                  >
+                    <Bed className="w-4 h-4 text-white" />
+                    <span>Ver Hospedajes Cercanos (0% Comisión)</span>
+                  </button>
                 )}
 
                 {establishment.latitude && establishment.longitude && (
@@ -2764,28 +2823,47 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
 
             <div className="pt-3 flex flex-col items-center justify-center gap-3">
               <div className="w-full sm:w-auto">
-                <TrackedWhatsAppButton
-                  whatsappNumber={establishment.whatsapp || establishment.phone}
-                  establishmentId={establishment.id}
-                  establishmentName={establishment.name}
-                  establishmentSlug={establishment.slug}
-                  buttonLocation="whatsapp_establecimiento_detalle_banner"
-                  customMessage={
-                    isCreatorCategory
-                      ? `Hola ${establishment.name}! Vi tu Web App en Hoteles de Venezuela y quisiera coordinar una cobertura o alianza.`
-                      : `Hola! Quisiera coordinar una reserva directa en ${establishment.name}.`
-                  }
-                  className="!w-auto !bg-white hover:!bg-slate-50 !text-[#FF0096] !font-black !text-xs sm:!text-sm !px-8 !py-4 !rounded-2xl !shadow-xl hover:scale-105 transition-transform mx-auto"
-                >
-                  {isCreatorCategory
-                    ? "Agendar Cobertura por WhatsApp"
-                    : isGastronomyCategory
-                      ? "Solicitar Mesa por WhatsApp"
-                      : "Contactar por WhatsApp"}
-                </TrackedWhatsAppButton>
+                {isZooAquariumCategory && !hasDirectContact ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document.getElementById("donde-hospedarte-cerca")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 text-[#FF0096] font-black text-xs sm:text-sm px-8 py-4 rounded-2xl shadow-xl hover:scale-105 transition-transform mx-auto cursor-pointer"
+                  >
+                    <Bed className="w-4 h-4 text-[#FF0096]" />
+                    <span>Explorar Hoteles y Posadas Cercanos (0% Comisiones)</span>
+                  </button>
+                ) : (
+                  <TrackedWhatsAppButton
+                    whatsappNumber={establishment.whatsapp || establishment.phone}
+                    establishmentId={establishment.id}
+                    establishmentName={establishment.name}
+                    establishmentSlug={establishment.slug}
+                    buttonLocation="whatsapp_establecimiento_detalle_banner"
+                    customMessage={
+                      isZooAquariumCategory
+                        ? `Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y quisiera confirmar horarios de visita.`
+                        : isCreatorCategory
+                        ? `Hola ${establishment.name}! Vi tu Web App en Hoteles de Venezuela y quisiera coordinar una cobertura o alianza.`
+                        : `Hola! Quisiera coordinar una reserva directa en ${establishment.name}.`
+                    }
+                    className="!w-auto !bg-white hover:!bg-slate-50 !text-[#FF0096] !font-black !text-xs sm:!text-sm !px-8 !py-4 !rounded-2xl !shadow-xl hover:scale-105 transition-transform mx-auto"
+                  >
+                    {isZooAquariumCategory
+                      ? "Consultar Horarios por WhatsApp"
+                      : isCreatorCategory
+                      ? "Agendar Cobertura por WhatsApp"
+                      : isGastronomyCategory
+                        ? "Solicitar Mesa por WhatsApp"
+                        : "Contactar por WhatsApp"}
+                  </TrackedWhatsAppButton>
+                )}
               </div>
               <span className="text-[11px] text-white/80 font-semibold">
-                Atención directa e inmediata • Sin costos ocultos
+                {isZooAquariumCategory
+                  ? "Guía oficial HDV • Hospedaje cercano con 0% comisiones"
+                  : "Atención directa e inmediata • Sin costos ocultos"}
               </span>
             </div>
           </div>

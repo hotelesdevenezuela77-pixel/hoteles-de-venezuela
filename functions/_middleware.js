@@ -12,7 +12,7 @@ const STATIC_PUBLIC_ROUTES = new Set([
   "/destinos",
   "/mapa",
   "/parques",
-  "/zoologicos-y-acuarios",
+  "/zoologicos-acuarios-parques-tematicos",
   "/servicios-b2b",
   "/comparar",
   "/paquetes",
@@ -267,7 +267,7 @@ async function resolveRouteSeo(pathname, env) {
           const serviceItems = Array.isArray(matchedReceipt.keyServicePills)
             ? matchedReceipt.keyServicePills.filter(Boolean).slice(0, 9)
             : [];
-          const isZooReceipt = /zoologic|acuario/i.test(
+          const isZooReceipt = /zoologic|acuario|parque\s*(acuatic|tematic)/i.test(
             `${matchedReceipt.categorySlug || ""} ${matchedReceipt.categoryName || ""}`
           );
           return {
@@ -282,7 +282,7 @@ async function resolveRouteSeo(pathname, env) {
               summary: desc,
               paragraphs: [
                 isZooReceipt
-                  ? `${matchedReceipt.categoryName || "Zoológicos y Acuarios"} en ${locLabel}, Venezuela. Guía de visita, fauna destacada y hospedajes cercanos con 0% comisiones.`
+                  ? `${matchedReceipt.categoryName || "Zoológicos, Acuarios y Parques Temáticos"} en ${locLabel}, Venezuela. Guía de visita, destacados clave y hospedajes cercanos con 0% comisiones.`
                   : `${matchedReceipt.categoryName || "Alojamiento"} en ${locLabel}, Venezuela. Reserva directa con el establecimiento sin comisiones ni intermediarios.`,
                 matchedReceipt.description && matchedReceipt.description !== desc ? String(matchedReceipt.description).slice(0, 420) : ""
               ].filter(Boolean),
@@ -290,7 +290,7 @@ async function resolveRouteSeo(pathname, env) {
               links: isZooReceipt
                 ? [
                     { href: "/", label: "Inicio · Hoteles de Venezuela" },
-                    { href: "/zoologicos-y-acuarios", label: "Zoológicos y Acuarios en Venezuela" },
+                    { href: "/zoologicos-acuarios-parques-tematicos", label: "Zoológicos, Acuarios y Parques Temáticos" },
                     { href: "/hoteles-en-venezuela", label: "Hoteles en Venezuela" },
                     { href: "/destinos", label: "Destinos" }
                   ]
@@ -304,7 +304,7 @@ async function resolveRouteSeo(pathname, env) {
             schemas: [
               {
                 "@context": "https://schema.org",
-                "@type": isZooReceipt ? "Zoo" : "LodgingBusiness",
+                "@type": isZooReceipt ? "TouristAttraction" : "LodgingBusiness",
                 name: matchedReceipt.establishmentTitle,
                 url: canonical,
                 image: imgUrl,
@@ -321,7 +321,7 @@ async function resolveRouteSeo(pathname, env) {
                 itemListElement: [
                   { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
                   isZooReceipt
-                    ? { "@type": "ListItem", position: 2, name: "Zoológicos y Acuarios", item: `${BASE_URL}/zoologicos-y-acuarios` }
+                    ? { "@type": "ListItem", position: 2, name: "Zoológicos, Acuarios y Parques Temáticos", item: `${BASE_URL}/zoologicos-acuarios-parques-tematicos` }
                     : { "@type": "ListItem", position: 2, name: "Hoteles en Venezuela", item: `${BASE_URL}/hoteles-en-venezuela` },
                   { "@type": "ListItem", position: 3, name: matchedReceipt.establishmentTitle, item: canonical }
                 ]
@@ -330,8 +330,8 @@ async function resolveRouteSeo(pathname, env) {
           };
         }
 
-        // Excepción nativa: Zoológicos y Acuarios aprobados (status = 'approved') son atractivos públicos
-        // sin obligación de pre-registro comercial hotelero ni comisiones.
+        // Excepción nativa: Zoológicos, Acuarios y Parques Temáticos aprobados (status = 'approved') son atractivos públicos
+        // sin obligación de pre-registro comercial hotelero, teléfono obligatorio ni comisiones.
         const zooRows = await querySupabase(
           `establishments?select=*,categories(name,slug),destinations(name,slug,state),establishment_images(image_url,is_primary)&slug=eq.${encodeURIComponent(slug)}&status=eq.approved&limit=1`,
           env
@@ -340,15 +340,33 @@ async function resolveRouteSeo(pathname, env) {
           const est = zooRows[0];
           const catSlug = String(est.categories?.slug || "").toLowerCase();
           const catName = String(est.categories?.name || "").toLowerCase();
-          if (catSlug === "zoologicos-y-acuarios" || /zoologic|acuario/i.test(`${catSlug} ${catName}`)) {
+          if (
+            catSlug === "zoologicos-acuarios-parques-tematicos" ||
+            catSlug === "zoologicos-y-acuarios" ||
+            /zoologic|acuario|parque\s*(acuatic|tematic)/i.test(`${catSlug} ${catName}`)
+          ) {
             const locLabel = est.destinations?.name || est.city || est.state || "Venezuela";
             const images = Array.isArray(est.establishment_images) ? est.establishment_images : [];
             const primaryImg = images.find((i) => i.is_primary)?.image_url || images[0]?.image_url || est.main_image || DEFAULT_OG_IMAGE;
-            const meta = (est.category_metadata && typeof est.category_metadata === "object") ? est.category_metadata : {};
-            const faunaList = Array.isArray(meta.fauna_destacada) ? meta.fauna_destacada.filter(Boolean).slice(0, 10) : [];
-            const title = `${est.name} en ${locLabel} | Zoológicos y Acuarios en Venezuela`;
+            const rawMeta = (est.category_metadata && typeof est.category_metadata === "object") ? est.category_metadata : {};
+            const meta = rawMeta.theme_park_zoo || rawMeta.zoo_aquarium || rawMeta;
+            const highlights = Array.isArray(meta.destacados_clave || meta.fauna_destacada)
+              ? (meta.destacados_clave || meta.fauna_destacada).filter(Boolean).slice(0, 10)
+              : [];
+            const subtipo = String(meta.subtipo || meta.tipo_recinto || "zoologico");
+            const schemaType =
+              subtipo === "parque_acuatico"
+                ? "WaterPark"
+                : subtipo === "parque_tematico_recreativo"
+                  ? "AmusementPark"
+                  : subtipo === "acuario_parque_marino" || subtipo === "acuario"
+                    ? "Aquarium"
+                    : subtipo === "centro_conservacion"
+                      ? "TouristAttraction"
+                      : "Zoo";
+            const title = `${est.name} en ${locLabel} | Zoológicos, Acuarios y Parques Temáticos en Venezuela`;
             const desc = clampDescription(
-              est.description || `${est.name} en ${locLabel}. Guía oficial de fauna, estado operativo, conservación y hospedajes cercanos sin comisiones.`
+              est.description || `${est.name} en ${locLabel}. Guía oficial con estado operativo, destacados clave, insignias familiares y hospedajes cercanos con 0% comisiones.`
             );
             const canonical = `${BASE_URL}/establecimiento/${slugNorm}`;
             return {
@@ -362,13 +380,15 @@ async function resolveRouteSeo(pathname, env) {
                 h1: est.name,
                 summary: desc,
                 paragraphs: [
-                  `Zoológicos y Acuarios en ${locLabel}, Venezuela. Consulta estado operativo, fauna destacada y hoteles o posadas cercanos con trato directo y 0% comisiones.`,
-                  meta.enfoque_conservacion ? String(meta.enfoque_conservacion).slice(0, 320) : ""
+                  `Zoológicos, Acuarios y Parques Temáticos en ${locLabel}, Venezuela. Consulta estado operativo, destacados clave y hoteles o posadas cercanos con trato directo y 0% comisiones.`,
+                  (meta.enfoque_resumen || meta.enfoque_conservacion)
+                    ? String(meta.enfoque_resumen || meta.enfoque_conservacion).slice(0, 320)
+                    : ""
                 ].filter(Boolean),
-                items: faunaList,
+                items: highlights,
                 links: [
                   { href: "/", label: "Inicio · Hoteles de Venezuela" },
-                  { href: "/zoologicos-y-acuarios", label: "Zoológicos y Acuarios en Venezuela" },
+                  { href: "/zoologicos-acuarios-parques-tematicos", label: "Zoológicos, Acuarios y Parques Temáticos" },
                   { href: "/hoteles-en-venezuela", label: "Hoteles en Venezuela" },
                   { href: "/destinos", label: "Destinos" }
                 ]
@@ -376,7 +396,7 @@ async function resolveRouteSeo(pathname, env) {
               schemas: [
                 {
                   "@context": "https://schema.org",
-                  "@type": "Zoo",
+                  "@type": schemaType,
                   name: est.name,
                   description: desc,
                   url: canonical,
@@ -394,7 +414,7 @@ async function resolveRouteSeo(pathname, env) {
                   "@type": "BreadcrumbList",
                   itemListElement: [
                     { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
-                    { "@type": "ListItem", position: 2, name: "Zoológicos y Acuarios", item: `${BASE_URL}/zoologicos-y-acuarios` },
+                    { "@type": "ListItem", position: 2, name: "Zoológicos, Acuarios y Parques Temáticos", item: `${BASE_URL}/zoologicos-acuarios-parques-tematicos` },
                     { "@type": "ListItem", position: 3, name: est.name, item: canonical }
                   ]
                 }
@@ -889,10 +909,10 @@ async function resolveRouteSeo(pathname, env) {
       };
     }
 
-    if (cleanPath === "/zoologicos-y-acuarios") {
-      const zooDirTitle = "Zoológicos y Acuarios en Venezuela | Parques Marinos y Conservación | Hoteles de Venezuela";
+    if (cleanPath === "/zoologicos-acuarios-parques-tematicos") {
+      const zooDirTitle = "Zoológicos, Acuarios y Parques Temáticos en Venezuela | Hoteles de Venezuela";
       const zooDirDesc = clampDescription(
-        "Guía oficial de zoológicos, acuarios, parques marinos y centros de conservación en Venezuela: fauna destacada, estado operativo actual y dónde hospedarte cerca sin comisiones."
+        "Guía oficial de zoológicos, acuarios, parques acuáticos, parques recreativos y centros de conservación en Venezuela: estado operativo, destacados y dónde hospedarte cerca con 0% comisiones."
       );
       return {
         exists: true,
@@ -902,10 +922,10 @@ async function resolveRouteSeo(pathname, env) {
         ogImage: DEFAULT_OG_IMAGE,
         ogType: "website",
         prerender: {
-          h1: "Zoológicos y Acuarios en Venezuela",
+          h1: "Zoológicos, Acuarios y Parques Temáticos en Venezuela",
           summary: zooDirDesc,
           paragraphs: [
-            "Explora zoológicos públicos y privados, acuarios, parques marinos y centros de conservación en Venezuela con información transparente de estado operativo, fauna destacada y alojamientos cercanos con trato directo y 0% comisiones."
+            "Explora zoológicos, acuarios, parques acuáticos, parques recreativos y centros de conservación en Venezuela con estado operativo claro, insignias familiares y alojamientos cercanos con trato directo y 0% comisiones."
           ],
           links: [
             { href: "/", label: "Inicio · Hoteles de Venezuela" },
@@ -927,7 +947,7 @@ async function resolveRouteSeo(pathname, env) {
             "@type": "BreadcrumbList",
             itemListElement: [
               { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
-              { "@type": "ListItem", position: 2, name: "Zoológicos y Acuarios", item: canonical }
+              { "@type": "ListItem", position: 2, name: "Zoológicos, Acuarios y Parques Temáticos", item: canonical }
             ]
           }
         ]
@@ -1102,6 +1122,7 @@ export async function onRequest(context) {
       "/buscar": "/establecimientos",
       "/explorar": "/establecimientos",
       "/parques-nacionales": "/parques",
+      "/zoologicos-y-acuarios": "/zoologicos-acuarios-parques-tematicos",
       "/sitios": "/sitios-turisticos",
       "/destinos/margarita": "/destinos/isla-de-margarita",
       "/destino/margarita": "/destinos/isla-de-margarita",
