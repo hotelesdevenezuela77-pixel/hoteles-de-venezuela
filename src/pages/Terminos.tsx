@@ -66,16 +66,8 @@ export function Terminos() {
                 Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD} (validez inmediata desde diciembre de 2026 y
                 cobertura continua durante todo 2027) ·{" "}
                 <strong>Hoteles de Venezuela LLC</strong> (408 W Poplar St, Olathe, KS 66061, USA) y{" "}
-                <strong>Webmasterpro Entertainment Corporation, C.A.</strong> (Venezuela ·{" "}
-                <a
-                  href="https://webmasterpro.us/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#00C8D4] font-bold hover:underline"
-                >
-                  https://webmasterpro.us/
-                </a>
-                )
+                <strong>Webmasterpro Entertainment Corporation, C.A.</strong> (operación en
+                Venezuela · desarrollo web y servicios digitales)
               </p>
             </div>
           </div>
@@ -112,18 +104,9 @@ export function Terminos() {
                 </li>
                 <li>
                   <strong>Webmasterpro Entertainment Corporation, C.A.</strong>, con operación en la
-                  República Bolivariana de Venezuela y su portal de plataforma web y servicios
-                  digitales{" "}
-                  <a
-                    href="https://webmasterpro.us/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#00C8D4] font-bold hover:underline"
-                  >
-                    https://webmasterpro.us/
-                  </a>
-                  , responsable del respaldo en desarrollo web, servicios digitales, despliegues
-                  multi-tenant, soporte técnico y arquitectura tecnológica asociada al ecosistema.
+                  República Bolivariana de Venezuela, responsable del respaldo en desarrollo web,
+                  servicios digitales, despliegues multi-tenant, soporte técnico y arquitectura
+                  tecnológica asociada al ecosistema.
                 </li>
               </ul>
               <p>
@@ -306,16 +289,8 @@ export function Terminos() {
               El diseño, código fuente, arquitectura tecnológica multi-tenant, interfaces, marcas,
               logotipos y el <strong>Sello de Verificación e Inspección HDV</strong> son propiedad
               intelectual protegida de <strong>Hoteles de Venezuela LLC</strong> y{" "}
-              <strong>Webmasterpro Entertainment Corporation, C.A.</strong> (
-              <a
-                href="https://webmasterpro.us/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[#00C8D4] font-bold hover:underline"
-              >
-                https://webmasterpro.us/
-              </a>
-              ), según corresponda a cada componente y servicio digital.
+              <strong>Webmasterpro Entertainment Corporation, C.A.</strong>, según corresponda a
+              cada componente y servicio digital.
             </p>
             <p>
               Queda estrictamente prohibida la reproducción total o parcial del directorio, el
@@ -376,20 +351,15 @@ export function Terminos() {
             <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1">
                 <Globe className="w-3.5 h-3.5 text-[#00C8D4]" />
-                Portal turístico:{" "}
+                Portal oficial:{" "}
                 <strong className="text-[#0f172a]">https://hotelesdevenezuela.com</strong>
               </span>
               <span className="inline-flex items-center gap-1">
-                <Globe className="w-3.5 h-3.5 text-[#9B00CC]" />
-                Plataforma tecnológica y servicios digitales:{" "}
-                <a
-                  href="https://webmasterpro.us/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold text-[#0f172a] hover:underline"
-                >
-                  https://webmasterpro.us/
-                </a>
+                <Building2 className="w-3.5 h-3.5 text-[#9B00CC]" />
+                Operación y respaldo tecnológico en Venezuela:{" "}
+                <strong className="text-[#0f172a]">
+                  Webmasterpro Entertainment Corporation, C.A.
+                </strong>
               </span>
             </p>
           </section>
@@ -440,8 +410,7 @@ export function Terminos() {
             Corporation, C.A. Todos los derechos reservados.
           </p>
           <p className="text-[11px] text-slate-400">
-            Documento oficial vigente ({LEGAL_EFFECTIVE_PERIOD}) · https://hotelesdevenezuela.com/terminos ·
-            https://webmasterpro.us/
+            Documento oficial vigente ({LEGAL_EFFECTIVE_PERIOD}) · https://hotelesdevenezuela.com/terminos
           </p>
         </footer>
       </article>
