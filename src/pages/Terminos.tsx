@@ -236,11 +236,11 @@ export function Terminos() {
                 curso a partir de 2027), la <strong>fecha y hora exacta</strong>, la{" "}
                 <strong>dirección IP</strong>, el{" "}
                 <strong>User-Agent</strong> del navegador o dispositivo y la firma digital de
-                validación en el Comprobante Oficial con Código QR, verificable públicamente en (
-                <code className="px-1 py-0.5 rounded bg-slate-100 text-[#0f172a] font-mono text-xs font-bold whitespace-nowrap">
-                  /verificar-registro/:folio
-                </code>
-                ), y en los registros inmutables de auditoría del sistema.
+                validación en el Comprobante Oficial con Código QR, verificable públicamente en{" "}
+                <span className="font-semibold text-[#0f172a] whitespace-nowrap">
+                  (/verificar-registro/:folio)
+                </span>
+                , y en los registros inmutables de auditoría del sistema.
               </li>
             </ul>
           </section>
