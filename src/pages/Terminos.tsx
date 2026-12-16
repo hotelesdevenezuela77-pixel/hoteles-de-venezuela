@@ -437,11 +437,11 @@ export function Terminos() {
 
         {/* Pie legal y copyright consistente 2026–2027 */}
         <footer className="hdv-legal-print-footer mt-8 pt-6 border-t border-slate-200 text-center space-y-1">
-          <p className="text-xs text-slate-500 font-semibold">
+          <p className="text-xs text-slate-700 font-semibold">
             © {LEGAL_EFFECTIVE_PERIOD} Hoteles de Venezuela LLC y Webmasterpro Entertainment
             Corporation, C.A. Todos los derechos reservados.
           </p>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-xs text-slate-600 font-medium">
             Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD} · https://hotelesdevenezuela.com/terminos
           </p>
         </footer>

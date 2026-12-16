@@ -636,4 +636,8 @@
     padding-top: 10px !important;
     border-top: 1px solid #cbd5e1 !important;
   }
+
+  .hdv-legal-print-footer p {
+    color: #334155 !important;
+  }
 }
