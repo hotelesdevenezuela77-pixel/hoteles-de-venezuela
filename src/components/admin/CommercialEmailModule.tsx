@@ -68,6 +68,14 @@ import {
 } from "@/lib/commercialEmailService";
 
 type StatusFilter = "all" | "sent" | "failed" | "queued";
+const DEFAULT_BCC_BACKUP_EMAIL = "hotelesdevenezuela77@gmail.com";
+
+function parseBccList(raw: string): string[] {
+  return raw
+    .split(/[,;\n]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 interface PreRegistrationOption {
   folio: string;
@@ -102,6 +110,8 @@ export function CommercialEmailModule() {
   // Estado del compositor
   const [toEmail, setToEmail] = useState("");
   const [fromEmail, setFromEmail] = useState("");
+  const [includeBccBackup, setIncludeBccBackup] = useState(true);
+  const [bccEmails, setBccEmails] = useState(DEFAULT_BCC_BACKUP_EMAIL);
   const [folio, setFolio] = useState("");
   const [folioWarning, setFolioWarning] = useState<string | null>(null);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState("libre");
@@ -592,9 +602,15 @@ export function CommercialEmailModule() {
       const activeRole = RECIPIENT_ROLE_OPTIONS.find((r) => r.key === recipientRole);
       const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
       const baseTemplateName = activeTemplate?.name || "Redacción libre";
+      const parsedBcc = includeBccBackup
+        ? parseBccList(bccEmails).filter(
+            (addr) => addr.toLowerCase() !== toEmail.trim().toLowerCase()
+          )
+        : [];
       return sendCommercialEmail({
         to_email: toEmail,
         from_email: fromEmail.trim() || undefined,
+        bcc: parsedBcc,
         subject,
         body,
         folio: validFolio,
@@ -613,6 +629,8 @@ export function CommercialEmailModule() {
       const persistedOk = res.persisted === true;
       const recordId = res.id || res.record?.id || null;
       const missingEnv = Array.isArray(res.missing_env) ? res.missing_env : [];
+      const bccUsed = Array.isArray(res.bcc) ? res.bcc : [];
+      const bccSummary = bccUsed.length > 0 ? ` · Copia oculta (BCC): ${bccUsed.join(", ")}` : "";
 
       if (res.ok && res.status === "sent") {
         setFeedback({
@@ -621,10 +639,10 @@ export function CommercialEmailModule() {
             ? "Correo enviado y registrado en email_outbound_logs"
             : "Correo enviado por Resend, pero NO se guardó en email_outbound_logs",
           detail: persistedOk
-            ? `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
+            ? `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${bccSummary}${
                 providerId ? ` (ID proveedor: ${providerId})` : ""
               }. Si no aparece en Recibidos, revisa Spam / Promociones o consulta el estado real en Resend.`
-            : `El proveedor aceptó el envío para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
+            : `El proveedor aceptó el envío para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${bccSummary}${
                 providerId ? ` (ID proveedor: ${providerId})` : ""
               }, pero NO quedó guardado en Supabase (public.email_outbound_logs).`,
           providerId,
@@ -684,6 +702,18 @@ export function CommercialEmailModule() {
         detail: "Ingresa una dirección de correo electrónico válida (ej. Ventas@hotelcayena.com).",
       });
       return;
+    }
+    if (includeBccBackup) {
+      const bccTokens = parseBccList(bccEmails);
+      const badBcc = bccTokens.filter((addr) => !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addr));
+      if (badBcc.length > 0) {
+        setFeedback({
+          type: "error",
+          title: "Copia oculta (BCC) inválida",
+          detail: `Revisa el formato de correo en BCC (separa múltiples direcciones con coma): ${badBcc.join(", ")}`,
+        });
+        return;
+      }
     }
     if (folio.trim() && !isValidCommercialFolio(folio)) {
       setFolioWarning("Formato esperado: HDV-PR-2026-0006 (o déjalo vacío si no aplica).");
@@ -1206,6 +1236,36 @@ export function CommercialEmailModule() {
             </div>
           </div>
 
+          {/* Copia Oculta de Respaldo (BCC) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 flex flex-col md:flex-row md:items-center gap-3">
+            <label className="inline-flex items-center gap-2.5 cursor-pointer select-none shrink-0">
+              <input
+                type="checkbox"
+                checked={includeBccBackup}
+                onChange={(e) => setIncludeBccBackup(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-[#00C8D4] focus:ring-[#00C8D4]"
+              />
+              <span className="text-xs font-bold text-[#0e011f]">
+                Enviar copia oculta de respaldo (BCC)
+              </span>
+            </label>
+            <div className="flex-1 min-w-0">
+              <input
+                id="hdv-email-bcc"
+                type="text"
+                disabled={!includeBccBackup}
+                value={bccEmails}
+                onChange={(e) => setBccEmails(e.target.value)}
+                placeholder="hotelesdevenezuela77@gmail.com (puedes separar varios con coma)"
+                aria-label="Correos de copia oculta de respaldo BCC"
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-mono text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4] disabled:bg-slate-100 disabled:text-slate-400"
+              />
+            </div>
+            <span className="text-[11px] text-slate-500 shrink-0">
+              {includeBccBackup ? "Oculto al cliente · Respaldo activo" : "Desactivado para este envío"}
+            </span>
+          </div>
+
           {/* Plantilla comercial rápida + Selector de Rol / Canal del Destinatario */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div className="lg:col-span-5">
@@ -1530,6 +1590,14 @@ export function CommercialEmailModule() {
                     <strong className="text-[#0e011f]">Para:</strong>{" "}
                     <span className="font-mono">{toEmail.trim() || "Ventas@hotelcayena.com"}</span>
                   </span>
+                  {includeBccBackup && parseBccList(bccEmails).length > 0 && (
+                    <span>
+                      <strong className="text-[#0e011f]">BCC:</strong>{" "}
+                      <span className="font-mono text-[#9B00CC]">
+                        {parseBccList(bccEmails).join(", ")}
+                      </span>
+                    </span>
+                  )}
                   <span className="truncate max-w-full">
                     <strong className="text-[#0e011f]">Asunto:</strong>{" "}
                     {subject.trim() || "(Sin asunto todavía)"}

@@ -13,6 +13,8 @@ export interface EmailOutboundPayload {
   provider?: string;
   provider_message_id?: string | null;
   reply_to?: string | null;
+  bcc?: string[];
+  bcc_backup_enabled?: boolean;
   provider_response?: unknown;
   error?: string | null;
   sent_by_email?: string | null;
@@ -96,6 +98,7 @@ export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
 export interface SendCommercialEmailInput {
   to_email: string;
   from_email?: string;
+  bcc?: string[] | string | null;
   subject: string;
   body: string;
   folio?: string | null;
@@ -111,6 +114,7 @@ export interface SendCommercialEmailResult {
   id?: string;
   from_email?: string;
   reply_to?: string;
+  bcc?: string[];
   provider_message_id?: string | null;
   sent_at?: string;
   persisted?: boolean;
@@ -185,6 +189,7 @@ export async function sendCommercialEmail(
     body: JSON.stringify({
       to_email: input.to_email.trim(),
       from_email: input.from_email?.trim() || undefined,
+      bcc: input.bcc ?? undefined,
       subject: input.subject.trim(),
       body: input.body.trim(),
       folio: safeFolio,

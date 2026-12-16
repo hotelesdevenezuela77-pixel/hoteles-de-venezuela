@@ -31,6 +31,7 @@ const CORS_HEADERS: Record<string, string> = {
 interface SendEmailBody {
   to_email?: string;
   from_email?: string;
+  bcc?: string | string[] | null;
   subject?: string;
   body?: string;
   folio?: string | null;
@@ -513,6 +514,39 @@ export async function onRequestPost(context: any): Promise<Response> {
     const subject = String(input.subject || "").trim();
     const bodyText = String(input.body || "").trim();
     const rawFolio = input.folio ? String(input.folio).trim().slice(0, 80) : "";
+
+    // Parsear y validar Copia Oculta (BCC) sin duplicar `toEmail` ni entradas repetidas
+    const rawBccTokens: string[] = Array.isArray(input.bcc)
+      ? input.bcc.flatMap((entry) => String(entry || "").split(/[,;\n]+/))
+      : typeof input.bcc === "string"
+        ? input.bcc.split(/[,;\n]+/)
+        : [];
+    const invalidBccEmails: string[] = [];
+    const seenBcc = new Set<string>([toEmail.toLowerCase()]);
+    const bccList: string[] = [];
+    for (const token of rawBccTokens) {
+      const cleaned = token.trim();
+      if (!cleaned) continue;
+      if (!isValidEmail(cleaned)) {
+        invalidBccEmails.push(cleaned);
+        continue;
+      }
+      const lower = cleaned.toLowerCase();
+      if (!seenBcc.has(lower)) {
+        seenBcc.add(lower);
+        bccList.push(cleaned);
+      }
+    }
+    if (invalidBccEmails.length > 0) {
+      return jsonResponse(
+        {
+          ok: false,
+          status: "failed",
+          error: `Dirección(es) de copia oculta (BCC) inválida(s): ${invalidBccEmails.join(", ")}`,
+        },
+        400
+      );
+    }
     if (rawFolio && !isValidCommercialFolio(rawFolio)) {
       return jsonResponse(
         {
@@ -602,6 +636,7 @@ export async function onRequestPost(context: any): Promise<Response> {
           body: JSON.stringify({
             from: fromEmail,
             to: [toEmail],
+            ...(bccList.length > 0 ? { bcc: bccList } : {}),
             subject,
             html,
             text,
@@ -654,6 +689,8 @@ export async function onRequestPost(context: any): Promise<Response> {
       provider: emailApiUrl.includes("resend.com") ? "resend" : "transactional_api",
       provider_message_id: providerMessageId,
       reply_to: replyToEmail,
+      bcc: bccList,
+      bcc_backup_enabled: bccList.length > 0,
       provider_response: providerResponse,
       error: errorMessage,
       sent_by_email: authCheck.admin.email,
@@ -779,6 +816,7 @@ export async function onRequestPost(context: any): Promise<Response> {
         id: recordId,
         from_email: fromEmail,
         reply_to: replyToEmail,
+        bcc: bccList,
         provider_message_id: providerMessageId,
         sent_at: sentAtIso,
         persisted,
