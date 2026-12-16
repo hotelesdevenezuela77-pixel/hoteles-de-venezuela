@@ -1,16 +1,22 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
+  ExternalLink,
   Eye,
   FileText,
   Filter,
+  Link2,
   Loader2,
   Mail,
+  MapPin,
+  Phone,
   RefreshCw,
   Search,
   Send,
@@ -19,6 +25,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import {
   CORPORATE_EMAIL_DIRECTORY,
   CORPORATE_EMAILS,
@@ -29,11 +36,19 @@ import {
   buildExecutiveSignatureHtml,
   buildExecutiveSignatureText,
   COMMERCIAL_EMAIL_TEMPLATES,
+  type CommercialEmailTemplateContext,
   DEFAULT_COMMERCIAL_FROM_EMAIL,
   EXECUTIVE_SIGNATURE_ID,
+  insertPreRegistrationLinkIntoBody,
   isValidCommercialFolio,
   normalizeCommercialFolio,
 } from "@/lib/commercialEmailTemplates";
+import {
+  buildPreloadedClientReviewUrl,
+  getSalesReceipts,
+  type MembershipModality,
+  syncSalesStateFromSupabase,
+} from "@/lib/salesDepartmentStore";
 import {
   checkResendEmailStatus,
   type EmailOutboundLog,
@@ -43,6 +58,22 @@ import {
 } from "@/lib/commercialEmailService";
 
 type StatusFilter = "all" | "sent" | "failed" | "queued";
+
+interface PreRegistrationOption {
+  folio: string;
+  name: string;
+  slug: string;
+  destination: string;
+  state: string;
+  category: string;
+  whatsapp: string;
+  email: string;
+  contactName: string;
+  modality: MembershipModality;
+  founderSlotNumber: number | null;
+  url: string;
+  correlativeSequence: number;
+}
 
 function formatDateTimeVE(iso: string): string {
   try {
@@ -79,6 +110,243 @@ export function CommercialEmailModule() {
   const [resendStatusLookup, setResendStatusLookup] = useState<ResendEmailStatusResult | null>(null);
   const [checkingResendId, setCheckingResendId] = useState<string | null>(null);
   const [copiedAliasEmail, setCopiedAliasEmail] = useState<string | null>(null);
+
+  // Estado del selector / buscador de pre-registros existentes
+  const [selectedPreReg, setSelectedPreReg] = useState<PreRegistrationOption | null>(null);
+  const [preRegSearch, setPreRegSearch] = useState("");
+  const [isPreRegDropdownOpen, setIsPreRegDropdownOpen] = useState(false);
+  const [insertLinkFeedback, setInsertLinkFeedback] = useState<string | null>(null);
+  const [copiedPreRegUrl, setCopiedPreRegUrl] = useState(false);
+  const preRegDropdownRef = useRef<HTMLDivElement | null>(null);
+  const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const bodyCursorRef = useRef<{ start: number; end: number } | null>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        preRegDropdownRef.current &&
+        !preRegDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsPreRegDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  const {
+    data: preRegistrationOptions = [],
+    isLoading: loadingPreRegs,
+    isFetching: fetchingPreRegs,
+    refetch: refetchPreRegs,
+  } = useQuery<PreRegistrationOption[]>({
+    queryKey: ["commercial-email-preregistrations"],
+    queryFn: async () => {
+      const synced = await syncSalesStateFromSupabase().catch(() => null);
+      const receipts =
+        synced && Array.isArray(synced.receipts) && synced.receipts.length > 0
+          ? synced.receipts
+          : getSalesReceipts();
+
+      // Enriquecer con correos registrados en `establishments` si el recibo no lo trae
+      const emailBySlug = new Map<string, string>();
+      const emailById = new Map<string, string>();
+      try {
+        const { data: estRows } = await supabase
+          .from("establishments")
+          .select("id, slug, email")
+          .not("email", "is", null)
+          .limit(300);
+        if (Array.isArray(estRows)) {
+          for (const row of estRows as any[]) {
+            const cleanEmail = String(row?.email || "").trim();
+            if (!cleanEmail || !cleanEmail.includes("@")) continue;
+            if (row.slug) emailBySlug.set(String(row.slug).toLowerCase().trim(), cleanEmail);
+            if (row.id !== undefined && row.id !== null) emailById.set(String(row.id), cleanEmail);
+          }
+        }
+      } catch {
+        // Fallback silencioso si falla enriquecimiento
+      }
+
+      const byFolio = new Map<string, PreRegistrationOption>();
+      for (const r of receipts || []) {
+        const cleanFolio = normalizeCommercialFolio(r?.folio);
+        if (!cleanFolio || byFolio.has(cleanFolio)) continue;
+
+        const slug = String(r.establishmentSlug || "").trim();
+        const contactName = String(r.contactPersonName || r.registrantName || "").trim();
+        const directEmail =
+          String(r.officialEmail || "").trim() ||
+          (slug ? emailBySlug.get(slug.toLowerCase()) || "" : "") ||
+          (r.establishmentId ? emailById.get(String(r.establishmentId)) || "" : "");
+
+        const url = buildPreloadedClientReviewUrl({
+          folio: cleanFolio,
+          establishmentSlug: slug || undefined,
+          contactPersonName: contactName || undefined,
+          modality: r.modality,
+        });
+
+        byFolio.set(cleanFolio, {
+          folio: cleanFolio,
+          name: String(r.establishmentTitle || "Establecimiento").trim(),
+          slug,
+          destination: String(r.destinationName || r.city || r.state || "").trim(),
+          state: String(r.state || "").trim(),
+          category: String(r.categoryName || "Alojamiento").trim(),
+          whatsapp: String(r.whatsappNumber || "").trim(),
+          email: directEmail,
+          contactName,
+          modality: r.modality,
+          founderSlotNumber: typeof r.founderSlotNumber === "number" ? r.founderSlotNumber : null,
+          url,
+          correlativeSequence: Number(r.correlativeSequence) || 0,
+        });
+      }
+
+      return Array.from(byFolio.values()).sort((a, b) => {
+        if (b.correlativeSequence !== a.correlativeSequence) {
+          return b.correlativeSequence - a.correlativeSequence;
+        }
+        return b.folio.localeCompare(a.folio);
+      });
+    },
+    staleTime: 60_000,
+  });
+
+  const filteredPreRegOptions = useMemo(() => {
+    const q = preRegSearch
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+    if (!q) return preRegistrationOptions;
+    return preRegistrationOptions.filter((opt) => {
+      const hay = [opt.folio, opt.name, opt.destination, opt.state, opt.category, opt.email, opt.whatsapp]
+        .join(" ")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [preRegistrationOptions, preRegSearch]);
+
+  const buildTemplateContext = (
+    overrideFolio?: string,
+    overridePreReg?: PreRegistrationOption | null
+  ): CommercialEmailTemplateContext => {
+    const activePre = overridePreReg !== undefined ? overridePreReg : selectedPreReg;
+    const rawFolio = overrideFolio !== undefined ? overrideFolio : folio;
+    const safeFolio = isValidCommercialFolio(rawFolio)
+      ? normalizeCommercialFolio(rawFolio)
+      : activePre?.folio || "";
+    return {
+      folio: safeFolio,
+      establishmentName: activePre?.name || "",
+      destination: activePre?.destination || "",
+      preRegistrationUrl: activePre?.url || "",
+    };
+  };
+
+  const handleSelectPreRegistration = (opt: PreRegistrationOption) => {
+    setSelectedPreReg(opt);
+    setPreRegSearch(`${opt.folio} — ${opt.name}`);
+    setIsPreRegDropdownOpen(false);
+    setInsertLinkFeedback(null);
+
+    // Completar automáticamente FOLIO DE REFERENCIA
+    setFolio(opt.folio);
+    setFolioWarning(null);
+
+    // Autocompletar DESTINATARIO solo si está vacío y el registro tiene email
+    if (!toEmail.trim() && opt.email) {
+      setToEmail(opt.email);
+    }
+
+    // Si hay una plantilla de pre-registro / Prestigio 2026 activa, sincronizar sus variables limpiamente
+    const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+    if (
+      tpl &&
+      (tpl.key === "cliente_exclusivo_prestigio_2026" ||
+        tpl.key === "validacion_ficha_preregistro")
+    ) {
+      const ctx = buildTemplateContext(opt.folio, opt);
+      setSubject(applyTemplateVariables(tpl.defaultSubject, opt.folio, ctx));
+      setBody(applyTemplateVariables(tpl.defaultBody, opt.folio, ctx));
+    }
+  };
+
+  const handleClearSelectedPreReg = () => {
+    setSelectedPreReg(null);
+    setPreRegSearch("");
+    setInsertLinkFeedback(null);
+  };
+
+  const handleInsertPreRegLinkIntoBody = () => {
+    if (!selectedPreReg) return;
+
+    const cursor = bodyCursorRef.current;
+    const { nextBody, mode } = insertPreRegistrationLinkIntoBody({
+      currentBody: body,
+      url: selectedPreReg.url,
+      folio: selectedPreReg.folio,
+      establishmentName: selectedPreReg.name,
+      destination: selectedPreReg.destination,
+      cursorStart: cursor?.start ?? null,
+      cursorEnd: cursor?.end ?? null,
+    });
+
+    setBody(nextBody);
+
+    // Actualizar el folio de referencia si había quedado distinto o vacío
+    if (folio !== selectedPreReg.folio) {
+      setFolio(selectedPreReg.folio);
+      setFolioWarning(null);
+    }
+
+    // Sincronizar asunto si está vacío o si tenía un folio/marcador previo
+    if (!subject.trim()) {
+      setSubject(
+        `Validación de ficha oficial — ${selectedPreReg.name} (${selectedPreReg.folio})`
+      );
+    } else if (
+      subject.includes("{{FOLIO}}") ||
+      subject.includes("{{ESTABLECIMIENTO}}") ||
+      /\bHDV-PR-\d{4}-\d{3,6}\b/i.test(subject)
+    ) {
+      let nextSubject = subject
+        .replace(/\{\{FOLIO\}\}/g, selectedPreReg.folio)
+        .replace(/\{\{ESTABLECIMIENTO\}\}/g, selectedPreReg.name)
+        .replace(/\bHDV-PR-\d{4}-\d{3,6}\b/gi, selectedPreReg.folio);
+      setSubject(nextSubject);
+    }
+
+    const modeMsg =
+      mode === "replaced_marker"
+        ? `Marcador actualizado con el enlace real de ${selectedPreReg.name} (${selectedPreReg.folio}).`
+        : mode === "replaced_url"
+          ? `Enlace previo de /pre-registro reemplazado por el de ${selectedPreReg.name} (${selectedPreReg.folio}).`
+          : mode === "inserted_cursor"
+            ? `Enlace de ${selectedPreReg.name} insertado en la posición del cursor sin alterar tu texto.`
+            : `Enlace de ${selectedPreReg.name} insertado en el bloque de validación sin borrar tu mensaje.`;
+
+    setInsertLinkFeedback(modeMsg);
+    setTimeout(() => {
+      setInsertLinkFeedback((curr) => (curr === modeMsg ? null : curr));
+    }, 5000);
+  };
+
+  const handleCopyPreRegUrl = async () => {
+    if (!selectedPreReg?.url) return;
+    try {
+      await navigator.clipboard.writeText(selectedPreReg.url);
+      setCopiedPreRegUrl(true);
+      setTimeout(() => setCopiedPreRegUrl(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
 
   const handleCopyAlias = async (email: string) => {
     try {
@@ -127,9 +395,12 @@ export function CommercialEmailModule() {
     if (tpl.key === "libre") {
       return;
     }
-    const safeFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : "";
-    setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio));
-    setBody(applyTemplateVariables(tpl.defaultBody, safeFolio));
+    const safeFolio = isValidCommercialFolio(folio)
+      ? normalizeCommercialFolio(folio)
+      : selectedPreReg?.folio || "";
+    const ctx = buildTemplateContext(safeFolio, selectedPreReg);
+    setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio, ctx));
+    setBody(applyTemplateVariables(tpl.defaultBody, safeFolio, ctx));
   };
 
   const handleFolioChange = (rawValue: string) => {
@@ -151,11 +422,26 @@ export function CommercialEmailModule() {
       setFolioWarning(null);
     }
 
+    const matchedByFolio =
+      sanitized && isValidCommercialFolio(sanitized)
+        ? preRegistrationOptions.find((p) => p.folio === sanitized) || null
+        : null;
+    if (matchedByFolio && matchedByFolio.folio !== selectedPreReg?.folio) {
+      setSelectedPreReg(matchedByFolio);
+      setPreRegSearch(`${matchedByFolio.folio} — ${matchedByFolio.name}`);
+    }
+
     const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
-    if (tpl && tpl.key === "validacion_ficha_preregistro") {
+    if (
+      tpl &&
+      (tpl.key === "validacion_ficha_preregistro" ||
+        tpl.key === "cliente_exclusivo_prestigio_2026")
+    ) {
       const safeFolio = isValidCommercialFolio(sanitized) ? sanitized : "";
-      setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio));
-      setBody(applyTemplateVariables(tpl.defaultBody, safeFolio));
+      const activePre = matchedByFolio || (selectedPreReg?.folio === safeFolio ? selectedPreReg : null);
+      const ctx = buildTemplateContext(safeFolio, activePre);
+      setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio, ctx));
+      setBody(applyTemplateVariables(tpl.defaultBody, safeFolio, ctx));
     }
   };
 
@@ -231,6 +517,10 @@ export function CommercialEmailModule() {
         setSubject("");
         setBody("");
         setSelectedTemplateKey("libre");
+        setSelectedPreReg(null);
+        setPreRegSearch("");
+        setInsertLinkFeedback(null);
+        bodyCursorRef.current = null;
       } else {
         setFeedback({
           type: "error",
@@ -454,6 +744,256 @@ export function CommercialEmailModule() {
             </div>
           )}
 
+          {/* SELECTOR / BUSCADOR DE PRE-REGISTROS EXISTENTES + BOTÓN DE INSERCIÓN DIRECTA */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: "#00C8D4" }}
+                >
+                  <Building2 className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-[#0e011f]">
+                    Pre-Registro Existente (Supabase) · Inserción de Enlace Oficial
+                  </span>
+                  <span className="block text-[11px] text-slate-500">
+                    Busca por folio, nombre del establecimiento, destino o categoría para vincular su enlace /pre-registro
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600">
+                  {loadingPreRegs
+                    ? "Cargando..."
+                    : `${preRegistrationOptions.length} pre-registros`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => refetchPreRegs()}
+                  disabled={fetchingPreRegs}
+                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-[#0e011f] hover:border-slate-300 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Actualizar lista de pre-registros desde Supabase"
+                  aria-label="Actualizar pre-registros"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${fetchingPreRegs ? "animate-spin" : ""}`} />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+              {/* Buscador + Desplegable de pre-registros */}
+              <div ref={preRegDropdownRef} className="lg:col-span-7 relative">
+                <div className="relative flex items-center">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={preRegSearch}
+                    onFocus={() => setIsPreRegDropdownOpen(true)}
+                    onClick={() => setIsPreRegDropdownOpen(true)}
+                    onChange={(e) => {
+                      setPreRegSearch(e.target.value);
+                      setIsPreRegDropdownOpen(true);
+                    }}
+                    placeholder="Buscar ej. HDV-PR-2026-0006, Hotel Cayena Caracas, Morrocoy, Posada..."
+                    aria-label="Buscar pre-registro existente"
+                    className="w-full pl-10 pr-16 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                  />
+                  <div className="absolute right-2 flex items-center gap-1">
+                    {(preRegSearch || selectedPreReg) && (
+                      <button
+                        type="button"
+                        onClick={handleClearSelectedPreReg}
+                        className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        title="Limpiar selección"
+                        aria-label="Limpiar pre-registro seleccionado"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setIsPreRegDropdownOpen((prev) => !prev)}
+                      className="p-1 rounded-md text-slate-500 hover:text-[#0e011f] hover:bg-slate-100 cursor-pointer"
+                      aria-label="Abrir lista de pre-registros"
+                    >
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform ${
+                          isPreRegDropdownOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {isPreRegDropdownOpen && (
+                  <div className="absolute z-40 mt-1.5 w-full max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl divide-y divide-slate-100">
+                    {loadingPreRegs ? (
+                      <div className="p-4 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#00C8D4]" />
+                        Consultando pre-registros en Supabase...
+                      </div>
+                    ) : filteredPreRegOptions.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-500">
+                        No se encontraron pre-registros que coincidan con "{preRegSearch}".
+                      </div>
+                    ) : (
+                      filteredPreRegOptions.map((opt) => {
+                        const isActive = selectedPreReg?.folio === opt.folio;
+                        return (
+                          <button
+                            key={opt.folio}
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              handleSelectPreRegistration(opt);
+                            }}
+                            className={`w-full px-3.5 py-2.5 text-left transition-colors cursor-pointer flex items-start justify-between gap-3 ${
+                              isActive ? "bg-cyan-50/90" : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono text-xs font-extrabold text-[#0e011f]">
+                                  {opt.folio}
+                                </span>
+                                <span className="text-slate-300">—</span>
+                                <span className="text-xs font-bold text-slate-800 truncate">
+                                  {opt.name}
+                                </span>
+                                {opt.founderSlotNumber && (
+                                  <span className="px-1.5 py-0.5 rounded bg-pink-50 border border-pink-200 text-[10px] font-extrabold text-[#FF0096]">
+                                    Top 50 #{opt.founderSlotNumber}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-slate-500">
+                                {opt.destination && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <MapPin className="w-3 h-3 text-[#00C8D4]" />
+                                    {opt.destination}
+                                  </span>
+                                )}
+                                <span>{opt.category}</span>
+                                {opt.whatsapp && (
+                                  <span className="inline-flex items-center gap-1 font-mono">
+                                    <Phone className="w-3 h-3 text-emerald-600" />
+                                    {opt.whatsapp}
+                                  </span>
+                                )}
+                                {opt.email && (
+                                  <span className="inline-flex items-center gap-1 font-mono text-[#9B00CC]">
+                                    <Mail className="w-3 h-3" />
+                                    {opt.email}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            {isActive && (
+                              <Check className="w-4 h-4 text-[#00C8D4] shrink-0 mt-0.5" />
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Botón de inserción directa en el cuerpo */}
+              <div className="lg:col-span-5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleInsertPreRegLinkIntoBody}
+                  disabled={!selectedPreReg}
+                  className="w-full sm:w-auto flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-xs transition-all hover:opacity-95 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  style={{
+                    background: selectedPreReg
+                      ? "linear-gradient(135deg, #00C8D4 0%, #9B00CC 100%)"
+                      : "#94a3b8",
+                  }}
+                >
+                  <Link2 className="w-4 h-4 shrink-0" />
+                  <span>Insertar enlace del pre-registro en el cuerpo</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Tarjeta resumen del pre-registro seleccionado */}
+            {selectedPreReg && (
+              <div className="rounded-xl bg-white border border-cyan-200 px-3.5 py-3 flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono font-extrabold px-2 py-0.5 rounded-md bg-[#0e011f] text-[#00C8D4]">
+                      {selectedPreReg.folio}
+                    </span>
+                    <strong className="text-[#0e011f]">{selectedPreReg.name}</strong>
+                    {selectedPreReg.destination && (
+                      <span className="text-slate-500">· {selectedPreReg.destination}</span>
+                    )}
+                    {selectedPreReg.whatsapp && (
+                      <span className="text-slate-500 font-mono text-[11px]">
+                        · WA: {selectedPreReg.whatsapp}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {selectedPreReg.email &&
+                      toEmail.trim().toLowerCase() !== selectedPreReg.email.toLowerCase() && (
+                        <button
+                          type="button"
+                          onClick={() => setToEmail(selectedPreReg.email)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-50 hover:bg-pink-100 border border-pink-200 text-[11px] font-bold text-[#FF0096] transition-colors cursor-pointer"
+                        >
+                          <Mail className="w-3 h-3" />
+                          <span>Usar correo: {selectedPreReg.email}</span>
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      onClick={handleCopyPreRegUrl}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 transition-colors cursor-pointer"
+                    >
+                      {copiedPreRegUrl ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-600" />
+                          <span>Copiado</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copiar URL</span>
+                        </>
+                      )}
+                    </button>
+                    <a
+                      href={selectedPreReg.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-[11px] font-bold text-cyan-800 transition-colors"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      <span>Abrir</span>
+                    </a>
+                  </div>
+                </div>
+
+                <p className="text-[11px] font-mono text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 break-all">
+                  {selectedPreReg.url}
+                </p>
+
+                {insertLinkFeedback && (
+                  <p className="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>{insertLinkFeedback}</span>
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-1">
               <label
@@ -657,11 +1197,39 @@ export function CommercialEmailModule() {
               </span>
             </div>
             <textarea
+              ref={bodyTextareaRef}
               id="hdv-email-body"
               required
-              rows={7}
+              rows={8}
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                setBody(e.target.value);
+                bodyCursorRef.current = {
+                  start: e.target.selectionStart,
+                  end: e.target.selectionEnd,
+                };
+              }}
+              onSelect={(e) => {
+                const el = e.currentTarget;
+                bodyCursorRef.current = {
+                  start: el.selectionStart,
+                  end: el.selectionEnd,
+                };
+              }}
+              onKeyUp={(e) => {
+                const el = e.currentTarget;
+                bodyCursorRef.current = {
+                  start: el.selectionStart,
+                  end: el.selectionEnd,
+                };
+              }}
+              onClick={(e) => {
+                const el = e.currentTarget;
+                bodyCursorRef.current = {
+                  start: el.selectionStart,
+                  end: el.selectionEnd,
+                };
+              }}
               placeholder="Redacta aquí el mensaje comercial para el hotel o cliente..."
               className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm leading-relaxed text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4] resize-y"
             />

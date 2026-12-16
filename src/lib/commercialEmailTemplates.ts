@@ -45,6 +45,27 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
     ].join("\n"),
   },
   {
+    key: "cliente_exclusivo_prestigio_2026",
+    name: "Cliente Exclusivo · Prestigio 2026 (Top 50)",
+    description: "Invitación ejecutiva personalizada para propiedades seleccionadas en la Colección Prestigio 2026 (cupos limitados Top 50, 0% comisiones).",
+    defaultSubject: "Invitación Exclusiva · Colección Prestigio 2026 (Top 50) — {{ESTABLECIMIENTO}} ({{FOLIO}})",
+    defaultBody: [
+      "Estimado equipo directivo y comercial de {{ESTABLECIMIENTO}},",
+      "",
+      "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Por la trayectoria y estándar de excelencia de su propiedad{{DESTINO_EN}}, hemos seleccionado a {{ESTABLECIMIENTO}} como candidato exclusivo dentro de nuestra Colección Prestigio 2026 (Alianza Top 50 Fundadores).",
+      "",
+      "Nuestro modelo opera bajo 0% comisiones y trato directo sin intermediarios: los viajeros nacionales e internacionales que nos encuentran en Google conectan directamente con su central de reservas y WhatsApp oficial, conservando el 100% de cada estadía.",
+      "",
+      "Ya hemos adelantado su ficha oficial bajo el folio de referencia {{FOLIO}} dentro de los 50 cupos fundadores unificados. Pueden revisar, confirmar sus datos y activar su presencia destacada desde su enlace privado de validación:",
+      "",
+      "{{ENLACE_PREREGISTRO}}",
+      "",
+      "Quedamos a su entera disposición por esta vía o por WhatsApp directo para acompañarles en la validación de su ficha y activar los beneficios exclusivos de Prestigio 2026.",
+      "",
+      "Reciban un cordial saludo,",
+    ].join("\n"),
+  },
+  {
     key: "validacion_ficha_preregistro",
     name: "Validación de Ficha Pre-Registrada (con Folio)",
     description: "Invitación al titular para revisar y activar su ficha publicada en el directorio.",
@@ -94,14 +115,169 @@ export function isValidCommercialFolio(raw?: string | null): boolean {
   return COMMERCIAL_FOLIO_REGEX.test(normalized);
 }
 
-export function applyTemplateVariables(text: string, folio?: string): string {
-  const normalized = normalizeCommercialFolio(folio);
-  if (!normalized || !COMMERCIAL_FOLIO_REGEX.test(normalized)) {
-    return text
+export interface CommercialEmailTemplateContext {
+  folio?: string;
+  establishmentName?: string;
+  destination?: string;
+  preRegistrationUrl?: string;
+}
+
+export const PRE_REGISTRATION_URL_REGEX =
+  /https?:\/\/[^\s<>"']*\/pre-registro(?:\?[^\s<>"']*)?/gi;
+
+export function applyTemplateVariables(
+  text: string,
+  folio?: string,
+  context?: CommercialEmailTemplateContext
+): string {
+  const normalized = normalizeCommercialFolio(context?.folio ?? folio);
+  const hasValidFolio = Boolean(normalized && COMMERCIAL_FOLIO_REGEX.test(normalized));
+  const estName = (context?.establishmentName || "").trim();
+  const dest = (context?.destination || "").trim();
+  const preRegUrl = (context?.preRegistrationUrl || "").trim();
+
+  let result = text;
+
+  if (hasValidFolio) {
+    result = result.replace(/\{\{FOLIO\}\}/g, normalized);
+  } else {
+    result = result
       .replace(/\s*\(\{\{FOLIO\}\}\)/g, "")
       .replace(/\{\{FOLIO\}\}/g, "asignado");
   }
-  return text.replace(/\{\{FOLIO\}\}/g, normalized);
+
+  if (estName) {
+    result = result.replace(/\{\{ESTABLECIMIENTO\}\}/g, estName);
+  } else {
+    result = result
+      .replace(/\s+de\s+\{\{ESTABLECIMIENTO\}\}/g, "")
+      .replace(/\s+a\s+\{\{ESTABLECIMIENTO\}\}/g, " a su establecimiento")
+      .replace(/\s*—\s*\{\{ESTABLECIMIENTO\}\}/g, "")
+      .replace(/\{\{ESTABLECIMIENTO\}\}/g, "su establecimiento");
+  }
+
+  if (dest) {
+    result = result
+      .replace(/\{\{DESTINO_EN\}\}/g, ` en ${dest}`)
+      .replace(/\{\{DESTINO\}\}/g, dest);
+  } else {
+    result = result
+      .replace(/\{\{DESTINO_EN\}\}/g, "")
+      .replace(/\{\{DESTINO\}\}/g, "Venezuela");
+  }
+
+  const fallbackUrl = hasValidFolio
+    ? `https://hotelesdevenezuela.com/pre-registro?folio=${encodeURIComponent(normalized)}`
+    : "https://hotelesdevenezuela.com/pre-registro";
+
+  result = result.replace(/\{\{ENLACE_PREREGISTRO\}\}/g, preRegUrl || fallbackUrl);
+  return result;
+}
+
+/**
+ * Inserta o reemplaza de forma no destructiva el enlace oficial de pre-registro en el cuerpo
+ * del correo, conservando el resto del texto redactado.
+ */
+export function insertPreRegistrationLinkIntoBody(params: {
+  currentBody: string;
+  url: string;
+  folio: string;
+  establishmentName: string;
+  destination?: string;
+  cursorStart?: number | null;
+  cursorEnd?: number | null;
+}): { nextBody: string; mode: "replaced_marker" | "replaced_url" | "inserted_cursor" | "inserted_block" } {
+  const { currentBody, url, folio, establishmentName, destination, cursorStart, cursorEnd } = params;
+  const cleanUrl = url.trim();
+  const safeFolio = normalizeCommercialFolio(folio);
+  const estName = establishmentName.trim();
+
+  let working = currentBody || "";
+
+  // Actualizar marcadores si existen en el borrador
+  if (working.includes("{{FOLIO}}") && safeFolio) {
+    working = working.replace(/\{\{FOLIO\}\}/g, safeFolio);
+  }
+  if (working.includes("{{ESTABLECIMIENTO}}") && estName) {
+    working = working.replace(/\{\{ESTABLECIMIENTO\}\}/g, estName);
+  }
+  if (working.includes("{{DESTINO}}") && destination) {
+    working = working.replace(/\{\{DESTINO\}\}/g, destination.trim());
+  }
+  if (working.includes("{{DESTINO_EN}}")) {
+    working = working.replace(/\{\{DESTINO_EN\}\}/g, destination ? ` en ${destination.trim()}` : "");
+  }
+
+  // Si existe un código folio previo distinto (HDV-PR-...), actualizarlo limpiamente
+  if (safeFolio) {
+    working = working.replace(/\bHDV-PR-\d{4}-\d{3,6}\b/gi, safeFolio);
+  }
+
+  // 1. Si el cuerpo tiene el marcador explícito {{ENLACE_PREREGISTRO}}, reemplazarlo
+  if (working.includes("{{ENLACE_PREREGISTRO}}")) {
+    return {
+      nextBody: working.replace(/\{\{ENLACE_PREREGISTRO\}\}/g, cleanUrl),
+      mode: "replaced_marker",
+    };
+  }
+
+  // 2. Si el cuerpo ya contiene una URL previa de /pre-registro?..., reemplazarla sin tocar el resto
+  if (PRE_REGISTRATION_URL_REGEX.test(working)) {
+    PRE_REGISTRATION_URL_REGEX.lastIndex = 0;
+    return {
+      nextBody: working.replace(PRE_REGISTRATION_URL_REGEX, cleanUrl),
+      mode: "replaced_url",
+    };
+  }
+
+  const labelLine = estName
+    ? `Enlace privado de revisión y validación (${estName}${safeFolio ? ` · Folio ${safeFolio}` : ""}):`
+    : `Enlace privado de revisión y validación${safeFolio ? ` (Folio ${safeFolio})` : ""}:`;
+  const blockText = `${labelLine}\n${cleanUrl}`;
+
+  // 3. Si el cuerpo está vacío, crear un bloque claro inicial
+  if (!working.trim()) {
+    return {
+      nextBody: `${blockText}\n`,
+      mode: "inserted_block",
+    };
+  }
+
+  // 4. Si el usuario ubicó el cursor explícitamente dentro del textarea, insertar en esa posición
+  if (
+    typeof cursorStart === "number" &&
+    cursorStart >= 0 &&
+    cursorStart <= working.length &&
+    (cursorStart > 0 || (typeof cursorEnd === "number" && cursorEnd > 0))
+  ) {
+    const end = typeof cursorEnd === "number" && cursorEnd >= cursorStart ? cursorEnd : cursorStart;
+    const before = working.slice(0, cursorStart);
+    const after = working.slice(end);
+    const needsLeadingBreak = before.length > 0 && !before.endsWith("\n");
+    const needsTrailingBreak = after.length > 0 && !after.startsWith("\n");
+    const inserted = `${needsLeadingBreak ? "\n\n" : ""}${blockText}${needsTrailingBreak ? "\n\n" : ""}`;
+    return {
+      nextBody: `${before}${inserted}${after}`,
+      mode: "inserted_cursor",
+    };
+  }
+
+  // 5. Sin cursor explícito: insertar limpiamente justo antes de la despedida si existe
+  const closingMatch = working.match(
+    /\n\n(Reciban un cordial saludo,|Atentamente,|Cordialmente,|Saludos cordiales,|Un cordial saludo,)/i
+  );
+  if (closingMatch && typeof closingMatch.index === "number") {
+    const idx = closingMatch.index;
+    return {
+      nextBody: `${working.slice(0, idx)}\n\n${blockText}${working.slice(idx)}`,
+      mode: "inserted_block",
+    };
+  }
+
+  return {
+    nextBody: `${working.trimEnd()}\n\n${blockText}`,
+    mode: "inserted_block",
+  };
 }
 
 function escapeHtml(raw: string): string {
@@ -180,10 +356,14 @@ export function buildCorporateEmailPreviewHtml(params: {
   const paragraphs = normalizedBody
     ? normalizedBody
         .split(/\n{2,}/)
-        .map(
-          (block) =>
-            `<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#1e293b;">${escapeHtml(block).replace(/\n/g, "<br />")}</p>`
-        )
+        .map((block) => {
+          const escaped = escapeHtml(block).replace(/\n/g, "<br />");
+          const linkified = escaped.replace(
+            /(https?:\/\/[^\s<]+)/g,
+            '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#009fb0;font-weight:700;text-decoration:underline;word-break:break-all;">$1</a>'
+          );
+          return `<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#1e293b;">${linkified}</p>`;
+        })
         .join("\n")
     : '<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#94a3b8;font-style:italic;">Aquí aparecerá el cuerpo editorial de tu correo comercial...</p>';
 
