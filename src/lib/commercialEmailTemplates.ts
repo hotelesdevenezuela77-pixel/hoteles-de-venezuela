@@ -11,12 +11,46 @@ export const OFFICIAL_LOGO_HTTPS_URL =
 export const OFFICIAL_HV_PIN_HTTPS_URL =
   "https://hotelesdevenezuela.com/images/favicon-hdv-192.png";
 
+export type RecipientRoleKey = "recepcion_general" | "ventas_gerencia";
+
+export interface RecipientRoleOption {
+  key: RecipientRoleKey;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const DEFAULT_RECIPIENT_ROLE: RecipientRoleKey = "ventas_gerencia";
+
+export const RECIPIENT_ROLE_OPTIONS: RecipientRoleOption[] = [
+  {
+    key: "recepcion_general",
+    label: "Recepción / Redes / Canal General",
+    shortLabel: "Recepción / General",
+    description:
+      "Solicita amablemente derivar al área comercial, gerencia o propietario y facilita el reenvío con el enlace del pre-registro.",
+  },
+  {
+    key: "ventas_gerencia",
+    label: "Ventas / Gerencia / Propietario",
+    shortLabel: "Ventas / Gerencia",
+    description:
+      "Enfoque ejecutivo directo: captación directa, visibilidad SEO en Google, 0% comisiones y validación de ficha/cupo.",
+  },
+];
+
+export interface CommercialEmailRoleVariant {
+  subject?: string;
+  body: string;
+}
+
 export interface CommercialEmailTemplate {
   key: string;
   name: string;
   description: string;
   defaultSubject: string;
   defaultBody: string;
+  roleVariants?: Partial<Record<RecipientRoleKey, CommercialEmailRoleVariant>>;
 }
 
 export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
@@ -33,16 +67,32 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
     description: "Presentación institucional para hoteles y posadas boutique (trato directo 0% comisiones).",
     defaultSubject: "Alianza estratégica de reservas directas sin comisiones — Hoteles de Venezuela",
     defaultBody: [
-      "Estimado equipo comercial,",
+      "Estimado equipo de Ventas, Gerencia y Dirección de {{ESTABLECIMIENTO}},",
       "",
       "Les saludamos desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com), la guía turística y directorio oficial posicionado en el 1er lugar de Google para búsquedas de hoteles en Venezuela.",
       "",
-      "Nos encantaría presentarles nuestra Alianza Estratégica de Reservas Directas, diseñada para que su establecimiento reciba solicitudes de viajeros nacionales e internacionales directo a su canal oficial de WhatsApp y reservas, con 0% de comisiones por intermediación.",
+      "Nos encantaría presentarles nuestra Alianza Estratégica de Reservas Directas (50 Cupos Fundadores unificados), diseñada para impulsar su visibilidad SEO y captación directa de viajeros nacionales e internacionales hacia su central de reservas y WhatsApp oficial, con 0% de comisiones por intermediación.",
       "",
-      "Quedamos atentos a coordinar una breve llamada o responder por esta vía o por WhatsApp para compartirles la ficha oficial y los beneficios preferenciales disponibles para su propiedad.",
+      "Quedamos atentos a coordinar una breve llamada o responder por esta vía o por WhatsApp para validar su ficha oficial y confirmar la disponibilidad de cupo preferencial para su propiedad.",
       "",
       "Reciban un cordial saludo,",
     ].join("\n"),
+    roleVariants: {
+      recepcion_general: {
+        subject: "Para derivar a Ventas / Gerencia · Alianza de reservas directas — Hoteles de Venezuela",
+        body: [
+          "Estimado equipo de Recepción y Atención al Cliente de {{ESTABLECIMIENTO}},",
+          "",
+          "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Agradeceríamos mucho su amable apoyo derivando o reenviando este mensaje al Departamento de Ventas, Gerencia General o Propietario/a de {{ESTABLECIMIENTO}}.",
+          "",
+          "Resumen breve para facilitar el reenvío: deseamos presentarles nuestra Alianza Estratégica de Reservas Directas (50 Cupos Fundadores unificados), que conecta viajeros desde Google directamente con el canal oficial del establecimiento con 0% comisiones ni intermediarios.",
+          "",
+          "Si cuentan con el correo directo o WhatsApp del área comercial o gerencia, o si pueden reenviarles este correo con la referencia de ficha ({{FOLIO}}), se los agradeceremos enormemente.",
+          "",
+          "Muchas gracias de antemano y un cordial saludo,",
+        ].join("\n"),
+      },
+    },
   },
   {
     key: "cliente_exclusivo_prestigio_2026",
@@ -50,13 +100,13 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
     description: "Invitación ejecutiva personalizada para propiedades seleccionadas en la Colección Prestigio 2026 (cupos limitados Top 50, 0% comisiones).",
     defaultSubject: "Invitación Exclusiva · Colección Prestigio 2026 (Top 50) — {{ESTABLECIMIENTO}} ({{FOLIO}})",
     defaultBody: [
-      "Estimado equipo directivo y comercial de {{ESTABLECIMIENTO}},",
+      "Estimado equipo de Ventas, Gerencia y Propietarios de {{ESTABLECIMIENTO}},",
       "",
       "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Por la trayectoria y estándar de excelencia de su propiedad{{DESTINO_EN}}, hemos seleccionado a {{ESTABLECIMIENTO}} como candidato exclusivo dentro de nuestra Colección Prestigio 2026 (Alianza Top 50 Fundadores).",
       "",
-      "Nuestro modelo opera bajo 0% comisiones y trato directo sin intermediarios: los viajeros nacionales e internacionales que nos encuentran en Google conectan directamente con su central de reservas y WhatsApp oficial, conservando el 100% de cada estadía.",
+      "Nuestro modelo está enfocado en visibilidad orgánica SEO en Google y captación directa bajo 0% comisiones y trato directo sin intermediarios: cada viajero conecta directamente con su central de reservas y WhatsApp oficial, conservando el 100% de cada estadía.",
       "",
-      "Ya hemos adelantado su ficha oficial bajo el folio de referencia {{FOLIO}} dentro de los 50 cupos fundadores unificados. Pueden revisar, confirmar sus datos y activar su presencia destacada desde su enlace privado de validación:",
+      "Ya hemos adelantado su ficha oficial bajo el folio de referencia {{FOLIO}} dentro de los 50 cupos fundadores unificados. Pueden revisar, validar sus datos y confirmar su cupo desde su enlace privado:",
       "",
       "{{ENLACE_PREREGISTRO}}",
       "",
@@ -64,6 +114,26 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
       "",
       "Reciban un cordial saludo,",
     ].join("\n"),
+    roleVariants: {
+      recepcion_general: {
+        subject: "Para remitir a Gerencia / Ventas · Invitación Prestigio 2026 — {{ESTABLECIMIENTO}} ({{FOLIO}})",
+        body: [
+          "Estimado equipo de Recepción y Atención de {{ESTABLECIMIENTO}},",
+          "",
+          "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Mucho les agradeceremos poder derivar o reenviar esta invitación ejecutiva a la Gerencia General, Departamento de Ventas o Propietario/a de {{ESTABLECIMIENTO}}.",
+          "",
+          "Para facilitar el reenvío: por su destacada trayectoria{{DESTINO_EN}}, hemos preseleccionado a {{ESTABLECIMIENTO}} dentro de la Colección Prestigio 2026 (50 cupos fundadores unificados, visibilidad SEO y reservas directas con 0% comisiones) bajo el folio de referencia {{FOLIO}}.",
+          "",
+          "Dejamos aquí el enlace único de la ficha pre-registrada listo para reenviar y revisar en un clic:",
+          "",
+          "{{ENLACE_PREREGISTRO}}",
+          "",
+          "Agradecemos de antemano su colaboración haciéndole llegar este correo al responsable comercial o de dirección. Quedamos a la orden por esta vía o por WhatsApp directo.",
+          "",
+          "Muchas gracias y un cordial saludo,",
+        ].join("\n"),
+      },
+    },
   },
   {
     key: "validacion_ficha_preregistro",
@@ -71,16 +141,32 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
     description: "Invitación al titular para revisar y activar su ficha publicada en el directorio.",
     defaultSubject: "Validación de ficha oficial en Hoteles de Venezuela ({{FOLIO}})",
     defaultBody: [
-      "Estimado equipo de dirección y ventas,",
+      "Estimado equipo de Dirección, Ventas y Propietarios de {{ESTABLECIMIENTO}},",
       "",
-      "Les informamos desde el Departamento de Ventas de Hoteles de Venezuela que hemos preparado y publicado la ficha informativa de su establecimiento bajo el folio de referencia {{FOLIO}}.",
+      "Les informamos desde el Departamento de Ventas de Hoteles de Venezuela que hemos preparado la ficha oficial de su establecimiento bajo el folio de referencia {{FOLIO}}, dentro de los 50 cupos fundadores unificados.",
       "",
-      "Nuestro objetivo es canalizar consultas calificadas directamente hacia su equipo comercial sin intermediarios ni comisiones ocultas. Nos gustaría confirmar con ustedes los datos de contacto directo, servicios destacados y fotografías oficiales para mantener su perfil actualizado al 100%.",
+      "Nuestro objetivo es potenciar su visibilidad SEO en Google y canalizar captación directa hacia su equipo comercial y WhatsApp oficial con 0% comisiones ni intermediarios. Nos gustaría validar con ustedes los datos de contacto directo, servicios destacados y fotografías oficiales para activar su ficha al 100%.",
       "",
       "Pueden responder a este correo o escribirnos directamente por WhatsApp indicando su folio de referencia.",
       "",
       "Atentamente,",
     ].join("\n"),
+    roleVariants: {
+      recepcion_general: {
+        subject: "Para derivar a Gerencia / Ventas · Validación de ficha oficial ({{FOLIO}})",
+        body: [
+          "Estimado equipo de Recepción y Comunicaciones de {{ESTABLECIMIENTO}},",
+          "",
+          "Les escribimos desde el Departamento de Ventas de Hoteles de Venezuela (hotelesdevenezuela.com) para solicitarles amablemente que puedan derivar o reenviar este correo al Departamento de Ventas, Gerencia o Propietario/a de {{ESTABLECIMIENTO}}.",
+          "",
+          "Hemos adelantado la ficha oficial del establecimiento bajo el folio de referencia {{FOLIO}} para canalizar consultas directas de viajeros hacia su canal oficial con 0% comisiones. Solo requerimos que el área responsable revise y valide los datos de contacto y la ficha pre-registrada.",
+          "",
+          "Pueden reenviarles este mismo mensaje (incluyendo el enlace de pre-registro si aparece adjunto abajo) o indicarnos a qué correo podemos escribirles directamente.",
+          "",
+          "Muchas gracias por su apoyo y un cordial saludo,",
+        ].join("\n"),
+      },
+    },
   },
   {
     key: "seguimiento_comercial",
@@ -88,16 +174,32 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
     description: "Seguimiento breve y respetuoso tras un primer contacto o envío de propuesta.",
     defaultSubject: "Seguimiento propuesta de visibilidad y reservas directas — Hoteles de Venezuela",
     defaultBody: [
-      "Estimado equipo,",
+      "Estimado equipo de Ventas y Gerencia de {{ESTABLECIMIENTO}},",
       "",
-      "Les escribimos brevemente desde el Departamento de Ventas de Hoteles de Venezuela para dar seguimiento a nuestra comunicación anterior sobre la incorporación destacada de su establecimiento en hotelesdevenezuela.com.",
+      "Les escribimos brevemente desde el Departamento de Ventas de Hoteles de Venezuela para dar seguimiento a nuestra comunicación anterior sobre la visibilidad SEO y captación directa de su establecimiento en hotelesdevenezuela.com.",
       "",
-      "Seguimos a su entera disposición para revisar en 10 minutos cómo conectamos el tráfico orgánico calificado directo a su central de reservas sin comisiones.",
+      "Seguimos a su entera disposición para revisar en 10 minutos cómo conectamos tráfico orgánico calificado directo a su central de reservas con 0% comisiones y confirmar la validación de su ficha dentro de los 50 cupos fundadores unificados.",
       "",
       "Quedamos a la orden para coordinar el horario que mejor les convenga.",
       "",
       "Cordialmente,",
     ].join("\n"),
+    roleVariants: {
+      recepcion_general: {
+        subject: "Seguimiento · Derivación a Ventas / Gerencia — Hoteles de Venezuela",
+        body: [
+          "Estimado equipo de Recepción y Atención de {{ESTABLECIMIENTO}},",
+          "",
+          "Les saludamos nuevamente desde el Departamento de Ventas de Hoteles de Venezuela (hotelesdevenezuela.com) para consultar si tuvieron oportunidad de derivar nuestra comunicación anterior al área de Ventas, Gerencia o Propietario/a.",
+          "",
+          "Se trata de la validación de su ficha y acceso a nuestra red de reservas directas sin comisiones (0% comisiones). Si les resulta más práctico, pueden reenviar este mismo mensaje con el enlace del pre-registro o compartirnos el contacto directo del área comercial.",
+          "",
+          "Agradecemos mucho su colaboración y quedamos atentos.",
+          "",
+          "Muchas gracias y un cordial saludo,",
+        ].join("\n"),
+      },
+    },
   },
 ];
 
@@ -124,6 +226,117 @@ export interface CommercialEmailTemplateContext {
 
 export const PRE_REGISTRATION_URL_REGEX =
   /https?:\/\/[^\s<>"']*\/pre-registro(?:\?[^\s<>"']*)?/gi;
+
+export function extractPreRegistrationUrlFromBody(body: string): string | null {
+  if (!body) return null;
+  const match = body.match(/https?:\/\/[^\s<>"']*\/pre-registro(?:\?[^\s<>"']*)?/i);
+  return match ? match[0].trim() : null;
+}
+
+export function resolveCommercialTemplateForRole(params: {
+  template: CommercialEmailTemplate;
+  role: RecipientRoleKey;
+  folio?: string;
+  context?: CommercialEmailTemplateContext;
+  preserveInsertedUrl?: string | null;
+}): { subject: string; body: string } {
+  const { template, role, folio, context, preserveInsertedUrl } = params;
+  const variant = template.roleVariants?.[role];
+  const rawSubject = variant?.subject ?? template.defaultSubject;
+  const rawBody = variant?.body ?? template.defaultBody;
+
+  const effectiveUrl = (preserveInsertedUrl || context?.preRegistrationUrl || "").trim();
+  const mergedContext: CommercialEmailTemplateContext = {
+    ...context,
+    folio: context?.folio ?? folio,
+    preRegistrationUrl: effectiveUrl || undefined,
+  };
+
+  const resolvedSubject = applyTemplateVariables(rawSubject, folio, mergedContext);
+  let resolvedBody = applyTemplateVariables(rawBody, folio, mergedContext);
+
+  // Si ya había un enlace /pre-registro?... insertado manualmente en el cuerpo y la plantilla
+  // actual no incluye {{ENLACE_PREREGISTRO}}, re-inyectarlo automáticamente para nunca perderlo al cambiar de rol.
+  if (effectiveUrl && !rawBody.includes("{{ENLACE_PREREGISTRO}}") && !extractPreRegistrationUrlFromBody(resolvedBody)) {
+    const inserted = insertPreRegistrationLinkIntoBody({
+      currentBody: resolvedBody,
+      url: effectiveUrl,
+      folio: mergedContext.folio || "",
+      establishmentName: mergedContext.establishmentName || "",
+      destination: mergedContext.destination,
+      recipientRole: role,
+    });
+    resolvedBody = inserted.nextBody;
+  }
+
+  return { subject: resolvedSubject, body: resolvedBody };
+}
+
+/**
+ * Adapta saludo y apertura en modo "Redacción libre" según el rol elegido,
+ * conservando íntegramente el resto del borrador y cualquier enlace de pre-registro ya insertado.
+ */
+export function adaptFreeformBodyForRole(params: {
+  currentBody: string;
+  role: RecipientRoleKey;
+  context?: CommercialEmailTemplateContext;
+}): string {
+  const { currentBody, role, context } = params;
+  const estName = (context?.establishmentName || "").trim();
+  const safeFolio = normalizeCommercialFolio(context?.folio);
+
+  const greeting =
+    role === "recepcion_general"
+      ? estName
+        ? `Estimado equipo de Recepción y Atención de ${estName},`
+        : "Estimado equipo de Recepción y Atención,"
+      : estName
+        ? `Estimado equipo de Ventas, Gerencia y Dirección de ${estName},`
+        : "Estimado equipo de Ventas, Gerencia y Dirección,";
+
+  const introByRole: Record<RecipientRoleKey, string> = {
+    recepcion_general:
+      "Les saludamos desde Hoteles de Venezuela (hotelesdevenezuela.com). Mucho les agradeceremos derivar o reenviar este mensaje al área comercial, gerencia o propietario/a para facilitar la revisión de su ficha y enlace de pre-registro (trato directo, 0% comisiones).",
+    ventas_gerencia:
+      "Les saludamos desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Nos ponemos en contacto directo para conversar sobre captación directa de viajeros, visibilidad orgánica SEO en Google, 0% comisiones y validación de su ficha dentro de los 50 cupos fundadores unificados.",
+  };
+
+  const trimmed = (currentBody || "").replace(/\r\n/g, "\n").trim();
+  if (!trimmed) {
+    const folioNote = safeFolio ? `\n\nFolio de referencia: ${safeFolio}` : "";
+    const urlNote = context?.preRegistrationUrl
+      ? `\n\n${
+          role === "recepcion_general"
+            ? "Enlace listo para reenviar al área comercial / gerencia:"
+            : "Enlace privado de revisión y validación:"
+        }\n${context.preRegistrationUrl}`
+      : "";
+    return `${greeting}\n\n${introByRole[role]}${folioNote}${urlNote}\n\nReciban un cordial saludo,`;
+  }
+
+  const blocks = trimmed.split(/\n{2,}/);
+  const firstIsGreeting =
+    /^(estimad[oa]s?|hola|buenos d[ií]as|buenas tardes|saludos|distinguid[oa]s?)/i.test(blocks[0]) &&
+    blocks[0].length <= 140;
+
+  const isManagedIntro = (text: string) =>
+    text === introByRole.recepcion_general || text === introByRole.ventas_gerencia;
+
+  if (firstIsGreeting) {
+    blocks[0] = greeting;
+    if (blocks[1] && isManagedIntro(blocks[1])) {
+      blocks[1] = introByRole[role];
+    }
+    return blocks.join("\n\n");
+  }
+
+  if (isManagedIntro(blocks[0])) {
+    blocks[0] = introByRole[role];
+    return `${greeting}\n\n${blocks.join("\n\n")}`;
+  }
+
+  return `${greeting}\n\n${trimmed}`;
+}
 
 export function applyTemplateVariables(
   text: string,
@@ -186,8 +399,18 @@ export function insertPreRegistrationLinkIntoBody(params: {
   destination?: string;
   cursorStart?: number | null;
   cursorEnd?: number | null;
+  recipientRole?: RecipientRoleKey;
 }): { nextBody: string; mode: "replaced_marker" | "replaced_url" | "inserted_cursor" | "inserted_block" } {
-  const { currentBody, url, folio, establishmentName, destination, cursorStart, cursorEnd } = params;
+  const {
+    currentBody,
+    url,
+    folio,
+    establishmentName,
+    destination,
+    cursorStart,
+    cursorEnd,
+    recipientRole = DEFAULT_RECIPIENT_ROLE,
+  } = params;
   const cleanUrl = url.trim();
   const safeFolio = normalizeCommercialFolio(folio);
   const estName = establishmentName.trim();
@@ -230,9 +453,13 @@ export function insertPreRegistrationLinkIntoBody(params: {
     };
   }
 
+  const linkPrefix =
+    recipientRole === "recepcion_general"
+      ? "Enlace listo para reenviar al área de Ventas / Gerencia"
+      : "Enlace privado de revisión y validación";
   const labelLine = estName
-    ? `Enlace privado de revisión y validación (${estName}${safeFolio ? ` · Folio ${safeFolio}` : ""}):`
-    : `Enlace privado de revisión y validación${safeFolio ? ` (Folio ${safeFolio})` : ""}:`;
+    ? `${linkPrefix} (${estName}${safeFolio ? ` · Folio ${safeFolio}` : ""}):`
+    : `${linkPrefix}${safeFolio ? ` (Folio ${safeFolio})` : ""}:`;
   const blockText = `${labelLine}\n${cleanUrl}`;
 
   // 3. Si el cuerpo está vacío, crear un bloque claro inicial
@@ -264,7 +491,7 @@ export function insertPreRegistrationLinkIntoBody(params: {
 
   // 5. Sin cursor explícito: insertar limpiamente justo antes de la despedida si existe
   const closingMatch = working.match(
-    /\n\n(Reciban un cordial saludo,|Atentamente,|Cordialmente,|Saludos cordiales,|Un cordial saludo,)/i
+    /\n\n(Reciban un cordial saludo,|Atentamente,|Cordialmente,|Saludos cordiales,|Un cordial saludo,|Muchas gracias)/i
   );
   if (closingMatch && typeof closingMatch.index === "number") {
     const idx = closingMatch.index;

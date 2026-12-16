@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Briefcase,
   Building2,
   Check,
   CheckCircle2,
@@ -22,6 +23,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Users,
   X,
   XCircle,
 } from "lucide-react";
@@ -31,17 +33,22 @@ import {
   CORPORATE_EMAILS,
 } from "@/config/corporateEmails";
 import {
-  applyTemplateVariables,
+  adaptFreeformBodyForRole,
   buildCorporateEmailPreviewHtml,
   buildExecutiveSignatureHtml,
   buildExecutiveSignatureText,
   COMMERCIAL_EMAIL_TEMPLATES,
   type CommercialEmailTemplateContext,
   DEFAULT_COMMERCIAL_FROM_EMAIL,
+  DEFAULT_RECIPIENT_ROLE,
   EXECUTIVE_SIGNATURE_ID,
+  extractPreRegistrationUrlFromBody,
   insertPreRegistrationLinkIntoBody,
   isValidCommercialFolio,
   normalizeCommercialFolio,
+  RECIPIENT_ROLE_OPTIONS,
+  type RecipientRoleKey,
+  resolveCommercialTemplateForRole,
 } from "@/lib/commercialEmailTemplates";
 import {
   buildPreloadedClientReviewUrl,
@@ -95,6 +102,7 @@ export function CommercialEmailModule() {
   const [folio, setFolio] = useState("");
   const [folioWarning, setFolioWarning] = useState<string | null>(null);
   const [selectedTemplateKey, setSelectedTemplateKey] = useState("libre");
+  const [recipientRole, setRecipientRole] = useState<RecipientRoleKey>(DEFAULT_RECIPIENT_ROLE);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [includeSignature, setIncludeSignature] = useState(true);
@@ -272,8 +280,15 @@ export function CommercialEmailModule() {
         tpl.key === "validacion_ficha_preregistro")
     ) {
       const ctx = buildTemplateContext(opt.folio, opt);
-      setSubject(applyTemplateVariables(tpl.defaultSubject, opt.folio, ctx));
-      setBody(applyTemplateVariables(tpl.defaultBody, opt.folio, ctx));
+      const resolved = resolveCommercialTemplateForRole({
+        template: tpl,
+        role: recipientRole,
+        folio: opt.folio,
+        context: ctx,
+        preserveInsertedUrl: opt.url,
+      });
+      setSubject(resolved.subject);
+      setBody(resolved.body);
     }
   };
 
@@ -295,6 +310,7 @@ export function CommercialEmailModule() {
       destination: selectedPreReg.destination,
       cursorStart: cursor?.start ?? null,
       cursorEnd: cursor?.end ?? null,
+      recipientRole,
     });
 
     setBody(nextBody);
@@ -399,8 +415,51 @@ export function CommercialEmailModule() {
       ? normalizeCommercialFolio(folio)
       : selectedPreReg?.folio || "";
     const ctx = buildTemplateContext(safeFolio, selectedPreReg);
-    setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio, ctx));
-    setBody(applyTemplateVariables(tpl.defaultBody, safeFolio, ctx));
+    const existingInsertedUrl = extractPreRegistrationUrlFromBody(body);
+    const resolved = resolveCommercialTemplateForRole({
+      template: tpl,
+      role: recipientRole,
+      folio: safeFolio,
+      context: ctx,
+      preserveInsertedUrl: existingInsertedUrl || selectedPreReg?.url || null,
+    });
+    setSubject(resolved.subject);
+    setBody(resolved.body);
+  };
+
+  const handleRecipientRoleChange = (nextRole: RecipientRoleKey) => {
+    if (nextRole === recipientRole) return;
+    setRecipientRole(nextRole);
+
+    const safeFolio = isValidCommercialFolio(folio)
+      ? normalizeCommercialFolio(folio)
+      : selectedPreReg?.folio || "";
+    const ctx = buildTemplateContext(safeFolio, selectedPreReg);
+    const existingInsertedUrl = extractPreRegistrationUrlFromBody(body);
+
+    const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+    if (!tpl || tpl.key === "libre") {
+      const nextFreeformBody = adaptFreeformBodyForRole({
+        currentBody: body,
+        role: nextRole,
+        context: {
+          ...ctx,
+          preRegistrationUrl: existingInsertedUrl || ctx.preRegistrationUrl,
+        },
+      });
+      setBody(nextFreeformBody);
+      return;
+    }
+
+    const resolved = resolveCommercialTemplateForRole({
+      template: tpl,
+      role: nextRole,
+      folio: safeFolio,
+      context: ctx,
+      preserveInsertedUrl: existingInsertedUrl || null,
+    });
+    setSubject(resolved.subject);
+    setBody(resolved.body);
   };
 
   const handleFolioChange = (rawValue: string) => {
@@ -440,8 +499,16 @@ export function CommercialEmailModule() {
       const safeFolio = isValidCommercialFolio(sanitized) ? sanitized : "";
       const activePre = matchedByFolio || (selectedPreReg?.folio === safeFolio ? selectedPreReg : null);
       const ctx = buildTemplateContext(safeFolio, activePre);
-      setSubject(applyTemplateVariables(tpl.defaultSubject, safeFolio, ctx));
-      setBody(applyTemplateVariables(tpl.defaultBody, safeFolio, ctx));
+      const existingInsertedUrl = extractPreRegistrationUrlFromBody(body);
+      const resolved = resolveCommercialTemplateForRole({
+        template: tpl,
+        role: recipientRole,
+        folio: safeFolio,
+        context: ctx,
+        preserveInsertedUrl: activePre?.url || existingInsertedUrl || null,
+      });
+      setSubject(resolved.subject);
+      setBody(resolved.body);
     }
   };
 
@@ -475,7 +542,9 @@ export function CommercialEmailModule() {
   const sendMutation = useMutation({
     mutationFn: async () => {
       const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+      const activeRole = RECIPIENT_ROLE_OPTIONS.find((r) => r.key === recipientRole);
       const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
+      const baseTemplateName = activeTemplate?.name || "Redacción libre";
       return sendCommercialEmail({
         to_email: toEmail,
         from_email: fromEmail.trim() || undefined,
@@ -484,7 +553,7 @@ export function CommercialEmailModule() {
         folio: validFolio,
         include_signature: includeSignature,
         template_key: selectedTemplateKey,
-        template_name: activeTemplate?.name || "Redacción libre",
+        template_name: activeRole ? `${baseTemplateName} · ${activeRole.shortLabel}` : baseTemplateName,
       });
     },
     onSuccess: async (res) => {
@@ -994,8 +1063,8 @@ export function CommercialEmailModule() {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
               <label
                 htmlFor="hdv-email-to"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
@@ -1013,7 +1082,7 @@ export function CommercialEmailModule() {
               />
             </div>
 
-            <div className="md:col-span-1">
+            <div>
               <label
                 htmlFor="hdv-email-folio"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
@@ -1046,8 +1115,11 @@ export function CommercialEmailModule() {
                 </p>
               )}
             </div>
+          </div>
 
-            <div className="md:col-span-1">
+          {/* Plantilla comercial rápida + Selector de Rol / Canal del Destinatario */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-5">
               <label
                 htmlFor="hdv-email-template"
                 className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
@@ -1066,6 +1138,77 @@ export function CommercialEmailModule() {
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-slate-400 mt-1.5">
+                {COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey)?.description}
+              </p>
+            </div>
+
+            <div className="lg:col-span-7">
+              <span className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Rol / Canal del destinatario
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Rol o canal del destinatario"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+              >
+                {RECIPIENT_ROLE_OPTIONS.map((roleOpt) => {
+                  const isSelected = recipientRole === roleOpt.key;
+                  const isReception = roleOpt.key === "recepcion_general";
+                  return (
+                    <button
+                      key={roleOpt.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => handleRecipientRoleChange(roleOpt.key)}
+                      className={`text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
+                        isSelected
+                          ? isReception
+                            ? "bg-cyan-50/90 border-[#00C8D4] ring-2 ring-[#00C8D4]/25 shadow-xs"
+                            : "bg-pink-50/80 border-[#FF0096] ring-2 ring-[#FF0096]/20 shadow-xs"
+                          : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70"
+                      }`}
+                    >
+                      <div
+                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: isSelected
+                            ? isReception
+                              ? "#00C8D4"
+                              : "#FF0096"
+                            : "#9B00CC",
+                        }}
+                      >
+                        {isReception ? (
+                          <Users className="w-4 h-4 text-white" />
+                        ) : (
+                          <Briefcase className="w-4 h-4 text-white" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-xs font-bold text-[#0e011f] leading-tight">
+                          {roleOpt.label}
+                        </span>
+                        <span className="block text-[10px] font-semibold mt-0.5 text-slate-500">
+                          {isReception
+                            ? "Pide derivar y facilita el reenvío"
+                            : "Captación directa, SEO y 0% comisiones"}
+                        </span>
+                      </div>
+                      {isSelected && (
+                        <Check
+                          className="w-4 h-4 shrink-0"
+                          style={{ color: isReception ? "#00C8D4" : "#FF0096" }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1.5 leading-snug">
+                {RECIPIENT_ROLE_OPTIONS.find((r) => r.key === recipientRole)?.description}
+              </p>
             </div>
           </div>
 
