@@ -86,23 +86,36 @@
     font-weight: 500;
   }
 
-  /* Barras de desplazamiento */
+  /* Barra de desplazamiento principal de la página (12px, alta visibilidad y pulgar redondeado) */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 12px;
+    height: 12px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #F3F4F6;
+    background: #E2E8F0;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #D1D5DB;
-    border-radius: 4px;
+    background: #475569;
+    border-radius: 9999px;
+    border: 2px solid #E2E8F0;
+    min-height: 48px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-brand-turquesa);
+  }
+
+  ::-webkit-scrollbar-thumb:active {
     background: var(--color-brand-magenta);
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: auto;
+    scrollbar-color: #475569 #E2E8F0;
   }
 }
 
@@ -321,21 +334,22 @@
   animation: water-shimmer 1.8s linear infinite;
 }
 
-/* Custom sleek scrollbar for Admin Layout (Left Menu & Right Content independent scroll) */
+/* Custom sleek scrollbar for Admin Layout (Left Menu & Right Content independent scroll, 10px) */
 .custom-admin-scrollbar::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
 }
 
 .custom-admin-scrollbar::-webkit-scrollbar-track {
-  background: rgba(14, 1, 31, 0.7);
+  background: rgba(14, 1, 31, 0.75);
   border-radius: 9999px;
 }
 
 .custom-admin-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(0, 200, 212, 0.5);
+  background: rgba(0, 200, 212, 0.72);
   border-radius: 9999px;
-  border: 2px solid rgba(14, 1, 31, 0.7);
+  border: 2px solid rgba(14, 1, 31, 0.75);
+  min-height: 44px;
 }
 
 .custom-admin-scrollbar::-webkit-scrollbar-thumb:hover {
@@ -343,9 +357,11 @@
   box-shadow: 0 0 10px rgba(0, 200, 212, 0.8);
 }
 
-.custom-admin-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 200, 212, 0.6) rgba(14, 1, 31, 0.7);
+@supports not selector(::-webkit-scrollbar) {
+  .custom-admin-scrollbar {
+    scrollbar-width: auto;
+    scrollbar-color: #00C8D4 rgba(14, 1, 31, 0.75);
+  }
 }
 
 /* Animated Priority WhatsApp Button Blinking Effect */
@@ -464,39 +480,58 @@
   font-family: 'Montserrat', system-ui, -apple-system, sans-serif !important;
 }
 
-/* ── MENÚ LATERAL DASHBOARD DE PROPIETARIOS: SCROLL RESPONSIVE & BARRA CIAN HDV ── */
-.hdv-owner-sidebar-scroll {
-  overflow-x: hidden;
+/* ── BARRAS INTERNAS DESPLAZABLES (8px–10px, ALTA VISIBILIDAD EN FILTROS, LISTAS Y SIDEBARS) ── */
+.hdv-owner-sidebar-scroll,
+.hdv-scroll-panel {
   -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable;
 }
 
-.hdv-owner-sidebar-scroll::-webkit-scrollbar {
+.hdv-owner-sidebar-scroll {
+  overflow-x: hidden;
+}
+
+.hdv-owner-sidebar-scroll::-webkit-scrollbar,
+.hdv-scroll-panel::-webkit-scrollbar,
+[class*="overflow-y-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar,
+[class*="overflow-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
-.hdv-owner-sidebar-scroll::-webkit-scrollbar-track {
-  background: #E8FAFC;
+.hdv-owner-sidebar-scroll::-webkit-scrollbar-track,
+.hdv-scroll-panel::-webkit-scrollbar-track,
+[class*="overflow-y-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar-track,
+[class*="overflow-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar-track {
+  background: #E6F4F8;
   border-radius: 9999px;
-  margin: 14px 0;
+  margin: 10px 0;
 }
 
-.hdv-owner-sidebar-scroll::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #00C8D4 0%, #0EA5E9 100%);
+.hdv-owner-sidebar-scroll::-webkit-scrollbar-thumb,
+.hdv-scroll-panel::-webkit-scrollbar-thumb,
+[class*="overflow-y-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar-thumb,
+[class*="overflow-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #00C8D4 0%, #0284C7 100%);
   border-radius: 9999px;
-  border: 2px solid #E8FAFC;
+  border: 2px solid #E6F4F8;
   min-height: 44px;
 }
 
-.hdv-owner-sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #00B2BD 0%, #0284C7 100%);
+.hdv-owner-sidebar-scroll::-webkit-scrollbar-thumb:hover,
+.hdv-scroll-panel::-webkit-scrollbar-thumb:hover,
+[class*="overflow-y-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar-thumb:hover,
+[class*="overflow-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar)::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #FF0096 0%, #9B00CC 100%);
 }
 
 @supports not selector(::-webkit-scrollbar) {
-  .hdv-owner-sidebar-scroll {
+  .hdv-owner-sidebar-scroll,
+  .hdv-scroll-panel,
+  [class*="overflow-y-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar),
+  [class*="overflow-auto"]:not(.no-scrollbar):not(.custom-admin-scrollbar) {
     scrollbar-width: auto;
-    scrollbar-color: #00C8D4 #E8FAFC;
+    scrollbar-color: #00C8D4 #E6F4F8;
   }
 }
 

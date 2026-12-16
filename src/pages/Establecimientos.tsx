@@ -737,7 +737,7 @@ export function Establecimientos() {
   const hasActiveFilters = activeFiltersCount > 0;
 
   return (
-    <div className="min-h-screen bg-gray-50/30 pb-20">
+    <div className="min-h-screen bg-gray-50/30 pb-28">
       {/* Hero Header */}
       <div className="relative overflow-hidden py-20 md:py-28 w-full text-white text-center flex items-center justify-center">
         {/* Imagen del Banner con clase scale-[1.08] */}
@@ -771,8 +771,8 @@ export function Establecimientos() {
       <div className="max-w-7xl mx-auto px-6 -mt-8 relative z-20">
         <div className="flex flex-col lg:flex-row gap-8 items-start">
 
-          {/* COLUMNA IZQUIERDA: Filtros (Sticky inteligente en desktop con scroll interno visible y sin recortes) */}
-          <aside className={`w-full lg:w-80 shrink-0 bg-white border border-gray-100 rounded-3xl p-5 pb-8 shadow-xl shadow-gray-200/40 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:max-h-[calc(100dvh-6rem)] overflow-y-auto overflow-x-hidden overscroll-contain hdv-owner-sidebar-scroll transition-all duration-300 ${showFilters ? 'block' : 'hidden lg:block'}`}>
+          {/* COLUMNA IZQUIERDA: Filtros (Sticky inteligente en desktop con barra 10px visible y margen libre sobre botones flotantes) */}
+          <aside className={`w-full lg:w-80 shrink-0 bg-white border border-gray-100 rounded-3xl p-5 pr-4 pb-8 shadow-xl shadow-gray-200/40 lg:sticky lg:top-20 lg:max-h-[calc(100vh-10.5rem)] lg:max-h-[calc(100dvh-10.5rem)] overflow-y-auto overflow-x-hidden overscroll-contain hdv-scroll-panel hdv-owner-sidebar-scroll transition-all duration-300 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
               <h3 className="text-sm font-black text-gray-800 tracking-tight flex items-center gap-2">
                 <Filter className="w-4 h-4 text-[#FF0096]" />
