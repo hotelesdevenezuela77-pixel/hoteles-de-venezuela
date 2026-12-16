@@ -162,12 +162,107 @@ function buildSignatureText(): string {
   ].join("\n");
 }
 
+function sanitizeQueryValue(raw?: string | null): string {
+  let value = String(raw ?? "").trim();
+  if (!value) return "";
+
+  for (let i = 0; i < 3; i++) {
+    if (!/%[0-9a-fA-F]{2}/.test(value)) break;
+    try {
+      const decoded = decodeURIComponent(value.replace(/\+/g, " "));
+      if (decoded === value) break;
+      value = decoded;
+    } catch {
+      break;
+    }
+  }
+
+  return value
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/[—–|·•/\\]+/g, " - ")
+    .replace(/[()[\]{}<>"'`~^@#$%*=+?!,;:\u2026]+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9.\s-]/g, " ")
+    .replace(/(?:\s+-\s+|\s+-|-\s+)/g, " - ")
+    .replace(/(?:\s+-\s+){2,}/g, " - ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.-]+|[\s.-]+$/g, "")
+    .trim();
+}
+
+function normalizeContactParam(raw?: string | null, fallback = "Agente de Ventas HDV"): string {
+  let cleaned = sanitizeQueryValue(raw);
+  if (cleaned) {
+    cleaned = cleaned.replace(/\bAG\s*-\s*(?:\d+|HDV|CUSTOM)\b/gi, " ");
+    cleaned = cleaned.replace(/^(?:Propietario\s*-\s*Gerente|Propietario|Gerente|Contacto|Titular)(?:\s*-\s*|\s+)(?=[A-Za-z0-9])/i, "");
+    cleaned = cleaned.replace(/^Agente de Ventas HDV(?:\s*-\s*|\s+)(.+)$/i, "$1");
+    cleaned = cleaned
+      .replace(/(?:\s+-\s+|\s+-|-\s+)/g, " - ")
+      .replace(/(?:\s+-\s+){2,}/g, " - ")
+      .replace(/\s+/g, " ")
+      .replace(/^[\s.-]+|[\s.-]+$/g, "")
+      .trim();
+    if (/^Ejecutivo Comercial$/i.test(cleaned)) {
+      cleaned = "Agente de Ventas HDV";
+    }
+  }
+  const normalizedFallback = sanitizeQueryValue(fallback) || "Agente de Ventas HDV";
+  return (cleaned || normalizedFallback).slice(0, 80).trim();
+}
+
+function sanitizePreRegistrationUrlsInText(text: string, fallbackFolio: string | null): string {
+  if (!text) return "";
+  return text.replace(
+    /https?:\/\/[^\s<>"')]*\/pre-registro(?:\?[^\s<>"')]*)?/gi,
+    (rawMatch) => {
+      const trailing = rawMatch.match(/[.,;:]+$/)?.[0] || "";
+      const cleanRaw = trailing ? rawMatch.slice(0, -trailing.length) : rawMatch;
+      try {
+        const parsed = new URL(cleanRaw);
+        const existingFolio = String(parsed.searchParams.get("folio") || "").trim().toUpperCase();
+        if (fallbackFolio && !existingFolio) {
+          parsed.searchParams.set("folio", fallbackFolio);
+        } else if (existingFolio) {
+          parsed.searchParams.set("folio", existingFolio);
+        }
+        if (parsed.searchParams.has("slug")) {
+          const cleanSlug = sanitizeQueryValue(parsed.searchParams.get("slug"))
+            .toLowerCase()
+            .replace(/\s+/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-|-$/g, "");
+          if (cleanSlug) parsed.searchParams.set("slug", cleanSlug);
+        }
+        if (parsed.searchParams.has("contacto")) {
+          parsed.searchParams.set(
+            "contacto",
+            normalizeContactParam(parsed.searchParams.get("contacto"), "Agente de Ventas HDV")
+          );
+        }
+        if (parsed.searchParams.has("nivel")) {
+          const cleanNivel = sanitizeQueryValue(parsed.searchParams.get("nivel"))
+            .toLowerCase()
+            .replace(/\s+/g, "_");
+          if (cleanNivel) parsed.searchParams.set("nivel", cleanNivel);
+        }
+        return `${parsed.toString()}${trailing}`;
+      } catch {
+        return rawMatch;
+      }
+    }
+  );
+}
+
 function buildFinalEmailDocument(
   bodyText: string,
   includeSignature: boolean,
   folio: string | null
 ): { html: string; text: string } {
-  const normalizedBody = bodyText.replace(/\r\n/g, "\n").trim();
+  const normalizedBody = sanitizePreRegistrationUrlsInText(
+    bodyText.replace(/\r\n/g, "\n").trim(),
+    folio
+  );
   const paragraphs = normalizedBody
     .split(/\n{2,}/)
     .map((block) => {

@@ -56,6 +56,7 @@ import {
   buildPreloadedClientReviewUrl,
   getSalesReceipts,
   type MembershipModality,
+  normalizeContactParam,
   syncSalesStateFromSupabase,
 } from "@/lib/salesDepartmentStore";
 import {
@@ -189,7 +190,8 @@ export function CommercialEmailModule() {
         if (!cleanFolio || byFolio.has(cleanFolio)) continue;
 
         const slug = String(r.establishmentSlug || "").trim();
-        const contactName = String(r.contactPersonName || r.registrantName || "").trim();
+        const rawContact = String(r.contactPersonName || r.registrantName || "").trim();
+        const contactName = normalizeContactParam(rawContact, "Agente de Ventas HDV");
         const directEmail =
           String(r.officialEmail || "").trim() ||
           (slug ? emailBySlug.get(slug.toLowerCase()) || "" : "") ||
@@ -198,7 +200,7 @@ export function CommercialEmailModule() {
         const url = buildPreloadedClientReviewUrl({
           folio: cleanFolio,
           establishmentSlug: slug || undefined,
-          contactPersonName: contactName || undefined,
+          contactPersonName: contactName,
           modality: r.modality,
         });
 

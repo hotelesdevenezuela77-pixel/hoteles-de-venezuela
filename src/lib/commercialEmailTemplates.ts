@@ -3,6 +3,7 @@ import {
   CORPORATE_EMAILS,
   DEFAULT_CORPORATE_FROM_EMAIL,
 } from "@/config/corporateEmails";
+import { normalizeContactParam, sanitizeQueryValue } from "@/lib/salesDepartmentStore";
 
 export const EXECUTIVE_SIGNATURE_ID = "hdv_ventas_v2";
 export const DEFAULT_COMMERCIAL_FROM_EMAIL = DEFAULT_CORPORATE_FROM_EMAIL;
@@ -235,8 +236,31 @@ export function ensureFullPreRegistrationUrl(rawUrl: string, folio?: string | nu
     const parsed = new URL(
       base.startsWith("http") ? base : `https://hotelesdevenezuela.com${base.startsWith("/") ? base : `/${base}`}`
     );
-    if (safeFolio && !parsed.searchParams.get("folio")) {
+    const existingFolio = normalizeCommercialFolio(parsed.searchParams.get("folio"));
+    if (safeFolio && !existingFolio) {
       parsed.searchParams.set("folio", safeFolio);
+    } else if (existingFolio) {
+      parsed.searchParams.set("folio", existingFolio);
+    }
+    if (parsed.searchParams.has("slug")) {
+      const cleanSlug = sanitizeQueryValue(parsed.searchParams.get("slug"))
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "");
+      if (cleanSlug) parsed.searchParams.set("slug", cleanSlug);
+    }
+    if (parsed.searchParams.has("contacto")) {
+      parsed.searchParams.set(
+        "contacto",
+        normalizeContactParam(parsed.searchParams.get("contacto"), "Agente de Ventas HDV")
+      );
+    }
+    if (parsed.searchParams.has("nivel")) {
+      const cleanNivel = sanitizeQueryValue(parsed.searchParams.get("nivel"))
+        .toLowerCase()
+        .replace(/\s+/g, "_");
+      if (cleanNivel) parsed.searchParams.set("nivel", cleanNivel);
     }
     return parsed.toString();
   } catch {
@@ -246,6 +270,18 @@ export function ensureFullPreRegistrationUrl(rawUrl: string, folio?: string | nu
     }
     return base;
   }
+}
+
+export function sanitizePreRegistrationUrlsInText(text: string, fallbackFolio?: string | null): string {
+  if (!text) return "";
+  return text.replace(
+    /https?:\/\/[^\s<>"')]*\/pre-registro(?:\?[^\s<>"')]*)?/gi,
+    (rawMatch) => {
+      const trailing = rawMatch.match(/[.,;:]+$/)?.[0] || "";
+      const cleanRaw = trailing ? rawMatch.slice(0, -trailing.length) : rawMatch;
+      return `${ensureFullPreRegistrationUrl(cleanRaw, fallbackFolio)}${trailing}`;
+    }
+  );
 }
 
 export function extractPreRegistrationUrlFromBody(body: string): string | null {
@@ -597,7 +633,10 @@ export function buildCorporateEmailPreviewHtml(params: {
   includeSignature: boolean;
   folio?: string | null;
 }): string {
-  const normalizedBody = (params.bodyText || "").replace(/\r\n/g, "\n").trim();
+  const normalizedBody = sanitizePreRegistrationUrlsInText(
+    (params.bodyText || "").replace(/\r\n/g, "\n").trim(),
+    params.folio
+  );
   const safeFolio = isValidCommercialFolio(params.folio)
     ? normalizeCommercialFolio(params.folio)
     : null;

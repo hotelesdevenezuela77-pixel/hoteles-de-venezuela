@@ -4142,6 +4142,73 @@ export const OFFICIAL_PRELOADED_INVITATIONS: PreloadedInvitationTemplate[] = [
 ];
 
 /**
+ * Decodifica de forma segura valores que ya contengan secuencias %XX (evitando doble codificación UTF-8),
+ * elimina caracteres de control y puntuación sobrante, remueve diacríticos para URLs limpias
+ * (sin %C3%B3 ni %C3%B2) y normaliza espacios.
+ */
+export function sanitizeQueryValue(raw?: string | null): string {
+  let value = String(raw ?? "").trim();
+  if (!value) return "";
+
+  // Decodificar iterativamente si el texto ya viene escapado (%C3%B3, %25C3%25B3, etc.)
+  for (let i = 0; i < 3; i++) {
+    if (!/%[0-9a-fA-F]{2}/.test(value)) break;
+    try {
+      const decoded = decodeURIComponent(value.replace(/\+/g, " "));
+      if (decoded === value) break;
+      value = decoded;
+    } catch {
+      break;
+    }
+  }
+
+  return value
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/[—–|·•/\\]+/g, " - ")
+    .replace(/[()[\]{}<>"'`~^@#$%*=+?!,;:\u2026]+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9.\s-]/g, " ")
+    .replace(/(?:\s+-\s+|\s+-|-\s+)/g, " - ")
+    .replace(/(?:\s+-\s+){2,}/g, " - ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s.-]+|[\s.-]+$/g, "")
+    .trim();
+}
+
+/**
+ * Normaliza el parámetro `contacto=` para enlaces oficiales `/pre-registro?...`,
+ * garantizando texto ASCII legible sin doble codificación ni símbolos sobrantes
+ * (ej. "Agente de Ventas HDV" o "Israel de Jesus - Direccion Comercial HDV").
+ */
+export function normalizeContactParam(
+  raw?: string | null,
+  fallback = "Agente de Ventas HDV"
+): string {
+  let cleaned = sanitizeQueryValue(raw);
+  if (cleaned) {
+    // Limpiar códigos internos de agente (AG-001, AG-HDV, AG-CUSTOM)
+    cleaned = cleaned.replace(/\bAG\s*-\s*(?:\d+|HDV|CUSTOM)\b/gi, " ");
+    // Quitar prefijos verbosos solo si viene un nombre real después
+    cleaned = cleaned.replace(/^(?:Propietario\s*-\s*Gerente|Propietario|Gerente|Contacto|Titular)(?:\s*-\s*|\s+)(?=[A-Za-z0-9])/i, "");
+    cleaned = cleaned.replace(/^Agente de Ventas HDV(?:\s*-\s*|\s+)(.+)$/i, "$1");
+    cleaned = cleaned
+      .replace(/(?:\s+-\s+|\s+-|-\s+)/g, " - ")
+      .replace(/(?:\s+-\s+){2,}/g, " - ")
+      .replace(/\s+/g, " ")
+      .replace(/^[\s.-]+|[\s.-]+$/g, "")
+      .trim();
+
+    if (/^Ejecutivo Comercial$/i.test(cleaned)) {
+      cleaned = "Agente de Ventas HDV";
+    }
+  }
+
+  const normalizedFallback = sanitizeQueryValue(fallback) || "Agente de Ventas HDV";
+  return (cleaned || normalizedFallback).slice(0, 80).trim();
+}
+
+/**
  * Construye la URL directa de Revisión y Validación de Ficha Oficial para enviar al cliente.
  */
 export function buildPreloadedClientReviewUrl(
@@ -4154,12 +4221,24 @@ export function buildPreloadedClientReviewUrl(
   baseOrigin = "https://hotelesdevenezuela.com"
 ): string {
   const params = new URLSearchParams();
-  params.set("folio", receiptOrParams.folio);
+  const cleanFolio = sanitizeQueryValue(receiptOrParams.folio).toUpperCase().replace(/\s+/g, "");
+  params.set("folio", cleanFolio || receiptOrParams.folio.trim().toUpperCase());
+
   if (receiptOrParams.establishmentSlug) {
-    params.set("slug", receiptOrParams.establishmentSlug);
+    const cleanSlug = sanitizeQueryValue(receiptOrParams.establishmentSlug)
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+    if (cleanSlug) {
+      params.set("slug", cleanSlug);
+    }
   }
-  if (receiptOrParams.contactPersonName) {
-    params.set("contacto", receiptOrParams.contactPersonName);
+  if (receiptOrParams.contactPersonName && receiptOrParams.contactPersonName.trim()) {
+    params.set(
+      "contacto",
+      normalizeContactParam(receiptOrParams.contactPersonName, "Agente de Ventas HDV")
+    );
   }
   if (receiptOrParams.modality) {
     params.set(
