@@ -5,6 +5,12 @@ import {
   type SecuritySeverity,
   type TenantSecurityControl,
 } from "./securityAuditClient";
+import { CORPORATE_EMAILS } from "../config/corporateEmails";
+
+export const OFFICIAL_FORENSIC_VERIFICATION_EMAIL = CORPORATE_EMAILS.gerencia;
+export const OFFICIAL_FORENSIC_WEBSITE = "https://hotelesdevenezuela.com";
+export const OFFICIAL_FORENSIC_OPERATORS =
+  "Webmasterpro Entertainment Corporation, C.A. y Hoteles de Venezuela LLC";
 
 export type ManualForensicRecordType =
   | "CONSTANCIA_SIN_NOVEDAD"
@@ -96,6 +102,7 @@ export interface ForensicReportInput {
   controls: TenantSecurityControl[];
   apiLatencyMs: number;
   selectedEstablishment?: SelectedEstablishmentReportTarget | null;
+  verificationEmail?: string | null;
 }
 
 export interface FormattedTimestamps {
@@ -193,15 +200,23 @@ export async function buildForensicExportBundle(input: ForensicReportInput) {
   const isNoIncidentCertificate = input.filteredLogs.length === 0;
   const targetEst = input.selectedEstablishment || null;
   const isSingleEstablishment = Boolean(targetEst);
+  const verificationEmail = (input.verificationEmail || "").trim() || OFFICIAL_FORENSIC_VERIFICATION_EMAIL;
   const slugTag = targetEst?.slug
     ? targetEst.slug
         .toLowerCase()
         .replace(/[^a-z0-9-]+/g, "-")
         .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "")
+        .replace(/^-+|-+$/g, "")
         .slice(0, 32)
+        .replace(/-+$/g, "")
     : "";
-  const reportCode = `HDV-FOR-${generatedAt.iso.slice(0, 10).replace(/-/g, "")}-${generatedAt.iso.slice(11, 19).replace(/:/g, "")}${slugTag ? `-${slugTag.toUpperCase().slice(0, 14)}` : ""}`;
+  const shortSlugSuffix = slugTag
+    ? slugTag.toUpperCase().slice(0, 14).replace(/-+$/g, "")
+    : "";
+  const reportCode = `HDV-FOR-${generatedAt.iso.slice(0, 10).replace(/-/g, "")}-${generatedAt.iso.slice(11, 19).replace(/:/g, "")}${shortSlugSuffix ? `-${shortSlugSuffix}` : ""}`.replace(
+    /-+$/g,
+    ""
+  );
 
   const allDomainStatus = input.monitoredDomains.map((dom) => {
     const cleanDom = formatDisplayDomainClean(dom);
@@ -274,7 +289,9 @@ export async function buildForensicExportBundle(input: ForensicReportInput) {
       : "INFORME_FORENSE_AUDITORIA_INMUTABLE",
     organization: {
       platform: "Hoteles de Venezuela · Consola Forense Multi-Dominio & Contención SaaS",
-      operators: "Webmasterpro Entertainment Corporation, C.A. y Hoteles de Venezuela LLC",
+      operators: OFFICIAL_FORENSIC_OPERATORS,
+      website: OFFICIAL_FORENSIC_WEBSITE,
+      verification_email: verificationEmail,
       table_source: "public.security_audit_logs",
       immutability_policy: "SEALED NO-UPDATE / NO-DELETE (Trigger SQL activo)",
     },
@@ -332,6 +349,7 @@ export async function buildForensicExportBundle(input: ForensicReportInput) {
     isSingleEstablishment,
     isNoIncidentCertificate,
     generatedAt,
+    verificationEmail,
     sha256,
     monitoredDomainStatus,
     bundle: {
@@ -640,6 +658,7 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
     isSingleEstablishment,
     isNoIncidentCertificate,
     generatedAt,
+    verificationEmail,
     sha256,
     monitoredDomainStatus,
     bundle,
@@ -862,11 +881,17 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
       <div style="font-size:8.5px;color:#475569;margin-top:4px;">
         Calculada exclusivamente sobre este informe (${escapeHtml(reportCode)} · ${escapeHtml(reportScopeTitle)} · ${input.filteredLogs.length} registros exportados). Cualquier alteración en el contenido modifica esta huella.
       </div>
+      <div style="font-size:8.5px;color:#0f172a;margin-top:6px;padding-top:6px;border-top:1px solid #cbd5e1;">
+        <strong>Verificación Oficial:</strong>
+        <a href="${escapeHtml(OFFICIAL_FORENSIC_WEBSITE)}" style="color:#0e7490;font-weight:700;text-decoration:none;">${escapeHtml(OFFICIAL_FORENSIC_WEBSITE)}</a>
+        &middot; Operado por <strong>${escapeHtml(OFFICIAL_FORENSIC_OPERATORS)}</strong>
+        &middot; Correo oficial de verificación: <strong class="mono">${escapeHtml(verificationEmail)}</strong>
+      </div>
     </div>
 
     <footer class="footer-sign">
-      <div>Hoteles de Venezuela · Consola Forense Multi-Dominio (hotelesdevenezuela.com)</div>
-      <div>Documento generado electrónicamente bajo política SEALED NO-DELETE</div>
+      <div>${escapeHtml(OFFICIAL_FORENSIC_WEBSITE)} · ${escapeHtml(verificationEmail)}</div>
+      <div>Documento generado electrónicamente bajo política SEALED NO-DELETE · ${escapeHtml(reportCode)}</div>
     </footer>
   </div>
 </body>
@@ -880,17 +905,25 @@ export async function buildSingleEventActaHtml(params: {
   issuerEmail: string;
   issuerName?: string | null;
   issuerId?: string | null;
+  verificationEmail?: string | null;
 }): Promise<{ html: string; sha256: string; actaCode: string }> {
   const { log, issuerEmail, issuerName, issuerId } = params;
+  const verificationEmail = (params.verificationEmail || "").trim() || OFFICIAL_FORENSIC_VERIFICATION_EMAIL;
   const generatedAt = formatUtcAndVenezuelaTime(new Date());
   const eventTs = formatUtcAndVenezuelaTime(log.created_at);
   const human = formatSecurityEventHumanReadable(log);
-  const actaCode = `HDV-ACTA-${log.id.slice(0, 8).toUpperCase()}`;
+  const cleanIdChunk = log.id.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase() || "REGISTRO";
+  const actaCode = `HDV-ACTA-${cleanIdChunk}`.replace(/-+$/g, "");
 
   const canonical = JSON.stringify({
     acta_code: actaCode,
     issued_at: generatedAt.iso,
     issuer_email: issuerEmail,
+    verification: {
+      website: OFFICIAL_FORENSIC_WEBSITE,
+      operators: OFFICIAL_FORENSIC_OPERATORS,
+      verification_email: verificationEmail,
+    },
     event: log,
   });
   const sha256 = await computeSha256Hex(canonical);
@@ -1015,11 +1048,17 @@ export async function buildSingleEventActaHtml(params: {
       <div style="font-size:8.5px;color:#475569;margin-top:4px;">
         Registro protegido bajo trigger SQL <span class="mono">trg_immutable_security_audit_logs (SEALED NO-UPDATE / NO-DELETE)</span>.
       </div>
+      <div style="font-size:8.5px;color:#0f172a;margin-top:6px;padding-top:6px;border-top:1px solid #cbd5e1;">
+        <strong>Verificación Oficial:</strong>
+        <a href="${escapeHtml(OFFICIAL_FORENSIC_WEBSITE)}" style="color:#0e7490;font-weight:700;text-decoration:none;">${escapeHtml(OFFICIAL_FORENSIC_WEBSITE)}</a>
+        &middot; Operado por <strong>${escapeHtml(OFFICIAL_FORENSIC_OPERATORS)}</strong>
+        &middot; Correo oficial de verificación: <strong class="mono">${escapeHtml(verificationEmail)}</strong>
+      </div>
     </div>
 
     <footer class="footer-sign">
-      <div>Hoteles de Venezuela · Consola Forense Multi-Dominio (hotelesdevenezuela.com)</div>
-      <div>Acta verificable ${escapeHtml(actaCode)}</div>
+      <div>${escapeHtml(OFFICIAL_FORENSIC_WEBSITE)} · ${escapeHtml(verificationEmail)}</div>
+      <div>Acta verificable ${escapeHtml(actaCode)} · SEALED NO-DELETE</div>
     </footer>
   </div>
 </body>
@@ -1118,13 +1157,22 @@ export async function downloadForensicReportCsv(input: ForensicReportInput): Pro
   filename: string;
   sha256: string;
 }> {
-  const { reportCode, reportScopeTitle, isNoIncidentCertificate, generatedAt, sha256, bundle } =
-    await buildForensicExportBundle(input);
+  const {
+    reportCode,
+    reportScopeTitle,
+    isNoIncidentCertificate,
+    generatedAt,
+    verificationEmail,
+    sha256,
+    bundle,
+  } = await buildForensicExportBundle(input);
   const targetEst = input.selectedEstablishment || null;
 
   const lines: string[] = [
     `# Hoteles de Venezuela · Consola Forense Multi-Dominio & Contencion SaaS`,
-    `# Operado por Webmasterpro Entertainment Corporation C.A. y Hoteles de Venezuela LLC`,
+    `# Operado por ${OFFICIAL_FORENSIC_OPERATORS}`,
+    `# Sitio_Oficial,${csvEscape(OFFICIAL_FORENSIC_WEBSITE)}`,
+    `# Correo_Verificacion,${csvEscape(verificationEmail)}`,
     `# Codigo,${csvEscape(reportCode)}`,
     `# Alcance,${csvEscape(reportScopeTitle)}`,
     `# Tipo,${csvEscape(isNoIncidentCertificate ? `Constancia de Operacion Normal / Sin Incidencias Registradas${targetEst ? ` — ${targetEst.name}` : ""}` : "Informe Forense de Auditoria Inmutable")}`,
