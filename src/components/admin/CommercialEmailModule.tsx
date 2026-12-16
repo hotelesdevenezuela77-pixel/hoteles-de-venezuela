@@ -41,11 +41,13 @@ import {
   type CommercialEmailTemplateContext,
   DEFAULT_COMMERCIAL_FROM_EMAIL,
   DEFAULT_RECIPIENT_ROLE,
+  ensureFullPreRegistrationUrl,
   EXECUTIVE_SIGNATURE_ID,
   extractPreRegistrationUrlFromBody,
   insertPreRegistrationLinkIntoBody,
   isValidCommercialFolio,
   normalizeCommercialFolio,
+  PRE_REGISTRATION_URL_REGEX,
   RECIPIENT_ROLE_OPTIONS,
   type RecipientRoleKey,
   resolveCommercialTemplateForRole,
@@ -113,7 +115,11 @@ export function CommercialEmailModule() {
     detail: string;
     providerId?: string | null;
     fromUsed?: string | null;
+    persisted?: boolean;
+    recordId?: string | null;
+    persistHint?: string | null;
     persistError?: string | null;
+    missingEnv?: string[];
   } | null>(null);
   const [resendStatusLookup, setResendStatusLookup] = useState<ResendEmailStatusResult | null>(null);
   const [checkingResendId, setCheckingResendId] = useState<string | null>(null);
@@ -274,21 +280,38 @@ export function CommercialEmailModule() {
 
     // Si hay una plantilla de pre-registro / Prestigio 2026 activa, sincronizar sus variables limpiamente
     const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+    const fullOptUrl = ensureFullPreRegistrationUrl(opt.url, opt.folio);
     if (
       tpl &&
       (tpl.key === "cliente_exclusivo_prestigio_2026" ||
         tpl.key === "validacion_ficha_preregistro")
     ) {
-      const ctx = buildTemplateContext(opt.folio, opt);
+      const ctx = buildTemplateContext(opt.folio, { ...opt, url: fullOptUrl });
       const resolved = resolveCommercialTemplateForRole({
         template: tpl,
         role: recipientRole,
         folio: opt.folio,
         context: ctx,
-        preserveInsertedUrl: opt.url,
+        preserveInsertedUrl: fullOptUrl,
       });
       setSubject(resolved.subject);
       setBody(resolved.body);
+    } else if (body.trim()) {
+      // En otras plantillas o redacción libre: si ya había un enlace /pre-registro (genérico o previo),
+      // actualizarlo sin borrar el texto redactado ni tocar DESTINATARIO.
+      PRE_REGISTRATION_URL_REGEX.lastIndex = 0;
+      if (PRE_REGISTRATION_URL_REGEX.test(body) || body.includes("{{ENLACE_PREREGISTRO}}")) {
+        PRE_REGISTRATION_URL_REGEX.lastIndex = 0;
+        const { nextBody } = insertPreRegistrationLinkIntoBody({
+          currentBody: body,
+          url: fullOptUrl,
+          folio: opt.folio,
+          establishmentName: opt.name,
+          destination: opt.destination,
+          recipientRole,
+        });
+        setBody(nextBody);
+      }
     }
   };
 
@@ -301,10 +324,11 @@ export function CommercialEmailModule() {
   const handleInsertPreRegLinkIntoBody = () => {
     if (!selectedPreReg) return;
 
+    const fullUrl = ensureFullPreRegistrationUrl(selectedPreReg.url, selectedPreReg.folio);
     const cursor = bodyCursorRef.current;
     const { nextBody, mode } = insertPreRegistrationLinkIntoBody({
       currentBody: body,
-      url: selectedPreReg.url,
+      url: fullUrl,
       folio: selectedPreReg.folio,
       establishmentName: selectedPreReg.name,
       destination: selectedPreReg.destination,
@@ -554,6 +578,7 @@ export function CommercialEmailModule() {
         include_signature: includeSignature,
         template_key: selectedTemplateKey,
         template_name: activeRole ? `${baseTemplateName} · ${activeRole.shortLabel}` : baseTemplateName,
+        recipient_role: recipientRole,
       });
     },
     onSuccess: async (res) => {
@@ -562,23 +587,30 @@ export function CommercialEmailModule() {
       setResendStatusLookup(null);
       const providerId = res.provider_message_id || res.record?.provider_message_id || res.record?.payload?.provider_message_id || null;
       const fromUsed = res.from_email || res.record?.sender_email || res.record?.from_email || null;
+      const persistedOk = res.persisted === true;
+      const recordId = res.id || res.record?.id || null;
+      const missingEnv = Array.isArray(res.missing_env) ? res.missing_env : [];
+
       if (res.ok && res.status === "sent") {
-        const persistedOk = res.persisted === true;
         setFeedback({
           type: persistedOk ? "success" : "warning",
           title: persistedOk
-            ? "Correo encolado en Resend y registrado en historial"
-            : "Correo enviado por Resend, pero NO se guardó en Supabase",
+            ? "Correo enviado y registrado en email_outbound_logs"
+            : "Correo enviado por Resend, pero NO se guardó en email_outbound_logs",
           detail: persistedOk
             ? `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
-                providerId ? ` (ID: ${providerId})` : ""
-              }. Si no aparece en Recibidos, revisa Spam / Promociones o consulta el estado real del ID en Resend.`
-            : `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
-                providerId ? ` (ID: ${providerId})` : ""
-              }, pero falló el guardado en public.email_outbound_logs. Ejecuta la migración SQL 20261210_email_outbound_logs.sql en Supabase (y revisa Spam / Promociones en el buzón destino).`,
+                providerId ? ` (ID proveedor: ${providerId})` : ""
+              }. Si no aparece en Recibidos, revisa Spam / Promociones o consulta el estado real en Resend.`
+            : `El proveedor aceptó el envío para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${
+                providerId ? ` (ID proveedor: ${providerId})` : ""
+              }, pero NO quedó guardado en Supabase (public.email_outbound_logs).`,
           providerId,
           fromUsed,
+          persisted: persistedOk,
+          recordId,
+          persistHint: persistedOk ? null : res.persist_hint || null,
           persistError: persistedOk ? null : res.persist_error || "No se pudo insertar en public.email_outbound_logs.",
+          missingEnv,
         });
         setToEmail("");
         setFolio("");
@@ -593,13 +625,19 @@ export function CommercialEmailModule() {
       } else {
         setFeedback({
           type: "error",
-          title: "No se pudo completar el envío",
+          title: persistedOk
+            ? "No se pudo enviar el correo (intento registrado en historial)"
+            : "No se pudo enviar ni registrar en email_outbound_logs",
           detail:
             res.error ||
             "El envío falló. Verifica EMAIL_API_KEY y DEFAULT_FROM_EMAIL en Cloudflare Pages.",
           providerId,
           fromUsed,
-          persistError: res.persisted === false ? res.persist_error || "Tampoco se pudo guardar en public.email_outbound_logs." : null,
+          persisted: persistedOk,
+          recordId,
+          persistHint: persistedOk ? null : res.persist_hint || null,
+          persistError: persistedOk ? null : res.persist_error || "Tampoco se pudo guardar el intento en public.email_outbound_logs.",
+          missingEnv,
         });
       }
     },
@@ -771,10 +809,33 @@ export function CommercialEmailModule() {
                   <p className="text-sm font-bold">{feedback.title}</p>
                   <p className="text-xs mt-0.5 opacity-90 leading-relaxed">{feedback.detail}</p>
                 </div>
-                {feedback.persistError && (
-                  <p className="text-[11px] font-mono bg-white/80 border border-amber-200 rounded-lg px-2.5 py-1.5 text-amber-900 break-all">
-                    Error Supabase: {feedback.persistError}
+                {feedback.missingEnv && feedback.missingEnv.length > 0 && (
+                  <p className="text-[11px] font-semibold bg-white/85 border border-rose-200 rounded-lg px-2.5 py-1.5 text-rose-900">
+                    Variables faltantes en Cloudflare Pages:{" "}
+                    <span className="font-mono font-bold">{feedback.missingEnv.join(", ")}</span>
                   </p>
+                )}
+                {feedback.persisted === true && (
+                  <p className="text-[11px] font-semibold bg-white/85 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-emerald-800">
+                    Trazabilidad confirmada en <span className="font-mono">public.email_outbound_logs</span>
+                    {feedback.recordId ? ` (Registro: ${feedback.recordId.slice(0, 8)}…)` : ""}.
+                  </p>
+                )}
+                {feedback.persisted === false && (
+                  <div className="space-y-1 bg-white/85 border border-amber-300 rounded-lg px-2.5 py-2 text-amber-950">
+                    <p className="text-[11px] font-bold">
+                      Aviso de trazabilidad: este intento NO quedó guardado en{" "}
+                      <span className="font-mono">public.email_outbound_logs</span>.
+                    </p>
+                    {feedback.persistHint && (
+                      <p className="text-[11px] leading-snug">{feedback.persistHint}</p>
+                    )}
+                    {feedback.persistError && (
+                      <p className="text-[11px] font-mono text-amber-900/90 break-all">
+                        Detalle Supabase: {feedback.persistError}
+                      </p>
+                    )}
+                  </div>
                 )}
                 {feedback.providerId && (
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">

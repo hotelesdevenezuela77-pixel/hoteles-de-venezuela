@@ -37,6 +37,7 @@ interface SendEmailBody {
   include_signature?: boolean;
   template_key?: string | null;
   template_name?: string | null;
+  recipient_role?: "recepcion_general" | "ventas_gerencia" | null;
 }
 
 interface VerifiedAdmin {
@@ -169,10 +170,15 @@ function buildFinalEmailDocument(
   const normalizedBody = bodyText.replace(/\r\n/g, "\n").trim();
   const paragraphs = normalizedBody
     .split(/\n{2,}/)
-    .map(
-      (block) =>
-        `<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#1e293b;">${escapeHtml(block).replace(/\n/g, "<br />")}</p>`
-    )
+    .map((block) => {
+      const escaped = escapeHtml(block).replace(/\n/g, "<br />");
+      const linkified = escaped.replace(/(https?:\/\/[^\s<>"')]+)/g, (rawMatch) => {
+        const trailing = rawMatch.match(/[.,;:]+$/)?.[0] || "";
+        const cleanHref = trailing ? rawMatch.slice(0, -trailing.length) : rawMatch;
+        return `<a href="${cleanHref}" target="_blank" rel="noopener noreferrer" style="color:#009fb0;font-weight:700;text-decoration:underline;word-break:break-all;">${cleanHref}</a>${trailing}`;
+      });
+      return `<p style="margin:0 0 14px 0;font-size:14px;line-height:1.7;color:#1e293b;">${linkified}</p>`;
+    })
     .join("\n");
 
   const folioRibbon = folio
@@ -439,6 +445,10 @@ export async function onRequestPost(context: any): Promise<Response> {
     const includeSignature = input.include_signature !== false;
     const templateKey = input.template_key ? String(input.template_key).trim().slice(0, 80) : null;
     const templateName = input.template_name ? String(input.template_name).trim().slice(0, 120) : null;
+    const recipientRole =
+      input.recipient_role === "recepcion_general" || input.recipient_role === "ventas_gerencia"
+        ? input.recipient_role
+        : null;
 
     if (!isValidEmail(toEmail)) {
       return jsonResponse(
@@ -555,6 +565,7 @@ export async function onRequestPost(context: any): Promise<Response> {
       body: bodyText,
       template_key: templateKey,
       template_name: templateName,
+      recipient_role: recipientRole,
       signature_included: includeSignature,
       signature_id: includeSignature ? SIGNATURE_ID : null,
       provider: emailApiUrl.includes("resend.com") ? "resend" : "transactional_api",
@@ -660,6 +671,24 @@ export async function onRequestPost(context: any): Promise<Response> {
       persistError = String(dbErr?.message || dbErr);
     }
 
+    const buildPersistHint = (errText: string | null): string | null => {
+      if (!errText) return null;
+      if (/PGRST205|42P01|does not exist|schema cache/i.test(errText)) {
+        return "Falta crear la tabla public.email_outbound_logs en Supabase. Ejecuta la migración SQL 20261210_email_outbound_logs.sql.";
+      }
+      if (/42501|row-level security|permission denied/i.test(errText)) {
+        return serviceRoleKey
+          ? "Supabase rechazó la escritura por permisos/RLS en public.email_outbound_logs. Revisa las políticas RLS de inserción."
+          : "Permiso bloqueado por RLS en public.email_outbound_logs. Configura SUPABASE_SERVICE_ROLE_KEY en Cloudflare Pages o habilita política RLS de inserción para administradores.";
+      }
+      if (/401|403|JWT|Invalid API key/i.test(errText)) {
+        return "Credenciales de Supabase inválidas o expiradas en el servidor. Verifica SUPABASE_SERVICE_ROLE_KEY y VITE_SUPABASE_ANON_KEY en Cloudflare Pages.";
+      }
+      return "Verifica la tabla public.email_outbound_logs y las variables de Supabase en Cloudflare Pages.";
+    };
+
+    const persistHint = persisted ? null : buildPersistHint(persistError);
+
     return jsonResponse(
       {
         ok: sendStatus === "sent",
@@ -671,6 +700,7 @@ export async function onRequestPost(context: any): Promise<Response> {
         sent_at: sentAtIso,
         persisted,
         persist_error: persistError,
+        persist_hint: persistHint,
         record: rowToInsert,
         error: errorMessage || undefined,
         missing_env: missingEnv.length > 0 ? missingEnv : undefined,

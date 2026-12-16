@@ -7,6 +7,7 @@ export interface EmailOutboundPayload {
   body?: string;
   template_key?: string | null;
   template_name?: string | null;
+  recipient_role?: "recepcion_general" | "ventas_gerencia" | null;
   signature_included?: boolean;
   signature_id?: string | null;
   provider?: string;
@@ -101,6 +102,7 @@ export interface SendCommercialEmailInput {
   include_signature: boolean;
   template_key?: string | null;
   template_name?: string | null;
+  recipient_role?: "recepcion_general" | "ventas_gerencia" | null;
 }
 
 export interface SendCommercialEmailResult {
@@ -113,6 +115,7 @@ export interface SendCommercialEmailResult {
   sent_at?: string;
   persisted?: boolean;
   persist_error?: string | null;
+  persist_hint?: string | null;
   record?: EmailOutboundLog;
   error?: string;
   missing_env?: string[];
@@ -188,6 +191,7 @@ export async function sendCommercialEmail(
       include_signature: input.include_signature,
       template_key: input.template_key || null,
       template_name: input.template_name || null,
+      recipient_role: input.recipient_role || null,
     }),
   });
 
