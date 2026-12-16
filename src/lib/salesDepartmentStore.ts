@@ -4209,7 +4209,10 @@ export function normalizeContactParam(
 }
 
 /**
- * Construye la URL directa de Revisión y Validación de Ficha Oficial para enviar al cliente.
+ * Construye la URL directa y limpia de Revisión y Validación de Ficha Oficial para enviar al cliente.
+ * Incluye únicamente `folio` y `slug` (sin exponer `contacto=` ni parámetros largos);
+ * el resto de datos (nivel, modalidad, establecimiento y contacto) se cargan en `/pre-registro`
+ * directamente desde Supabase usando el folio.
  */
 export function buildPreloadedClientReviewUrl(
   receiptOrParams: {
@@ -4234,18 +4237,7 @@ export function buildPreloadedClientReviewUrl(
       params.set("slug", cleanSlug);
     }
   }
-  if (receiptOrParams.contactPersonName && receiptOrParams.contactPersonName.trim()) {
-    params.set(
-      "contacto",
-      normalizeContactParam(receiptOrParams.contactPersonName, "Agente de Ventas HDV")
-    );
-  }
-  if (receiptOrParams.modality) {
-    params.set(
-      "nivel",
-      receiptOrParams.modality === "comercial_estandar" ? "estandar_connect" : "prestigio_top50"
-    );
-  }
+
   return `${baseOrigin.replace(/\/$/, "")}/pre-registro?${params.toString()}`;
 }
 

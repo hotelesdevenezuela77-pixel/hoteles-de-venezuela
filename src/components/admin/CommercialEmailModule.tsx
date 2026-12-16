@@ -200,8 +200,6 @@ export function CommercialEmailModule() {
         const url = buildPreloadedClientReviewUrl({
           folio: cleanFolio,
           establishmentSlug: slug || undefined,
-          contactPersonName: contactName,
-          modality: r.modality,
         });
 
         byFolio.set(cleanFolio, {
@@ -282,7 +280,7 @@ export function CommercialEmailModule() {
 
     // Si hay una plantilla de pre-registro / Prestigio 2026 activa, sincronizar sus variables limpiamente
     const tpl = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
-    const fullOptUrl = ensureFullPreRegistrationUrl(opt.url, opt.folio);
+    const fullOptUrl = ensureFullPreRegistrationUrl(opt.url, opt.folio, opt.slug);
     if (
       tpl &&
       (tpl.key === "cliente_exclusivo_prestigio_2026" ||
@@ -326,7 +324,11 @@ export function CommercialEmailModule() {
   const handleInsertPreRegLinkIntoBody = () => {
     if (!selectedPreReg) return;
 
-    const fullUrl = ensureFullPreRegistrationUrl(selectedPreReg.url, selectedPreReg.folio);
+    const fullUrl = ensureFullPreRegistrationUrl(
+      selectedPreReg.url,
+      selectedPreReg.folio,
+      selectedPreReg.slug
+    );
     const cursor = bodyCursorRef.current;
     const { nextBody, mode } = insertPreRegistrationLinkIntoBody({
       currentBody: body,

@@ -3,7 +3,7 @@ import {
   CORPORATE_EMAILS,
   DEFAULT_CORPORATE_FROM_EMAIL,
 } from "@/config/corporateEmails";
-import { normalizeContactParam, sanitizeQueryValue } from "@/lib/salesDepartmentStore";
+import { sanitizeQueryValue } from "@/lib/salesDepartmentStore";
 
 export const EXECUTIVE_SIGNATURE_ID = "hdv_ventas_v2";
 export const DEFAULT_COMMERCIAL_FROM_EMAIL = DEFAULT_CORPORATE_FROM_EMAIL;
@@ -228,8 +228,17 @@ export interface CommercialEmailTemplateContext {
 export const PRE_REGISTRATION_URL_REGEX =
   /(?:https?:\/\/[^\s<>"']*|(?:www\.)?hotelesdevenezuela\.com)\/pre-registro(?:\?[^\s<>"']*)?|(?<=^|[\s(])\/pre-registro(?:\?[^\s<>"']*)?/gi;
 
-export function ensureFullPreRegistrationUrl(rawUrl: string, folio?: string | null): string {
+export function ensureFullPreRegistrationUrl(
+  rawUrl: string,
+  folio?: string | null,
+  slug?: string | null
+): string {
   const safeFolio = normalizeCommercialFolio(folio);
+  const safeSlugInput = sanitizeQueryValue(slug)
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
   const trimmed = String(rawUrl || "").trim();
   const base = trimmed || "https://hotelesdevenezuela.com/pre-registro";
   try {
@@ -237,38 +246,28 @@ export function ensureFullPreRegistrationUrl(rawUrl: string, folio?: string | nu
       base.startsWith("http") ? base : `https://hotelesdevenezuela.com${base.startsWith("/") ? base : `/${base}`}`
     );
     const existingFolio = normalizeCommercialFolio(parsed.searchParams.get("folio"));
-    if (safeFolio && !existingFolio) {
-      parsed.searchParams.set("folio", safeFolio);
-    } else if (existingFolio) {
-      parsed.searchParams.set("folio", existingFolio);
-    }
-    if (parsed.searchParams.has("slug")) {
-      const cleanSlug = sanitizeQueryValue(parsed.searchParams.get("slug"))
-        .toLowerCase()
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-")
-        .replace(/^-|-$/g, "");
-      if (cleanSlug) parsed.searchParams.set("slug", cleanSlug);
-    }
-    if (parsed.searchParams.has("contacto")) {
-      parsed.searchParams.set(
-        "contacto",
-        normalizeContactParam(parsed.searchParams.get("contacto"), "Agente de Ventas HDV")
-      );
-    }
-    if (parsed.searchParams.has("nivel")) {
-      const cleanNivel = sanitizeQueryValue(parsed.searchParams.get("nivel"))
-        .toLowerCase()
-        .replace(/\s+/g, "_");
-      if (cleanNivel) parsed.searchParams.set("nivel", cleanNivel);
-    }
-    return parsed.toString();
+    const finalFolio = existingFolio || safeFolio;
+
+    const existingSlug = sanitizeQueryValue(parsed.searchParams.get("slug"))
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+    const finalSlug = existingSlug || safeSlugInput;
+
+    // URL limpia: conservar únicamente `folio` y `slug` (sin `contacto=` ni parámetros largos)
+    const cleanParams = new URLSearchParams();
+    if (finalFolio) cleanParams.set("folio", finalFolio);
+    if (finalSlug) cleanParams.set("slug", finalSlug);
+
+    const cleanQuery = cleanParams.toString();
+    return `${parsed.origin}/pre-registro${cleanQuery ? `?${cleanQuery}` : ""}`;
   } catch {
-    if (safeFolio && !/folio=/i.test(base)) {
-      const sep = base.includes("?") ? "&" : "?";
-      return `${base}${sep}folio=${encodeURIComponent(safeFolio)}`;
-    }
-    return base;
+    const cleanParams = new URLSearchParams();
+    if (safeFolio) cleanParams.set("folio", safeFolio);
+    if (safeSlugInput) cleanParams.set("slug", safeSlugInput);
+    const cleanQuery = cleanParams.toString();
+    return `https://hotelesdevenezuela.com/pre-registro${cleanQuery ? `?${cleanQuery}` : ""}`;
   }
 }
 
@@ -671,6 +670,20 @@ export function buildCorporateEmailPreviewHtml(params: {
       ].join("\n")
     : "";
 
+  const preRegCtaUrl = extractPreRegistrationUrlFromBody(normalizedBody);
+  const preRegCtaBlock = preRegCtaUrl
+    ? [
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:18px 0 14px 0;border-collapse:collapse;">',
+        '  <tr>',
+        '    <td align="center" style="padding:16px 18px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">',
+        `      <a href="${escapeHtml(preRegCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 26px;background-color:#FF0096;background-image:linear-gradient(135deg,#FF0096 0%,#9B00CC 100%);color:#ffffff;font-size:13px;font-weight:800;text-decoration:none;border-radius:9px;letter-spacing:0.3px;">Revisar y Validar Ficha</a>`,
+        `      <div style="font-size:11px;color:#64748b;margin-top:10px;line-height:1.45;word-break:break-all;">Enlace directo: <a href="${escapeHtml(preRegCtaUrl)}" target="_blank" rel="noopener noreferrer" style="color:#009fb0;font-weight:700;text-decoration:underline;">${escapeHtml(preRegCtaUrl)}</a></div>`,
+        '    </td>',
+        '  </tr>',
+        '</table>',
+      ].join("\n")
+    : "";
+
   const benefitsCallout = [
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:18px 0 8px 0;border-collapse:collapse;">',
     '  <tr>',
@@ -718,6 +731,7 @@ export function buildCorporateEmailPreviewHtml(params: {
     '      <td style="padding:26px 28px 24px 28px;background-color:#ffffff;">',
     folioRibbon,
     paragraphs,
+    preRegCtaBlock,
     benefitsCallout,
     params.includeSignature ? buildExecutiveSignatureHtml() : "",
     '      </td>',

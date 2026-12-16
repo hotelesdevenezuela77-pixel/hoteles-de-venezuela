@@ -191,26 +191,6 @@ function sanitizeQueryValue(raw?: string | null): string {
     .trim();
 }
 
-function normalizeContactParam(raw?: string | null, fallback = "Agente de Ventas HDV"): string {
-  let cleaned = sanitizeQueryValue(raw);
-  if (cleaned) {
-    cleaned = cleaned.replace(/\bAG\s*-\s*(?:\d+|HDV|CUSTOM)\b/gi, " ");
-    cleaned = cleaned.replace(/^(?:Propietario\s*-\s*Gerente|Propietario|Gerente|Contacto|Titular)(?:\s*-\s*|\s+)(?=[A-Za-z0-9])/i, "");
-    cleaned = cleaned.replace(/^Agente de Ventas HDV(?:\s*-\s*|\s+)(.+)$/i, "$1");
-    cleaned = cleaned
-      .replace(/(?:\s+-\s+|\s+-|-\s+)/g, " - ")
-      .replace(/(?:\s+-\s+){2,}/g, " - ")
-      .replace(/\s+/g, " ")
-      .replace(/^[\s.-]+|[\s.-]+$/g, "")
-      .trim();
-    if (/^Ejecutivo Comercial$/i.test(cleaned)) {
-      cleaned = "Agente de Ventas HDV";
-    }
-  }
-  const normalizedFallback = sanitizeQueryValue(fallback) || "Agente de Ventas HDV";
-  return (cleaned || normalizedFallback).slice(0, 80).trim();
-}
-
 function sanitizePreRegistrationUrlsInText(text: string, fallbackFolio: string | null): string {
   if (!text) return "";
   return text.replace(
@@ -221,37 +201,30 @@ function sanitizePreRegistrationUrlsInText(text: string, fallbackFolio: string |
       try {
         const parsed = new URL(cleanRaw);
         const existingFolio = String(parsed.searchParams.get("folio") || "").trim().toUpperCase();
-        if (fallbackFolio && !existingFolio) {
-          parsed.searchParams.set("folio", fallbackFolio);
-        } else if (existingFolio) {
-          parsed.searchParams.set("folio", existingFolio);
-        }
-        if (parsed.searchParams.has("slug")) {
-          const cleanSlug = sanitizeQueryValue(parsed.searchParams.get("slug"))
-            .toLowerCase()
-            .replace(/\s+/g, "-")
-            .replace(/-+/g, "-")
-            .replace(/^-|-$/g, "");
-          if (cleanSlug) parsed.searchParams.set("slug", cleanSlug);
-        }
-        if (parsed.searchParams.has("contacto")) {
-          parsed.searchParams.set(
-            "contacto",
-            normalizeContactParam(parsed.searchParams.get("contacto"), "Agente de Ventas HDV")
-          );
-        }
-        if (parsed.searchParams.has("nivel")) {
-          const cleanNivel = sanitizeQueryValue(parsed.searchParams.get("nivel"))
-            .toLowerCase()
-            .replace(/\s+/g, "_");
-          if (cleanNivel) parsed.searchParams.set("nivel", cleanNivel);
-        }
-        return `${parsed.toString()}${trailing}`;
+        const finalFolio = existingFolio || (fallbackFolio ? fallbackFolio.trim().toUpperCase() : "");
+        const existingSlug = sanitizeQueryValue(parsed.searchParams.get("slug"))
+          .toLowerCase()
+          .replace(/\s+/g, "-")
+          .replace(/-+/g, "-")
+          .replace(/^-|-$/g, "");
+
+        // URL limpia: únicamente `folio` y `slug` (sin `contacto=` ni parámetros largos)
+        const cleanParams = new URLSearchParams();
+        if (finalFolio) cleanParams.set("folio", finalFolio);
+        if (existingSlug) cleanParams.set("slug", existingSlug);
+        const cleanQuery = cleanParams.toString();
+        return `${parsed.origin}/pre-registro${cleanQuery ? `?${cleanQuery}` : ""}${trailing}`;
       } catch {
         return rawMatch;
       }
     }
   );
+}
+
+function extractPreRegistrationUrlFromText(text: string): string | null {
+  if (!text) return null;
+  const match = text.match(/https?:\/\/[^\s<>"')]*\/pre-registro(?:\?[^\s<>"')]*)?/i);
+  return match ? match[0].trim().replace(/[.,;:]+$/, "") : null;
 }
 
 function buildFinalEmailDocument(
@@ -282,6 +255,20 @@ function buildFinalEmailDocument(
         '  <tr>',
         '    <td style="padding:9px 14px;background-color:#f0fdfa;border-left:4px solid #00C8D4;border-radius:6px;font-size:12px;color:#0f172a;font-family:Montserrat,Arial,Helvetica,sans-serif;">',
         `      <strong style="color:#0e011f;">Folio de Referencia:</strong> <span style="font-family:monospace;font-weight:700;color:#0f766e;">${escapeHtml(folio)}</span>`,
+        '    </td>',
+        '  </tr>',
+        '</table>',
+      ].join("\n")
+    : "";
+
+  const preRegCtaUrl = extractPreRegistrationUrlFromText(normalizedBody);
+  const preRegCtaBlock = preRegCtaUrl
+    ? [
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:18px 0 14px 0;border-collapse:collapse;">',
+        '  <tr>',
+        '    <td align="center" style="padding:16px 18px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">',
+        `      <a href="${escapeHtml(preRegCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 26px;background-color:#FF0096;background-image:linear-gradient(135deg,#FF0096 0%,#9B00CC 100%);color:#ffffff;font-size:13px;font-weight:800;text-decoration:none;border-radius:9px;letter-spacing:0.3px;">Revisar y Validar Ficha</a>`,
+        `      <div style="font-size:11px;color:#64748b;margin-top:10px;line-height:1.45;word-break:break-all;">Enlace directo: <a href="${escapeHtml(preRegCtaUrl)}" target="_blank" rel="noopener noreferrer" style="color:#009fb0;font-weight:700;text-decoration:underline;">${escapeHtml(preRegCtaUrl)}</a></div>`,
         '    </td>',
         '  </tr>',
         '</table>',
@@ -338,6 +325,7 @@ function buildFinalEmailDocument(
     '      <td style="padding:26px 28px 24px 28px;background-color:#ffffff;">',
     folioRibbon,
     paragraphs,
+    preRegCtaBlock,
     benefitsCallout,
     includeSignature ? buildSignatureHtml() : "",
     '      </td>',

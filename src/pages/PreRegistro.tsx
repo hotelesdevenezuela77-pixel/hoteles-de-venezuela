@@ -461,9 +461,14 @@ export function PreRegistro() {
         return;
       }
 
-      const allReceipts = getSalesReceipts();
+      const allReceipts =
+        res && Array.isArray(res.receipts) && res.receipts.length > 0
+          ? res.receipts
+          : getSalesReceipts();
       const matchedReceipt =
-        (urlFolio ? getReceiptByFolio(urlFolio) : null) ||
+        (urlFolio
+          ? allReceipts.find((r) => r.folio.toUpperCase() === urlFolio) || getReceiptByFolio(urlFolio)
+          : null) ||
         allReceipts.find(
           (r) =>
             (urlFolio && r.folio.toUpperCase() === urlFolio) ||
@@ -650,11 +655,23 @@ export function PreRegistro() {
             : []
         );
 
+        const isInternalAgentLabel = (val?: string | null) => {
+          const s = String(val || "").trim();
+          if (!s) return true;
+          return /agente\s+de\s+ventas|\bAG-(?:\d+|HDV|CUSTOM)\b/i.test(s);
+        };
+        const candidateReceiptContact =
+          resolvedReceipt.contactPersonName && !isInternalAgentLabel(resolvedReceipt.contactPersonName)
+            ? resolvedReceipt.contactPersonName.trim()
+            : resolvedReceipt.origin !== "agente_ventas" &&
+                resolvedReceipt.registrantName &&
+                !isInternalAgentLabel(resolvedReceipt.registrantName)
+              ? resolvedReceipt.registrantName.replace(/^Propietario \/ Gerente:\s*/i, "").trim()
+              : "";
         const cleanContact =
           urlContact ||
-          resolvedReceipt.contactPersonName ||
+          candidateReceiptContact ||
           officialTemplate?.contactPersonName ||
-          resolvedReceipt.registrantName.replace(/^Propietario \/ Gerente:\s*/i, "") ||
           "";
         setOrigin("propietario");
         setOwnerOrManagerName(cleanContact);
@@ -748,6 +765,55 @@ export function PreRegistro() {
           urlNivel === "estandar_connect" ? "comercial_estandar" : "exclusivo_prestigio"
         );
         setTermsAccepted(false);
+        return;
+      }
+
+      // Fallback final desde Supabase (`establishments`) cuando el enlace solo trae ?folio=...&slug=...
+      if (urlSlug) {
+        try {
+          const { data: dbEst } = await supabase
+            .from("establishments")
+            .select(
+              "name, slug, category_name, destination_name, city, state, whatsapp, phone, email, website, description, primary_image, rating_avg, latitude, longitude"
+            )
+            .eq("slug", urlSlug)
+            .maybeSingle();
+
+          if (dbEst) {
+            setIsClientReviewMode(true);
+            setProtectedFolio(
+              urlFolio ||
+              `HDV-PR-2026-${String(res.counters.preRegCounter + 1).padStart(4, "0")}`
+            );
+            setPreloadedSlug(dbEst.slug || urlSlug);
+            setTitle(dbEst.name || "");
+            if (dbEst.category_name) handleSelectCategoryByName(dbEst.category_name);
+            setDestinationName(dbEst.destination_name || "");
+            setCity(dbEst.city || dbEst.destination_name || "");
+            setState(dbEst.state || dbEst.destination_name || "");
+            setWhatsappNumber(dbEst.whatsapp || dbEst.phone || "");
+            if (dbEst.email) setOfficialEmail(dbEst.email);
+            if (dbEst.website) setOfficialWebsiteOrInstagram(dbEst.website);
+            if (dbEst.description) setShortDescription(dbEst.description);
+            if (typeof dbEst.rating_avg === "number" && dbEst.rating_avg > 0) {
+              setRatingAvg(dbEst.rating_avg);
+            }
+            if (dbEst.primary_image) {
+              setPrimaryImage(dbEst.primary_image);
+              setGalleryImages([dbEst.primary_image]);
+            }
+            if (dbEst.latitude) setLatitude(String(dbEst.latitude));
+            if (dbEst.longitude) setLongitude(String(dbEst.longitude));
+            setOrigin("propietario");
+            setOwnerOrManagerName(urlContact || "");
+            setModality(
+              urlNivel === "estandar_connect" ? "comercial_estandar" : "exclusivo_prestigio"
+            );
+            setTermsAccepted(false);
+          }
+        } catch {
+          // Fallback silencioso si la lectura pública de establishments falla
+        }
       }
     }
 
