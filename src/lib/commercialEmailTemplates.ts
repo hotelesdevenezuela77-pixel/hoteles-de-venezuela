@@ -64,15 +64,15 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
   },
   {
     key: "propuesta_alianza_50",
-    name: "Propuesta Comercial · Alianza 50 Fundadores",
-    description: "Presentación institucional para hoteles y posadas boutique (trato directo 0% comisiones).",
-    defaultSubject: "Alianza estratégica de reservas directas sin comisiones — Hoteles de Venezuela",
+    name: "Propuesta Comercial · Alianza 50 Fundadores 2027",
+    description: "Presentación institucional para hoteles y posadas boutique (Alianza Top 50 Fundadores 2027 · trato directo 0% comisiones).",
+    defaultSubject: "Alianza Top 50 Fundadores 2027 · Reservas directas sin comisiones — Hoteles de Venezuela",
     defaultBody: [
       "Estimado equipo de Ventas, Gerencia y Propietarios de {{ESTABLECIMIENTO}},",
       "",
       "Les saludamos desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com), la guía turística y directorio oficial posicionado en el 1er lugar de Google para búsquedas de hoteles en Venezuela.",
       "",
-      "Nos ponemos en contacto para presentarles nuestra Alianza Estratégica de Reservas Directas (50 Cupos Fundadores unificados), enfocada en visibilidad orgánica SEO en Google y captación directa hacia su central de reservas y WhatsApp oficial, con 0% comisiones / trato directo sin intermediarios (100% de cada reserva para el establecimiento).",
+      "Nos ponemos en contacto para presentarles nuestra Alianza Top 50 Fundadores 2027 (50 Cupos Fundadores unificados), enfocada en visibilidad orgánica SEO en Google y captación directa hacia su central de reservas y WhatsApp oficial, con 0% comisiones / trato directo sin intermediarios (100% de cada reserva para el establecimiento).",
       "",
       "Quedamos atentos para validar su ficha oficial bajo el folio asignado ({{FOLIO}}), confirmar su cupo dentro de los 50 Fundadores y avanzar en la activación comercial por esta vía o por WhatsApp directo.",
       "",
@@ -80,13 +80,13 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
     ].join("\n"),
     roleVariants: {
       recepcion_general: {
-        subject: "Para derivar a Ventas / Gerencia · Alianza 50 Fundadores — Hoteles de Venezuela",
+        subject: "Para derivar a Ventas / Gerencia · Alianza 50 Fundadores 2027 — Hoteles de Venezuela",
         body: [
           "Estimado equipo de Recepción y Atención al Cliente de {{ESTABLECIMIENTO}},",
           "",
           "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Mucho les agradeceremos poder derivar o reenviar este correo al Departamento de Ventas, Gerencia General o Propietario/a de {{ESTABLECIMIENTO}}.",
           "",
-          "Resumen breve para facilitar el reenvío: se trata de nuestra Alianza 50 Fundadores (50 cupos unificados), que ofrece visibilidad orgánica SEO en Google y reservas directas con 0% comisiones ni intermediarios directo al WhatsApp y canal oficial del establecimiento.",
+          "Resumen breve para facilitar el reenvío: se trata de nuestra Alianza Top 50 Fundadores 2027 (50 cupos unificados), que ofrece visibilidad orgánica SEO en Google y reservas directas con 0% comisiones ni intermediarios directo al WhatsApp y canal oficial del establecimiento.",
           "",
           "Si pueden reenviarles este mensaje junto con la referencia de ficha ({{FOLIO}}) y el enlace de pre-registro cuando esté adjunto, o indicarnos el correo directo del área comercial, se los agradeceremos enormemente.",
           "",
@@ -97,13 +97,13 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
   },
   {
     key: "cliente_exclusivo_prestigio_2026",
-    name: "Cliente Exclusivo · Prestigio 2026 (Top 50)",
-    description: "Invitación ejecutiva personalizada para propiedades seleccionadas en la Colección Prestigio 2026 (cupos limitados Top 50, 0% comisiones).",
-    defaultSubject: "Invitación Exclusiva · Colección Prestigio 2026 (Top 50) — {{ESTABLECIMIENTO}} ({{FOLIO}})",
+    name: "Cliente Exclusivo · Prestigio 2027 (Top 50)",
+    description: "Invitación ejecutiva personalizada para propiedades seleccionadas en la Colección Prestigio 2027 (Alianza Top 50 Fundadores 2027, 0% comisiones).",
+    defaultSubject: "Invitación Exclusiva · Colección Prestigio 2027 (Top 50) — {{ESTABLECIMIENTO}} ({{FOLIO}})",
     defaultBody: [
       "Estimado equipo de Ventas, Gerencia y Propietarios de {{ESTABLECIMIENTO}},",
       "",
-      "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Por la trayectoria y estándar de excelencia de su propiedad{{DESTINO_EN}}, hemos seleccionado a {{ESTABLECIMIENTO}} como candidato exclusivo dentro de nuestra Colección Prestigio 2026 (Alianza Top 50 Fundadores).",
+      "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Por la trayectoria y estándar de excelencia de su propiedad{{DESTINO_EN}}, hemos seleccionado a {{ESTABLECIMIENTO}} como candidato exclusivo dentro de nuestra Colección Prestigio 2027 (Alianza Top 50 Fundadores 2027).",
       "",
       "Nuestro modelo está diseñado para captación directa y visibilidad orgánica SEO en Google bajo 0% comisiones y trato directo sin intermediarios: cada viajero conecta directamente con su central de reservas y WhatsApp oficial, conservando el 100% de cada estadía para el establecimiento.",
       "",
@@ -111,19 +111,19 @@ export const COMMERCIAL_EMAIL_TEMPLATES: CommercialEmailTemplate[] = [
       "",
       "{{ENLACE_PREREGISTRO}}",
       "",
-      "Quedamos a su entera disposición por esta vía o por WhatsApp directo para completar la validación de su ficha y cerrar la activación preferencial de Prestigio 2026.",
+      "Quedamos a su entera disposición por esta vía o por WhatsApp directo para completar la validación de su ficha y cerrar la activación preferencial de Prestigio 2027.",
       "",
       "Reciban un cordial saludo,",
     ].join("\n"),
     roleVariants: {
       recepcion_general: {
-        subject: "Para remitir a Gerencia / Ventas · Invitación Prestigio 2026 — {{ESTABLECIMIENTO}} ({{FOLIO}})",
+        subject: "Para remitir a Gerencia / Ventas · Invitación Prestigio 2027 — {{ESTABLECIMIENTO}} ({{FOLIO}})",
         body: [
           "Estimado equipo de Recepción y Atención de {{ESTABLECIMIENTO}},",
           "",
           "Les saludamos cordialmente desde el Departamento de Ventas y Alianzas de Hoteles de Venezuela (hotelesdevenezuela.com). Mucho les agradeceremos poder derivar o reenviar esta invitación ejecutiva a la Gerencia General, Departamento de Ventas o Propietario/a de {{ESTABLECIMIENTO}}.",
           "",
-          "Resumen breve para facilitar el reenvío: por su trayectoria{{DESTINO_EN}}, preseleccionamos a {{ESTABLECIMIENTO}} dentro de la Colección Prestigio 2026 (50 cupos unificados), con visibilidad orgánica SEO en Google y reservas directas con 0% comisiones, bajo el folio {{FOLIO}}.",
+          "Resumen breve para facilitar el reenvío: por su trayectoria{{DESTINO_EN}}, preseleccionamos a {{ESTABLECIMIENTO}} dentro de la Colección Prestigio 2027 (Alianza Top 50 Fundadores 2027 · 50 cupos unificados), con visibilidad orgánica SEO en Google y reservas directas con 0% comisiones, bajo el folio {{FOLIO}}.",
           "",
           "Dejamos listo el enlace oficial de la ficha pre-registrada para reenviar y revisar en un clic:",
           "",
@@ -738,7 +738,7 @@ export function buildCorporateEmailPreviewHtml(params: {
     '    </tr>',
     '    <tr>',
     '      <td style="background-color:#0e011f;padding:16px 24px;text-align:center;border-top:2px solid #9B00CC;">',
-    '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">&copy; 2026 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
+    '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">&copy; 2026&ndash;2027 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
     '        <div style="font-size:10px;color:#cbd5e1;margin-top:4px;">Comunicaci&oacute;n comercial directa &middot; <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="color:#00C8D4;text-decoration:none;font-weight:700;">https://hotelesdevenezuela.com</a></div>',
     '      </td>',
     '    </tr>',
@@ -760,6 +760,6 @@ export function buildExecutiveSignatureText(): string {
     `Correo: ${CORPORATE_EMAILS.ventas}`,
     "Web: https://hotelesdevenezuela.com",
     `WhatsApp Directo: https://wa.me/${OFFICIAL_WHATSAPP_NUMBER} (${OFFICIAL_WHATSAPP_DISPLAY})`,
-    "© 2026 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",
+    "© 2026–2027 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",
   ].join("\n");
 }

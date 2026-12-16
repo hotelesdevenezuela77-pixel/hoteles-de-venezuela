@@ -727,7 +727,7 @@ export function PreRegistro() {
         setIsClientReviewMode(true);
         setProtectedFolio(
           urlFolio ||
-          `HDV-PR-2026-${String(res.counters.preRegCounter + 1).padStart(4, "0")}`
+          `HDV-PR-${new Date().getFullYear()}-${String(res.counters.preRegCounter + 1).padStart(4, "0")}`
         );
         setPreloadedSlug(dirEst.slug);
         setTitle(dirEst.name);
@@ -783,7 +783,7 @@ export function PreRegistro() {
             setIsClientReviewMode(true);
             setProtectedFolio(
               urlFolio ||
-              `HDV-PR-2026-${String(res.counters.preRegCounter + 1).padStart(4, "0")}`
+              `HDV-PR-${new Date().getFullYear()}-${String(res.counters.preRegCounter + 1).padStart(4, "0")}`
             );
             setPreloadedSlug(dbEst.slug || urlSlug);
             setTitle(dbEst.name || "");
@@ -3470,7 +3470,7 @@ export function PreRegistro() {
                       </div>
                     </button>
 
-                    {/* Opción 2: Cliente Exclusivo / Prestigio 2026 */}
+                    {/* Opción 2: Cliente Exclusivo / Prestigio 2027 */}
                     <button
                       type="button"
                       onClick={() => setModality("exclusivo_prestigio")}
@@ -3499,7 +3499,7 @@ export function PreRegistro() {
                           </span>
                         </div>
                         <span className="block text-xs font-black">
-                          Cliente Exclusivo / Prestigio 2026
+                          Cliente Exclusivo / Prestigio 2027
                         </span>
                         <span
                           className={`text-[10px] block mt-1 ${modality === "exclusivo_prestigio"
@@ -4099,19 +4099,19 @@ export function PreRegistro() {
                   <span className="px-2.5 py-0.5 rounded-md bg-[#0e011f] text-[#00C8D4] font-mono text-[10px] font-black">
                     {isClientReviewMode && protectedFolio
                       ? protectedFolio
-                      : `HDV-PR-2026-${String(salesCounters.preRegCounter + 1).padStart(4, "0")}`}
+                      : `HDV-PR-${new Date().getFullYear()}-${String(salesCounters.preRegCounter + 1).padStart(4, "0")}`}
                   </span>
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <span className="block text-[10px] font-black uppercase text-[#FF0096]">
                     {modality === "fundadores_50"
-                      ? `Membresía Exonerada - Alianza 50 Fundadores (Cupo #${isClientReviewMode && protectedSlotNumber
+                      ? `Membresía Exonerada - Alianza 50 Fundadores 2027 (Cupo #${isClientReviewMode && protectedSlotNumber
                         ? protectedSlotNumber
                         : Math.min(50, foundersOccupied + 1)
                       }/50)`
                       : modality === "exclusivo_prestigio"
-                        ? `Membresía Exonerada - Selección Exclusiva Prestigio 2026 (Cupo #${isClientReviewMode && protectedSlotNumber
+                        ? `Membresía Exonerada - Selección Exclusiva Prestigio 2027 (Cupo #${isClientReviewMode && protectedSlotNumber
                           ? protectedSlotNumber
                           : Math.min(50, foundersOccupied + 1)
                         }/50)`
@@ -4121,10 +4121,10 @@ export function PreRegistro() {
                     {modality !== "comercial_estandar" && foundersOccupied < MAX_FOUNDERS_QUOTA
                       ? `Espacio / Membresía (${currentPlanObj.name}): Valor ref. $${currentPlanObj.defaultMonthlyUsd.toFixed(2)} USD/mes (${currentPlanObj.rangeLabel}) → Exonerado a $0.00 USD • 0% Comisiones por Reserva`
                       : origin === "agente_ventas"
-                        ? `Factura Correlativa HDV-FAC-2026-${String(
+                        ? `Factura Correlativa HDV-FAC-${new Date().getFullYear()}-${String(
                           salesCounters.invoiceCounter + 1
                         ).padStart(4, "0")} • $${customMonthlyUsd.toFixed(2)} USD/mes`
-                        : `Orden Comercial HDV-FAC-2026-${String(
+                        : `Orden Comercial HDV-FAC-${new Date().getFullYear()}-${String(
                           salesCounters.invoiceCounter + 1
                         ).padStart(4, "0")} • ${currentPlanObj.name}`}
                   </p>

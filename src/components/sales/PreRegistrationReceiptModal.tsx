@@ -89,10 +89,10 @@ export function printOfficialPreRegistrationReceipt(receipt: SalesPreRegistratio
   const founderOrTierBadge =
     receipt.modality === "exclusivo_prestigio"
       ? receipt.founderSlotNumber
-        ? `SELECCIÓN EXCLUSIVA PRESTIGIO 2026 • CUPO OFICIAL #${receipt.founderSlotNumber} / 50`
-        : "SELECCIÓN EXCLUSIVA • COLECCIÓN PRESTIGIO 2026"
+        ? `SELECCIÓN EXCLUSIVA PRESTIGIO 2027 • CUPO OFICIAL #${receipt.founderSlotNumber} / 50`
+        : "SELECCIÓN EXCLUSIVA • COLECCIÓN PRESTIGIO 2027"
       : receipt.founderSlotNumber
-        ? `ALIANZA 50 FUNDADORES • CUPO OFICIAL #${receipt.founderSlotNumber} / 50`
+        ? `ALIANZA TOP 50 FUNDADORES 2027 • CUPO OFICIAL #${receipt.founderSlotNumber} / 50`
         : `AFILIACIÓN COMERCIAL OFICIAL • ${receipt.planName.toUpperCase()}`;
 
   const slotBoxTitle =

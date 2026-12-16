@@ -159,7 +159,7 @@ function buildSignatureText(): string {
     "Correo: ventas@hotelesdevenezuela.com",
     "Web: https://hotelesdevenezuela.com",
     `WhatsApp Directo: https://wa.me/${OFFICIAL_WA_NUMBER} (${OFFICIAL_WA_DISPLAY})`,
-    "© 2026 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",
+    "© 2026–2027 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",
   ].join("\n");
 }
 
@@ -333,7 +333,7 @@ function buildFinalEmailDocument(
     '    </tr>',
     '    <tr>',
     '      <td style="background-color:#0e011f;padding:16px 24px;text-align:center;border-top:2px solid #9B00CC;">',
-    '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">&copy; 2026 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
+    '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">&copy; 2026&ndash;2027 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
     '        <div style="font-size:10px;color:#cbd5e1;margin-top:4px;">Comunicaci&oacute;n comercial directa &middot; <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="color:#00C8D4;text-decoration:none;font-weight:700;">https://hotelesdevenezuela.com</a></div>',
     '      </td>',
     '    </tr>',

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { CORPORATE_EMAILS } from "@/config/corporateEmails";
 
-const LEGAL_EFFECTIVE_YEAR = 2026;
+const LEGAL_EFFECTIVE_PERIOD = "2026–2027";
 
 export function Terminos() {
   const handlePrint = () => {
@@ -54,7 +54,7 @@ export function Terminos() {
             </div>
             <div className="min-w-0">
               <span className="block text-[10px] font-extrabold uppercase tracking-widest text-[#9B00CC] mb-1">
-                Marco Legal y Operativo Oficial · Vigencia {LEGAL_EFFECTIVE_YEAR}
+                Marco Legal y Operativo Oficial · Vigencia {LEGAL_EFFECTIVE_PERIOD}
               </span>
               <h1
                 className="text-2xl sm:text-3xl font-black text-[#0f172a] leading-tight"
@@ -63,7 +63,8 @@ export function Terminos() {
                 Términos y Condiciones de Uso
               </h1>
               <p className="text-xs text-slate-600 font-medium mt-1.5 leading-relaxed">
-                Vigencia Oficial {LEGAL_EFFECTIVE_YEAR} ·{" "}
+                Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD} (validez inmediata desde diciembre de 2026 y
+                cobertura continua durante todo 2027) ·{" "}
                 <strong>Hoteles de Venezuela LLC</strong> (408 W Poplar St, Olathe, KS 66061, USA) y{" "}
                 <strong>Webmasterpro Entertainment Corporation, C.A.</strong> (Venezuela ·{" "}
                 <a
@@ -144,7 +145,8 @@ export function Terminos() {
                 <Award className="w-4 h-4 text-white" />
               </span>
               <span>
-                2. Modalidades de Afiliación: Programa 50 Fundadores / Prestigio 2026 y Planes SaaS
+                2. Modalidades de Afiliación: Programa 50 Fundadores / Selección Exclusiva Prestigio
+                y Planes SaaS
               </span>
             </h2>
             <p className="mb-2.5">
@@ -156,16 +158,17 @@ export function Terminos() {
               <li>
                 <strong>
                   Afiliaciones y Membresías Exoneradas (Programa 50 Fundadores / Selección Exclusiva
-                  Prestigio 2026):
+                  Prestigio 2026–2027):
                 </strong>{" "}
                 cupo unificado y limitado de cincuenta (50) establecimientos fundadores seleccionados
                 por trayectoria, hospitalidad y estándar de servicio. Estas afiliaciones gozan de
                 exoneración de membresía conforme a las condiciones vigentes del programa y quedan
                 identificadas con correlativo financiero{" "}
                 <code className="px-1.5 py-0.5 rounded bg-slate-100 text-[#0f172a] font-mono text-xs font-bold">
-                  HDV-EXO-2026-XXXX
-                </code>
-                .
+                  HDV-EXO-AAAA-XXXX
+                </code>{" "}
+                (manteniendo plena validez los folios emitidos en 2026 y los nuevos emitidos a partir
+                de 2027).
               </li>
               <li>
                 <strong>Planes Comerciales SaaS y Membresías Anuales:</strong> suscripciones
@@ -177,7 +180,7 @@ export function Terminos() {
                 </Link>
                 ). Estas suscripciones se identifican con correlativo{" "}
                 <code className="px-1.5 py-0.5 rounded bg-slate-100 text-[#0f172a] font-mono text-xs font-bold">
-                  HDV-FAC-2026-XXXX
+                  HDV-FAC-AAAA-XXXX
                 </code>{" "}
                 y se rigen por las tarifas, vigencias y renovaciones vigentes al momento de su
                 contratación. En caso de contratación de pauta publicitaria externa (como Meta Ads),
@@ -228,9 +231,11 @@ export function Terminos() {
                 ), dicha aceptación queda asentada de forma inalterable junto con el{" "}
                 <strong>Folio oficial</strong> (
                 <code className="px-1.5 py-0.5 rounded bg-slate-100 text-[#0f172a] font-mono text-xs font-bold">
-                  HDV-PR-2026-XXXX
+                  HDV-PR-AAAA-XXXX
                 </code>
-                ), la <strong>fecha y hora exacta</strong>, la <strong>dirección IP</strong>, el{" "}
+                , conservando intactos los folios históricos emitidos en 2026 y asignando el año en
+                curso a partir de 2027), la <strong>fecha y hora exacta</strong>, la{" "}
+                <strong>dirección IP</strong>, el{" "}
                 <strong>User-Agent</strong> del navegador o dispositivo y la firma digital de
                 validación en el Comprobante Oficial con Código QR (verificable públicamente en{" "}
                 <code className="px-1.5 py-0.5 rounded bg-slate-100 text-[#0f172a] font-mono text-xs font-bold">
@@ -428,14 +433,14 @@ export function Terminos() {
           </div>
         </div>
 
-        {/* Pie legal y copyright consistente 2026 */}
+        {/* Pie legal y copyright consistente 2026–2027 */}
         <footer className="hdv-legal-print-footer mt-8 pt-6 border-t border-slate-200 text-center space-y-1">
           <p className="text-xs text-slate-500 font-semibold">
-            © {LEGAL_EFFECTIVE_YEAR} Hoteles de Venezuela LLC · Webmasterpro Entertainment
+            © {LEGAL_EFFECTIVE_PERIOD} Hoteles de Venezuela LLC · Webmasterpro Entertainment
             Corporation, C.A. Todos los derechos reservados.
           </p>
           <p className="text-[11px] text-slate-400">
-            Documento oficial vigente ({LEGAL_EFFECTIVE_YEAR}) · https://hotelesdevenezuela.com/terminos ·
+            Documento oficial vigente ({LEGAL_EFFECTIVE_PERIOD}) · https://hotelesdevenezuela.com/terminos ·
             https://webmasterpro.us/
           </p>
         </footer>

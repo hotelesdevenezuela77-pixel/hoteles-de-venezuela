@@ -1005,7 +1005,12 @@ export function AdminDepartamentoVentas() {
                 {receipts.length}
               </p>
               <span className="text-[11px] font-bold text-[#008f99]">
-                Último: {counters.preRegCounter > 0 ? `HDV-PR-2026-${String(counters.preRegCounter).padStart(4, "0")}` : "En Cero (0)"}
+                Último:{" "}
+                {receipts[0]?.folio
+                  ? receipts[0].folio
+                  : counters.preRegCounter > 0
+                    ? `HDV-PR-${new Date().getFullYear()}-${String(counters.preRegCounter).padStart(4, "0")}`
+                    : "En Cero (0)"}
               </span>
             </div>
           </div>
@@ -1548,7 +1553,7 @@ export function AdminDepartamentoVentas() {
                 >
                   <option value="all">Todas las Modalidades</option>
                   <option value="fundadores_50">Programa 50 Fundadores</option>
-                  <option value="exclusivo_prestigio">Cliente Exclusivo / Prestigio 2026</option>
+                  <option value="exclusivo_prestigio">Cliente Exclusivo / Prestigio 2027</option>
                   <option value="comercial_estandar">Membresía Comercial / Estándar</option>
                 </select>
               </div>
@@ -1696,7 +1701,7 @@ export function AdminDepartamentoVentas() {
                               }`}
                           >
                             Cupo #{r.founderSlotNumber} / {MAX_FOUNDERS_QUOTA} (
-                            {r.modality === "exclusivo_prestigio" ? "Prestigio 2026" : "Fundador"})
+                            {r.modality === "exclusivo_prestigio" ? "Prestigio 2027" : "Fundador"})
                           </span>
                         )}
                       </td>
@@ -2264,7 +2269,7 @@ export function AdminDepartamentoVentas() {
                       Programa 50 Fundadores (Exonerado{editingReceipt.founderSlotNumber ? ` • Cupo #${editingReceipt.founderSlotNumber}/50` : ""})
                     </option>
                     <option value="exclusivo_prestigio">
-                      Cliente Exclusivo / Prestigio 2026 (Exonerado{editingReceipt.founderSlotNumber ? ` • Cupo #${editingReceipt.founderSlotNumber}/50` : ""})
+                      Cliente Exclusivo / Prestigio 2027 (Exonerado{editingReceipt.founderSlotNumber ? ` • Cupo #${editingReceipt.founderSlotNumber}/50` : ""})
                     </option>
                     <option value="comercial_estandar">Membresía Comercial / Estándar</option>
                   </select>

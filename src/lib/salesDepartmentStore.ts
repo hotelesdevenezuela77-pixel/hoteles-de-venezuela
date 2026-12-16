@@ -2439,12 +2439,14 @@ export async function processSalesPreRegistration(
     null;
 
   // 1. Incrementar correlativo de Pre-Registro solo si no se está sobrescribiendo un borrador existente
+  // Conserva sin alteraciones cualquier folio histórico (ej. HDV-PR-2026-XXXX) y usa año dinámico para nuevos registros.
+  const currentFolioYear = new Date().getFullYear();
   const nextPreRegSeq = existingDraftToOverwrite
     ? existingDraftToOverwrite.correlativeSequence
     : counters.preRegCounter + 1;
   const folio = existingDraftToOverwrite
     ? existingDraftToOverwrite.folio
-    : `HDV-PR-2026-${pad4(nextPreRegSeq)}`;
+    : `HDV-PR-${currentFolioYear}-${pad4(nextPreRegSeq)}`;
 
   const selectedPlan =
     SAAS_COMMERCIAL_PLANS.find((p) => p.id === input.planId) || SAAS_COMMERCIAL_PLANS[6]; // default Premium
@@ -2473,27 +2475,27 @@ export async function processSalesPreRegistration(
       founderSlotNumber = null;
       if (!financialCorrelative) {
         nextExoneratedCounter = counters.exoneratedCounter + 1;
-        financialCorrelative = `HDV-EXO-2026-${pad4(nextExoneratedCounter)}`;
+        financialCorrelative = `HDV-EXO-${currentFolioYear}-${pad4(nextExoneratedCounter)}`;
       }
       invoiceNumber = null;
       financialStatus = "exonerado";
       monthlyAmountUsd = 0;
       showAmountOnReceipt = true;
       if (effectiveModality === "fundadores_50") {
-        modalityLabel = "Membresía Exonerada - Alianza 50 Fundadores";
+        modalityLabel = "Membresía Exonerada - Alianza 50 Fundadores 2027";
         financialStatusLabel =
-          "Exonerado ($0.00) — Alianza 50 Fundadores (Pendiente de aceptación del titular)";
+          "Exonerado ($0.00) — Alianza 50 Fundadores 2027 (Pendiente de aceptación del titular)";
       } else {
-        modalityLabel = "Membresía Exonerada - Selección Exclusiva Prestigio 2026";
+        modalityLabel = "Membresía Exonerada - Selección Exclusiva Prestigio 2027";
         financialStatusLabel =
-          "Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 (Pendiente de aceptación del titular)";
+          "Exonerado ($0.00) — Selección Exclusiva Prestigio 2027 (Pendiente de aceptación del titular)";
       }
     } else if (currentUnifiedUsed < MAX_FOUNDERS_QUOTA) {
       nextFoundersCounter = currentUnifiedUsed + 1;
       founderSlotNumber = founderSlotNumber || nextFoundersCounter;
       if (!financialCorrelative) {
         nextExoneratedCounter = counters.exoneratedCounter + 1;
-        financialCorrelative = `HDV-EXO-2026-${pad4(nextExoneratedCounter)}`;
+        financialCorrelative = `HDV-EXO-${currentFolioYear}-${pad4(nextExoneratedCounter)}`;
       }
       invoiceNumber = null;
       financialStatus = "exonerado";
@@ -2501,11 +2503,11 @@ export async function processSalesPreRegistration(
       showAmountOnReceipt = true;
 
       if (effectiveModality === "fundadores_50") {
-        modalityLabel = "Membresía Exonerada - Alianza 50 Fundadores";
-        financialStatusLabel = `Exonerado ($0.00) — Alianza 50 Fundadores [Cupo #${founderSlotNumber}/${MAX_FOUNDERS_QUOTA}]`;
+        modalityLabel = "Membresía Exonerada - Alianza 50 Fundadores 2027";
+        financialStatusLabel = `Exonerado ($0.00) — Alianza 50 Fundadores 2027 [Cupo #${founderSlotNumber}/${MAX_FOUNDERS_QUOTA}]`;
       } else {
-        modalityLabel = "Membresía Exonerada - Selección Exclusiva Prestigio 2026";
-        financialStatusLabel = `Exonerado ($0.00) — Selección Exclusiva Prestigio 2026 [Cupo #${founderSlotNumber}/${MAX_FOUNDERS_QUOTA}]`;
+        modalityLabel = "Membresía Exonerada - Selección Exclusiva Prestigio 2027";
+        financialStatusLabel = `Exonerado ($0.00) — Selección Exclusiva Prestigio 2027 [Cupo #${founderSlotNumber}/${MAX_FOUNDERS_QUOTA}]`;
       }
     } else {
       // Cupo global 50 superado -> Activación Post-50 de Facturación Correlativa
@@ -2516,7 +2518,7 @@ export async function processSalesPreRegistration(
   if (effectiveModality === "comercial_estandar") {
     if (!invoiceNumber) {
       nextInvoiceCounter = counters.invoiceCounter + 1;
-      invoiceNumber = `HDV-FAC-2026-${pad4(nextInvoiceCounter)}`;
+      invoiceNumber = `HDV-FAC-${currentFolioYear}-${pad4(nextInvoiceCounter)}`;
     }
     financialCorrelative = invoiceNumber;
     monthlyAmountUsd =
@@ -4416,19 +4418,23 @@ export async function createOrUpdatePreloadedInvitation(
     return updatedExisting;
   }
 
-  // 2. Es una nueva precarga: generar folio correlativo (o respetar el targetFolio si no está ocupado),
+  // 2. Es una nueva precarga: generar folio correlativo dinámico (o respetar targetFolio si no está ocupado),
   // pero SIN consumir cupo del contador de 50 aliados hasta que el cliente marque términos y confirme.
+  const currentFolioYear = new Date().getFullYear();
   let nextPreRegSeq = Math.max(counters.preRegCounter, receipts.length) + 1;
-  if (cleanTargetFolio.startsWith("HDV-PR-2026-")) {
-    const parsedNum = parseInt(cleanTargetFolio.replace("HDV-PR-2026-", ""), 10);
+  const targetFolioMatch = cleanTargetFolio.match(/^HDV-PR-(\d{4})-(\d+)$/);
+  if (targetFolioMatch) {
+    const parsedNum = parseInt(targetFolioMatch[2], 10);
     if (!Number.isNaN(parsedNum) && parsedNum >= nextPreRegSeq) {
       nextPreRegSeq = parsedNum;
     }
   }
-  const folio = `HDV-PR-2026-${pad4(nextPreRegSeq)}`;
+  const folio = targetFolioMatch
+    ? cleanTargetFolio
+    : `HDV-PR-${currentFolioYear}-${pad4(nextPreRegSeq)}`;
 
   const nextExoneratedCounter = counters.exoneratedCounter + 1;
-  const financialCorrelative = `HDV-EXO-2026-${pad4(nextExoneratedCounter)}`;
+  const financialCorrelative = `HDV-EXO-${currentFolioYear}-${pad4(nextExoneratedCounter)}`;
 
   const modalityLabel =
     effectiveModality === "exclusivo_prestigio"
