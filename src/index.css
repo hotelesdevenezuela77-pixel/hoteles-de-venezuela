@@ -512,27 +512,64 @@
   }
 }
 
+/* Números alineados (lining-nums) en documentos legales para evitar que 0% luzca como o% en Playfair Display */
+.hdv-legal-print-card h1,
+.hdv-legal-print-card h2,
+.hdv-legal-print-card h3 {
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
+}
+
 /* ── IMPRESIÓN LIMPIA PARA PÁGINAS LEGALES (/terminos, /privacidad) ── */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 14mm 14mm 16mm 14mm;
+    margin: 14mm 14mm 15mm 14mm;
   }
 
   html,
   body {
     background: #ffffff !important;
     color: #0f172a !important;
+    overflow: visible !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* Ocultar cabecera sticky pública, ticker, footer público y widgets flotantes al imprimir */
-  body > #root > div > header,
-  body > #root > div > nav,
-  body > #root > div > footer,
-  .hdv-print-hide {
+  /* Desactivar flex/min-height en el layout envolvente para evitar cortes y bloques sueltos en PDF */
+  body:has(.hdv-legal-print-page) #root,
+  body:has(.hdv-legal-print-page) #root>div,
+  body:has(.hdv-legal-print-page) main {
+    display: block !important;
+    min-height: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Ocultar cabecera sticky pública, ticker, botones de acción, footer público, bloques promocionales y widgets flotantes */
+  body>#root>div>header,
+  body>#root>div>nav,
+  body>#root>div>footer,
+  body:has(.hdv-legal-print-page) header:not(.hdv-legal-print-header),
+  body:has(.hdv-legal-print-page) nav,
+  body:has(.hdv-legal-print-page) footer:not(.hdv-legal-print-footer),
+  body:has(.hdv-legal-print-page) button,
+  body:has(.hdv-legal-print-page) [class*="fixed"],
+  body:has(.hdv-legal-print-page) [class*="sticky"],
+  body:has(.hdv-legal-print-page) [role="dialog"],
+  body:has(.hdv-legal-print-page) [role="complementary"],
+  body:has(.hdv-legal-print-page) [data-sonner-toaster],
+  body:has(.hdv-legal-print-page) #hdv-seo-prerender,
+  body:has(.hdv-legal-print-page) iframe,
+  body:has(.hdv-legal-print-page) audio,
+  .hdv-print-hide,
+  .print\:hidden {
     display: none !important;
+    visibility: hidden !important;
   }
 
   .hdv-legal-print-page {
@@ -550,14 +587,34 @@
     border-radius: 0 !important;
     box-shadow: none !important;
     background: #ffffff !important;
+    font-variant-numeric: lining-nums !important;
+    font-feature-settings: "lnum" 1 !important;
+  }
+
+  .hdv-legal-print-card h1,
+  .hdv-legal-print-card h2,
+  .hdv-legal-print-card h3 {
+    font-variant-numeric: lining-nums !important;
+    font-feature-settings: "lnum" 1 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .hdv-legal-print-card code {
+    padding: 0 2px !important;
+    background: transparent !important;
+    color: #0f172a !important;
+    font-size: 92% !important;
   }
 
   .hdv-legal-print-header {
     position: static !important;
+    display: block !important;
     break-after: avoid;
     page-break-after: avoid;
-    padding-bottom: 12px !important;
-    margin-bottom: 16px !important;
+    padding-bottom: 10px !important;
+    margin-bottom: 14px !important;
+    border-bottom: 1px solid #cbd5e1 !important;
   }
 
   .hdv-legal-print-section {
@@ -565,15 +622,18 @@
     page-break-inside: avoid;
     background: #ffffff !important;
     border: 1px solid #cbd5e1 !important;
-    border-radius: 8px !important;
-    padding: 12px 14px !important;
+    border-radius: 6px !important;
+    padding: 11px 14px !important;
     margin-bottom: 10px !important;
+    color: #1e293b !important;
   }
 
   .hdv-legal-print-footer {
+    display: block !important;
     break-inside: avoid;
     page-break-inside: avoid;
-    margin-top: 16px !important;
+    margin-top: 14px !important;
     padding-top: 10px !important;
+    border-top: 1px solid #cbd5e1 !important;
   }
 }

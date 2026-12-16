@@ -105,7 +105,7 @@ export function Navbar() {
     : user?.email?.slice(0, 2).toUpperCase() || "U";
 
   return (
-    <header className="sticky top-0 w-full bg-white border-b border-gray-100 shadow-sm print:hidden" style={{ zIndex: 9999 }}>
+    <header className="sticky top-0 w-full bg-white border-b border-gray-100 shadow-sm print:hidden hdv-print-hide" style={{ zIndex: 9999 }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[60px] flex items-center justify-between gap-4">
         
         {/* Logotipo Oficial */}

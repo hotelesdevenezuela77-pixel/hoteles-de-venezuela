@@ -30,7 +30,7 @@ export function Terminos() {
       <article className="hdv-legal-print-card max-w-4xl mx-auto bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-10">
         {/* Cabecera */}
         <header className="hdv-legal-print-header border-b border-slate-200 pb-6 mb-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 print:hidden hdv-print-hide">
             <Link
               href="/"
               className="inline-flex items-center gap-2 text-xs font-bold text-[#00C8D4] hover:underline cursor-pointer"
@@ -49,7 +49,7 @@ export function Terminos() {
           </div>
 
           <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#0e011f] via-[#9B00CC] to-[#FF0096] flex items-center justify-center text-white shadow-md shrink-0 print:hidden">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#0e011f] via-[#9B00CC] to-[#FF0096] flex items-center justify-center text-white shadow-md shrink-0 print:hidden hdv-print-hide">
               <Scale className="w-6 h-6 text-white" />
             </div>
             <div className="min-w-0">
@@ -58,7 +58,11 @@ export function Terminos() {
               </span>
               <h1
                 className="text-2xl sm:text-3xl font-black text-[#0f172a] leading-tight"
-                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                style={{
+                  fontFamily: "'Playfair Display', Georgia, serif",
+                  fontVariantNumeric: "lining-nums",
+                  fontFeatureSettings: '"lnum" 1'
+                }}
               >
                 Términos y Condiciones de Uso
               </h1>
@@ -67,7 +71,7 @@ export function Terminos() {
                 cobertura continua durante todo 2027) ·{" "}
                 <strong>Hoteles de Venezuela LLC</strong> (408 W Poplar St, Olathe, KS 66061, USA) y{" "}
                 <strong>Webmasterpro Entertainment Corporation, C.A.</strong> (operación en
-                Venezuela · desarrollo web y servicios digitales)
+                Venezuela, desarrollo web y servicios digitales).
               </p>
             </div>
           </div>
@@ -79,9 +83,13 @@ export function Terminos() {
           <section className="hdv-legal-print-section bg-slate-50 p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
-              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1'
+              }}
             >
-              <span className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 print:hidden">
+              <span className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Building2 className="w-4 h-4 text-white" />
               </span>
               <span>1. Entidades Operadoras, Alcance Digital y Modelo 0% Comisiones</span>
@@ -118,13 +126,17 @@ export function Terminos() {
             </div>
           </section>
 
-          {/* 2. Modalidades de Afiliación: 50 Fundadores / Prestigio 2026 vs. Planes Comerciales SaaS */}
+          {/* 2. Modalidades de Afiliación: 50 Fundadores / Prestigio 2026–2027 vs. Planes Comerciales SaaS */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
-              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1'
+              }}
             >
-              <span className="w-8 h-8 rounded-xl bg-[#9B00CC] text-white flex items-center justify-center shrink-0 print:hidden">
+              <span className="w-8 h-8 rounded-xl bg-[#9B00CC] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Award className="w-4 h-4 text-white" />
               </span>
               <span>
@@ -176,9 +188,13 @@ export function Terminos() {
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
-              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1'
+              }}
             >
-              <span className="w-8 h-8 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0 print:hidden">
+              <span className="w-8 h-8 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Camera className="w-4 h-4 text-white" />
               </span>
               <span>3. Pre-Registro Oficial, Derechos de Imagen y Trazabilidad de Consentimiento</span>
@@ -220,11 +236,11 @@ export function Terminos() {
                 curso a partir de 2027), la <strong>fecha y hora exacta</strong>, la{" "}
                 <strong>dirección IP</strong>, el{" "}
                 <strong>User-Agent</strong> del navegador o dispositivo y la firma digital de
-                validación en el Comprobante Oficial con Código QR (verificable públicamente en{" "}
-                <code className="px-1.5 py-0.5 rounded bg-slate-100 text-[#0f172a] font-mono text-xs font-bold">
+                validación en el Comprobante Oficial con Código QR, verificable públicamente en (
+                <code className="px-1 py-0.5 rounded bg-slate-100 text-[#0f172a] font-mono text-xs font-bold whitespace-nowrap">
                   /verificar-registro/:folio
                 </code>
-                ) y en los registros inmutables de auditoría del sistema.
+                ), y en los registros inmutables de auditoría del sistema.
               </li>
             </ul>
           </section>
@@ -233,9 +249,13 @@ export function Terminos() {
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
-              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1'
+              }}
             >
-              <span className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 print:hidden">
+              <span className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <CreditCard className="w-4 h-4 text-white" />
               </span>
               <span>4. Responsabilidad del Establecimiento, Tarifas y Pagos Directos</span>
@@ -278,9 +298,13 @@ export function Terminos() {
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
-              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1'
+              }}
             >
-              <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 print:hidden">
+              <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <ShieldCheck className="w-4 h-4 text-white" />
               </span>
               <span>5. Sello de Verificación HDV, Seguridad y Propiedad Intelectual</span>
@@ -307,9 +331,13 @@ export function Terminos() {
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
-              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1'
+              }}
             >
-              <span className="w-8 h-8 rounded-xl bg-[#0e011f] text-white flex items-center justify-center shrink-0 print:hidden">
+              <span className="w-8 h-8 rounded-xl bg-[#0e011f] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Lock className="w-4 h-4 text-white" />
               </span>
               <span>6. Protección de Datos, Verificación de Folios y Contacto Oficial</span>
@@ -350,12 +378,12 @@ export function Terminos() {
             </p>
             <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="inline-flex items-center gap-1">
-                <Globe className="w-3.5 h-3.5 text-[#00C8D4]" />
+                <Globe className="w-3.5 h-3.5 text-[#00C8D4] print:hidden hdv-print-hide" />
                 Portal oficial:{" "}
                 <strong className="text-[#0f172a]">https://hotelesdevenezuela.com</strong>
               </span>
               <span className="inline-flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5 text-[#9B00CC]" />
+                <Building2 className="w-3.5 h-3.5 text-[#9B00CC] print:hidden hdv-print-hide" />
                 Operación y respaldo tecnológico en Venezuela:{" "}
                 <strong className="text-[#0f172a]">
                   Webmasterpro Entertainment Corporation, C.A.
@@ -367,7 +395,7 @@ export function Terminos() {
 
         {/* Tarjeta de Cierre Corporativa (Regla 4 AGENTS.md: Gradiente Magenta/Púrpura) */}
         <div
-          className="mt-10 rounded-3xl p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl print:hidden"
+          className="mt-10 rounded-3xl p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl print:hidden hdv-print-hide"
           style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
         >
           <div className="space-y-1 text-center sm:text-left">
@@ -376,7 +404,11 @@ export function Terminos() {
             </span>
             <h3
               className="text-xl sm:text-2xl font-bold text-white"
-              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1'
+              }}
             >
               ¿Deseas afiliar tu Hotel o Posada o necesitas asistencia?
             </h3>
@@ -406,11 +438,11 @@ export function Terminos() {
         {/* Pie legal y copyright consistente 2026–2027 */}
         <footer className="hdv-legal-print-footer mt-8 pt-6 border-t border-slate-200 text-center space-y-1">
           <p className="text-xs text-slate-500 font-semibold">
-            © {LEGAL_EFFECTIVE_PERIOD} Hoteles de Venezuela LLC · Webmasterpro Entertainment
+            © {LEGAL_EFFECTIVE_PERIOD} Hoteles de Venezuela LLC y Webmasterpro Entertainment
             Corporation, C.A. Todos los derechos reservados.
           </p>
           <p className="text-[11px] text-slate-400">
-            Documento oficial vigente ({LEGAL_EFFECTIVE_PERIOD}) · https://hotelesdevenezuela.com/terminos
+            Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD} · https://hotelesdevenezuela.com/terminos
           </p>
         </footer>
       </article>
