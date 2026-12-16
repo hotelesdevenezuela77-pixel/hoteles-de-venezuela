@@ -419,6 +419,25 @@ export function CommercialEmailModule() {
     [body, includeSignature, folio]
   );
 
+  const activePreRegTestUrl = useMemo(() => {
+    const bodyUrl = extractPreRegistrationUrlFromBody(body);
+    if (bodyUrl) {
+      return ensureFullPreRegistrationUrl(
+        bodyUrl,
+        folio || selectedPreReg?.folio || null,
+        selectedPreReg?.slug || null
+      );
+    }
+    if (selectedPreReg?.url) {
+      return ensureFullPreRegistrationUrl(
+        selectedPreReg.url,
+        selectedPreReg.folio,
+        selectedPreReg.slug
+      );
+    }
+    return null;
+  }, [body, folio, selectedPreReg]);
+
   const {
     data: logs = [],
     isLoading: loadingLogs,
@@ -1103,13 +1122,18 @@ export function CommercialEmailModule() {
                       )}
                     </button>
                     <a
-                      href={selectedPreReg.url}
+                      href={ensureFullPreRegistrationUrl(
+                        selectedPreReg.url,
+                        selectedPreReg.folio,
+                        selectedPreReg.slug
+                      )}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-[11px] font-bold text-cyan-800 transition-colors"
+                      title="Abrir en una pestaña nueva para verificar que la ficha del pre-registro carga correctamente"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#00C8D4] hover:opacity-95 text-[11px] font-bold text-white shadow-2xs transition-opacity"
                     >
                       <ExternalLink className="w-3 h-3" />
-                      <span>Abrir</span>
+                      <span>Probar enlace</span>
                     </a>
                   </div>
                 </div>
@@ -1496,19 +1520,33 @@ export function CommercialEmailModule() {
             </div>
 
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span>
-                  <strong className="text-[#0e011f]">De:</strong>{" "}
-                  <span className="font-mono">{fromEmail.trim() || DEFAULT_COMMERCIAL_FROM_EMAIL}</span>
-                </span>
-                <span>
-                  <strong className="text-[#0e011f]">Para:</strong>{" "}
-                  <span className="font-mono">{toEmail.trim() || "Ventas@hotelcayena.com"}</span>
-                </span>
-                <span className="truncate max-w-full">
-                  <strong className="text-[#0e011f]">Asunto:</strong>{" "}
-                  {subject.trim() || "(Sin asunto todavía)"}
-                </span>
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+                  <span>
+                    <strong className="text-[#0e011f]">De:</strong>{" "}
+                    <span className="font-mono">{fromEmail.trim() || DEFAULT_COMMERCIAL_FROM_EMAIL}</span>
+                  </span>
+                  <span>
+                    <strong className="text-[#0e011f]">Para:</strong>{" "}
+                    <span className="font-mono">{toEmail.trim() || "Ventas@hotelcayena.com"}</span>
+                  </span>
+                  <span className="truncate max-w-full">
+                    <strong className="text-[#0e011f]">Asunto:</strong>{" "}
+                    {subject.trim() || "(Sin asunto todavía)"}
+                  </span>
+                </div>
+                {activePreRegTestUrl && (
+                  <a
+                    href={activePreRegTestUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Abrir ${activePreRegTestUrl} en una nueva pestaña antes de enviar`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#00C8D4] hover:opacity-95 text-[11px] font-bold text-white shadow-2xs transition-opacity shrink-0"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Probar enlace</span>
+                  </a>
+                )}
               </div>
 
               <div className="p-3 overflow-x-auto">
