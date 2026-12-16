@@ -36,7 +36,14 @@ import {
   ChevronRight,
   Users,
   Monitor,
-  Layers
+  Layers,
+  Printer,
+  FilePlus2,
+  FileSpreadsheet,
+  FileJson,
+  X,
+  Fingerprint,
+  FileCheck2
 } from "lucide-react";
 import {
   AreaChart,
@@ -64,6 +71,19 @@ import {
   type SecuritySeverity,
   type SecurityEventCategory
 } from "../../lib/securityAuditClient";
+import {
+  buildForensicExportBundle,
+  buildForensicReportHtml,
+  buildSingleEventActaHtml,
+  downloadForensicReportCsv,
+  downloadForensicReportJson,
+  formatUtcAndVenezuelaTime,
+  MANUAL_FORENSIC_RECORD_TYPES,
+  printCleanHtmlDocument,
+  type ForensicFilterScope,
+  type ForensicReportInput,
+  type ManualForensicRecordType
+} from "../../lib/forensicReportExport";
 
 type QuickModeFilter = "ALL" | "ALERTS_AND_BLOCKS" | "EXCLUDE_ROUTINE_LOGINS" | "CRITICAL_ONLY";
 
@@ -104,6 +124,32 @@ export function AdminSecurityForensics() {
   const [dateRangeFilter, setDateRangeFilter] = useState<"ALL" | "24H" | "7D" | "30D">("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
+
+  // Estado del Modal "Exportar / Imprimir Informe Forense"
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportPreviewMeta, setExportPreviewMeta] = useState<{
+    reportCode: string;
+    sha256: string;
+    isNoIncidentCertificate: boolean;
+    generatedUtc: string;
+    generatedVe: string;
+  } | null>(null);
+  const [exportActionBusy, setExportActionBusy] = useState<"print" | "json" | "csv" | null>(null);
+  const [printingSingleId, setPrintingSingleId] = useState<string | null>(null);
+
+  // Estado del Modal "Documentar Situación / Constancia Inmutable"
+  const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+  const [manualDomainKey, setManualDomainKey] = useState<string>("hotelesdevenezuela.com");
+  const [manualRecordType, setManualRecordType] =
+    useState<ManualForensicRecordType>("CONSTANCIA_SIN_NOVEDAD");
+  const [manualSeverity, setManualSeverity] = useState<SecuritySeverity>("INFO");
+  const [manualTitle, setManualTitle] = useState<string>("");
+  const [manualDescription, setManualDescription] = useState<string>("");
+  const [manualReference, setManualReference] = useState<string>("");
+  const [manualSaving, setManualSaving] = useState<boolean>(false);
+  const [manualError, setManualError] = useState<string | null>(null);
+  const [lastSavedManualRecord, setLastSavedManualRecord] =
+    useState<SecurityAuditLogRecord | null>(null);
 
   // Reloj UTC en vivo
   useEffect(() => {
@@ -400,6 +446,273 @@ export function AdminSecurityForensics() {
     isContainmentOrAlertEvent,
     isRoutineLoginEvent
   ]);
+
+  // Opciones unificadas de Dominio / Tenant para el modal de documentación inmutable
+  const domainTenantOptions = useMemo(() => {
+    const options: Array<{
+      domain: string;
+      tenantId: number | null;
+      tenantSlug: string | null;
+      label: string;
+    }> = [
+      {
+        domain: "hotelesdevenezuela.com",
+        tenantId: null,
+        tenantSlug: "hoteles-de-venezuela",
+        label: "hotelesdevenezuela.com — Matriz Central HDV"
+      }
+    ];
+    const seen = new Set<string>(["hotelesdevenezuela.com"]);
+    controls.forEach(c => {
+      const dom = formatDisplayDomain(c.source_domain).toLowerCase();
+      if (!seen.has(dom)) {
+        seen.add(dom);
+        options.push({
+          domain: dom,
+          tenantId: c.tenant_id,
+          tenantSlug: c.tenant_slug,
+          label: `${dom} — ${c.tenant_name} (Tenant #${c.tenant_id})`
+        });
+      }
+    });
+    return options;
+  }, [controls]);
+
+  const buildCurrentReportInput = useCallback((): ForensicReportInput => {
+    const quickModeLabelMap: Record<QuickModeFilter, string> = {
+      EXCLUDE_ROUTINE_LOGINS: "Excluir LOGIN Rutinarios (Recomendado)",
+      ALERTS_AND_BLOCKS: "Solo Alertas & Bloqueos",
+      CRITICAL_ONLY: "Solo CRITICAL",
+      ALL: "Ver Todo (Historial Completo)"
+    };
+    const dateRangeLabelMap: Record<"ALL" | "24H" | "7D" | "30D", string> = {
+      ALL: "Todo el historial disponible",
+      "24H": "Últimas 24 horas",
+      "7D": "Últimos 7 días",
+      "30D": "Últimos 30 días"
+    };
+    const matchedTenant =
+      tenantFilter === "ALL"
+        ? null
+        : controls.find(c => String(c.tenant_id) === tenantFilter) || null;
+    const tenantLabel =
+      tenantFilter === "ALL"
+        ? "Todos los establecimientos"
+        : matchedTenant
+        ? `${matchedTenant.tenant_name} (ID #${matchedTenant.tenant_id})`
+        : `Tenant ID #${tenantFilter}`;
+
+    const filterScope: ForensicFilterScope = {
+      quickMode,
+      quickModeLabel: quickModeLabelMap[quickMode],
+      domain: domainFilter,
+      tenant: tenantFilter,
+      tenantLabel,
+      severity: severityFilter,
+      category: categoryFilter,
+      dateRange: dateRangeFilter,
+      dateRangeLabel: dateRangeLabelMap[dateRangeFilter],
+      searchQuery: searchQuery.trim()
+    };
+
+    return {
+      issuerEmail: user?.email || "gerencia@hotelesdevenezuela.com",
+      issuerName: profile?.name || null,
+      issuerId: user?.id || null,
+      filterScope,
+      filteredLogs,
+      totalLogsInDatabase: logs.length,
+      monitoredDomains: uniqueDomains.map(d => formatDisplayDomain(d)),
+      controls,
+      apiLatencyMs
+    };
+  }, [
+    quickMode,
+    domainFilter,
+    tenantFilter,
+    severityFilter,
+    categoryFilter,
+    dateRangeFilter,
+    searchQuery,
+    user,
+    profile,
+    filteredLogs,
+    logs.length,
+    uniqueDomains,
+    controls,
+    apiLatencyMs
+  ]);
+
+  const handleOpenExportModal = async () => {
+    setIsExportModalOpen(true);
+    setExportPreviewMeta(null);
+    const input = buildCurrentReportInput();
+    const { reportCode, sha256, isNoIncidentCertificate, generatedAt } =
+      await buildForensicExportBundle(input);
+    setExportPreviewMeta({
+      reportCode,
+      sha256,
+      isNoIncidentCertificate,
+      generatedUtc: generatedAt.utc,
+      generatedVe: generatedAt.venezuela
+    });
+  };
+
+  const handlePrintForensicReport = async () => {
+    setExportActionBusy("print");
+    try {
+      const input = buildCurrentReportInput();
+      const { html, reportCode, isNoIncidentCertificate } = await buildForensicReportHtml(input);
+      printCleanHtmlDocument(html, `${reportCode} — Informe Forense HDV`);
+      setPulseStatus(
+        isNoIncidentCertificate
+          ? `Constancia de Operación Normal (${reportCode}) lista para imprimir / guardar como PDF.`
+          : `Informe Forense (${reportCode} · ${filteredLogs.length} eventos) listo para imprimir / guardar como PDF.`
+      );
+      setTimeout(() => setPulseStatus(null), 5000);
+    } finally {
+      setExportActionBusy(null);
+    }
+  };
+
+  const handleDownloadJsonReport = async () => {
+    setExportActionBusy("json");
+    try {
+      const input = buildCurrentReportInput();
+      const { filename, sha256 } = await downloadForensicReportJson(input);
+      setPulseStatus(`Informe JSON descargado (${filename}) · SHA-256: ${sha256.slice(0, 16)}…`);
+      setTimeout(() => setPulseStatus(null), 5000);
+    } finally {
+      setExportActionBusy(null);
+    }
+  };
+
+  const handleDownloadCsvReport = async () => {
+    setExportActionBusy("csv");
+    try {
+      const input = buildCurrentReportInput();
+      const { filename, sha256 } = await downloadForensicReportCsv(input);
+      setPulseStatus(`Informe CSV descargado (${filename}) · SHA-256: ${sha256.slice(0, 16)}…`);
+      setTimeout(() => setPulseStatus(null), 5000);
+    } finally {
+      setExportActionBusy(null);
+    }
+  };
+
+  const handlePrintSingleEventActa = async (log: SecurityAuditLogRecord) => {
+    setPrintingSingleId(log.id);
+    try {
+      const { html, actaCode } = await buildSingleEventActaHtml({
+        log,
+        issuerEmail: user?.email || "gerencia@hotelesdevenezuela.com",
+        issuerName: profile?.name || null,
+        issuerId: user?.id || null
+      });
+      printCleanHtmlDocument(html, `${actaCode} — Acta Forense Individual`);
+      setPulseStatus(`Acta individual (${actaCode}) generada para impresión / PDF.`);
+      setTimeout(() => setPulseStatus(null), 4000);
+    } finally {
+      setPrintingSingleId(null);
+    }
+  };
+
+  const handleOpenManualModal = (presetType?: ManualForensicRecordType) => {
+    const nextType = presetType || "CONSTANCIA_SIN_NOVEDAD";
+    const typeConfig =
+      MANUAL_FORENSIC_RECORD_TYPES.find(t => t.value === nextType) ||
+      MANUAL_FORENSIC_RECORD_TYPES[0];
+    setManualRecordType(nextType);
+    setManualSeverity(typeConfig.defaultSeverity);
+    setManualDomainKey(
+      domainFilter !== "ALL" ? formatDisplayDomain(domainFilter).toLowerCase() : "hotelesdevenezuela.com"
+    );
+    setManualTitle(
+      nextType === "CONSTANCIA_SIN_NOVEDAD"
+        ? "Constancia de operación normal sin incidencias registradas"
+        : ""
+    );
+    setManualDescription("");
+    setManualReference("");
+    setManualError(null);
+    setLastSavedManualRecord(null);
+    setIsManualModalOpen(true);
+  };
+
+  const handleSubmitManualForensicRecord = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setManualError(null);
+
+    const cleanTitle = manualTitle.trim();
+    const cleanDesc = manualDescription.trim();
+    const cleanRef = manualReference.trim();
+
+    if (cleanTitle.length < 5) {
+      setManualError("Ingresa un título breve descriptivo (mínimo 5 caracteres).");
+      return;
+    }
+    if (cleanDesc.length < 10) {
+      setManualError("Describe con claridad los hechos o respaldo de la constancia (mínimo 10 caracteres).");
+      return;
+    }
+
+    const typeConfig =
+      MANUAL_FORENSIC_RECORD_TYPES.find(t => t.value === manualRecordType) ||
+      MANUAL_FORENSIC_RECORD_TYPES[0];
+    const selectedTarget =
+      domainTenantOptions.find(opt => opt.domain === manualDomainKey) || domainTenantOptions[0];
+    const nowTs = formatUtcAndVenezuelaTime(new Date());
+
+    setManualSaving(true);
+    try {
+      const saved = await recordSecurityAuditEvent({
+        tenantId: selectedTarget.tenantId,
+        tenantSlug: selectedTarget.tenantSlug,
+        sourceDomain: selectedTarget.domain,
+        actorId: user?.id || null,
+        actorEmail: user?.email || "gerencia@hotelesdevenezuela.com",
+        eventCategory: typeConfig.eventCategory,
+        severity: manualSeverity,
+        action: manualRecordType,
+        tableName: "security_audit_logs",
+        recordId: cleanRef || `acta-${Date.now()}`,
+        changes: {
+          before: {
+            manual_documentation_entry: true,
+            immutability_policy: "SEALED_NO_DELETE"
+          },
+          after: {
+            manual_entry: true,
+            record_type: manualRecordType,
+            title: cleanTitle,
+            description: cleanDesc,
+            reference_folio_or_ticket: cleanRef || null,
+            documented_by_email: user?.email || "gerencia@hotelesdevenezuela.com",
+            documented_by_name: profile?.name || null,
+            documented_at_utc: nowTs.utc,
+            documented_at_ve: nowTs.venezuela,
+            documented_at_iso: nowTs.iso
+          },
+          reason: `${cleanTitle}${cleanRef ? ` [Ref: ${cleanRef}]` : ""}`
+        }
+      });
+
+      await loadForensicsData(true);
+      if (saved) {
+        setLastSavedManualRecord(saved);
+        setExpandedLogId(saved.id);
+      }
+      setPulseStatus(
+        `Asiento inmutable (${manualRecordType}) registrado en public.security_audit_logs para ${selectedTarget.domain}.`
+      );
+      setTimeout(() => setPulseStatus(null), 5000);
+    } catch (err: any) {
+      setManualError(
+        err?.message || "No se pudo registrar el asiento inmutable en public.security_audit_logs."
+      );
+    } finally {
+      setManualSaving(false);
+    }
+  };
 
   // Métricas Clave de Seguridad Reales
   const stats = useMemo(() => {
@@ -754,6 +1067,26 @@ export function AdminSecurityForensics() {
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
                 <span>Sincronizar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleOpenExportModal()}
+                className="px-3.5 py-2.5 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-[#FF0096]/25"
+                title="Exportar o imprimir informe forense limpio (incluye Constancia Sin Novedad y SHA-256)"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Exportar / Imprimir Informe</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenManualModal("CONSTANCIA_SIN_NOVEDAD")}
+                className="px-3.5 py-2.5 rounded-xl bg-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-[#9B00CC]/25"
+                title="Asentar constancia o novedad administrativa inmutable en public.security_audit_logs"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>Documentar Novedad / Acta</span>
               </button>
             </div>
           </div>
@@ -1618,16 +1951,36 @@ export function AdminSecurityForensics() {
               </div>
             </div>
 
-            {/* Buscador Instantáneo */}
-            <div className="relative w-full lg:w-80">
-              <Search className="w-4 h-4 text-[#00C8D4] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Buscar unidad (ej. A1), dominio, IP, correo..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#1a0533] border border-white/15 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-[#00C8D4]"
-              />
+            {/* Acciones de Terminal Forense + Buscador Instantáneo */}
+            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-end">
+              <button
+                type="button"
+                onClick={() => void handleOpenExportModal()}
+                className="px-3.5 py-2.5 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-black tracking-wide transition-all flex items-center gap-1.5 cursor-pointer shadow-md shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Exportar / Imprimir Informe Forense</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenManualModal("CONSTANCIA_SIN_NOVEDAD")}
+                className="px-3.5 py-2.5 rounded-xl bg-[#9B00CC] hover:opacity-95 text-white text-xs font-black tracking-wide transition-all flex items-center gap-1.5 cursor-pointer shadow-md shrink-0"
+              >
+                <FilePlus2 className="w-3.5 h-3.5" />
+                <span>Documentar Novedad / Acta</span>
+              </button>
+
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-[#00C8D4] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Buscar unidad (ej. A1), dominio, IP, correo..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#1a0533] border border-white/15 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-[#00C8D4]"
+                />
+              </div>
             </div>
           </div>
 
@@ -1811,20 +2164,43 @@ export function AdminSecurityForensics() {
               Consultando registros forenses inmutables en Supabase...
             </div>
           ) : filteredLogs.length === 0 ? (
-            <div className="py-14 text-center bg-[#1a0533]/50 rounded-2xl border border-white/10 space-y-3">
+            <div className="py-14 px-6 text-center bg-[#1a0533]/50 rounded-2xl border border-white/10 space-y-3">
               <ShieldCheck className="w-10 h-10 text-[#00C8D4] mx-auto" />
-              <p className="text-xs font-bold text-slate-200">
-                No hay alertas o eventos que coincidan con el filtro activo.
+              <p className="text-sm font-black text-white">
+                Operación Normal — Sin Incidencias Registradas en el Filtro Activo
               </p>
-              {quickMode !== "ALL" && logs.length > 0 && (
+              <p className="text-xs text-slate-300 max-w-xl mx-auto">
+                No se encontraron alertas ni anomalías bajo los filtros actuales. Puedes emitir una{" "}
+                <strong className="text-[#00C8D4]">Constancia de Operación Normal / Sin Incidencias</strong>{" "}
+                con huella SHA-256 o asentar una constancia manual inmutable.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => setQuickMode("ALL")}
-                  className="px-4 py-2 rounded-xl bg-[#00C8D4] text-[#0e011f] text-xs font-black cursor-pointer"
+                  onClick={() => void handleOpenExportModal()}
+                  className="px-4 py-2 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5 shadow-md"
                 >
-                  Mostrar los {logs.length} registros (incluyendo accesos rutinarios)
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Emitir Constancia &ldquo;Sin Novedad&rdquo; (PDF / Imprimir)</span>
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => handleOpenManualModal("CONSTANCIA_SIN_NOVEDAD")}
+                  className="px-4 py-2 rounded-xl bg-[#9B00CC] hover:opacity-95 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5 shadow-md"
+                >
+                  <FilePlus2 className="w-3.5 h-3.5" />
+                  <span>Asentar Constancia en Bitácora</span>
+                </button>
+                {quickMode !== "ALL" && logs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickMode("ALL")}
+                    className="px-4 py-2 rounded-xl bg-[#00C8D4] text-[#0e011f] text-xs font-black cursor-pointer"
+                  >
+                    Mostrar los {logs.length} registros (incluyendo accesos rutinarios)
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="space-y-3 max-h-[640px] overflow-y-auto pr-1 custom-admin-scrollbar">
@@ -1924,23 +2300,56 @@ export function AdminSecurityForensics() {
                           </span>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                          className="px-3 py-1.5 rounded-xl bg-[#0e011f] hover:bg-white/10 text-[#00C8D4] border border-[#00C8D4]/30 text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>Forense</span>
-                          {isExpanded ? (
-                            <ChevronUp className="w-3.5 h-3.5" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={printingSingleId === log.id}
+                            onClick={() => void handlePrintSingleEventActa(log)}
+                            className="px-2.5 py-1.5 rounded-xl bg-[#1a0533] hover:bg-[#9B00CC] text-white border border-[#9B00CC]/40 text-[11px] font-mono font-bold flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                            title="Imprimir Acta Individual de este Evento Forense"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-[#00C8D4]" />
+                            <span className="hidden md:inline">Acta</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                            className="px-3 py-1.5 rounded-xl bg-[#0e011f] hover:bg-white/10 text-[#00C8D4] border border-[#00C8D4]/30 text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>Forense</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
 
                     {isExpanded && (
                       <div className="px-4 pb-4 pt-3 border-t border-white/10 bg-[#080112]/95 space-y-3 text-xs">
+                        {/* BARRA DE ACCIÓN FORENSE DEL EVENTO INDIVIDUAL */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                            Inspección Técnica Inmutable · ID {log.id}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={printingSingleId === log.id}
+                            onClick={() => void handlePrintSingleEventActa(log)}
+                            className="px-3.5 py-1.5 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>
+                              {printingSingleId === log.id
+                                ? "Generando Acta..."
+                                : "Imprimir Acta de Evento"}
+                            </span>
+                          </button>
+                        </div>
+
                         {/* FICHA TÉCNICA FORENSE ESTRUCTURADA */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-xl bg-[#1a0533]/60 border border-white/10 font-mono text-[11px]">
                           <div>
@@ -2117,6 +2526,420 @@ export function AdminSecurityForensics() {
           </button>
         </div>
       </div>
+
+      {/* ===================================================================== */}
+      {/* MODAL 1: EXPORTAR / IMPRIMIR INFORME FORENSE (CON MODO "SIN NOVEDAD") */}
+      {/* ===================================================================== */}
+      {isExportModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0e011f]/80 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Exportar o imprimir informe forense"
+        >
+          <div className="bg-white text-[#1e293b] rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
+            {/* Cabecera del Modal */}
+            <div className="bg-[#0e011f] text-white px-6 py-5 flex items-start justify-between gap-4 border-b-2 border-[#00C8D4]">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#FF0096] flex items-center justify-center shrink-0">
+                  <Printer className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#00C8D4] block">
+                    Hoteles de Venezuela · Consola Forense Multi-Dominio
+                  </span>
+                  <h3 className="text-lg font-serif font-bold text-white leading-snug mt-0.5">
+                    {filteredLogs.length === 0
+                      ? "Constancia de Operación Normal / Sin Incidencias"
+                      : "Exportar / Imprimir Informe Forense Oficial"}
+                  </h3>
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    Operado por Webmasterpro Entertainment Corporation, C.A. y Hoteles de Venezuela LLC
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsExportModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="Cerrar modal de exportación"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+              {/* Banner explícito de estado (con eventos vs Constancia Sin Novedad) */}
+              {filteredLogs.length === 0 ? (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
+                    <FileCheck2 className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="text-xs text-emerald-950 space-y-1">
+                    <p className="font-bold text-sm">
+                      Modo Activo: Constancia de Operación Normal / Sin Incidencias Registradas
+                    </p>
+                    <p className="leading-relaxed text-emerald-900">
+                      El filtro seleccionado arroja <strong>0 alertas o incidencias</strong>. El informe se
+                      emitirá explícitamente como constancia formal verificando que la inmutabilidad SQL,
+                      las políticas RLS y el monitoreo de los {uniqueDomains.length} dominios estuvieron
+                      activos sin anomalías.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-cyan-200 bg-cyan-50/70 p-4 flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#00C8D4] flex items-center justify-center shrink-0">
+                    <FileSearch className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="text-xs text-slate-700 space-y-1">
+                    <p className="font-bold text-sm text-[#0e011f]">
+                      Informe Estructurado de Auditoría ({filteredLogs.length} eventos incluidos)
+                    </p>
+                    <p className="leading-relaxed">
+                      Incluye postura de seguridad de los {uniqueDomains.length} dominios monitoreados,
+                      estado de canales en pausa preventiva ({stats.suspendedChannels}), candados
+                      quirúrgicos ({stats.lockedTenants}) y detalle cronológico inmutable.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Resumen de alcance y metadatos del informe */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Emisor Autenticado
+                  </span>
+                  <span className="font-bold text-[#0e011f] break-all">
+                    {user?.email || "gerencia@hotelesdevenezuela.com"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Marca de Tiempo (VE / UTC)
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold text-slate-800 block">
+                    {exportPreviewMeta?.generatedVe || "Calculando..."}
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-500 block">
+                    {exportPreviewMeta?.generatedUtc || ""}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Dominio &amp; Tenant
+                  </span>
+                  <span className="font-semibold text-slate-800">
+                    {domainFilter === "ALL" ? "Todos los dominios" : formatDisplayDomain(domainFilter)} ·{" "}
+                    {tenantFilter === "ALL" ? "Todos los tenants" : `Tenant #${tenantFilter}`}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                    Severidad, Categoría &amp; Ventana
+                  </span>
+                  <span className="font-semibold text-slate-800">
+                    {severityFilter} · {categoryFilter} · {dateRangeFilter}
+                  </span>
+                </div>
+              </div>
+
+              {/* Huella SHA-256 */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                    <Fingerprint className="w-3.5 h-3.5 text-[#9B00CC]" />
+                    Huella Criptográfica de Integridad (SHA-256)
+                  </span>
+                  {exportPreviewMeta?.reportCode && (
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-[#0e011f]">
+                      {exportPreviewMeta.reportCode}
+                    </span>
+                  )}
+                </div>
+                <p className="font-mono text-[11px] font-bold text-[#0e011f] bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 break-all">
+                  {exportPreviewMeta?.sha256 || "Calculando digest SHA-256..."}
+                </p>
+              </div>
+
+              {/* Botones de salida */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <button
+                  type="button"
+                  disabled={exportActionBusy !== null}
+                  onClick={() => void handlePrintForensicReport()}
+                  className="px-4 py-3 rounded-xl text-xs font-bold text-white shadow-md hover:opacity-95 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                  style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+                >
+                  <Printer className="w-4 h-4 shrink-0" />
+                  <span>
+                    {exportActionBusy === "print" ? "Preparando..." : "Imprimir / Guardar PDF"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exportActionBusy !== null}
+                  onClick={() => void handleDownloadCsvReport()}
+                  className="px-4 py-3 rounded-xl bg-[#00C8D4] hover:opacity-95 text-[#0e011f] text-xs font-extrabold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>{exportActionBusy === "csv" ? "Exportando..." : "Descargar CSV"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exportActionBusy !== null}
+                  onClick={() => void handleDownloadJsonReport()}
+                  className="px-4 py-3 rounded-xl bg-[#0e011f] hover:bg-[#1a0533] text-white text-xs font-bold shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <FileJson className="w-4 h-4 shrink-0 text-[#00C8D4]" />
+                  <span>{exportActionBusy === "json" ? "Exportando..." : "Descargar JSON"}</span>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-slate-500 text-center">
+                El formato de impresión usa hoja blanca limpia optimizada con{" "}
+                <code className="font-mono bg-slate-100 px-1 rounded">@media print</code> sin sidebar oscuro ni
+                recortes. Selecciona &ldquo;Guardar como PDF&rdquo; en el diálogo del navegador si deseas archivarlo.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL 2: DOCUMENTAR SITUACIÓN / CONSTANCIA INMUTABLE (SOLO INSERT)    */}
+      {/* ===================================================================== */}
+      {isManualModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0e011f]/80 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Documentar situación o constancia inmutable"
+        >
+          <div className="bg-white text-[#1e293b] rounded-3xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
+            <div className="bg-[#0e011f] text-white px-6 py-5 flex items-start justify-between gap-4 border-b-2 border-[#9B00CC]">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#9B00CC] flex items-center justify-center shrink-0">
+                  <FilePlus2 className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#00C8D4] block">
+                    Asiento Inmutable · Solo INSERT (SEALED NO-DELETE)
+                  </span>
+                  <h3 className="text-lg font-serif font-bold text-white leading-snug mt-0.5">
+                    Documentar Situación / Constancia Inmutable
+                  </h3>
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    Registra constancias sin novedad, contenciones o hechos administrativos en public.security_audit_logs
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsManualModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                aria-label="Cerrar modal de documentación"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitManualForensicRecord} className="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+              <div className="rounded-xl border border-purple-200 bg-purple-50/70 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-purple-950">
+                <Lock className="w-4 h-4 text-[#9B00CC] shrink-0" />
+                <span>
+                  Este asiento se inserta bajo el trigger <strong>SEALED NO-UPDATE / NO-DELETE</strong> con tu
+                  usuario autenticado (<span className="font-mono font-semibold">{user?.email}</span>) y marca de
+                  tiempo oficial. Una vez guardado no puede editarse ni borrarse.
+                </span>
+              </div>
+
+              {manualError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-[#FF0096] shrink-0" />
+                  <span>{manualError}</span>
+                </div>
+              )}
+
+              {lastSavedManualRecord ? (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="w-5 h-5 text-white" />
+                    </div>
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-bold text-emerald-950">
+                        Asiento Inmutable Registrado en public.security_audit_logs
+                      </h4>
+                      <p className="text-xs text-emerald-900">
+                        <strong>ID:</strong>{" "}
+                        <span className="font-mono">{lastSavedManualRecord.id}</span> ·{" "}
+                        <strong>Dominio:</strong>{" "}
+                        <span className="font-mono">{lastSavedManualRecord.source_domain}</span> ·{" "}
+                        <strong>Tipo:</strong>{" "}
+                        <span className="font-mono">{lastSavedManualRecord.action}</span>
+                      </p>
+                      <p className="text-xs text-emerald-800">
+                        La bitácora en pantalla ya fue actualizada. Puedes imprimir el acta individual ahora mismo.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => void handlePrintSingleEventActa(lastSavedManualRecord)}
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+                      style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+                    >
+                      <Printer className="w-4 h-4" />
+                      <span>Imprimir Acta de este Registro</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsManualModalOpen(false)}
+                      className="px-4 py-2.5 rounded-xl bg-[#0e011f] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Cerrar y Ver Bitácora
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Dominio / Tenant Afectado *
+                      </label>
+                      <select
+                        value={manualDomainKey}
+                        onChange={e => setManualDomainKey(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                      >
+                        {domainTenantOptions.map(opt => (
+                          <option key={opt.domain} value={opt.domain}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Severidad *
+                      </label>
+                      <select
+                        value={manualSeverity}
+                        onChange={e => setManualSeverity(e.target.value as SecuritySeverity)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                      >
+                        <option value="INFO">INFO — Informativo / Constancia Normal</option>
+                        <option value="WARNING">WARNING — Preventivo / Atención</option>
+                        <option value="CRITICAL">CRITICAL — Crítico / Incidencia Mayor</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                      Tipo de Registro *
+                    </label>
+                    <select
+                      value={manualRecordType}
+                      onChange={e => {
+                        const nextVal = e.target.value as ManualForensicRecordType;
+                        setManualRecordType(nextVal);
+                        const found = MANUAL_FORENSIC_RECORD_TYPES.find(t => t.value === nextVal);
+                        if (found) setManualSeverity(found.defaultSeverity);
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#0f172a] focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                    >
+                      {MANUAL_FORENSIC_RECORD_TYPES.map(opt => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      {MANUAL_FORENSIC_RECORD_TYPES.find(t => t.value === manualRecordType)?.description}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Título Breve *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={140}
+                        value={manualTitle}
+                        onChange={e => setManualTitle(e.target.value)}
+                        placeholder="Ej. Cierre de turno sin incidencias en nodos SaaS"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Folio / Ticket (opcional)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={manualReference}
+                        onChange={e => setManualReference(e.target.value)}
+                        placeholder="HDV-PR-2026-0006"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                      Descripción Detallada de los Hechos / Respaldo *
+                    </label>
+                    <textarea
+                      required
+                      rows={5}
+                      maxLength={4000}
+                      value={manualDescription}
+                      onChange={e => setManualDescription(e.target.value)}
+                      placeholder="Detalla los controles verificados, respaldo documental, comunicación con titular o acciones tomadas..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4] resize-y"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setIsManualModalOpen(false)}
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-600 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={manualSaving}
+                      className="px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-md hover:opacity-95 transition-all cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                      style={{ background: "linear-gradient(135deg, #00C8D4 0%, #9B00CC 100%)" }}
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>
+                        {manualSaving
+                          ? "Sellando en Supabase..."
+                          : "Sellar Asiento Inmutable (INSERT)"}
+                      </span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

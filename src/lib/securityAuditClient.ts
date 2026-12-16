@@ -379,7 +379,7 @@ export async function fetchAllTenantSecurityControls(): Promise<TenantSecurityCo
         });
       }
     }
-  } catch {}
+  } catch { }
 
   // Intentar sincronizar desde Supabase
   try {
@@ -398,7 +398,7 @@ export async function fetchAllTenantSecurityControls(): Promise<TenantSecurityCo
         });
       });
     }
-  } catch {}
+  } catch { }
 
   return Array.from(map.values());
 }
@@ -411,7 +411,7 @@ function saveLocalTenantSecurityControl(ctrl: TenantSecurityControl) {
     parsed[String(ctrl.tenant_id)] = ctrl;
     localStorage.setItem(LOCAL_SECURITY_CONTROLS_KEY, JSON.stringify(parsed));
     window.dispatchEvent(new CustomEvent("hdv_security_control_updated", { detail: ctrl }));
-  } catch {}
+  } catch { }
 }
 
 /**
@@ -526,7 +526,7 @@ export function handleProtectedChannelAttempt(params: {
       },
       reason: ctrl.suspended_reason || OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES
     }
-  }).catch(() => {});
+  }).catch(() => { });
 
   if (typeof window !== "undefined") {
     const contactEl = document.getElementById("ubicacion") || document.getElementById("contacto");
@@ -545,7 +545,7 @@ export function initGlobalTenantChannelSecurityGuard() {
   globalChannelGuardInitialized = true;
 
   // 1. Sincronizar controles reales desde public.tenant_security_controls en Supabase al cargar
-  fetchAllTenantSecurityControls().catch(() => {});
+  fetchAllTenantSecurityControls().catch(() => { });
 
   // 2. Listener global en fase de captura para bloquear cualquier enlace <a href="https://wa.me/...">
   //    o <a href="https://api.whatsapp.com/..."> o <a href="tel:..."> en dominios con canal suspendido
@@ -647,9 +647,9 @@ export async function recordSecurityAuditEvent(params: {
     severity:
       params.severity ||
       (params.eventCategory === "FINANCE_CHANGE" ||
-      params.eventCategory === "CONTACT_CHANGE" ||
-      params.eventCategory === "SECURITY_ALERT" ||
-      failedCount >= 3
+        params.eventCategory === "CONTACT_CHANGE" ||
+        params.eventCategory === "SECURITY_ALERT" ||
+        failedCount >= 3
         ? "CRITICAL"
         : "INFO"),
     action: params.action,
@@ -708,17 +708,24 @@ export async function recordSecurityAuditEvent(params: {
           }
         }
       }
-    } catch {}
+    } catch { }
 
     // 2. Si el Edge endpoint no persistió (ej. entorno Vite dev o sin SUPABASE_SERVICE_ROLE_KEY),
     //    invocar directamente el RPC SECURITY DEFINER log_security_event_rpc en Supabase
-    if (!persistedViaEdge) {
+    let persistedViaDb = persistedViaEdge;
+    if (!persistedViaDb) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionUser = sessionData?.session?.user;
+      const effectiveActorId = fallbackRecord.actor_id || sessionUser?.id || null;
+      const effectiveActorEmail =
+        params.actorEmail || sessionUser?.email || fallbackRecord.actor_email;
+
       const { data: rpcId, error: rpcErr } = await supabase.rpc("log_security_event_rpc", {
         p_tenant_id: fallbackRecord.tenant_id,
         p_tenant_slug: fallbackRecord.tenant_slug,
         p_source_domain: fallbackRecord.source_domain,
-        p_actor_id: fallbackRecord.actor_id,
-        p_actor_email: fallbackRecord.actor_email,
+        p_actor_id: effectiveActorId,
+        p_actor_email: effectiveActorEmail,
         p_event_category: fallbackRecord.event_category,
         p_severity: fallbackRecord.severity,
         p_action: fallbackRecord.action,
@@ -730,9 +737,41 @@ export async function recordSecurityAuditEvent(params: {
       });
       if (!rpcErr && rpcId) {
         fallbackRecord.id = String(rpcId);
+        fallbackRecord.actor_id = effectiveActorId;
+        fallbackRecord.actor_email = effectiveActorEmail;
+        persistedViaDb = true;
+      } else if (sessionUser?.id) {
+        // 3. Respaldo directo INSERT autenticado respetando sec_audit_insert_policy y SEALED NO-DELETE
+        const { data: insertedRow, error: insertErr } = await supabase
+          .from("security_audit_logs")
+          .insert({
+            tenant_id: fallbackRecord.tenant_id,
+            tenant_slug: fallbackRecord.tenant_slug,
+            source_domain: fallbackRecord.source_domain,
+            actor_id: sessionUser.id,
+            actor_email: sessionUser.email || effectiveActorEmail,
+            event_category: fallbackRecord.event_category,
+            severity: fallbackRecord.severity,
+            action: fallbackRecord.action,
+            table_name: fallbackRecord.table_name,
+            record_id: fallbackRecord.record_id,
+            ip_address: fallbackRecord.ip_address,
+            geo_data: fallbackRecord.geo_data,
+            changes: fallbackRecord.changes
+          })
+          .select("id, created_at")
+          .maybeSingle();
+
+        if (!insertErr && insertedRow?.id) {
+          fallbackRecord.id = String(insertedRow.id);
+          if (insertedRow.created_at) fallbackRecord.created_at = String(insertedRow.created_at);
+          fallbackRecord.actor_id = sessionUser.id;
+          fallbackRecord.actor_email = sessionUser.email || effectiveActorEmail;
+          persistedViaDb = true;
+        }
       }
     }
-  } catch {}
+  } catch { }
 
   appendImmutableLocalLog(fallbackRecord);
   return fallbackRecord;
@@ -749,7 +788,7 @@ function appendImmutableLocalLog(record: SecurityAuditLogRecord) {
       localStorage.setItem(LOCAL_AUDIT_LOGS_KEY, JSON.stringify(list.slice(0, 1000)));
       window.dispatchEvent(new CustomEvent("hdv_security_audit_log_added", { detail: record }));
     }
-  } catch {}
+  } catch { }
 }
 
 /**
@@ -788,7 +827,7 @@ export async function fetchSecurityAuditLogs(filters?: {
     if (!error && Array.isArray(data)) {
       dbLogs = data as SecurityAuditLogRecord[];
     }
-  } catch {}
+  } catch { }
 
   let localLogs: SecurityAuditLogRecord[] = [];
   try {
@@ -796,7 +835,7 @@ export async function fetchSecurityAuditLogs(filters?: {
       const raw = localStorage.getItem(LOCAL_AUDIT_LOGS_KEY);
       localLogs = raw ? JSON.parse(raw) : [];
     }
-  } catch {}
+  } catch { }
 
   // Si aún no hay evento registrado de la suspensión preventiva inicial de Aparto Posada del Mar,
   // incluir el registro forense de la medida de contención activa sobre 04144815321
@@ -875,7 +914,7 @@ export async function fetchSecurityAuditLogs(filters?: {
         }
       }
     }
-  } catch {}
+  } catch { }
 
   // Unificar y deduplicar por ID
   const mergedMap = new Map<string, SecurityAuditLogRecord>();
@@ -961,7 +1000,7 @@ export async function toggleSurgicalSecurityLock(params: {
       updated.updated_at = upsertedRow.updated_at || updated.updated_at;
       saveLocalTenantSecurityControl(updated);
     }
-  } catch {}
+  } catch { }
 
   await recordSecurityAuditEvent({
     tenantId: updated.tenant_id,
@@ -1045,7 +1084,7 @@ export async function toggleChannelSuspension(params: {
       updated.updated_at = upsertedRow.updated_at || updated.updated_at;
       saveLocalTenantSecurityControl(updated);
     }
-  } catch {}
+  } catch { }
 
   await recordSecurityAuditEvent({
     tenantId: updated.tenant_id,
@@ -1115,7 +1154,7 @@ export async function triggerEmergencyAntiHijackProtocol(params: {
   if (params.signOutGlobal !== false) {
     try {
       await supabase.auth.signOut({ scope: "global" });
-    } catch {}
+    } catch { }
   }
 
   return lockedCtrl;
@@ -1217,6 +1256,51 @@ export function formatSecurityEventHumanReadable(log: SecurityAuditLogRecord): {
         subtitle: `Escritura inmutable y estado de triggers verificados por ${log.actor_email} • ${locationLabel}`,
         badgeLabel: "Pulso Telemetría OK"
       };
+    case "CONSTANCIA_SIN_NOVEDAD": {
+      const docTitle = log.changes?.after?.title || `Constancia de operación sin novedad en ${domain}`;
+      const ref = log.changes?.after?.reference_folio_or_ticket ? ` • Ref: ${log.changes.after.reference_folio_or_ticket}` : "";
+      return {
+        title: docTitle,
+        subtitle: `Asiento inmutable de operación normal por ${log.actor_email}${ref} • ${locationLabel}`,
+        badgeLabel: "Constancia Sin Novedad"
+      };
+    }
+    case "CONTENCION_PREVENTIVA": {
+      const docTitle = log.changes?.after?.title || `Acta de contención preventiva en ${domain}`;
+      const ref = log.changes?.after?.reference_folio_or_ticket ? ` • Ref: ${log.changes.after.reference_folio_or_ticket}` : "";
+      return {
+        title: docTitle,
+        subtitle: `Medida preventiva asentada por ${log.actor_email}${ref} • ${locationLabel}`,
+        badgeLabel: "Contención Preventiva"
+      };
+    }
+    case "VERIFICACION_TITULARIDAD": {
+      const docTitle = log.changes?.after?.title || `Verificación de titularidad registrada en ${domain}`;
+      const ref = log.changes?.after?.reference_folio_or_ticket ? ` • Ref: ${log.changes.after.reference_folio_or_ticket}` : "";
+      return {
+        title: docTitle,
+        subtitle: `Validación documental asentada por ${log.actor_email}${ref} • ${locationLabel}`,
+        badgeLabel: "Verificación Titularidad"
+      };
+    }
+    case "INCIDENCIA_EXTERNA": {
+      const docTitle = log.changes?.after?.title || `Incidencia externa documentada en ${domain}`;
+      const ref = log.changes?.after?.reference_folio_or_ticket ? ` • Ref: ${log.changes.after.reference_folio_or_ticket}` : "";
+      return {
+        title: docTitle,
+        subtitle: `Reporte externo asentado por ${log.actor_email}${ref} • ${locationLabel}`,
+        badgeLabel: "Incidencia Externa"
+      };
+    }
+    case "AUDITORIA_CUMPLIMIENTO": {
+      const docTitle = log.changes?.after?.title || `Auditoría de cumplimiento asentada en ${domain}`;
+      const ref = log.changes?.after?.reference_folio_or_ticket ? ` • Ref: ${log.changes.after.reference_folio_or_ticket}` : "";
+      return {
+        title: docTitle,
+        subtitle: `Revisión de cumplimiento por ${log.actor_email}${ref} • ${locationLabel}`,
+        badgeLabel: "Auditoría Cumplimiento"
+      };
+    }
     default:
       return {
         title: `Evento de seguridad (${log.action}) en ${domain}`,
