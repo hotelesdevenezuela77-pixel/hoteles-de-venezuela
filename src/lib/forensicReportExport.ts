@@ -72,6 +72,19 @@ export interface ForensicFilterScope {
   searchQuery: string;
 }
 
+export interface SelectedEstablishmentReportTarget {
+  tenantId: number | null;
+  slug: string | null;
+  name: string;
+  domain: string;
+  folio?: string | null;
+  whatsappSuspended: boolean;
+  phoneSuspended: boolean;
+  securityLock: boolean;
+  bankEditLocked: boolean;
+  suspendedReason?: string | null;
+}
+
 export interface ForensicReportInput {
   issuerEmail: string;
   issuerName?: string | null;
@@ -82,6 +95,7 @@ export interface ForensicReportInput {
   monitoredDomains: string[];
   controls: TenantSecurityControl[];
   apiLatencyMs: number;
+  selectedEstablishment?: SelectedEstablishmentReportTarget | null;
 }
 
 export interface FormattedTimestamps {
@@ -177,9 +191,19 @@ export async function computeSha256Hex(payload: string): Promise<string> {
 export async function buildForensicExportBundle(input: ForensicReportInput) {
   const generatedAt = formatUtcAndVenezuelaTime(new Date());
   const isNoIncidentCertificate = input.filteredLogs.length === 0;
-  const reportCode = `HDV-FOR-${generatedAt.iso.slice(0, 10).replace(/-/g, "")}-${generatedAt.iso.slice(11, 19).replace(/:/g, "")}`;
+  const targetEst = input.selectedEstablishment || null;
+  const isSingleEstablishment = Boolean(targetEst);
+  const slugTag = targetEst?.slug
+    ? targetEst.slug
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 32)
+    : "";
+  const reportCode = `HDV-FOR-${generatedAt.iso.slice(0, 10).replace(/-/g, "")}-${generatedAt.iso.slice(11, 19).replace(/:/g, "")}${slugTag ? `-${slugTag.toUpperCase().slice(0, 14)}` : ""}`;
 
-  const monitoredDomainStatus = input.monitoredDomains.map((dom) => {
+  const allDomainStatus = input.monitoredDomains.map((dom) => {
     const cleanDom = formatDisplayDomainClean(dom);
     const ctrl = input.controls.find(
       (c) => formatDisplayDomainClean(c.source_domain).toLowerCase() === cleanDom.toLowerCase()
@@ -203,8 +227,48 @@ export async function buildForensicExportBundle(input: ForensicReportInput) {
     };
   });
 
+  const monitoredDomainStatus = targetEst
+    ? [
+        {
+          domain: formatDisplayDomainClean(targetEst.domain),
+          tenant_id: targetEst.tenantId,
+          tenant_name: targetEst.name,
+          whatsapp_suspended: targetEst.whatsappSuspended,
+          phone_suspended: targetEst.phoneSuspended,
+          security_lock: targetEst.securityLock,
+          bank_edit_locked: targetEst.bankEditLocked,
+          suspended_reason: targetEst.suspendedReason || null,
+          status_label: targetEst.securityLock
+            ? "CANDADO QUIRÚRGICO ACTIVO"
+            : targetEst.whatsappSuspended
+              ? "CANAL EN PAUSA PREVENTIVA"
+              : "OPERACIÓN NORMAL MONITOREADA",
+        },
+      ]
+    : allDomainStatus;
+
+  const reportScopeTitle = targetEst
+    ? `Establecimiento: ${targetEst.name}`
+    : "Reporte General Multi-Dominio";
+
   const canonicalContent = {
     report_code: reportCode,
+    report_scope: isSingleEstablishment ? "ESTABLISHMENT_SPECIFIC" : "MULTI_DOMAIN_GENERAL",
+    report_scope_title: reportScopeTitle,
+    selected_establishment: targetEst
+      ? {
+          tenant_id: targetEst.tenantId,
+          slug: targetEst.slug,
+          name: targetEst.name,
+          domain: formatDisplayDomainClean(targetEst.domain),
+          folio: targetEst.folio || null,
+          whatsapp_suspended: targetEst.whatsappSuspended,
+          phone_suspended: targetEst.phoneSuspended,
+          security_lock: targetEst.securityLock,
+          bank_edit_locked: targetEst.bankEditLocked,
+          suspended_reason: targetEst.suspendedReason || null,
+        }
+      : null,
     document_type: isNoIncidentCertificate
       ? "CONSTANCIA_OPERACION_NORMAL_SIN_INCIDENCIAS"
       : "INFORME_FORENSE_AUDITORIA_INMUTABLE",
@@ -225,8 +289,16 @@ export async function buildForensicExportBundle(input: ForensicReportInput) {
       monitored_domains_count: monitoredDomainStatus.length,
       sql_immutability: "ACTIVA (SEALED · NO-UPDATE / NO-DELETE)",
       rls_status: "ACTIVA (100% INTACTA)",
-      suspended_channels_count: input.controls.filter((c) => c.whatsapp_suspended).length,
-      surgical_locks_count: input.controls.filter((c) => c.security_lock).length,
+      suspended_channels_count: targetEst
+        ? targetEst.whatsappSuspended
+          ? 1
+          : 0
+        : input.controls.filter((c) => c.whatsapp_suspended).length,
+      surgical_locks_count: targetEst
+        ? targetEst.securityLock
+          ? 1
+          : 0
+        : input.controls.filter((c) => c.security_lock).length,
       total_logs_in_table: input.totalLogsInDatabase,
       exported_events_count: input.filteredLogs.length,
       domains: monitoredDomainStatus,
@@ -255,6 +327,9 @@ export async function buildForensicExportBundle(input: ForensicReportInput) {
 
   return {
     reportCode,
+    slugTag,
+    reportScopeTitle,
+    isSingleEstablishment,
     isNoIncidentCertificate,
     generatedAt,
     sha256,
@@ -559,8 +634,17 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
   reportCode: string;
   isNoIncidentCertificate: boolean;
 }> {
-  const { reportCode, isNoIncidentCertificate, generatedAt, sha256, monitoredDomainStatus, bundle } =
-    await buildForensicExportBundle(input);
+  const {
+    reportCode,
+    reportScopeTitle,
+    isSingleEstablishment,
+    isNoIncidentCertificate,
+    generatedAt,
+    sha256,
+    monitoredDomainStatus,
+    bundle,
+  } = await buildForensicExportBundle(input);
+  const targetEst = input.selectedEstablishment || null;
 
   const domainsRowsHtml = monitoredDomainStatus
     .map((d) => {
@@ -584,22 +668,20 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
   const eventsSectionHtml = isNoIncidentCertificate
     ? `
       <div class="certificate-box">
-        <h3>CONSTANCIA DE OPERACIÓN NORMAL / SIN INCIDENCIAS REGISTRADAS</h3>
+        <h3>CONSTANCIA DE OPERACIÓN NORMAL / SIN INCIDENCIAS REGISTRADAS${targetEst ? ` — ${escapeHtml(targetEst.name)}` : ""}</h3>
         <p>
-          Se deja constancia formal y verificable de que, bajo los parámetros de auditoría y ventana temporal evaluados,
+          Se deja constancia formal y verificable de que, bajo los parámetros de auditoría y ventana temporal evaluados${targetEst ? ` para <strong>${escapeHtml(targetEst.name)}</strong> (<span class="mono">${escapeHtml(formatDisplayDomainClean(targetEst.domain))}</span>${targetEst.tenantId ? `, Tenant #${escapeHtml(targetEst.tenantId)}` : ""})` : ""},
           <strong>no se registraron alertas, bloqueos ni incidencias de seguridad</strong> en la bitácora criptográfica inmutable
           <span class="mono">public.security_audit_logs</span>.
         </p>
         <p>
           Durante el período verificado, la inmutabilidad SQL (<span class="mono">SEALED · NO-UPDATE / NO-DELETE</span>),
-          las políticas Row Level Security (RLS), el monitoreo de los <strong>${monitoredDomainStatus.length} dominios monitoreados</strong>,
-          los canales en pausa preventiva (${bundle.security_posture.suspended_channels_count}) y los candados quirúrgicos
-          (${bundle.security_posture.surgical_locks_count}) permanecieron operativos y sin anomalías dentro del alcance consultado.
+          las políticas Row Level Security (RLS), ${targetEst ? `el monitoreo de <span class="mono">${escapeHtml(formatDisplayDomainClean(targetEst.domain))}</span>, el estado de canal (${targetEst.whatsappSuspended ? "en pausa preventiva" : "operativo"}) y el candado quirúrgico (${targetEst.securityLock ? "activo" : "liberado"})` : `el monitoreo de los <strong>${monitoredDomainStatus.length} dominios monitoreados</strong>, los canales en pausa preventiva (${bundle.security_posture.suspended_channels_count}) y los candados quirúrgicos (${bundle.security_posture.surgical_locks_count})`} permanecieron operativos y sin anomalías dentro del alcance consultado.
         </p>
       </div>
     `
     : `
-      <div class="section-title">Detalle Cronológico de Registros Auditados (${input.filteredLogs.length} eventos)</div>
+      <div class="section-title">Detalle Cronológico de Registros Auditados${targetEst ? ` · ${escapeHtml(targetEst.name)}` : ""} (${input.filteredLogs.length} eventos)</div>
       ${input.filteredLogs
         .map((log) => {
           const human = formatSecurityEventHumanReadable(log);
@@ -660,30 +742,59 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
         .join("")}
     `;
 
+  const establishmentBannerHtml = targetEst
+    ? `
+      <div style="border:1.5px solid #00C8D4;background:#f0fdfa;border-radius:10px;padding:10px 14px;margin-bottom:14px;break-inside:avoid;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:8.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;color:#0e7490;">Alcance Dedicado por Establecimiento</div>
+            <div style="font-size:14px;font-weight:800;color:#0e011f;margin-top:2px;">${escapeHtml(targetEst.name)}</div>
+            <div style="font-size:9.5px;color:#334155;margin-top:2px;">
+              Dominio: <strong class="mono">${escapeHtml(formatDisplayDomainClean(targetEst.domain))}</strong>
+              ${targetEst.tenantId ? ` · Tenant ID: <strong class="mono">#${escapeHtml(targetEst.tenantId)}</strong>` : ""}
+              ${targetEst.folio ? ` · Folio: <strong class="mono">${escapeHtml(targetEst.folio)}</strong>` : ""}
+            </div>
+          </div>
+          <div style="text-align:right;font-size:9.5px;">
+            <div><strong>Canal WhatsApp:</strong> <span class="pill ${targetEst.whatsappSuspended ? "pill-warn" : "pill-ok"}">${targetEst.whatsappSuspended ? "EN PAUSA PREVENTIVA" : "OPERATIVO"}</span></div>
+            <div style="margin-top:4px;"><strong>Candado Quirúrgico:</strong> <span class="pill ${targetEst.securityLock ? "pill-crit" : "pill-info"}">${targetEst.securityLock ? "ACTIVO" : "LIBERADO"}</span></div>
+          </div>
+        </div>
+        ${
+          targetEst.whatsappSuspended && targetEst.suspendedReason
+            ? `<div style="font-size:9px;color:#92400e;margin-top:6px;padding-top:6px;border-top:1px solid #99f6e4;"><strong>Motivo de pausa preventiva:</strong> ${escapeHtml(targetEst.suspendedReason)}</div>`
+            : ""
+        }
+      </div>
+    `
+    : "";
+
   const html = `<!doctype html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>${escapeHtml(reportCode)} — Informe Forense Hoteles de Venezuela</title>
+  <title>${escapeHtml(reportCode)} — ${escapeHtml(reportScopeTitle)} · Hoteles de Venezuela</title>
   <style>${PRINT_BASE_STYLES}</style>
 </head>
 <body>
   <div class="page-wrap">
     <header class="official-header">
       <div>
-        <div class="brand-kicker">Reporte Oficial de Auditoría Inmutable · public.security_audit_logs</div>
+        <div class="brand-kicker">${escapeHtml(reportScopeTitle)} · public.security_audit_logs</div>
         <h1 class="brand-title">Hoteles de Venezuela · Consola Forense Multi-Dominio &amp; Contención SaaS</h1>
         <p class="brand-operators">Operado por <strong>Webmasterpro Entertainment Corporation, C.A.</strong> y <strong>Hoteles de Venezuela LLC</strong></p>
       </div>
       <div class="header-meta">
         <span class="report-badge ${isNoIncidentCertificate ? "badge-normal" : "badge-audit"}">
-          ${isNoIncidentCertificate ? "Constancia Sin Novedad" : "Informe Forense Oficial"}
+          ${isNoIncidentCertificate ? "Constancia Sin Novedad" : isSingleEstablishment ? "Informe por Establecimiento" : "Informe Forense Oficial"}
         </span>
         <div><strong>Código:</strong> <span class="mono">${escapeHtml(reportCode)}</span></div>
         <div><strong>Emisión VE:</strong> ${escapeHtml(generatedAt.venezuela)}</div>
         <div><strong>Emisión UTC:</strong> <span class="mono">${escapeHtml(generatedAt.utc)}</span></div>
       </div>
     </header>
+
+    ${establishmentBannerHtml}
 
     <div class="meta-grid">
       <div class="meta-item">
@@ -695,21 +806,21 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
         <div>${escapeHtml(input.filterScope.dateRangeLabel)} · ${escapeHtml(input.filterScope.quickModeLabel)}</div>
       </div>
       <div class="meta-item">
-        <label>Dominio &amp; Establecimiento / Tenant</label>
-        <div><span class="mono">${escapeHtml(input.filterScope.domain === "ALL" ? "Todos los dominios monitoreados" : formatDisplayDomainClean(input.filterScope.domain))}</span> · ${escapeHtml(input.filterScope.tenantLabel)}</div>
+        <label>Establecimiento / Dominio Evaluado</label>
+        <div><strong>${escapeHtml(targetEst ? targetEst.name : "Reporte General Multi-Dominio")}</strong> · <span class="mono">${escapeHtml(targetEst ? formatDisplayDomainClean(targetEst.domain) : input.filterScope.domain === "ALL" ? "Todos los dominios" : formatDisplayDomainClean(input.filterScope.domain))}</span></div>
       </div>
       <div class="meta-item">
-        <label>Severidad, Categoría &amp; Filtro de Texto</label>
-        <div>Severidad: <strong>${escapeHtml(input.filterScope.severity)}</strong> · Categoría: <strong>${escapeHtml(input.filterScope.category)}</strong>${input.filterScope.searchQuery ? ` · Búsqueda: "${escapeHtml(input.filterScope.searchQuery)}"` : ""}</div>
+        <label>Severidad, Categoría &amp; Conteo Incluido</label>
+        <div>Severidad: <strong>${escapeHtml(input.filterScope.severity)}</strong> · Categoría: <strong>${escapeHtml(input.filterScope.category)}</strong> · Eventos incluidos: <strong>${input.filteredLogs.length}</strong>${input.filterScope.searchQuery ? ` · Búsqueda: "${escapeHtml(input.filterScope.searchQuery)}"` : ""}</div>
       </div>
     </div>
 
-    <div class="section-title">Resumen de Postura de Seguridad Multi-Dominio</div>
+    <div class="section-title">${targetEst ? `Estado de Seguridad · ${escapeHtml(targetEst.name)}` : "Resumen de Postura de Seguridad Multi-Dominio"}</div>
     <div class="posture-grid">
       <div class="posture-card">
-        <div class="k">Dominios Monitoreados</div>
-        <div class="v">${monitoredDomainStatus.length} activos</div>
-        <div class="s">Edge Cloudflare + Supabase</div>
+        <div class="k">${targetEst ? "Eventos Exportados" : "Dominios Monitoreados"}</div>
+        <div class="v">${targetEst ? `${input.filteredLogs.length}` : `${monitoredDomainStatus.length} activos`}</div>
+        <div class="s">${targetEst ? `De ${input.totalLogsInDatabase} en bitácora global` : "Edge Cloudflare + Supabase"}</div>
       </div>
       <div class="posture-card">
         <div class="k">Inmutabilidad SQL</div>
@@ -717,14 +828,14 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
         <div class="s">SEALED · NO-UPDATE / NO-DELETE</div>
       </div>
       <div class="posture-card">
-        <div class="k">Canales en Pausa Preventiva</div>
-        <div class="v">${bundle.security_posture.suspended_channels_count}</div>
-        <div class="s">Protección DOM wa.me activa</div>
+        <div class="k">${targetEst ? "Estado Canal WhatsApp" : "Canales en Pausa Preventiva"}</div>
+        <div class="v">${targetEst ? (targetEst.whatsappSuspended ? "EN PAUSA" : "ACTIVO") : bundle.security_posture.suspended_channels_count}</div>
+        <div class="s">${targetEst ? (targetEst.whatsappSuspended ? "Protección wa.me activa" : "Canal público operativo") : "Protección DOM wa.me activa"}</div>
       </div>
       <div class="posture-card">
-        <div class="k">Candados Quirúrgicos</div>
-        <div class="v">${bundle.security_posture.surgical_locks_count}</div>
-        <div class="s">Total registros tabla: ${input.totalLogsInDatabase}</div>
+        <div class="k">${targetEst ? "Candado Quirúrgico" : "Candados Quirúrgicos"}</div>
+        <div class="v">${targetEst ? (targetEst.securityLock ? "ACTIVO" : "LIBERADO") : bundle.security_posture.surgical_locks_count}</div>
+        <div class="s">${targetEst ? "Edición de bancos/teléfonos" : `Total registros tabla: ${input.totalLogsInDatabase}`}</div>
       </div>
     </div>
 
@@ -749,7 +860,7 @@ export async function buildForensicReportHtml(input: ForensicReportInput): Promi
       <div class="checksum-label">Huella Criptográfica de Integridad del Informe (SHA-256)</div>
       <div class="checksum-value">${escapeHtml(sha256)}</div>
       <div style="font-size:8.5px;color:#475569;margin-top:4px;">
-        Calculada sobre la carga canónica del informe (${escapeHtml(reportCode)} · ${input.filteredLogs.length} registros exportados). Cualquier alteración en el contenido modifica esta huella.
+        Calculada exclusivamente sobre este informe (${escapeHtml(reportCode)} · ${escapeHtml(reportScopeTitle)} · ${input.filteredLogs.length} registros exportados). Cualquier alteración en el contenido modifica esta huella.
       </div>
     </div>
 
@@ -1007,26 +1118,29 @@ export async function downloadForensicReportCsv(input: ForensicReportInput): Pro
   filename: string;
   sha256: string;
 }> {
-  const { reportCode, isNoIncidentCertificate, generatedAt, sha256, bundle } =
+  const { reportCode, reportScopeTitle, isNoIncidentCertificate, generatedAt, sha256, bundle } =
     await buildForensicExportBundle(input);
+  const targetEst = input.selectedEstablishment || null;
 
   const lines: string[] = [
     `# Hoteles de Venezuela · Consola Forense Multi-Dominio & Contencion SaaS`,
     `# Operado por Webmasterpro Entertainment Corporation C.A. y Hoteles de Venezuela LLC`,
     `# Codigo,${csvEscape(reportCode)}`,
-    `# Tipo,${csvEscape(isNoIncidentCertificate ? "Constancia de Operacion Normal / Sin Incidencias Registradas" : "Informe Forense de Auditoria Inmutable")}`,
+    `# Alcance,${csvEscape(reportScopeTitle)}`,
+    `# Tipo,${csvEscape(isNoIncidentCertificate ? `Constancia de Operacion Normal / Sin Incidencias Registradas${targetEst ? ` — ${targetEst.name}` : ""}` : "Informe Forense de Auditoria Inmutable")}`,
     `# Emision_UTC,${csvEscape(generatedAt.utc)}`,
     `# Emision_Venezuela,${csvEscape(generatedAt.venezuela)}`,
     `# Usuario_Emisor,${csvEscape(input.issuerEmail)}`,
-    `# Dominio_Filtro,${csvEscape(input.filterScope.domain)}`,
-    `# Tenant_Filtro,${csvEscape(input.filterScope.tenantLabel)}`,
+    `# Establecimiento,${csvEscape(targetEst ? `${targetEst.name} (${formatDisplayDomainClean(targetEst.domain)})` : "Todos los establecimientos (Reporte General)")}`,
+    `# Dominio_Filtro,${csvEscape(targetEst ? formatDisplayDomainClean(targetEst.domain) : input.filterScope.domain)}`,
+    `# Tenant_Filtro,${csvEscape(targetEst?.tenantId ? `ID #${targetEst.tenantId}` : input.filterScope.tenantLabel)}`,
     `# Severidad_Filtro,${csvEscape(input.filterScope.severity)}`,
     `# Categoria_Filtro,${csvEscape(input.filterScope.category)}`,
     `# Rango_Temporal,${csvEscape(input.filterScope.dateRangeLabel)}`,
-    `# Dominios_Monitoreados,${bundle.security_posture.monitored_domains_count}`,
+    `# Eventos_Incluidos,${input.filteredLogs.length}`,
     `# Inmutabilidad_SQL,${csvEscape(bundle.security_posture.sql_immutability)}`,
-    `# Canales_Pausa_Preventiva,${bundle.security_posture.suspended_channels_count}`,
-    `# Candados_Quirurgicos,${bundle.security_posture.surgical_locks_count}`,
+    `# Canal_WhatsApp_Estado,${csvEscape(targetEst ? (targetEst.whatsappSuspended ? "EN PAUSA PREVENTIVA" : "OPERATIVO") : `${bundle.security_posture.suspended_channels_count} en pausa preventiva`)}`,
+    `# Candado_Quirurgico_Estado,${csvEscape(targetEst ? (targetEst.securityLock ? "ACTIVO" : "LIBERADO") : `${bundle.security_posture.surgical_locks_count} activos`)}`,
     `# SHA256_Integridad,${csvEscape(sha256)}`,
     "",
     [
@@ -1053,8 +1167,12 @@ export async function downloadForensicReportCsv(input: ForensicReportInput): Pro
       [
         reportCode,
         generatedAt.iso,
-        input.filterScope.domain === "ALL" ? "ALL_MONITORED_DOMAINS" : input.filterScope.domain,
-        input.filterScope.tenant,
+        targetEst
+          ? formatDisplayDomainClean(targetEst.domain)
+          : input.filterScope.domain === "ALL"
+            ? "ALL_MONITORED_DOMAINS"
+            : input.filterScope.domain,
+        targetEst?.tenantId ?? input.filterScope.tenant,
         "INFO",
         "SYSTEM",
         "CONSTANCIA_SIN_NOVEDAD",
@@ -1064,7 +1182,7 @@ export async function downloadForensicReportCsv(input: ForensicReportInput): Pro
         "VE",
         "security_audit_logs",
         reportCode,
-        "Constancia de Operacion Normal / Sin Incidencias Registradas",
+        `Constancia de Operacion Normal / Sin Incidencias Registradas${targetEst ? ` — ${targetEst.name}` : ""}`,
         "Controles activos, RLS intactas e inmutabilidad SQL verificada sin anomalias en el periodo evaluado.",
       ]
         .map(csvEscape)

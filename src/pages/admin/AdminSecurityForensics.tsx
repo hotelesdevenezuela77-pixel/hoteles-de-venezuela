@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useAuth } from "../../lib/auth";
+import { supabase } from "../../lib/supabase";
+import { getSalesReceipts } from "../../lib/salesDepartmentStore";
 import { isStrictAdminUser } from "../../config/adminAccess";
 import { useLocation } from "wouter";
 import {
@@ -65,6 +67,7 @@ import {
   toggleChannelSuspension,
   recordSecurityAuditEvent,
   formatSecurityEventHumanReadable,
+  normalizeDomain,
   OFFICIAL_WHATSAPP_SUSPENDED_NOTICE_ES,
   type SecurityAuditLogRecord,
   type TenantSecurityControl,
@@ -82,7 +85,8 @@ import {
   printCleanHtmlDocument,
   type ForensicFilterScope,
   type ForensicReportInput,
-  type ManualForensicRecordType
+  type ManualForensicRecordType,
+  type SelectedEstablishmentReportTarget
 } from "../../lib/forensicReportExport";
 
 type QuickModeFilter = "ALL" | "ALERTS_AND_BLOCKS" | "EXCLUDE_ROUTINE_LOGINS" | "CRITICAL_ONLY";
@@ -127,6 +131,12 @@ export function AdminSecurityForensics() {
 
   // Estado del Modal "Exportar / Imprimir Informe Forense"
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportTargetKey, setExportTargetKey] = useState<string>("ALL");
+  const [exportTargetSearch, setExportTargetSearch] = useState<string>("");
+  const [exportQuickMode, setExportQuickMode] = useState<QuickModeFilter>("EXCLUDE_ROUTINE_LOGINS");
+  const [exportSeverity, setExportSeverity] = useState<SecuritySeverity | "ALL">("ALL");
+  const [exportCategory, setExportCategory] = useState<SecurityEventCategory | "ALL">("ALL");
+  const [exportDateRange, setExportDateRange] = useState<"ALL" | "24H" | "7D" | "30D">("ALL");
   const [exportPreviewMeta, setExportPreviewMeta] = useState<{
     reportCode: string;
     sha256: string;
@@ -136,6 +146,9 @@ export function AdminSecurityForensics() {
   } | null>(null);
   const [exportActionBusy, setExportActionBusy] = useState<"print" | "json" | "csv" | null>(null);
   const [printingSingleId, setPrintingSingleId] = useState<string | null>(null);
+  const [directoryEstablishments, setDirectoryEstablishments] = useState<
+    Array<{ id: number; name: string; slug: string; domain: string; folio: string | null }>
+  >([]);
 
   // Estado del Modal "Documentar Situación / Constancia Inmutable"
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -201,6 +214,52 @@ export function AdminSecurityForensics() {
       window.removeEventListener("hdv_security_audit_log_added", onUpdated);
     };
   }, [loadForensicsData]);
+
+  // Carga ligera de solo lectura de establecimientos y folios para el buscador de reportes
+  useEffect(() => {
+    let active = true;
+    async function loadDirectoryCatalog() {
+      const receipts = getSalesReceipts();
+      const folioBySlug = new Map<string, string>();
+      const folioById = new Map<number, string>();
+      receipts.forEach(r => {
+        if (!r?.folio) return;
+        if (r.establishmentSlug) folioBySlug.set(r.establishmentSlug.toLowerCase().trim(), r.folio);
+        if (typeof r.establishmentId === "number") folioById.set(r.establishmentId, r.folio);
+      });
+
+      try {
+        const { data } = await supabase
+          .from("establishments")
+          .select("id, name, slug, website")
+          .order("name", { ascending: true })
+          .limit(200);
+        if (active && Array.isArray(data)) {
+          setDirectoryEstablishments(
+            data
+              .filter((row: any) => row && row.id && row.name)
+              .map((row: any) => {
+                const slug = String(row.slug || "").trim().toLowerCase();
+                const idNum = Number(row.id);
+                return {
+                  id: idNum,
+                  name: String(row.name).trim(),
+                  slug,
+                  domain: row.website ? normalizeDomain(row.website) : "hotelesdevenezuela.com",
+                  folio: folioById.get(idNum) || (slug ? folioBySlug.get(slug) || null : null)
+                };
+              })
+          );
+        }
+      } catch {
+        // Fallback silencioso: sigue usando controls y logs
+      }
+    }
+    loadDirectoryCatalog();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Auto-refresh programable cuando la telemetría viva está activa
   useEffect(() => {
@@ -478,6 +537,235 @@ export function AdminSecurityForensics() {
     return options;
   }, [controls]);
 
+  // Catálogo unificado de Establecimientos / Tenants disponibles para el selector de reportes
+  const reportEstablishmentOptions = useMemo(() => {
+    interface ReportEstOption extends SelectedEstablishmentReportTarget {
+      key: string;
+      eventCount: number;
+    }
+
+    const receipts = getSalesReceipts();
+    const folioBySlug = new Map<string, string>();
+    const folioById = new Map<number, string>();
+    receipts.forEach(r => {
+      if (!r?.folio) return;
+      if (r.establishmentSlug) folioBySlug.set(r.establishmentSlug.toLowerCase().trim(), r.folio);
+      if (typeof r.establishmentId === "number") folioById.set(r.establishmentId, r.folio);
+    });
+
+    const matchesTarget = (log: SecurityAuditLogRecord, target: SelectedEstablishmentReportTarget) => {
+      if (target.tenantId !== null && log.tenant_id !== null && Number(log.tenant_id) === target.tenantId) {
+        return true;
+      }
+      if (target.slug && log.tenant_slug && log.tenant_slug.toLowerCase().trim() === target.slug.toLowerCase().trim()) {
+        return true;
+      }
+      const cleanTargetDom = formatDisplayDomain(target.domain).toLowerCase();
+      const cleanLogDom = formatDisplayDomain(log.source_domain).toLowerCase();
+      if (cleanTargetDom && cleanTargetDom !== "hotelesdevenezuela.com" && cleanLogDom === cleanTargetDom) {
+        return true;
+      }
+      if (target.folio) {
+        const folioUpper = target.folio.toUpperCase();
+        const recId = String(log.record_id || "").toUpperCase();
+        const refFolio = String(log.changes?.after?.reference_folio_or_ticket || "").toUpperCase();
+        if (recId === folioUpper || refFolio === folioUpper) return true;
+      }
+      return false;
+    };
+
+    const byKey = new Map<string, ReportEstOption>();
+
+    // 1. Todos los tenants en matriz de controles (Aparto Posada del Mar ID #2 primero)
+    const sortedControls = [...controls].sort((a, b) => {
+      if (a.tenant_id === 2) return -1;
+      if (b.tenant_id === 2) return 1;
+      return a.tenant_name.localeCompare(b.tenant_name);
+    });
+
+    sortedControls.forEach(ctrl => {
+      const key = `tenant:${ctrl.tenant_id}`;
+      const cleanDom = formatDisplayDomain(ctrl.source_domain).toLowerCase();
+      const slug = (ctrl.tenant_slug || "").toLowerCase().trim() || null;
+      const target: SelectedEstablishmentReportTarget = {
+        tenantId: ctrl.tenant_id,
+        slug,
+        name: ctrl.tenant_name,
+        domain: cleanDom,
+        folio: folioById.get(ctrl.tenant_id) || (slug ? folioBySlug.get(slug) || null : null),
+        whatsappSuspended: Boolean(ctrl.whatsapp_suspended),
+        phoneSuspended: Boolean(ctrl.phone_suspended),
+        securityLock: Boolean(ctrl.security_lock),
+        bankEditLocked: Boolean(ctrl.bank_edit_locked),
+        suspendedReason: ctrl.suspended_reason || null
+      };
+      byKey.set(key, {
+        ...target,
+        key,
+        eventCount: logs.filter(l => matchesTarget(l, target)).length
+      });
+    });
+
+    // 2. Establecimientos adicionales desde el directorio Supabase (solo lectura)
+    directoryEstablishments.forEach(est => {
+      const key = `tenant:${est.id}`;
+      if (byKey.has(key)) {
+        const existing = byKey.get(key)!;
+        if (!existing.folio && est.folio) existing.folio = est.folio;
+        return;
+      }
+      const target: SelectedEstablishmentReportTarget = {
+        tenantId: est.id,
+        slug: est.slug || null,
+        name: est.name,
+        domain: formatDisplayDomain(est.domain).toLowerCase(),
+        folio: est.folio || null,
+        whatsappSuspended: false,
+        phoneSuspended: false,
+        securityLock: false,
+        bankEditLocked: false,
+        suspendedReason: null
+      };
+      byKey.set(key, {
+        ...target,
+        key,
+        eventCount: logs.filter(l => matchesTarget(l, target)).length
+      });
+    });
+
+    // 3. Cualquier tenant adicional detectado en los logs
+    logs.forEach(l => {
+      if (typeof l.tenant_id === "number" && l.tenant_id > 0) {
+        const key = `tenant:${l.tenant_id}`;
+        if (!byKey.has(key)) {
+          const dom = formatDisplayDomain(l.source_domain).toLowerCase();
+          const slug = (l.tenant_slug || "").toLowerCase().trim() || null;
+          const target: SelectedEstablishmentReportTarget = {
+            tenantId: l.tenant_id,
+            slug,
+            name: slug ? slug.replace(/-/g, " ").replace(/\b\w/g, ch => ch.toUpperCase()) : `Tenant #${l.tenant_id}`,
+            domain: dom,
+            folio: folioById.get(l.tenant_id) || (slug ? folioBySlug.get(slug) || null : null),
+            whatsappSuspended: false,
+            phoneSuspended: false,
+            securityLock: false,
+            bankEditLocked: false,
+            suspendedReason: null
+          };
+          byKey.set(key, {
+            ...target,
+            key,
+            eventCount: logs.filter(item => matchesTarget(item, target)).length
+          });
+        }
+      }
+    });
+
+    return Array.from(byKey.values());
+  }, [controls, directoryEstablishments, logs]);
+
+  const filteredReportEstablishmentOptions = useMemo(() => {
+    const q = exportTargetSearch
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+    if (!q) return reportEstablishmentOptions;
+    return reportEstablishmentOptions.filter(opt => {
+      const hay = [
+        opt.name,
+        opt.domain,
+        opt.slug || "",
+        opt.tenantId !== null ? `${opt.tenantId} #${opt.tenantId} id ${opt.tenantId}` : "",
+        opt.folio || ""
+      ]
+        .join(" ")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [reportEstablishmentOptions, exportTargetSearch]);
+
+  const selectedExportEstablishment = useMemo(() => {
+    if (exportTargetKey === "ALL") return null;
+    return reportEstablishmentOptions.find(opt => opt.key === exportTargetKey) || null;
+  }, [exportTargetKey, reportEstablishmentOptions]);
+
+  const exportScopedLogs = useMemo(() => {
+    const now = Date.now();
+    return logs.filter(log => {
+      // 1. Filtro estricto por establecimiento elegido (cuando no es "ALL")
+      if (selectedExportEstablishment) {
+        const cleanTargetDom = formatDisplayDomain(selectedExportEstablishment.domain).toLowerCase();
+        const cleanLogDom = formatDisplayDomain(log.source_domain).toLowerCase();
+        const matchTenantId =
+          selectedExportEstablishment.tenantId !== null &&
+          log.tenant_id !== null &&
+          Number(log.tenant_id) === selectedExportEstablishment.tenantId;
+        const matchSlug =
+          Boolean(selectedExportEstablishment.slug) &&
+          Boolean(log.tenant_slug) &&
+          log.tenant_slug!.toLowerCase().trim() === selectedExportEstablishment.slug!.toLowerCase().trim();
+        const matchDomain =
+          cleanTargetDom !== "hotelesdevenezuela.com" && cleanLogDom === cleanTargetDom;
+        const matchFolio =
+          Boolean(selectedExportEstablishment.folio) &&
+          (String(log.record_id || "").toUpperCase() === selectedExportEstablishment.folio!.toUpperCase() ||
+            String(log.changes?.after?.reference_folio_or_ticket || "").toUpperCase() ===
+              selectedExportEstablishment.folio!.toUpperCase());
+
+        if (!matchTenantId && !matchSlug && !matchDomain && !matchFolio) return false;
+      } else if (domainFilter !== "ALL" && formatDisplayDomain(log.source_domain) !== formatDisplayDomain(domainFilter)) {
+        return false;
+      }
+
+      // 2. Filtros de modo, severidad, categoría y ventana temporal del reporte
+      if (exportQuickMode === "ALERTS_AND_BLOCKS" && !isContainmentOrAlertEvent(log)) return false;
+      if (exportQuickMode === "EXCLUDE_ROUTINE_LOGINS" && isRoutineLoginEvent(log)) return false;
+      if (exportQuickMode === "CRITICAL_ONLY" && log.severity !== "CRITICAL") return false;
+      if (exportSeverity !== "ALL" && log.severity !== exportSeverity) return false;
+      if (exportCategory !== "ALL" && log.event_category !== exportCategory) return false;
+
+      if (exportDateRange !== "ALL") {
+        const logTs = new Date(log.created_at).getTime();
+        const maxAgeMs =
+          exportDateRange === "24H"
+            ? 24 * 3600000
+            : exportDateRange === "7D"
+            ? 7 * 24 * 3600000
+            : 30 * 24 * 3600000;
+        if (now - logTs > maxAgeMs) return false;
+      }
+
+      if (searchQuery.trim() && !selectedExportEstablishment) {
+        const q = searchQuery.toLowerCase().trim();
+        const human = formatSecurityEventHumanReadable(log);
+        const match =
+          human.title.toLowerCase().includes(q) ||
+          human.subtitle.toLowerCase().includes(q) ||
+          (log.actor_email || "").toLowerCase().includes(q) ||
+          (log.source_domain || "").toLowerCase().includes(q) ||
+          (log.action || "").toLowerCase().includes(q) ||
+          (log.ip_address || "").toLowerCase().includes(q);
+        if (!match) return false;
+      }
+
+      return true;
+    });
+  }, [
+    logs,
+    selectedExportEstablishment,
+    domainFilter,
+    exportQuickMode,
+    exportSeverity,
+    exportCategory,
+    exportDateRange,
+    searchQuery,
+    isContainmentOrAlertEvent,
+    isRoutineLoginEvent
+  ]);
+
   const buildCurrentReportInput = useCallback((): ForensicReportInput => {
     const quickModeLabelMap: Record<QuickModeFilter, string> = {
       EXCLUDE_ROUTINE_LOGINS: "Excluir LOGIN Rutinarios (Recomendado)",
@@ -491,28 +779,22 @@ export function AdminSecurityForensics() {
       "7D": "Últimos 7 días",
       "30D": "Últimos 30 días"
     };
-    const matchedTenant =
-      tenantFilter === "ALL"
-        ? null
-        : controls.find(c => String(c.tenant_id) === tenantFilter) || null;
-    const tenantLabel =
-      tenantFilter === "ALL"
-        ? "Todos los establecimientos"
-        : matchedTenant
-        ? `${matchedTenant.tenant_name} (ID #${matchedTenant.tenant_id})`
-        : `Tenant ID #${tenantFilter}`;
 
     const filterScope: ForensicFilterScope = {
-      quickMode,
-      quickModeLabel: quickModeLabelMap[quickMode],
-      domain: domainFilter,
-      tenant: tenantFilter,
-      tenantLabel,
-      severity: severityFilter,
-      category: categoryFilter,
-      dateRange: dateRangeFilter,
-      dateRangeLabel: dateRangeLabelMap[dateRangeFilter],
-      searchQuery: searchQuery.trim()
+      quickMode: exportQuickMode,
+      quickModeLabel: quickModeLabelMap[exportQuickMode],
+      domain: selectedExportEstablishment ? selectedExportEstablishment.domain : domainFilter,
+      tenant: selectedExportEstablishment?.tenantId
+        ? String(selectedExportEstablishment.tenantId)
+        : "ALL",
+      tenantLabel: selectedExportEstablishment
+        ? `${selectedExportEstablishment.name}${selectedExportEstablishment.tenantId ? ` (ID #${selectedExportEstablishment.tenantId})` : ""}`
+        : "Todos los establecimientos (Reporte General)",
+      severity: exportSeverity,
+      category: exportCategory,
+      dateRange: exportDateRange,
+      dateRangeLabel: dateRangeLabelMap[exportDateRange],
+      searchQuery: selectedExportEstablishment ? "" : searchQuery.trim()
     };
 
     return {
@@ -520,42 +802,74 @@ export function AdminSecurityForensics() {
       issuerName: profile?.name || null,
       issuerId: user?.id || null,
       filterScope,
-      filteredLogs,
+      filteredLogs: exportScopedLogs,
       totalLogsInDatabase: logs.length,
       monitoredDomains: uniqueDomains.map(d => formatDisplayDomain(d)),
       controls,
-      apiLatencyMs
+      apiLatencyMs,
+      selectedEstablishment: selectedExportEstablishment
     };
   }, [
-    quickMode,
+    exportQuickMode,
+    exportSeverity,
+    exportCategory,
+    exportDateRange,
+    selectedExportEstablishment,
     domainFilter,
-    tenantFilter,
-    severityFilter,
-    categoryFilter,
-    dateRangeFilter,
     searchQuery,
     user,
     profile,
-    filteredLogs,
+    exportScopedLogs,
     logs.length,
     uniqueDomains,
     controls,
     apiLatencyMs
   ]);
 
-  const handleOpenExportModal = async () => {
+  // Recalcular en tiempo real el código y huella SHA-256 al cambiar establecimiento o filtros del modal
+  useEffect(() => {
+    if (!isExportModalOpen) return;
+    let cancelled = false;
+    async function refreshExportPreview() {
+      const input = buildCurrentReportInput();
+      const { reportCode, sha256, isNoIncidentCertificate, generatedAt } =
+        await buildForensicExportBundle(input);
+      if (!cancelled) {
+        setExportPreviewMeta({
+          reportCode,
+          sha256,
+          isNoIncidentCertificate,
+          generatedUtc: generatedAt.utc,
+          generatedVe: generatedAt.venezuela
+        });
+      }
+    }
+    void refreshExportPreview();
+    return () => {
+      cancelled = true;
+    };
+  }, [isExportModalOpen, buildCurrentReportInput]);
+
+  const handleOpenExportModal = (overrideTargetKey?: string) => {
+    // Sincronizar alcance inicial con los filtros activos de la terminal (sin modificar controles/candados)
+    if (overrideTargetKey) {
+      setExportTargetKey(overrideTargetKey);
+    } else if (tenantFilter !== "ALL") {
+      setExportTargetKey(`tenant:${tenantFilter}`);
+    } else if (domainFilter !== "ALL") {
+      const matchByDom = reportEstablishmentOptions.find(
+        opt => formatDisplayDomain(opt.domain).toLowerCase() === formatDisplayDomain(domainFilter).toLowerCase()
+      );
+      setExportTargetKey(matchByDom ? matchByDom.key : "ALL");
+    } else {
+      setExportTargetKey("ALL");
+    }
+    setExportTargetSearch("");
+    setExportQuickMode(quickMode);
+    setExportSeverity(severityFilter);
+    setExportCategory(categoryFilter);
+    setExportDateRange(dateRangeFilter);
     setIsExportModalOpen(true);
-    setExportPreviewMeta(null);
-    const input = buildCurrentReportInput();
-    const { reportCode, sha256, isNoIncidentCertificate, generatedAt } =
-      await buildForensicExportBundle(input);
-    setExportPreviewMeta({
-      reportCode,
-      sha256,
-      isNoIncidentCertificate,
-      generatedUtc: generatedAt.utc,
-      generatedVe: generatedAt.venezuela
-    });
   };
 
   const handlePrintForensicReport = async () => {
@@ -563,11 +877,14 @@ export function AdminSecurityForensics() {
     try {
       const input = buildCurrentReportInput();
       const { html, reportCode, isNoIncidentCertificate } = await buildForensicReportHtml(input);
-      printCleanHtmlDocument(html, `${reportCode} — Informe Forense HDV`);
+      const scopeLabel = selectedExportEstablishment
+        ? selectedExportEstablishment.name
+        : "Reporte General Multi-Dominio";
+      printCleanHtmlDocument(html, `${reportCode} — ${scopeLabel}`);
       setPulseStatus(
         isNoIncidentCertificate
-          ? `Constancia de Operación Normal (${reportCode}) lista para imprimir / guardar como PDF.`
-          : `Informe Forense (${reportCode} · ${filteredLogs.length} eventos) listo para imprimir / guardar como PDF.`
+          ? `Constancia Sin Novedad (${scopeLabel} · ${reportCode}) lista para imprimir / guardar como PDF.`
+          : `Informe Forense de ${scopeLabel} (${reportCode} · ${exportScopedLogs.length} eventos) listo para imprimir / guardar como PDF.`
       );
       setTimeout(() => setPulseStatus(null), 5000);
     } finally {
@@ -1071,9 +1388,9 @@ export function AdminSecurityForensics() {
 
               <button
                 type="button"
-                onClick={() => void handleOpenExportModal()}
+                onClick={() => handleOpenExportModal()}
                 className="px-3.5 py-2.5 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-md shadow-[#FF0096]/25"
-                title="Exportar o imprimir informe forense limpio (incluye Constancia Sin Novedad y SHA-256)"
+                title="Exportar o imprimir informe forense limpio (por establecimiento o general, incluye Constancia Sin Novedad y SHA-256)"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Exportar / Imprimir Informe</span>
@@ -1951,11 +2268,31 @@ export function AdminSecurityForensics() {
               </div>
             </div>
 
-            {/* Acciones de Terminal Forense + Buscador Instantáneo */}
+            {/* Acciones de Terminal Forense + Selector Rápido de Reporte por Establecimiento + Buscador */}
             <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-end">
+              <select
+                value={tenantFilter}
+                onChange={e => {
+                  const val = e.target.value;
+                  setTenantFilter(val);
+                  if (val === "ALL") {
+                    setDomainFilter("ALL");
+                  }
+                }}
+                aria-label="Seleccionar establecimiento para filtrar o emitir reporte"
+                className="px-3 py-2.5 rounded-xl bg-[#1a0533] border border-[#00C8D4]/40 text-xs font-bold text-white cursor-pointer focus:outline-none focus:border-[#00C8D4] max-w-[230px]"
+              >
+                <option value="ALL">Reporte: Todos los establecimientos</option>
+                {reportEstablishmentOptions.map(opt => (
+                  <option key={opt.key} value={String(opt.tenantId ?? "")}>
+                    {opt.name} ({opt.eventCount})
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
-                onClick={() => void handleOpenExportModal()}
+                onClick={() => handleOpenExportModal()}
                 className="px-3.5 py-2.5 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-black tracking-wide transition-all flex items-center gap-1.5 cursor-pointer shadow-md shrink-0"
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -2177,7 +2514,7 @@ export function AdminSecurityForensics() {
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => void handleOpenExportModal()}
+                  onClick={() => handleOpenExportModal()}
                   className="px-4 py-2 rounded-xl bg-[#FF0096] hover:opacity-95 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5 shadow-md"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -2546,11 +2883,15 @@ export function AdminSecurityForensics() {
                 </div>
                 <div>
                   <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#00C8D4] block">
-                    Hoteles de Venezuela · Consola Forense Multi-Dominio
+                    {selectedExportEstablishment
+                      ? `Reporte por Establecimiento · ${selectedExportEstablishment.name}`
+                      : "Reporte General Multi-Dominio · Hoteles de Venezuela"}
                   </span>
                   <h3 className="text-lg font-serif font-bold text-white leading-snug mt-0.5">
-                    {filteredLogs.length === 0
-                      ? "Constancia de Operación Normal / Sin Incidencias"
+                    {exportScopedLogs.length === 0
+                      ? `Constancia Sin Incidencias${selectedExportEstablishment ? ` · ${selectedExportEstablishment.name}` : ""}`
+                      : selectedExportEstablishment
+                      ? `Informe Forense · ${selectedExportEstablishment.name}`
                       : "Exportar / Imprimir Informe Forense Oficial"}
                   </h3>
                   <p className="text-[11px] text-slate-300 mt-0.5">
@@ -2569,21 +2910,218 @@ export function AdminSecurityForensics() {
             </div>
 
             <div className="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
+              {/* SELECTOR / BUSCADOR DE ESTABLECIMIENTO O TENANT PARA EL REPORTE */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-[#00C8D4] flex items-center justify-center shrink-0">
+                      <Building2 className="w-4 h-4 text-white" />
+                    </div>
+                    <div>
+                      <span className="block text-xs font-bold uppercase tracking-wider text-[#0e011f]">
+                        Establecimiento / Tenant del Reporte
+                      </span>
+                      <span className="block text-[11px] text-slate-500">
+                        Filtra el informe únicamente a un establecimiento (ej. Aparto Posada del Mar) o genera el Reporte General
+                      </span>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[#0e011f]">
+                    {exportScopedLogs.length} eventos seleccionados
+                  </span>
+                </div>
+
+                {/* Buscador rápido por nombre, dominio, ID o folio */}
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={exportTargetSearch}
+                    onChange={e => setExportTargetSearch(e.target.value)}
+                    placeholder="Buscar establecimiento por nombre, dominio, ID o folio (ej. Aparto Posada del Mar, apartoposadadelmar.net, ID 2)..."
+                    className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-white text-xs text-[#0f172a] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
+                  />
+                  {exportTargetSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setExportTargetSearch("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      aria-label="Limpiar búsqueda de establecimiento"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Lista seleccionable */}
+                <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setExportTargetKey("ALL")}
+                    className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      exportTargetKey === "ALL" ? "bg-cyan-50/90" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="block text-xs font-bold text-[#0e011f]">
+                        Todos los establecimientos (Reporte General)
+                      </span>
+                      <span className="block text-[11px] text-slate-500">
+                        Incluye todos los dominios monitoreados ({uniqueDomains.length} dominios)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                        {logs.length} total
+                      </span>
+                      {exportTargetKey === "ALL" && (
+                        <CheckCircle2 className="w-4 h-4 text-[#00C8D4]" />
+                      )}
+                    </div>
+                  </button>
+
+                  {filteredReportEstablishmentOptions.length === 0 ? (
+                    <div className="p-3 text-center text-xs text-slate-500">
+                      No se encontraron establecimientos que coincidan con &ldquo;{exportTargetSearch}&rdquo;.
+                    </div>
+                  ) : (
+                    filteredReportEstablishmentOptions.map(opt => {
+                      const isSelected = exportTargetKey === opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setExportTargetKey(opt.key)}
+                          className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isSelected ? "bg-cyan-50/90" : "hover:bg-slate-50"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-bold text-[#0e011f] truncate">
+                                {opt.name}
+                              </span>
+                              {opt.tenantId !== null && (
+                                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                  ID #{opt.tenantId}
+                                </span>
+                              )}
+                              {opt.folio && (
+                                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-purple-50 text-[#9B00CC] border border-purple-200">
+                                  {opt.folio}
+                                </span>
+                              )}
+                              {opt.whatsappSuspended && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                  Canal en Pausa
+                                </span>
+                              )}
+                              {opt.securityLock && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-pink-50 text-[#FF0096] border border-pink-200">
+                                  Candado Activo
+                                </span>
+                              )}
+                            </div>
+                            <span className="block text-[11px] font-mono text-slate-500 truncate mt-0.5">
+                              {opt.domain}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                              {opt.eventCount} ev.
+                            </span>
+                            {isSelected && <CheckCircle2 className="w-4 h-4 text-[#00C8D4]" />}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Filtros rápidos de acotamiento del reporte (sin tocar candados ni canales) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Rango Fechas
+                    </label>
+                    <select
+                      value={exportDateRange}
+                      onChange={e => setExportDateRange(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-[#0f172a]"
+                    >
+                      <option value="ALL">Todo el historial</option>
+                      <option value="24H">Últimas 24h</option>
+                      <option value="7D">Últimos 7 días</option>
+                      <option value="30D">Últimos 30 días</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Severidad
+                    </label>
+                    <select
+                      value={exportSeverity}
+                      onChange={e => setExportSeverity(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-[#0f172a]"
+                    >
+                      <option value="ALL">Todas</option>
+                      <option value="CRITICAL">CRITICAL</option>
+                      <option value="WARNING">WARNING</option>
+                      <option value="INFO">INFO</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Categoría
+                    </label>
+                    <select
+                      value={exportCategory}
+                      onChange={e => setExportCategory(e.target.value as any)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-[#0f172a]"
+                    >
+                      <option value="ALL">Todas</option>
+                      <option value="SECURITY_ALERT">SECURITY_ALERT</option>
+                      <option value="CONTACT_CHANGE">CONTACT_CHANGE</option>
+                      <option value="FINANCE_CHANGE">FINANCE_CHANGE</option>
+                      <option value="RATE_UPDATE">RATE_UPDATE</option>
+                      <option value="AUTH">AUTH</option>
+                      <option value="SYSTEM">SYSTEM</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      Modo Vista
+                    </label>
+                    <select
+                      value={exportQuickMode}
+                      onChange={e => setExportQuickMode(e.target.value as QuickModeFilter)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-[#0f172a]"
+                    >
+                      <option value="EXCLUDE_ROUTINE_LOGINS">Sin LOGIN rutinarios</option>
+                      <option value="ALERTS_AND_BLOCKS">Solo Alertas &amp; Bloqueos</option>
+                      <option value="CRITICAL_ONLY">Solo CRITICAL</option>
+                      <option value="ALL">Ver Todo</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
               {/* Banner explícito de estado (con eventos vs Constancia Sin Novedad) */}
-              {filteredLogs.length === 0 ? (
+              {exportScopedLogs.length === 0 ? (
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-start gap-3">
                   <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center shrink-0">
                     <FileCheck2 className="w-5 h-5 text-white" />
                   </div>
                   <div className="text-xs text-emerald-950 space-y-1">
                     <p className="font-bold text-sm">
-                      Modo Activo: Constancia de Operación Normal / Sin Incidencias Registradas
+                      Modo Activo: Constancia de Operación Normal / Sin Incidencias
+                      {selectedExportEstablishment ? ` — ${selectedExportEstablishment.name}` : ""}
                     </p>
                     <p className="leading-relaxed text-emerald-900">
-                      El filtro seleccionado arroja <strong>0 alertas o incidencias</strong>. El informe se
-                      emitirá explícitamente como constancia formal verificando que la inmutabilidad SQL,
-                      las políticas RLS y el monitoreo de los {uniqueDomains.length} dominios estuvieron
-                      activos sin anomalías.
+                      El alcance seleccionado arroja <strong>0 alertas o incidencias</strong>. El informe se
+                      emitirá explícitamente como constancia formal verificando controles activos,
+                      inmutabilidad SQL y políticas RLS sin anomalías
+                      {selectedExportEstablishment ? ` para ${selectedExportEstablishment.name} (${selectedExportEstablishment.domain}).` : "."}
                     </p>
                   </div>
                 </div>
@@ -2594,12 +3132,14 @@ export function AdminSecurityForensics() {
                   </div>
                   <div className="text-xs text-slate-700 space-y-1">
                     <p className="font-bold text-sm text-[#0e011f]">
-                      Informe Estructurado de Auditoría ({filteredLogs.length} eventos incluidos)
+                      {selectedExportEstablishment
+                        ? `Informe Enfocado: ${selectedExportEstablishment.name} (${exportScopedLogs.length} eventos)`
+                        : `Informe General Multi-Dominio (${exportScopedLogs.length} eventos incluidos)`}
                     </p>
                     <p className="leading-relaxed">
-                      Incluye postura de seguridad de los {uniqueDomains.length} dominios monitoreados,
-                      estado de canales en pausa preventiva ({stats.suspendedChannels}), candados
-                      quirúrgicos ({stats.lockedTenants}) y detalle cronológico inmutable.
+                      {selectedExportEstablishment
+                        ? `Estado actual — Canal WhatsApp: ${selectedExportEstablishment.whatsappSuspended ? "En Pausa Preventiva" : "Operativo"} · Candado Quirúrgico: ${selectedExportEstablishment.securityLock ? "ACTIVO" : "Liberado"} · Dominio: ${selectedExportEstablishment.domain}.`
+                        : `Incluye postura de seguridad de los ${uniqueDomains.length} dominios monitoreados, canales en pausa preventiva (${stats.suspendedChannels}) y candados quirúrgicos (${stats.lockedTenants}).`}
                     </p>
                   </div>
                 </div>
@@ -2628,11 +3168,12 @@ export function AdminSecurityForensics() {
                 </div>
                 <div>
                   <span className="text-[10px] font-bold uppercase text-slate-500 block">
-                    Dominio &amp; Tenant
+                    Alcance del Reporte
                   </span>
                   <span className="font-semibold text-slate-800">
-                    {domainFilter === "ALL" ? "Todos los dominios" : formatDisplayDomain(domainFilter)} ·{" "}
-                    {tenantFilter === "ALL" ? "Todos los tenants" : `Tenant #${tenantFilter}`}
+                    {selectedExportEstablishment
+                      ? `${selectedExportEstablishment.name} (${selectedExportEstablishment.domain})`
+                      : "Reporte General Multi-Dominio"}
                   </span>
                 </div>
                 <div>
@@ -2640,7 +3181,7 @@ export function AdminSecurityForensics() {
                     Severidad, Categoría &amp; Ventana
                   </span>
                   <span className="font-semibold text-slate-800">
-                    {severityFilter} · {categoryFilter} · {dateRangeFilter}
+                    {exportSeverity} · {exportCategory} · {exportDateRange} · {exportScopedLogs.length} ev.
                   </span>
                 </div>
               </div>
