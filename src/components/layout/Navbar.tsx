@@ -208,7 +208,7 @@ export function Navbar() {
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-52 bg-white border border-gray-100 rounded-2xl shadow-xl py-2" style={{ zIndex: 10000 }}>
+                <div className="absolute right-0 top-full mt-2 w-52 max-h-[calc(100vh-76px)] max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-2xl shadow-xl py-2" style={{ zIndex: 10000 }}>
                   <div className="px-4 py-2 border-b border-gray-50">
                     <p className="text-xs text-gray-800 truncate font-mono font-bold">{user.email}</p>
                     <p className="text-[10px] text-brand-magenta font-black uppercase tracking-wider mt-0.5">
@@ -294,9 +294,9 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Menú Móvil */}
+      {/* Menú Móvil / Cajón de Navegación */}
       {mobileOpen && (
-        <div className="xl:hidden bg-white border-t border-gray-100 px-4 py-3 flex flex-col gap-1 shadow-lg animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="xl:hidden bg-white border-t border-gray-100 px-4 py-3 pb-6 flex flex-col gap-1 shadow-lg max-h-[calc(100vh-60px)] max-h-[calc(100dvh-60px)] overflow-y-auto overscroll-contain hdv-owner-sidebar-scroll animate-in fade-in slide-in-from-top-2 duration-150">
           {visibleLinks.map((l) => (
             <Link
               key={l.href}

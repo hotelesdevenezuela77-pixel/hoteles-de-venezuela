@@ -493,7 +493,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
       {/* ── SIDEBAR LATERAL RETRÁCTIL & MOBILE DRAWER (ZONA DE SCROLL INDEPENDIENTE IZQUIERDA) ── */}
       <aside
-        className={`transition-all duration-300 ease-in-out shrink-0 flex flex-col h-full max-h-screen border-r border-white/5 shadow-2xl z-30 ${
+        className={`transition-all duration-300 ease-in-out shrink-0 flex flex-col h-full max-h-screen max-h-[100dvh] min-h-0 border-r border-white/5 shadow-2xl z-30 ${
           mobileMenuOpen
             ? "fixed inset-y-0 left-0 z-50 w-[270px] translate-x-0"
             : "fixed inset-y-0 left-0 z-50 -translate-x-full md:static md:translate-x-0"
@@ -549,7 +549,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Elementos de Navegación (ÁREA DE SCROLL INDEPENDIENTE DEL MENÚ LATERAL) */}
-        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-4 custom-admin-scrollbar overscroll-contain">
+        <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 pb-8 space-y-4 custom-admin-scrollbar overscroll-contain">
           {/* Sección destacada de Módulos Anclados (solo visible cuando hay al menos 1 anclado) */}
           {pinnedMenuItems.length > 0 && (
             <div className="space-y-1">

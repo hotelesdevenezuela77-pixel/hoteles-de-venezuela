@@ -300,7 +300,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
 
               {/* Menu Desplegable Segmento 1 */}
               {destOpen && (
-                <div className="absolute top-full left-0 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-96 overflow-y-auto">
+                <div className="absolute top-full left-0 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-[min(24rem,55vh)] overflow-y-auto overscroll-contain">
                   {DESTINATIONS_LIST.map((item) => {
                     const IconC = item.icon;
                     const isSelected = destination === item.val;
@@ -351,7 +351,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
 
               {/* Menu Desplegable Segmento 2 */}
               {catOpen && (
-                <div className="absolute top-full left-0 md:left-1/2 md:-translate-x-1/2 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-96 overflow-y-auto">
+                <div className="absolute top-full left-0 md:left-1/2 md:-translate-x-1/2 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-[min(24rem,55vh)] overflow-y-auto overscroll-contain">
                   {CATEGORIES_LIST.map((item) => {
                     const IconC = item.icon;
                     const isSelected = category === item.val;
@@ -402,7 +402,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
 
               {/* Menu Desplegable Segmento 3 con Iconos Unicolor */}
               {expOpen && (
-                <div className="absolute top-full left-0 md:left-auto md:right-0 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-96 overflow-y-auto">
+                <div className="absolute top-full left-0 md:left-auto md:right-0 mt-2.5 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl shadow-slate-950/40 border border-slate-200/90 py-2 z-[100] max-h-[min(24rem,55vh)] overflow-y-auto overscroll-contain">
                   {EXPERIENCES_LIST.map((item) => {
                     const IconC = item.icon;
                     const isSelected = experience === item.val;

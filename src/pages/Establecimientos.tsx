@@ -771,8 +771,8 @@ export function Establecimientos() {
       <div className="max-w-7xl mx-auto px-6 -mt-8 relative z-20">
         <div className="flex flex-col lg:flex-row gap-8 items-start">
 
-          {/* COLUMNA IZQUIERDA: Filtros (Sticky inteligente en desktop con scroll interno, colapsable en móvil) */}
-          <aside className={`w-full lg:w-80 shrink-0 bg-white border border-gray-100 rounded-3xl p-5 shadow-xl shadow-gray-200/40 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto no-scrollbar transition-all duration-300 ${showFilters ? 'block' : 'hidden lg:block'}`}>
+          {/* COLUMNA IZQUIERDA: Filtros (Sticky inteligente en desktop con scroll interno visible y sin recortes) */}
+          <aside className={`w-full lg:w-80 shrink-0 bg-white border border-gray-100 rounded-3xl p-5 pb-8 shadow-xl shadow-gray-200/40 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:max-h-[calc(100dvh-6rem)] overflow-y-auto overflow-x-hidden overscroll-contain hdv-owner-sidebar-scroll transition-all duration-300 ${showFilters ? 'block' : 'hidden lg:block'}`}>
             <div className="flex items-center justify-between pb-4 mb-4 border-b border-gray-100">
               <h3 className="text-sm font-black text-gray-800 tracking-tight flex items-center gap-2">
                 <Filter className="w-4 h-4 text-[#FF0096]" />
