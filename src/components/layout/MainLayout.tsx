@@ -421,15 +421,15 @@ function Footer() {
                     target={phone.isExternal ? "_blank" : undefined}
                     rel={phone.isExternal ? "noopener noreferrer" : undefined}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all group shadow-sm hover:scale-[1.02] active:scale-98 cursor-pointer ${isWhatsapp
-                        ? "bg-white/[0.08] hover:bg-[#25D366]/20 border-white/10 hover:border-[#25D366]/60 text-white"
-                        : "bg-white/[0.08] hover:bg-[#00C8D4]/20 border-white/10 hover:border-[#00C8D4]/60 text-white"
+                      ? "bg-white/[0.08] hover:bg-[#25D366]/20 border-white/10 hover:border-[#25D366]/60 text-white"
+                      : "bg-white/[0.08] hover:bg-[#00C8D4]/20 border-white/10 hover:border-[#00C8D4]/60 text-white"
                       }`}
                     title={isWhatsapp ? `Escribir por WhatsApp a ${phone.display}` : `Llamar a ${phone.display}`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors shadow-xs ${isWhatsapp
-                          ? "bg-[#25D366]/20 group-hover:bg-[#25D366] text-[#25D366] group-hover:text-white"
-                          : "bg-[#00C8D4]/20 group-hover:bg-[#00C8D4] text-[#00C8D4] group-hover:text-slate-950"
+                        ? "bg-[#25D366]/20 group-hover:bg-[#25D366] text-[#25D366] group-hover:text-white"
+                        : "bg-[#00C8D4]/20 group-hover:bg-[#00C8D4] text-[#00C8D4] group-hover:text-slate-950"
                         }`}>
                         {isWhatsapp ? (
                           <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
@@ -451,8 +451,8 @@ function Footer() {
                     </div>
 
                     <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 transition-colors ${isWhatsapp
-                        ? "text-[#25D366] group-hover:text-white bg-[#25D366]/15 group-hover:bg-[#25D366]/40"
-                        : "text-[#00C8D4] group-hover:text-slate-950 bg-[#00C8D4]/15 group-hover:bg-[#00C8D4]"
+                      ? "text-[#25D366] group-hover:text-white bg-[#25D366]/15 group-hover:bg-[#25D366]/40"
+                      : "text-[#00C8D4] group-hover:text-slate-950 bg-[#00C8D4]/15 group-hover:bg-[#00C8D4]"
                       }`}>
                       {phone.badge}
                     </span>
@@ -501,9 +501,8 @@ function Footer() {
                     : `Ver +${SECONDARY_FOOTER_CORPORATE_EMAILS.length} correos corporativos`}
                 </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                    showAllEmails ? "rotate-180" : ""
-                  }`}
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${showAllEmails ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 
@@ -652,8 +651,14 @@ export function MainLayout({ children }: MainLayoutProps) {
   return (
     <div className="min-h-screen flex flex-col bg-white text-gray-800 font-sans">
       <Navbar />
-      {!isOwnerDashboardRoute && <TickerBar />}
-      <RouteAlertsBanner />
+      {!isOwnerDashboardRoute && (
+        <div className="print:hidden hdv-print-hide">
+          <TickerBar />
+        </div>
+      )}
+      <div className="print:hidden hdv-print-hide">
+        <RouteAlertsBanner />
+      </div>
       <main className="flex-1">
         {children}
         {staticRouteMeta && (
@@ -670,25 +675,29 @@ export function MainLayout({ children }: MainLayoutProps) {
                 categoryName: staticRouteMeta.categoryLabel,
               })}
             />
-            <ClusterAuthorityCtaBlock
-              slug={staticSlug}
-              title={staticRouteMeta.title}
-              contentType={staticRouteMeta.contentType}
-              categoryLabel={staticRouteMeta.categoryLabel}
-              variant={
-                cleanPath === "/pre-registro" ||
-                cleanPath === "/registro-rapido" ||
-                cleanPath === "/registro-negocio"
-                  ? "light"
-                  : "dark"
-              }
-            />
+            <div className="print:hidden hdv-print-hide">
+              <ClusterAuthorityCtaBlock
+                slug={staticSlug}
+                title={staticRouteMeta.title}
+                contentType={staticRouteMeta.contentType}
+                categoryLabel={staticRouteMeta.categoryLabel}
+                variant={
+                  cleanPath === "/pre-registro" ||
+                    cleanPath === "/registro-rapido" ||
+                    cleanPath === "/registro-negocio"
+                    ? "light"
+                    : "dark"
+                }
+              />
+            </div>
           </>
         )}
       </main>
-      <Footer />
-      <ChatWidget />
-      <BackgroundMusicPlayer />
+      <div className="print:hidden hdv-print-hide">
+        <Footer />
+        <ChatWidget />
+        <BackgroundMusicPlayer />
+      </div>
     </div>
   );
 }
