@@ -312,6 +312,7 @@ async function generateSitemap() {
     const highPriorityDirectories = [
       { url: "/establecimientos", freq: "daily" },
       { url: "/destinos", freq: "daily" },
+      { url: "/guia", freq: "weekly" },
       { url: "/blog", freq: "daily" },
       { url: "/sitios-turisticos", freq: "weekly" },
       { url: "/parques", freq: "weekly" },
@@ -570,6 +571,56 @@ async function generateSitemap() {
       }
     }
 
+    // 11. GUÍAS INFORMATIVAS Y FICHAS /guia/:slug (Lotes semilla en src/data/guiasSeed.ts + expediciones publicadas)
+    let guiaSeedCount = 0;
+    try {
+      const guiasSeedPath = path.resolve(process.cwd(), "src", "data", "guiasSeed.ts");
+      if (fs.existsSync(guiasSeedPath)) {
+        const guiasSource = fs.readFileSync(guiasSeedPath, "utf8");
+        const slugMatches = guiasSource.matchAll(/^\s*slug:\s*["']([^"']+)["']/gm);
+        for (const match of slugMatches) {
+          const guiaSlug = (match[1] || "").trim().replace(/^\/+|\/+$/g, "");
+          if (!guiaSlug) continue;
+          guiaSeedCount++;
+          addUrlEntry(
+            `/guia/${guiaSlug}`,
+            "0.8",
+            "weekly",
+            today,
+            "GUIA_INFORMATIVA",
+            "Article + BreadcrumbList"
+          );
+        }
+      }
+    } catch (guiaErr) {
+      console.warn(
+        "Aviso leyendo src/data/guiasSeed.ts para sitemap:",
+        guiaErr?.message || guiaErr
+      );
+    }
+
+    try {
+      const { data: expGuideRows = [] } = await supabase
+        .from("expedition_guides")
+        .select("slug, updated_at, published_at, created_at")
+        .eq("status", "published");
+
+      for (const row of expGuideRows || []) {
+        if (row.slug) {
+          addUrlEntry(
+            `/guia/${row.slug}`,
+            "0.8",
+            "weekly",
+            formatLastMod(row, today),
+            "GUIA_EXPEDICION",
+            "Article + BreadcrumbList"
+          );
+        }
+      }
+    } catch {
+      // Si public.expedition_guides aún no existe, continuar sin interrumpir el sitemap
+    }
+
     // Construir el archivo XML final
     const allEntries = Array.from(urlMap.values());
 
@@ -650,6 +701,7 @@ async function generateSitemap() {
     console.log(`   • Fichas de Hoteles y Posadas (Supabase)   : ${(estRows || []).length} URLs + ${publishedPreRegCount} Pre-Registros Públicos | Priority: 0.8 | LodgingBusiness + BreadcrumbList`);
     console.log(`   • Parques Nacionales (Supabase)            : ${(parkRows || []).length} URLs  | Priority: 0.8 | TouristAttraction + BreadcrumbList`);
     console.log(`   • Landing Pages Satélite / Custom Pages    : ${(customRows || []).length} URLs  | Priority: 0.8 | Article + BreadcrumbList`);
+    console.log(`   • Guías Informativas (/guia/:slug Lotes)   : ${guiaSeedCount} URLs | Priority: 0.8 | Article + BreadcrumbList`);
     console.log(`   • Rutas Comerciales / B2B                  : ${commercialRoutes.length} URLs   | Priority: 0.8 | WebPage + BreadcrumbList`);
     console.log(`   • Páginas Legales y Estáticas              : ${legalAndStaticRoutes.length} URLs   | Priority: 0.5 | WebPage + BreadcrumbList`);
     console.log("--------------------------------------------------------------------------------");
