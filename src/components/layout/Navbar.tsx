@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Map, Menu, X, ChevronDown, ArrowUpRight, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone, Compass, BookOpen
+  Map, Menu, X, ChevronDown, ChevronRight, ArrowUpRight, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone, Compass, BookOpen
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
@@ -14,8 +14,10 @@ import { OFFICIAL_WHATSAPP_URL, OFFICIAL_WHATSAPP_DISPLAY } from "@/config/whats
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileGuidesOpen, setMobileGuidesOpen] = useState(false);
+  const [mobileGuideCategoryId, setMobileGuideCategoryId] = useState<string | null>("costas");
   const [guidesOpen, setGuidesOpen] = useState(false);
   const [guidesPinned, setGuidesPinned] = useState(false);
+  const [activeGuideCategoryId, setActiveGuideCategoryId] = useState<string>("costas");
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [location] = useLocation();
@@ -112,36 +114,181 @@ export function Navbar() {
     { href: "/comparar", label: compareCount > 0 ? `Comparar (${compareCount})` : "Comparar", settingKey: "MENU_SHOW_COMPARAR" }
   ];
 
-  const GUIDE_DROPDOWN_ITEMS = [
+  const GUIDE_CATEGORIES = [
     {
-      href: "/guia/guia-nacional-destinos-y-rutas-venezuela",
-      label: "Guía Nacional de Destinos y Rutas",
-      subtitle: "Hub editorial por regiones de Venezuela",
+      id: "costas",
+      label: "Costas y Playas",
+      subtitle: "Morrocoy, Margarita, Los Roques y litoral",
+      links: [
+        {
+          href: "/guia/tucacas-morrocoy-guia-viajero",
+          label: "Tucacas y Morrocoy",
+          subtitle: "Cayos, playas y acceso en Falcón",
+        },
+        {
+          href: "/guia/isla-de-margarita-nueva-esparta-guia",
+          label: "Isla de Margarita",
+          subtitle: "Playas, zonas y tips en Nueva Esparta",
+        },
+        {
+          href: "/guia/archipielago-los-roques-guia-de-viaje",
+          label: "Archipiélago Los Roques",
+          subtitle: "Logística aérea, cayos y recomendaciones",
+        },
+        {
+          href: "/guia/choroni-puerto-colombia-aragua",
+          label: "Choroní y Puerto Colombia",
+          subtitle: "Costa de Aragua, acceso y posadas",
+        },
+        {
+          href: "/guia/parque-nacional-mochima-sucre-anzoategui",
+          label: "Parque Nacional Mochima",
+          subtitle: "Islas y bahías entre Sucre y Anzoátegui",
+        },
+        {
+          href: "/guia/playa-medina-peninsula-de-paria-sucre",
+          label: "Playa Medina y Paria",
+          subtitle: "Bahía de cocoteros en el estado Sucre",
+        },
+      ],
     },
     {
-      href: "/guia/tucacas-morrocoy-guia-viajero",
-      label: "Tucacas y Morrocoy",
-      subtitle: "Cayos, playas y acceso en Falcón",
+      id: "andes",
+      label: "Andes y Montaña",
+      subtitle: "Mérida, páramos, Colonia Tovar y Lara",
+      links: [
+        {
+          href: "/guia/merida-sierra-nevada-guia-de-viaje",
+          label: "Mérida y Sierra Nevada",
+          subtitle: "Cómo llegar, clima y corredor andino",
+        },
+        {
+          href: "/guia/colonia-tovar-aragua-guia-de-montana",
+          label: "Colonia Tovar",
+          subtitle: "Pueblo de montaña, clima frío y acceso",
+        },
+        {
+          href: "/guia/paramo-de-mucubaji-santo-domingo-merida",
+          label: "Páramo de Mucubají y Santo Domingo",
+          subtitle: "Lagunas de altura y Carretera Trasandina",
+        },
+        {
+          href: "/guia/las-lomas-de-cubiro-lara",
+          label: "Las Lomas de Cubiro",
+          subtitle: "Clima fresco y miradores en el estado Lara",
+        },
+        {
+          href: "/guia/sanare-parque-nacional-yacambu-lara",
+          label: "Sanare y Parque Nacional Yacambú",
+          subtitle: "Naturaleza y bosque nublado en Lara",
+        },
+        {
+          href: "/guia/galipan-avila-la-guaira-guia",
+          label: "Galipán en El Ávila",
+          subtitle: "Montaña, gastronomía y vistas al Caribe",
+        },
+      ],
     },
     {
-      href: "/guia/isla-de-margarita-nueva-esparta-guia",
-      label: "Isla de Margarita",
-      subtitle: "Playas, zonas y tips en Nueva Esparta",
+      id: "oriente-sur",
+      label: "Oriente, Sur y Tepuyes",
+      subtitle: "Canaima, Gran Sabana, Lechería y Orinoco",
+      links: [
+        {
+          href: "/guia/canaima-parque-nacional-bolivar-guia",
+          label: "Parque Nacional Canaima",
+          subtitle: "Salto Ángel, logística aérea y consejos",
+        },
+        {
+          href: "/guia/gran-sabana-bolivar-guia-de-ruta",
+          label: "Gran Sabana",
+          subtitle: "Ruta por carretera, tepuyes y abastecimiento",
+        },
+        {
+          href: "/guia/puerto-la-cruz-lecheria-anzoategui-guia",
+          label: "Puerto La Cruz y Lechería",
+          subtitle: "Marinas, playas y base en Anzoátegui",
+        },
+        {
+          href: "/guia/caripe-cueva-del-guacharo-monagas",
+          label: "Caripe y Cueva del Guácharo",
+          subtitle: "Montaña oriental y monumento natural",
+        },
+        {
+          href: "/guia/ciudad-bolivar-orinoco-guia-historica",
+          label: "Ciudad Bolívar y el Orinoco",
+          subtitle: "Casco histórico y puerta al sur",
+        },
+        {
+          href: "/guia/tucupita-delta-del-orinoco-guia",
+          label: "Tucupita y Delta del Orinoco",
+          subtitle: "Caños, naturaleza fluvial y logística",
+        },
+      ],
     },
     {
-      href: "/guia/merida-sierra-nevada-guia-de-viaje",
-      label: "Mérida y Sierra Nevada",
-      subtitle: "Montaña, páramo y rutas andinas",
+      id: "ciudades",
+      label: "Ciudades y Escapadas",
+      subtitle: "Caracas, Barquisimeto, Valencia y más",
+      links: [
+        {
+          href: "/guia/caracas-zonas-y-consejos",
+          label: "Dónde hospedarse en Caracas",
+          subtitle: "Guía práctica por zonas y movilidad",
+        },
+        {
+          href: "/guia/barquisimeto-nueva-segovia",
+          label: "Barquisimeto",
+          subtitle: "Capital musical, parques y estadía en Lara",
+        },
+        {
+          href: "/guia/valencia-carabobo-guia-de-zonas",
+          label: "Valencia por zonas",
+          subtitle: "Eje corporativo, ubicación y accesos",
+        },
+        {
+          href: "/guia/maracaibo-zulia-guia-de-viaje",
+          label: "Maracaibo",
+          subtitle: "Guía práctica de ciudad en el Zulia",
+        },
+        {
+          href: "/guia/santa-ana-de-coro-casco-historico-falcon",
+          label: "Santa Ana de Coro",
+          subtitle: "Patrimonio histórico y enlace a Médanos",
+        },
+      ],
     },
     {
-      href: "/guia/canaima-parque-nacional-bolivar-guia",
-      label: "Parque Nacional Canaima",
-      subtitle: "Salto Ángel, logística y acceso",
-    },
-    {
-      href: "/guia/reservar-directo-sin-intermediarios-hoteles-de-venezuela",
-      label: "Reservar sin intermediarios",
-      subtitle: "Guía práctica de trato directo · 0% comisiones",
+      id: "rutas-consejos",
+      label: "Rutas y Consejos",
+      subtitle: "Planificación, clima y trato directo",
+      links: [
+        {
+          href: "/guia/guia-nacional-destinos-y-rutas-venezuela",
+          label: "Guía Nacional de Destinos y Rutas",
+          subtitle: "Hub editorial por regiones de Venezuela",
+        },
+        {
+          href: "/guia/reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+          label: "Reservar sin intermediarios",
+          subtitle: "Cómo funciona el trato directo · 0% comisiones",
+        },
+        {
+          href: "/guia/que-llevar-segun-clima-venezuela-guia",
+          label: "Qué llevar según el clima",
+          subtitle: "Lista práctica para playa, páramo y selva",
+        },
+        {
+          href: "/guia/ruta-barquisimeto-tucacas-morrocoy",
+          label: "Ruta Barquisimeto – Morrocoy",
+          subtitle: "Tiempos, paradas y consejos por carretera",
+        },
+        {
+          href: "/guia/escapadas-de-fin-de-semana-desde-barquisimeto",
+          label: "Escapadas desde Barquisimeto",
+          subtitle: "Ideas cortas de playa y montaña en Lara/Falcón",
+        },
+      ],
     },
   ];
 
@@ -253,11 +400,11 @@ export function Navbar() {
                     />
                   </button>
 
-                  {/* Desplegable siempre en DOM para rastreo SEO, sin margen vacío (puente interno pt-1) */}
+                  {/* Desplegable con submenú en cascada sin hueco (panel unificado de 2 columnas), siempre en DOM para SEO */}
                   <div
                     onMouseEnter={openGuidesOnHover}
                     onMouseLeave={scheduleGuidesCloseOnLeave}
-                    className={`absolute left-0 top-full pt-1 w-80 transition-opacity duration-150 ${
+                    className={`absolute left-0 top-full pt-1 w-[min(600px,calc(100vw-2rem))] transition-opacity duration-150 ${
                       guidesOpen
                         ? "opacity-100 visible pointer-events-auto"
                         : "opacity-0 invisible pointer-events-none"
@@ -265,11 +412,12 @@ export function Navbar() {
                     style={{ zIndex: 99999 }}
                   >
                     <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden pointer-events-auto">
-                      <div className="p-2 border-b border-slate-100 bg-[#F8FAFC]">
+                      {/* Cabecera principal: Ver todas las guías */}
+                      <div className="p-2.5 border-b border-slate-100 bg-[#F8FAFC]">
                         <Link
                           href="/guia"
                           onClick={closeGuidesMenu}
-                          className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#00C8D4] hover:opacity-95 text-white transition-opacity cursor-pointer pointer-events-auto"
+                          className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#00C8D4] hover:opacity-95 text-white transition-opacity cursor-pointer pointer-events-auto"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Compass className="w-4 h-4 text-white shrink-0" />
@@ -278,7 +426,7 @@ export function Navbar() {
                                 Ver todas las guías
                               </span>
                               <span className="block text-[10px] text-white/90 font-medium truncate">
-                                Guías de destinos, playas, montañas y rutas
+                                Índice completo de guías de destinos, playas, montañas y rutas
                               </span>
                             </div>
                           </div>
@@ -286,29 +434,90 @@ export function Navbar() {
                         </Link>
                       </div>
 
-                      <div className="p-2 space-y-0.5">
-                        {GUIDE_DROPDOWN_ITEMS.map((item) => (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={closeGuidesMenu}
-                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-colors cursor-pointer pointer-events-auto ${
-                              location === item.href
-                                ? "bg-pink-50/70 text-brand-magenta"
-                                : "text-slate-700 hover:bg-slate-50 hover:text-brand-magenta"
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <span className="block text-xs font-bold leading-snug truncate">
-                                {item.label}
-                              </span>
-                              <span className="block text-[10px] text-slate-400 font-medium truncate">
-                                {item.subtitle}
-                              </span>
-                            </div>
-                            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          </Link>
-                        ))}
+                      {/* Cuerpo de 2 columnas pegadas sin gap: Categorías (izq.) -> Submenú de guías (der.) */}
+                      <div className="flex items-stretch">
+                        {/* Columna izquierda: categorías principales */}
+                        <div className="w-[235px] shrink-0 border-r border-slate-100 bg-[#F8FAFC]/60 p-2 space-y-1">
+                          {GUIDE_CATEGORIES.map((category) => {
+                            const isCatSelected = activeGuideCategoryId === category.id;
+                            const hasActiveChild = category.links.some((item) => location === item.href);
+                            return (
+                              <button
+                                key={category.id}
+                                type="button"
+                                onMouseEnter={() => setActiveGuideCategoryId(category.id)}
+                                onFocus={() => setActiveGuideCategoryId(category.id)}
+                                onClick={() => setActiveGuideCategoryId(category.id)}
+                                className={`w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl transition-colors cursor-pointer pointer-events-auto ${
+                                  isCatSelected
+                                    ? "bg-white text-brand-magenta shadow-xs border border-slate-200/80"
+                                    : hasActiveChild
+                                      ? "bg-pink-50/50 text-brand-magenta"
+                                      : "text-slate-700 hover:bg-white/90 hover:text-brand-magenta border border-transparent"
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <span className="block text-xs font-bold leading-snug truncate">
+                                    {category.label}
+                                  </span>
+                                  <span className="block text-[10px] text-slate-400 font-medium truncate">
+                                    {category.subtitle}
+                                  </span>
+                                </div>
+                                <ChevronRight
+                                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                                    isCatSelected ? "text-brand-magenta translate-x-0.5" : "text-slate-300"
+                                  }`}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Columna derecha: submenú de guías (todas las categorías permanecen en el DOM para SEO) */}
+                        <div className="flex-1 min-w-0 p-2.5 bg-white">
+                          {GUIDE_CATEGORIES.map((category) => {
+                            const isCatSelected = activeGuideCategoryId === category.id;
+                            return (
+                              <div
+                                key={category.id}
+                                className={isCatSelected ? "block space-y-1" : "hidden"}
+                              >
+                                <div className="px-2.5 pt-0.5 pb-1.5 border-b border-slate-100 mb-1">
+                                  <span className="block text-[10px] font-extrabold uppercase tracking-wider text-[#00C8D4]">
+                                    {category.label}
+                                  </span>
+                                  <span className="block text-[11px] text-slate-400 font-medium truncate">
+                                    {category.subtitle}
+                                  </span>
+                                </div>
+
+                                {category.links.map((item) => (
+                                  <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    onClick={closeGuidesMenu}
+                                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl transition-colors cursor-pointer pointer-events-auto ${
+                                      location === item.href
+                                        ? "bg-pink-50/70 text-brand-magenta"
+                                        : "text-slate-700 hover:bg-slate-50 hover:text-brand-magenta"
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <span className="block text-xs font-bold leading-snug truncate">
+                                        {item.label}
+                                      </span>
+                                      <span className="block text-[10px] text-slate-400 font-medium truncate">
+                                        {item.subtitle}
+                                      </span>
+                                    </div>
+                                    <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  </Link>
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -522,7 +731,7 @@ export function Navbar() {
                   </button>
 
                   {mobileGuidesOpen && (
-                    <div className="px-2 pb-2 pt-1 flex flex-col gap-1 border-t border-slate-100">
+                    <div className="px-2 pb-2 pt-1 flex flex-col gap-1.5 border-t border-slate-100">
                       <Link
                         href="/guia"
                         onClick={() => {
@@ -538,24 +747,64 @@ export function Navbar() {
                         <ArrowUpRight className="w-3.5 h-3.5 text-white shrink-0" />
                       </Link>
 
-                      {GUIDE_DROPDOWN_ITEMS.map((item) => (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          onClick={() => {
-                            setMobileGuidesOpen(false);
-                            setMobileOpen(false);
-                          }}
-                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                            location === item.href
-                              ? "text-brand-magenta bg-pink-50/50 font-bold"
-                              : "text-slate-600 hover:bg-white hover:text-brand-magenta"
-                          }`}
-                        >
-                          <span className="truncate">{item.label}</span>
-                          <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        </Link>
-                      ))}
+                      {GUIDE_CATEGORIES.map((category) => {
+                        const isCatOpen = mobileGuideCategoryId === category.id;
+                        return (
+                          <div
+                            key={category.id}
+                            className="rounded-lg border border-slate-200/70 bg-white overflow-hidden"
+                          >
+                            <button
+                              type="button"
+                              aria-expanded={isCatOpen}
+                              onClick={() =>
+                                setMobileGuideCategoryId((prev) =>
+                                  prev === category.id ? null : category.id
+                                )
+                              }
+                              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-bold transition-colors ${
+                                isCatOpen
+                                  ? "text-brand-magenta bg-pink-50/40"
+                                  : "text-slate-700 hover:bg-slate-50"
+                              }`}
+                            >
+                              <span className="truncate">{category.label}</span>
+                              <ChevronDown
+                                className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
+                                  isCatOpen ? "rotate-180 text-brand-magenta" : ""
+                                }`}
+                              />
+                            </button>
+
+                            <div
+                              className={
+                                isCatOpen
+                                  ? "px-1.5 pb-1.5 pt-1 flex flex-col gap-0.5 border-t border-slate-100"
+                                  : "hidden"
+                              }
+                            >
+                              {category.links.map((item) => (
+                                <Link
+                                  key={item.href}
+                                  href={item.href}
+                                  onClick={() => {
+                                    setMobileGuidesOpen(false);
+                                    setMobileOpen(false);
+                                  }}
+                                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold transition-colors ${
+                                    location === item.href
+                                      ? "text-brand-magenta bg-pink-50/60 font-bold"
+                                      : "text-slate-600 hover:bg-slate-50 hover:text-brand-magenta"
+                                  }`}
+                                >
+                                  <span className="truncate">{item.label}</span>
+                                  <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
