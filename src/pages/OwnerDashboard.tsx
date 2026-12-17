@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
 import { isStrictAdminUser } from "../config/adminAccess";
@@ -7015,20 +7016,21 @@ export function OwnerDashboard() {
       )}
 
       {/* Modal Detalle Rápido de Reserva desde Timeline (Ver datos / Confirmar / Eliminar) */}
-      {selectedTimelineRes && (() => {
+      {selectedTimelineRes && typeof document !== "undefined" && (() => {
         const res = selectedTimelineRes;
         const sourceMeta = getReservationSourceMeta(res.source);
         const nights = Math.max(1, calculateNightsBetween(res.check_in_date, res.check_out_date));
-        return (
+        return createPortal(
           <div
-            className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+            className="fixed inset-0 flex items-start sm:items-center justify-center pt-16 sm:pt-20 pb-6 px-3 sm:px-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+            style={{ zIndex: 100000 }}
             onClick={() => {
               setSelectedTimelineRes(null);
               setConfirmDeleteTimelineRes(false);
             }}
           >
             <div
-              className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 my-auto text-left"
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[calc(100vh-5.5rem)] flex flex-col overflow-hidden border border-slate-200 my-auto text-left"
               onClick={e => e.stopPropagation()}
             >
               <div className="shrink-0 bg-white border-b border-slate-200 px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
@@ -7182,18 +7184,20 @@ export function OwnerDashboard() {
                 </div>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 
       {/* Modal Ágil: + Nueva Reserva Manual (Teléfono, WhatsApp o Recepción) */}
-      {manualResModalOpen && (
+      {manualResModalOpen && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+          className="fixed inset-0 flex items-start sm:items-center justify-center pt-16 sm:pt-20 pb-6 px-3 sm:px-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+          style={{ zIndex: 100000 }}
           onClick={() => setManualResModalOpen(false)}
         >
           <div
-            className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 my-auto text-left"
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[calc(100vh-5.5rem)] flex flex-col overflow-hidden border border-slate-200 my-auto text-left"
             onClick={e => e.stopPropagation()}
           >
             <div className="shrink-0 bg-white border-b border-slate-200 px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
@@ -7508,7 +7512,8 @@ export function OwnerDashboard() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Add Room Modal / Agregar Unidad Operativa (Ancho Completo Ampliado) */}
