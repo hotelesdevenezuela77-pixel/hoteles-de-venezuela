@@ -5420,4 +5420,1809 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
       destino_slug: "merida",
     },
   },
+
+  // =========================================================================
+  // LOTE 5 — FICHAS 81 A 107
+  // =========================================================================
+
+  // Ficha 81
+  {
+    id: "guia-seed-081",
+    slug: "bailadores-valle-del-mocoties-merida",
+    titulo: "Bailadores en Mérida: Valle del Mocotíes y Guía de Viaje",
+    categoria: "Destino de montaña y naturaleza",
+    destino: "Bailadores",
+    ciudad: "Bailadores",
+    sector: "Valle del Mocotíes / Municipio Rivas Dávila",
+    estado: "Mérida",
+    latitud: 8.2547,
+    longitud: -71.8258,
+    coordenadas_texto: "8.2547° N, 71.8258° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Localidad andina de clima fresco en el suroeste del estado Mérida, conocida por sus cultivos de altura, paisajes verdes y atractivos naturales como la Cascada India Carú.",
+      enfoque_viajero:
+        "Familias, parejas, amantes del clima de montaña y rutas tranquilas entre Mérida y Táchira",
+      servicios_confirmados: [
+        "Clima fresco de montaña",
+        "Paisajes agrícolas del valle del Mocotíes",
+        "Acceso a atractivos naturales y miradores",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Bailadores, municipio Rivas Dávila, estado Mérida",
+      como_llegar:
+        "Se accede por carretera siguiendo el corredor vial del Mocotíes desde Mérida hacia Tovar y Bailadores, o desde Táchira.",
+      notas_operativas:
+        "Llevar abrigo ligero para la tarde, calzado cómodo y conducir con calma en los tramos de montaña.",
+      zona: {
+        destino: "Bailadores",
+        sector: "Valle del Mocotíes",
+        resumen_entorno:
+          "Combina tranquilidad rural, valles cultivados y fácil enlace hacia otros pueblos andinos de Mérida y Táchira.",
+      },
+      sitio_cercano: {
+        nombre: "Mérida y San Cristóbal",
+        relacion:
+          "Permiten articular una ruta andina completa entre ambos estados.",
+      },
+      reportaje_relacionado: {
+        titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+        slug_o_url: "/guia/merida-sierra-nevada-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+        {
+          titulo: "San Cristóbal en Táchira: cómo llegar, clima y guía",
+          url: "/guia/san-cristobal-tachira-guia-de-viaje",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
+
+  // Ficha 82
+  {
+    id: "guia-seed-082",
+    slug: "galipan-avila-la-guaira-guia",
+    titulo: "Galipán en El Ávila: Cómo Llegar, Clima y Gastronomía",
+    categoria: "Destino de montaña y gastronomía",
+    destino: "Galipán / El Ávila",
+    ciudad: "Galipán",
+    sector: "Vertiente norte del Waraira Repano (El Ávila)",
+    estado: "La Guaira",
+    latitud: 10.5625,
+    longitud: -66.8986,
+    coordenadas_texto: "10.5625° N, 66.8986° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Pueblo de montaña ubicado en la ladera norte del Waraira Repano, reconocido por su clima fresco, flores, gastronomía local y vistas panorámicas hacia el mar Caribe.",
+      enfoque_viajero:
+        "Parejas, familias, paseos gastronómicos y escapadas cortas desde Caracas o La Guaira",
+      servicios_confirmados: [
+        "Clima fresco de montaña sobre la costa",
+        "Oferta gastronómica y posadas de montaña",
+        "Miradores hacia el litoral central",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Galipán, Parque Nacional Waraira Repano, estado La Guaira",
+      como_llegar:
+        "Se accede en vehículos rústicos autorizados desde Caracas (sector Cotiza o teleférico) o desde Macuto en el litoral central.",
+      notas_operativas:
+        "Llevar abrigo ligero para la neblina y la tarde, calzado cerrado y confirmar traslados de regreso con antelación.",
+      zona: {
+        destino: "Galipán / El Ávila",
+        sector: "Waraira Repano",
+        resumen_entorno:
+          "Escapada singular a pocos minutos de Caracas donde se combinan montaña, neblina y vista abierta al mar.",
+      },
+      sitio_cercano: {
+        nombre: "Hotel Humboldt y La Guaira",
+        relacion:
+          "Complementan el recorrido entre la cima del Ávila y la costa.",
+      },
+      reportaje_relacionado: {
+        titulo: "Hotel Humboldt en El Ávila, Caracas: cómo llegar y guía",
+        slug_o_url: "/guia/hotel-humboldt-caracas-avila",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Hotel Humboldt en El Ávila, Caracas: cómo llegar y guía",
+          url: "/guia/hotel-humboldt-caracas-avila",
+        },
+        {
+          titulo: "La Guaira y Litoral Central: playas, acceso y guía",
+          url: "/guia/la-guaira-litoral-central-guia",
+        },
+      ],
+      destino_slug: "la-guaira",
+    },
+  },
+
+  // Ficha 83
+  {
+    id: "guia-seed-083",
+    slug: "juan-griego-isla-de-margarita-guia",
+    titulo: "Juan Griego en Margarita: Atardeceres, Cómo Llegar y Guía",
+    categoria: "Destino costero y mirador",
+    destino: "Isla de Margarita",
+    ciudad: "Juan Griego",
+    sector: "Municipio Marcano — Costa norte de Margarita",
+    estado: "Nueva Esparta",
+    latitud: 11.0844,
+    longitud: -63.9656,
+    coordenadas_texto: "11.0844° N, 63.9656° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Localidad costera del norte de la Isla de Margarita famosa por su bahía, su ambiente tradicional y algunos de los atardeceres más fotografiados del Caribe venezolano.",
+      enfoque_viajero:
+        "Parejas, viajeros de playa, fotografía de atardeceres y recorridos por el norte de Margarita",
+      servicios_confirmados: [
+        "Bahía y paseo costero tradicional",
+        "Miradores hacia la puesta de sol",
+        "Gastronomía local y comercio",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Juan Griego, municipio Marcano, Isla de Margarita, estado Nueva Esparta",
+      como_llegar:
+        "Se accede por carretera desde Porlamar o Pampatar hacia el noroeste de la isla.",
+      notas_operativas:
+        "Llevar hidratación y protección solar durante el día, y llegar antes de las 5:30 p.m. para disfrutar del atardecer frente a la bahía.",
+      zona: {
+        destino: "Isla de Margarita",
+        sector: "Juan Griego / Norte",
+        resumen_entorno:
+          "Pueblo pesquero y comercial con ritmo relajado y gran atractivo visual al caer la tarde.",
+      },
+      sitio_cercano: {
+        nombre: "Porlamar y El Valle del Espíritu Santo",
+        relacion:
+          "Permiten completar el itinerario insular combinando costa, cultura y compras.",
+      },
+      reportaje_relacionado: {
+        titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+        slug_o_url: "/guia/isla-de-margarita-nueva-esparta-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+          url: "/guia/isla-de-margarita-nueva-esparta-guia",
+        },
+        {
+          titulo: "El Valle del Espíritu Santo y Pampatar en Margarita: guía",
+          url: "/guia/el-valle-del-espiritu-santo-pampatar-margarita",
+        },
+      ],
+      destino_slug: "margarita",
+    },
+  },
+
+  // Ficha 84
+  {
+    id: "guia-seed-084",
+    slug: "tovar-merida-guia-de-viaje",
+    titulo: "Tovar en Mérida: Ubicación, Cómo Llegar y Guía Práctica",
+    categoria: "Destino de ciudad y montaña",
+    destino: "Tovar",
+    ciudad: "Tovar",
+    sector: "Valle del Mocotíes / Mérida",
+    estado: "Mérida",
+    latitud: 8.3328,
+    longitud: -71.7586,
+    coordenadas_texto: "8.3328° N, 71.7586° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Ciudad andina del valle del Mocotíes en el estado Mérida, con fuerte tradición cultural, clima templado a fresco y ubicación clave para explorar Bailadores y los pueblos del sur merideño.",
+      enfoque_viajero:
+        "Viajeros culturales, rutas por carretera en los Andes y base intermedia hacia Bailadores",
+      servicios_confirmados: [
+        "Servicios urbanos en el valle del Mocotíes",
+        "Tradición cultural y artística local",
+        "Enlace vial hacia Bailadores y Mérida",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Tovar, municipio Tovar, estado Mérida",
+      como_llegar:
+        "Conectada por la carretera que une la ciudad de Mérida con El Vigía y el eje hacia Bailadores y Táchira.",
+      notas_operativas:
+        "Buen punto para abastecerse o hacer parada antes de subir hacia Bailadores o continuar rumbo al estado Táchira.",
+      zona: {
+        destino: "Tovar",
+        sector: "Valle del Mocotíes",
+        resumen_entorno:
+          "Reúne dinámica comercial regional en un valle rodeado de montañas verdes.",
+      },
+      sitio_cercano: {
+        nombre: "Bailadores",
+        relacion:
+          "A pocos kilómetros en ascenso, ofrece clima más fresco y paisajes agrícolas.",
+      },
+      reportaje_relacionado: {
+        titulo: "Bailadores en Mérida: Valle del Mocotíes y guía de viaje",
+        slug_o_url: "/guia/bailadores-valle-del-mocoties-merida",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Bailadores en Mérida: Valle del Mocotíes y guía de viaje",
+          url: "/guia/bailadores-valle-del-mocoties-merida",
+        },
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
+
+  // Ficha 85
+  {
+    id: "guia-seed-085",
+    slug: "san-antonio-del-tachira-guia-de-viaje",
+    titulo: "San Antonio del Táchira: Guía de Tránsito y Acceso",
+    categoria: "Guía de ciudad y tránsito",
+    destino: "San Antonio del Táchira",
+    ciudad: "San Antonio del Táchira",
+    sector: "Eje Fronterizo / Municipio Bolívar",
+    estado: "Táchira",
+    latitud: 7.8147,
+    longitud: -72.4431,
+    coordenadas_texto: "7.8147° N, 72.4431° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Ciudad fronteriza del estado Táchira con clima cálido a templado y papel estratégico como corredor de tránsito terrestre y comercial hacia los Andes venezolanos.",
+      enfoque_viajero:
+        "Viajeros en tránsito terrestre, comercio regional y conexiones hacia San Cristóbal",
+      servicios_confirmados: [
+        "Nodo de tránsito terrestre en Táchira",
+        "Servicios comerciales y hotelería de paso",
+        "Conexión directa con San Cristóbal",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "San Antonio del Táchira, municipio Bolívar, estado Táchira",
+      como_llegar:
+        "Conectada por carretera con San Cristóbal a través del corredor vial de la frontera tachirense.",
+      notas_operativas:
+        "Llevar documentación vigente al día y verificar condiciones de paso y horarios antes de desplazarse por la zona fronteriza.",
+      zona: {
+        destino: "San Antonio del Táchira",
+        sector: "Frontera Táchira",
+        resumen_entorno:
+          "Funciona como punto de entrada y salida terrestre en el suroccidente del país.",
+      },
+      sitio_cercano: {
+        nombre: "San Cristóbal",
+        relacion:
+          "Principal centro urbano y hotelero cercano para continuar el viaje por los Andes.",
+      },
+      reportaje_relacionado: {
+        titulo: "San Cristóbal en Táchira: cómo llegar, clima y guía",
+        slug_o_url: "/guia/san-cristobal-tachira-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "San Cristóbal en Táchira: cómo llegar, clima y guía",
+          url: "/guia/san-cristobal-tachira-guia-de-viaje",
+        },
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+      ],
+      destino_slug: "san-cristobal",
+    },
+  },
+
+  // Ficha 86
+  {
+    id: "guia-seed-086",
+    slug: "rio-caribe-peninsula-de-paria-sucre",
+    titulo: "Río Caribe en Paria, Sucre: Playas, Cacao y Guía",
+    categoria: "Destino costero y colonial",
+    destino: "Río Caribe / Paria",
+    ciudad: "Río Caribe",
+    sector: "Península de Paria / Municipio Arismendi",
+    estado: "Sucre",
+    latitud: 10.6978,
+    longitud: -63.1097,
+    coordenadas_texto: "10.6978° N, 63.1097° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Pintoresco pueblo costero en la Península de Paria del estado Sucre, valorado por su arquitectura tradicional, tradición cacaotera, puerto pesquero y cercanía con playas tranquilas.",
+      enfoque_viajero:
+        "Parejas, viajeros culturales, amantes del cacao y escapadas de playa con ritmo pausado",
+      servicios_confirmados: [
+        "Arquitectura costera tradicional",
+        "Acceso a playas de la Península de Paria",
+        "Entorno tranquilo y gastronomía local",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Río Caribe, municipio Arismendi, estado Sucre",
+      como_llegar:
+        "Se accede por carretera desde Carúpano siguiendo el corredor costero hacia el este en la Península de Paria.",
+      notas_operativas:
+        "Llevar protección solar, hidratación y efectivo o medios de pago acordados previamente; confirmar disponibilidad de posadas antes de viajar.",
+      zona: {
+        destino: "Río Caribe / Paria",
+        sector: "Península de Paria",
+        resumen_entorno:
+          "Combina casonas coloridas, cultura pesquera y rutas hacia haciendas cacaoteras y bahías del Caribe oriental.",
+      },
+      sitio_cercano: {
+        nombre: "Carúpano",
+        relacion:
+          "Principal centro de servicios cercano para abastecerse y enlazar con el resto del estado Sucre.",
+      },
+      reportaje_relacionado: {
+        titulo: "Carúpano y Península de Paria en Sucre: guía de viaje",
+        slug_o_url: "/guia/carupano-peninsula-de-paria-sucre",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Carúpano y Península de Paria en Sucre: guía de viaje",
+          url: "/guia/carupano-peninsula-de-paria-sucre",
+        },
+        {
+          titulo: "Cumaná en Sucre: historia, cómo llegar y guía práctica",
+          url: "/guia/cumana-sucre-guia-de-viaje",
+        },
+      ],
+      destino_slug: "sucre",
+    },
+  },
+
+  // Ficha 87
+  {
+    id: "guia-seed-087",
+    slug: "el-morro-lecheria-anzoategui-guia",
+    titulo: "El Morro en Lechería, Anzoátegui: Marinas y Guía",
+    categoria: "Destino costero y náutico",
+    destino: "Lechería / Puerto La Cruz",
+    ciudad: "Lechería",
+    sector: "Complejo Turístico El Morro / Lechería",
+    estado: "Anzoátegui",
+    latitud: 10.2014,
+    longitud: -64.6852,
+    coordenadas_texto: "10.2014° N, 64.6852° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Zona náutica, residencial y turística en Lechería, estado Anzoátegui, caracterizada por sus canales navegables, marinas, restaurantes frente al agua y playas urbanas.",
+      enfoque_viajero:
+        "Familias, viajeros de costa, paseos en embarcación y escapadas gastronómicas en el oriente",
+      servicios_confirmados: [
+        "Canales navegables y marinas",
+        "Oferta gastronómica y comercial frente al agua",
+        "Cercanía a playas de Lechería",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Complejo Turístico El Morro, Lechería, estado Anzoátegui",
+      como_llegar:
+        "Fácil acceso vehicular desde Barcelona y Puerto La Cruz a través de las avenidas principales del área metropolitana anzoatiguense.",
+      notas_operativas:
+        "Llevar protección solar e hidratación; los atardeceres en la zona del cerro y la costa suelen ser el mejor momento para paseos.",
+      zona: {
+        destino: "Lechería / Puerto La Cruz",
+        sector: "El Morro",
+        resumen_entorno:
+          "Área moderna y ordenada que sirve como base cómoda para moverse hacia las playas y cayos del oriente.",
+      },
+      sitio_cercano: {
+        nombre: "Puerto La Cruz y Parque Nacional Mochima",
+        relacion:
+          "Permiten complementar la estadía con salidas marítimas hacia islas cercanas.",
+      },
+      reportaje_relacionado: {
+        titulo: "Puerto La Cruz y Lechería en Anzoátegui: guía de viaje",
+        slug_o_url: "/guia/puerto-la-cruz-lecheria-anzoategui-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Puerto La Cruz y Lechería en Anzoátegui: guía de viaje",
+          url: "/guia/puerto-la-cruz-lecheria-anzoategui-guia",
+        },
+        {
+          titulo: "Barcelona en Anzoátegui: historia, cómo llegar y guía",
+          url: "/guia/barcelona-anzoategui-guia-de-viaje",
+        },
+      ],
+      destino_slug: "lecheria",
+    },
+  },
+
+  // Ficha 88
+  {
+    id: "guia-seed-088",
+    slug: "cabo-san-roman-paraguana-falcon",
+    titulo: "Cabo San Román en Paraguaná, Falcón: Cómo Llegar y Guía",
+    categoria: "Atractivo natural y geográfico",
+    destino: "Península de Paraguaná",
+    ciudad: "Península de Paraguaná",
+    sector: "Extremo norte de la Península de Paraguaná",
+    estado: "Falcón",
+    latitud: 12.1969,
+    longitud: -70.0089,
+    coordenadas_texto: "12.1969° N, 70.0089° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Punto geográfico más al norte de la Venezuela continental, ubicado en el extremo de la Península de Paraguaná, con acantilados bajos, faro y vistas despejadas hacia el mar Caribe.",
+      enfoque_viajero:
+        "Viajeros por carretera, fotografía de paisaje y rutas de exploración en el estado Falcón",
+      servicios_confirmados: [
+        "Hito geográfico y mirador natural",
+        "Vistas abiertas al Caribe",
+        "Parada icónica en el recorrido por Paraguaná",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Cabo San Román, municipio Falcón, Península de Paraguaná, estado Falcón",
+      como_llegar:
+        "Se accede por carretera hacia el extremo norte de la Península de Paraguaná partiendo desde Adícora o Punto Fijo.",
+      notas_operativas:
+        "Llevar abundante agua, combustible suficiente antes de salir de centros poblados, protección solar y regresar con luz diurna.",
+      zona: {
+        destino: "Península de Paraguaná",
+        sector: "Norte de Falcón",
+        resumen_entorno:
+          "Paisaje árido, ventoso y solitario que ofrece una perspectiva geográfica única dentro de Venezuela.",
+      },
+      sitio_cercano: {
+        nombre: "Adícora y Punto Fijo",
+        relacion:
+          "Funcionan como bases de hospedaje, comida y abastecimiento para completar la ruta.",
+      },
+      reportaje_relacionado: {
+        titulo: "Adícora en Paraguaná, Falcón: playas, cómo llegar y guía",
+        slug_o_url: "/guia/adicora-peninsula-de-paraguana-falcon",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Adícora en Paraguaná, Falcón: playas, cómo llegar y guía",
+          url: "/guia/adicora-peninsula-de-paraguana-falcon",
+        },
+        {
+          titulo: "Punto Fijo y Península de Paraguaná en Falcón: guía",
+          url: "/guia/punto-fijo-peninsula-de-paraguana-falcon",
+        },
+      ],
+      destino_slug: "punto-fijo",
+    },
+  },
+
+  // Ficha 89
+  {
+    id: "guia-seed-089",
+    slug: "el-junquito-ruta-de-montana-caracas",
+    titulo: "El Junquito en Caracas: Cómo Llegar, Clima y Ruta",
+    categoria: "Destino de montaña y paso de ruta",
+    destino: "El Junquito",
+    ciudad: "El Junquito",
+    sector: "Corredor Caracas — El Junquito — Colonia Tovar",
+    estado: "Distrito Capital",
+    latitud: 10.4667,
+    longitud: -67.0833,
+    coordenadas_texto: "10.4667° N, 67.0833° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Corredor de montaña al oeste de Caracas muy visitado por su clima frío, neblina, gastronomía típica y por ser una de las rutas tradicionales hacia la Colonia Tovar.",
+      enfoque_viajero:
+        "Familias, escapadas de medio día desde Caracas y viajeros rumbo a la Colonia Tovar",
+      servicios_confirmados: [
+        "Clima frío de montaña",
+        "Paradas gastronómicas tradicionales",
+        "Conexión hacia la Colonia Tovar",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Carretera Caracas — El Junquito, Distrito Capital",
+      como_llegar:
+        "Se accede desde el oeste de Caracas subiendo por la carretera hacia El Junquito.",
+      notas_operativas:
+        "Llevar abrigo ligero para la neblina y revisar frenos y estado de la vía antes de continuar hacia la Colonia Tovar.",
+      zona: {
+        destino: "El Junquito",
+        sector: "Oeste de Caracas / Cordillera",
+        resumen_entorno:
+          "Alternativa rápida de clima fresco sin alejarse demasiado del área metropolitana de Caracas.",
+      },
+      sitio_cercano: {
+        nombre: "Colonia Tovar",
+        relacion:
+          "Continuación natural de la ruta de montaña para estadías de fin de semana.",
+      },
+      reportaje_relacionado: {
+        titulo: "Colonia Tovar en Aragua: cómo llegar, clima y guía",
+        slug_o_url: "/guia/colonia-tovar-aragua-guia-de-montana",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Colonia Tovar en Aragua: cómo llegar, clima y guía",
+          url: "/guia/colonia-tovar-aragua-guia-de-montana",
+        },
+        {
+          titulo: "Dónde hospedarse en Caracas: guía por zonas y consejos",
+          url: "/guia/caracas-zonas-y-consejos",
+        },
+      ],
+      destino_slug: "colonia-tovar",
+    },
+  },
+
+  // Ficha 90
+  {
+    id: "guia-seed-090",
+    slug: "san-juan-de-los-morros-guarico-guia",
+    titulo: "San Juan de los Morros en Guárico: Cómo Llegar y Guía",
+    categoria: "Destino de naturaleza y ruta",
+    destino: "San Juan de los Morros",
+    ciudad: "San Juan de los Morros",
+    sector: "Municipio Juan Germán Roscio / Morros de San Juan",
+    estado: "Guárico",
+    latitud: 9.9115,
+    longitud: -67.3536,
+    coordenadas_texto: "9.9115° N, 67.3536° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Guárico y puerta de entrada a los llanos centrales, distinguida por las singulares formaciones rocosas de los Morros de San Juan.",
+      enfoque_viajero:
+        "Viajeros por carretera hacia el sur, senderismo ligero, fotografía y rutas llaneras",
+      servicios_confirmados: [
+        "Formaciones rocosas emblemáticas",
+        "Servicios urbanos en el acceso a los llanos",
+        "Conexión carretera desde Aragua y Carabobo",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "San Juan de los Morros, estado Guárico",
+      como_llegar:
+        "Se accede por carretera desde Maracay / Villa de Cura hacia el sur en dirección a los llanos centrales.",
+      notas_operativas:
+        "Llevar ropa fresca, calzado cómodo e hidratación; es un buen punto de abastecimiento antes de continuar hacia Calabozo o Apure.",
+      zona: {
+        destino: "San Juan de los Morros",
+        sector: "Norte de Guárico",
+        resumen_entorno:
+          "Combina relieve montañoso con el inicio de las extensas llanuras del centro del país.",
+      },
+      sitio_cercano: {
+        nombre: "Corredor de los Llanos Centrales y Maracay",
+        relacion:
+          "Permiten enlazar el centro industrial con las sabanas guariqueñas.",
+      },
+      reportaje_relacionado: {
+        titulo: "Guárico y Llanos Centrales: guía de ruta y viaje",
+        slug_o_url: "/guia/guarico-llanos-centrales-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Guárico y Llanos Centrales: guía de ruta y viaje",
+          url: "/guia/guarico-llanos-centrales-guia",
+        },
+        {
+          titulo: "Apure y los Llanos Venezolanos: guía de fauna y viaje",
+          url: "/guia/apure-llanos-venezolanos-guia",
+        },
+      ],
+      destino_slug: "guarico",
+    },
+  },
+
+  // Ficha 91
+  {
+    id: "guia-seed-091",
+    slug: "apartaderos-collado-del-condor-merida",
+    titulo: "Apartaderos y Collado del Cóndor en Mérida: Guía",
+    categoria: "Destino de alta montaña y mirador",
+    destino: "Apartaderos / Páramo",
+    ciudad: "Apartaderos",
+    sector: "Carretera Trasandina / Páramo de Mérida",
+    estado: "Mérida",
+    latitud: 8.8031,
+    longitud: -70.8558,
+    coordenadas_texto: "8.8031° N, 70.8558° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Punto emblemático de la Cordillera de Mérida en la Carretera Trasandina, muy cerca del Collado del Cóndor (Pico El Águila), reconocido por su clima frío de páramo y paisajes de frailejones.",
+      enfoque_viajero:
+        "Amantes de la alta montaña, rutas panorámicas por carretera y fotografía de páramo",
+      servicios_confirmados: [
+        "Clima frío de páramo",
+        "Miradores de alta montaña",
+        "Enlace hacia Santo Domingo, Mucuchíes y Valera",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Apartaderos y Collado del Cóndor (Pico El Águila), estado Mérida",
+      como_llegar:
+        "Se accede por la Carretera Trasandina desde Mérida (vía Mucuchíes) o desde Barinas / Trujillo.",
+      notas_operativas:
+        "Llevar abrigo térmico, guantes o gorro si hay viento, y conducir con calma por neblina frecuente y curvas de altura.",
+      zona: {
+        destino: "Apartaderos / Páramo",
+        sector: "Sierra Nevada / Trasandina",
+        resumen_entorno:
+          "Paso obligado de los Andes merideños donde se cruzan las rutas hacia Mérida, Barinas y Trujillo.",
+      },
+      sitio_cercano: {
+        nombre: "Laguna de Mucubají y Santo Domingo",
+        relacion:
+          "A pocos minutos por la Trasandina, permiten completar una jornada de páramo y lagunas.",
+      },
+      reportaje_relacionado: {
+        titulo: "Páramo de Mucubají y Santo Domingo en Mérida: guía",
+        slug_o_url: "/guia/paramo-de-mucubaji-santo-domingo-merida",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Páramo de Mucubají y Santo Domingo en Mérida: guía",
+          url: "/guia/paramo-de-mucubaji-santo-domingo-merida",
+        },
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
+
+  // Ficha 92
+  {
+    id: "guia-seed-092",
+    slug: "playa-el-yaque-isla-de-margarita",
+    titulo: "Playa El Yaque en Margarita: Kitesurf, Cómo Llegar y Guía",
+    categoria: "Playa y deportes acuáticos",
+    destino: "Isla de Margarita",
+    ciudad: "El Yaque",
+    sector: "Costa sur de la Isla de Margarita",
+    estado: "Nueva Esparta",
+    latitud: 10.9006,
+    longitud: -63.9631,
+    coordenadas_texto: "10.9006° N, 63.9631° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Reconocida playa del sur de la Isla de Margarita, famosa internacionalmente por sus condiciones constantes de viento para kitesurf y windsurf, aguas bajas y cercanía al aeropuerto.",
+      enfoque_viajero:
+        "Deportistas náuticos, viajeros jóvenes, familias y escapadas cerca del aeropuerto insular",
+      servicios_confirmados: [
+        "Playa de aguas poco profundas y viento constante",
+        "Hoteles, posadas y escuelas de deportes náuticos",
+        "Proximidad al aeropuerto de Margarita",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Playa El Yaque, municipio Díaz, Isla de Margarita, estado Nueva Esparta",
+      como_llegar:
+        "Ubicada a pocos minutos por carretera del Aeropuerto Internacional del Caribe General en Jefe Santiago Mariño.",
+      notas_operativas:
+        "Llevar protector solar resistente al agua, gafas de sol e hidratación; es una de las zonas más prácticas para estadías cortas.",
+      zona: {
+        destino: "Isla de Margarita",
+        sector: "El Yaque / Sur",
+        resumen_entorno:
+          "Ambiente internacional y relajado alrededor del viento y el mar, con salida rápida hacia la Isla de Coche.",
+      },
+      sitio_cercano: {
+        nombre: "Isla de Coche y Porlamar",
+        relacion:
+          "Permiten alternar días de navegación o playa tranquila con zonas comerciales.",
+      },
+      reportaje_relacionado: {
+        titulo: "Isla de Coche en Nueva Esparta: cómo llegar y playas",
+        slug_o_url: "/guia/isla-de-coche-nueva-esparta-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+          url: "/guia/isla-de-margarita-nueva-esparta-guia",
+        },
+        {
+          titulo: "Isla de Coche en Nueva Esparta: cómo llegar y playas",
+          url: "/guia/isla-de-coche-nueva-esparta-guia",
+        },
+      ],
+      destino_slug: "margarita",
+    },
+  },
+
+  // Ficha 93
+  {
+    id: "guia-seed-093",
+    slug: "mucuchies-merida-guia-de-viaje",
+    titulo: "Mucuchíes en Mérida: Clima, Cómo Llegar y Guía",
+    categoria: "Destino de montaña y tradición",
+    destino: "Mucuchíes",
+    ciudad: "Mucuchíes",
+    sector: "Municipio Rangel / Páramo de Mérida",
+    estado: "Mérida",
+    latitud: 8.7486,
+    longitud: -70.9167,
+    coordenadas_texto: "8.7486° N, 70.9167° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Histórico pueblo andino en el estado Mérida situado sobre la Carretera Trasandina, conocido por su arquitectura tradicional, clima frío y cercanía con los páramos y capillas de piedra.",
+      enfoque_viajero:
+        "Viajeros culturales, parejas, familias y quienes recorren la Carretera Trasandina",
+      servicios_confirmados: [
+        "Clima frío de montaña",
+        "Arquitectura y tradición andina",
+        "Parada estratégica entre Mérida y Apartaderos",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Mucuchíes, municipio Rangel, estado Mérida",
+      como_llegar:
+        "Ubicado sobre la Carretera Trasandina entre Tabay / Mérida y Apartaderos.",
+      notas_operativas:
+        "Llevar abrigo para la tarde y noche, calzado cómodo para caminar por el casco del pueblo y disfrutar la gastronomía local.",
+      zona: {
+        destino: "Mucuchíes",
+        sector: "Páramo de Mérida",
+        resumen_entorno:
+          "Pueblo tranquilo de raíces agrícolas y fuerte identidad andina rodeado de laderas altas.",
+      },
+      sitio_cercano: {
+        nombre: "Apartaderos y Laguna de Mucubají",
+        relacion:
+          "Están a corta distancia en ascenso por la Carretera Trasandina.",
+      },
+      reportaje_relacionado: {
+        titulo: "Apartaderos y Collado del Cóndor en Mérida: guía",
+        slug_o_url: "/guia/apartaderos-collado-del-condor-merida",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Apartaderos y Collado del Cóndor en Mérida: guía",
+          url: "/guia/apartaderos-collado-del-condor-merida",
+        },
+        {
+          titulo: "Páramo de Mucubají y Santo Domingo en Mérida: guía",
+          url: "/guia/paramo-de-mucubaji-santo-domingo-merida",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
+
+  // Ficha 94
+  {
+    id: "guia-seed-094",
+    slug: "playa-el-agua-isla-de-margarita",
+    titulo: "Playa El Agua en Margarita: Cómo Llegar y Consejos",
+    categoria: "Playa y destino turístico",
+    destino: "Isla de Margarita",
+    ciudad: "Playa El Agua",
+    sector: "Municipio Antolín del Campo — Noreste de Margarita",
+    estado: "Nueva Esparta",
+    latitud: 11.1489,
+    longitud: -63.8647,
+    coordenadas_texto: "11.1489° N, 63.8647° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Una de las playas más extensas y conocidas de la Isla de Margarita, destacada por su franja de arena clara, cocoteros, oleaje abierto y oferta de servicios frente al mar.",
+      enfoque_viajero:
+        "Familias, grupos, turistas vacacionales y viajeros de playa en Margarita",
+      servicios_confirmados: [
+        "Playa extensa de arena dorada",
+        "Servicios playeros y gastronomía a la orilla",
+        "Hoteles y posadas en la zona cercana",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Playa El Agua, municipio Antolín del Campo, Isla de Margarita, estado Nueva Esparta",
+      como_llegar:
+        "Se accede por carretera desde Porlamar o Pampatar siguiendo las vías hacia el noreste de la isla.",
+      notas_operativas:
+        "Ten precaución con el oleaje cuando hay bandera amarilla o mar picado, y lleva protección solar e hidratación.",
+      zona: {
+        destino: "Isla de Margarita",
+        sector: "Playa El Agua / Noreste",
+        resumen_entorno:
+          "Balneario emblemático con buena infraestructura para pasar el día o hospedarse cerca de la costa.",
+      },
+      sitio_cercano: {
+        nombre: "Juan Griego y Pampatar",
+        relacion:
+          "Permiten variar de ambiente entre bahías tranquilas, restaurantes y atardeceres.",
+      },
+      reportaje_relacionado: {
+        titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+        slug_o_url: "/guia/isla-de-margarita-nueva-esparta-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+          url: "/guia/isla-de-margarita-nueva-esparta-guia",
+        },
+        {
+          titulo: "Juan Griego en Margarita: atardeceres, cómo llegar y guía",
+          url: "/guia/juan-griego-isla-de-margarita-guia",
+        },
+      ],
+      destino_slug: "margarita",
+    },
+  },
+
+  // Ficha 95
+  {
+    id: "guia-seed-095",
+    slug: "los-teques-altos-mirandinos-guia",
+    titulo: "Los Teques y Altos Mirandinos: Guía de Ruta y Clima",
+    categoria: "Guía de zona y montaña",
+    destino: "Los Teques / Altos Mirandinos",
+    ciudad: "Los Teques",
+    sector: "Altos Mirandinos / Miranda",
+    estado: "Miranda",
+    latitud: 10.3445,
+    longitud: -67.0432,
+    coordenadas_texto: "10.3445° N, 67.0432° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Miranda ubicada en los Altos Mirandinos, con clima más fresco que el valle de Caracas y conexión directa por carretera hacia Aragua y la capital.",
+      enfoque_viajero:
+        "Viajeros de paso, clima fresco cerca de Caracas y rutas hacia el centro del país",
+      servicios_confirmados: [
+        "Clima fresco de montaña",
+        "Conexión por carretera con Caracas y Aragua",
+        "Servicios urbanos y comercios",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Los Teques, Altos Mirandinos, estado Miranda",
+      como_llegar:
+        "Conectada con Caracas a través de la carretera Panamericana y con el estado Aragua hacia el suroeste.",
+      notas_operativas:
+        "Prever tráfico en horas pico en la carretera Panamericana y llevar abrigo ligero para la tarde.",
+      zona: {
+        destino: "Los Teques / Altos Mirandinos",
+        sector: "Miranda",
+        resumen_entorno:
+          "Zona de transición montañosa con neblina ocasional y fácil acceso hacia áreas verdes y el resto del centro.",
+      },
+      sitio_cercano: {
+        nombre: "Caracas y Maracay",
+        relacion:
+          "Dos ejes urbanos cercanos enlazados por el corredor de los Altos Mirandinos.",
+      },
+      reportaje_relacionado: {
+        titulo: "Dónde hospedarse en Caracas: guía por zonas y consejos",
+        slug_o_url: "/guia/caracas-zonas-y-consejos",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Dónde hospedarse en Caracas: guía por zonas y consejos",
+          url: "/guia/caracas-zonas-y-consejos",
+        },
+        {
+          titulo: "El Junquito en Caracas: cómo llegar, clima y ruta",
+          url: "/guia/el-junquito-ruta-de-montana-caracas",
+        },
+      ],
+      destino_slug: "caracas",
+    },
+  },
+
+  // Ficha 96
+  {
+    id: "guia-seed-096",
+    slug: "playa-medina-peninsula-de-paria-sucre",
+    titulo: "Playa Medina en Paria, Sucre: Cómo Llegar y Guía",
+    categoria: "Playa y destino costero",
+    destino: "Península de Paria",
+    ciudad: "Río Caribe",
+    sector: "Península de Paria / Municipio Arismendi",
+    estado: "Sucre",
+    latitud: 10.7131,
+    longitud: -63.0194,
+    coordenadas_texto: "10.7131° N, 63.0194° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Emblemática bahía de aguas verdes y un denso palmar en la Península de Paria, estado Sucre, valorada por su entorno natural protegido y ambiente tranquilo.",
+      enfoque_viajero:
+        "Parejas, familias, fotografía de playa y viajeros que recorren la Península de Paria",
+      servicios_confirmados: [
+        "Bahía de aguas tranquilas rodeada de cocoteros",
+        "Entorno natural de baja densidad urbana",
+        "Acceso por carretera desde Río Caribe",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Playa Medina, vía Río Caribe — Chacopata / Paria, estado Sucre",
+      como_llegar:
+        "Se accede por carretera desde Carúpano y Río Caribe siguiendo el desvío costero hacia la bahía.",
+      notas_operativas:
+        "Llevar hidratación, protector solar y efectivo o medios de pago acordados previamente; conviene llegar temprano para aprovechar el día con calma.",
+      zona: {
+        destino: "Península de Paria",
+        sector: "Playa Medina / Río Caribe",
+        resumen_entorno:
+          "Una de las postales costeras más reconocidas del oriente venezolano, ideal para desconectar entre montaña y mar.",
+      },
+      sitio_cercano: {
+        nombre: "Río Caribe y Carúpano",
+        relacion:
+          "Funcionan como bases cercanas de hospedaje, comida y abastecimiento.",
+      },
+      reportaje_relacionado: {
+        titulo: "Río Caribe en Paria, Sucre: playas, cacao y guía",
+        slug_o_url: "/guia/rio-caribe-peninsula-de-paria-sucre",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Río Caribe en Paria, Sucre: playas, cacao y guía",
+          url: "/guia/rio-caribe-peninsula-de-paria-sucre",
+        },
+        {
+          titulo: "Carúpano y Península de Paria en Sucre: guía de viaje",
+          url: "/guia/carupano-peninsula-de-paria-sucre",
+        },
+      ],
+      destino_slug: "sucre",
+    },
+  },
+
+  // Ficha 97
+  {
+    id: "guia-seed-097",
+    slug: "parque-nacional-la-restinga-margarita",
+    titulo: "Parque Nacional La Restinga en Margarita: Guía",
+    categoria: "Parque nacional y playa",
+    destino: "Isla de Margarita",
+    ciudad: "Isla de Margarita",
+    sector: "Istmo de La Restinga / Península de Macanao",
+    estado: "Nueva Esparta",
+    latitud: 10.9769,
+    longitud: -64.1558,
+    coordenadas_texto: "10.9769° N, 64.1558° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Parque nacional en la Isla de Margarita que conecta la parte oriental con la Península de Macanao, famoso por sus paseos en peñero por canales de manglares y su extensa playa de arena de conchas.",
+      enfoque_viajero:
+        "Familias, amantes de la naturaleza, paseos en lancha por manglares y viajeros en Margarita",
+      servicios_confirmados: [
+        "Paseos en embarcación por canales de manglares",
+        "Playa extensa de mar abierto",
+        "Enlace natural hacia la Península de Macanao",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Embarcadero del Parque Nacional Laguna de La Restinga, Isla de Margarita, estado Nueva Esparta",
+      como_llegar:
+        "Se accede por carretera desde Porlamar o Juan Griego en dirección oeste hacia el istmo que lleva a Macanao.",
+      notas_operativas:
+        "Llevar gorra, protector solar e hidratación; coordinar el horario de retorno con la embarcación antes de cruzar hacia la playa.",
+      zona: {
+        destino: "Isla de Margarita",
+        sector: "La Restinga / Macanao",
+        resumen_entorno:
+          "Combina ecosistema de manglares, avistamiento de aves y una de las franjas costeras más largas de Nueva Esparta.",
+      },
+      sitio_cercano: {
+        nombre: "Juan Griego y Península de Macanao",
+        relacion:
+          "Permiten armar una ruta de día completo por el oeste y norte de la isla.",
+      },
+      reportaje_relacionado: {
+        titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+        slug_o_url: "/guia/isla-de-margarita-nueva-esparta-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+          url: "/guia/isla-de-margarita-nueva-esparta-guia",
+        },
+        {
+          titulo: "Juan Griego en Margarita: atardeceres, cómo llegar y guía",
+          url: "/guia/juan-griego-isla-de-margarita-guia",
+        },
+      ],
+      destino_slug: "margarita",
+    },
+  },
+
+  // Ficha 98
+  {
+    id: "guia-seed-098",
+    slug: "el-vigia-merida-guia-de-ruta",
+    titulo: "El Vigía en Mérida: Aeropuerto, Acceso y Guía de Ruta",
+    categoria: "Guía de ciudad y tránsito aéreo",
+    destino: "El Vigía / Mérida",
+    ciudad: "El Vigía",
+    sector: "Eje Panamericano / Sur del Lago",
+    estado: "Mérida",
+    latitud: 8.6136,
+    longitud: -71.6531,
+    coordenadas_texto: "8.6136° N, 71.6531° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Ciudad clave del estado Mérida en la carretera Panamericana, sede del aeropuerto Juan Pablo Pérez Alfonzo y punto de entrada más directo hacia la ciudad de Mérida y el valle del Mocotíes.",
+      enfoque_viajero:
+        "Viajeros en tránsito aéreo hacia Mérida, comercio regional y rutas por carretera en el sur del Lago",
+      servicios_confirmados: [
+        "Aeropuerto Juan Pablo Pérez Alfonzo",
+        "Conexión rápida hacia Mérida y Tovar",
+        "Servicios urbanos, comercios y hotelería de paso",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "El Vigía, municipio Alberto Adriani, estado Mérida",
+      como_llegar:
+        "Conectada por la carretera Panamericana con Zulia y Trujillo, y con la ciudad de Mérida a través de la vía de los túneles.",
+      notas_operativas:
+        "Llevar ropa ligera en El Vigía y tener abrigo a mano si subes en el mismo trayecto hacia la ciudad de Mérida o los páramos.",
+      zona: {
+        destino: "El Vigía / Mérida",
+        sector: "Sur del Lago",
+        resumen_entorno:
+          "Funciona como nodo logístico y aéreo que facilita el acceso a los Andes merideños.",
+      },
+      sitio_cercano: {
+        nombre: "Ciudad de Mérida y Tovar",
+        relacion:
+          "Principales destinos de montaña conectados desde el aeropuerto y la vía Panamericana.",
+      },
+      reportaje_relacionado: {
+        titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+        slug_o_url: "/guia/merida-sierra-nevada-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+        {
+          titulo: "Tovar en Mérida: ubicación, cómo llegar y guía práctica",
+          url: "/guia/tovar-merida-guia-de-viaje",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
+
+  // Ficha 99
+  {
+    id: "guia-seed-099",
+    slug: "playa-parguito-isla-de-margarita",
+    titulo: "Playa Parguito en Margarita: Surf, Cómo Llegar y Guía",
+    categoria: "Playa y surf",
+    destino: "Isla de Margarita",
+    ciudad: "Playa Parguito",
+    sector: "Municipio Antolín del Campo — Noreste de Margarita",
+    estado: "Nueva Esparta",
+    latitud: 11.1242,
+    longitud: -63.8492,
+    coordenadas_texto: "11.1242° N, 63.8492° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Playa de oleaje constante ubicada justo al sur de Playa El Agua en la Isla de Margarita, preferida por surfistas, viajeros jóvenes y quienes buscan un ambiente animado frente al mar.",
+      enfoque_viajero:
+        "Surfistas, grupos de amigos y viajeros de playa en el noreste de Margarita",
+      servicios_confirmados: [
+        "Oleaje ideal para surf y bodyboard",
+        "Servicios playeros y gastronomía a pie de arena",
+        "Cercanía inmediata con Playa El Agua",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Playa Parguito, municipio Antolín del Campo, Isla de Margarita, estado Nueva Esparta",
+      como_llegar:
+        "Se accede por carretera desde Porlamar o Pampatar siguiendo la ruta hacia el noreste de la isla, muy cerca de Playa El Agua.",
+      notas_operativas:
+        "Respetar las condiciones del oleaje si no eres nadador experimentado, y llevar protector solar e hidratación.",
+      zona: {
+        destino: "Isla de Margarita",
+        sector: "Playa Parguito / Noreste",
+        resumen_entorno:
+          "Alternativa compacta y vibrante frente al mar abierto, muy cerca de los principales alojamientos del noreste insular.",
+      },
+      sitio_cercano: {
+        nombre: "Playa El Agua y Pampatar",
+        relacion: "Permiten alternar entre balnearios cercanos y restaurantes.",
+      },
+      reportaje_relacionado: {
+        titulo: "Playa El Agua en Margarita: cómo llegar y consejos",
+        slug_o_url: "/guia/playa-el-agua-isla-de-margarita",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Playa El Agua en Margarita: cómo llegar y consejos",
+          url: "/guia/playa-el-agua-isla-de-margarita",
+        },
+        {
+          titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+          url: "/guia/isla-de-margarita-nueva-esparta-guia",
+        },
+      ],
+      destino_slug: "margarita",
+    },
+  },
+
+  // Ficha 100
+  {
+    id: "guia-seed-100",
+    slug: "la-azulita-merida-guia-de-montana",
+    titulo: "La Azulita en Mérida: Clima, Cómo Llegar y Guía",
+    categoria: "Destino de montaña y naturaleza",
+    destino: "La Azulita",
+    ciudad: "La Azulita",
+    sector: "Municipio Andrés Bello / Mérida",
+    estado: "Mérida",
+    latitud: 8.7128,
+    longitud: -71.4453,
+    coordenadas_texto: "8.7128° N, 71.4453° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Tranquilo pueblo de montaña en el estado Mérida rodeado de bosques, café y clima fresco, ideal para quienes buscan naturaleza, aire limpio y un ritmo pausado fuera de las rutas más concurridas.",
+      enfoque_viajero:
+        "Amantes de la naturaleza, parejas, ecoturismo y escapadas tranquilas desde Mérida o El Vigía",
+      servicios_confirmados: [
+        "Clima fresco de montaña",
+        "Entorno boscoso y rutas rurales",
+        "Ambiente pintoresco y sosegado",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "La Azulita, municipio Andrés Bello, estado Mérida",
+      como_llegar:
+        "Se accede por carretera de montaña desviando desde la ruta entre Mérida y El Vigía hacia el municipio Andrés Bello.",
+      notas_operativas:
+        "Llevar abrigo ligero para la tarde, calzado cómodo para caminar y conducir con precaución por curvas y posible neblina.",
+      zona: {
+        destino: "La Azulita",
+        sector: "Andes Merideños",
+        resumen_entorno:
+          "Ofrece vegetación exuberante, tranquilidad de pueblo pequeño y cercanía a miradores naturales.",
+      },
+      sitio_cercano: {
+        nombre: "El Vigía y Jají",
+        relacion:
+          "Conectan esta zona boscosa con el eje aéreo y la ruta colonial de Mérida.",
+      },
+      reportaje_relacionado: {
+        titulo: "Jají en Mérida: pueblo colonial, cómo llegar y guía",
+        slug_o_url: "/guia/jaji-merida-pueblo-colonial-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Jají en Mérida: pueblo colonial, cómo llegar y guía",
+          url: "/guia/jaji-merida-pueblo-colonial-guia",
+        },
+        {
+          titulo: "El Vigía en Mérida: aeropuerto, acceso y guía de ruta",
+          url: "/guia/el-vigia-merida-guia-de-ruta",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
+
+  // Ficha 101
+  {
+    id: "guia-seed-101",
+    slug: "calabozo-guarico-guia-de-viaje",
+    titulo: "Calabozo en Guárico: Historia, Cómo Llegar y Guía",
+    categoria: "Destino histórico y llanero",
+    destino: "Calabozo",
+    ciudad: "Calabozo",
+    sector: "Llanos Centrales / Embalse de Guárico",
+    estado: "Guárico",
+    latitud: 8.9242,
+    longitud: -67.4293,
+    coordenadas_texto: "8.9242° N, 67.4293° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Histórica ciudad llanera en el estado Guárico, destacada por su casco colonial, su actividad agrícola, el embalse de Guárico y su posición estratégica en la ruta hacia Apure.",
+      enfoque_viajero:
+        "Viajeros por carretera hacia Apure, turismo histórico y cultura de los llanos centrales",
+      servicios_confirmados: [
+        "Casco histórico colonial",
+        "Acceso hacia el embalse y rutas llaneras",
+        "Parada clave rumbo a San Fernando de Apure",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Calabozo, municipio Francisco de Miranda, estado Guárico",
+      como_llegar:
+        "Se accede por carretera siguiendo la Troncal 2 desde San Juan de los Morros hacia el sur en dirección a San Fernando de Apure.",
+      notas_operativas:
+        "Llevar ropa ligera, protección solar e hidratación; es un buen punto para abastecerse antes de cruzar el tramo hacia Apure.",
+      zona: {
+        destino: "Calabozo",
+        sector: "Guárico",
+        resumen_entorno:
+          "Combina historia colonial con paisaje de sabana abierta y agua en los llanos centrales.",
+      },
+      sitio_cercano: {
+        nombre: "San Juan de los Morros y San Fernando de Apure",
+        relacion:
+          "Dos referencias claras a lo largo del eje carretero de la Troncal 2.",
+      },
+      reportaje_relacionado: {
+        titulo: "Guárico y Llanos Centrales: guía de ruta y viaje",
+        slug_o_url: "/guia/guarico-llanos-centrales-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Guárico y Llanos Centrales: guía de ruta y viaje",
+          url: "/guia/guarico-llanos-centrales-guia",
+        },
+        {
+          titulo: "Apure y los Llanos Venezolanos: guía de fauna y viaje",
+          url: "/guia/apure-llanos-venezolanos-guia",
+        },
+      ],
+      destino_slug: "guarico",
+    },
+  },
+
+  // Ficha 102
+  {
+    id: "guia-seed-102",
+    slug: "el-morro-de-puerto-santo-sucre",
+    titulo: "El Morro de Puerto Santo en Sucre: Cómo Llegar y Guía",
+    categoria: "Destino costero y pueblo pesquero",
+    destino: "Península de Paria / Sucre",
+    ciudad: "El Morro de Puerto Santo",
+    sector: "Municipio Arismendi / Corredor Carúpano — Río Caribe",
+    estado: "Sucre",
+    latitud: 10.7014,
+    longitud: -63.1681,
+    coordenadas_texto: "10.7014° N, 63.1681° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Localidad costera tradicional entre Carúpano y Río Caribe en el estado Sucre, reconocida por sus dos bahías de agua calmada, su istmo y su ambiente pesquero auténtico.",
+      enfoque_viajero:
+        "Viajeros de playa, familias y quienes recorren la ruta costera hacia la Península de Paria",
+      servicios_confirmados: [
+        "Bahías tranquilas y entorno pesquero",
+        "Acceso por carretera desde Carúpano",
+        "Parada cercana hacia Río Caribe y Playa Medina",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "El Morro de Puerto Santo, municipio Arismendi, estado Sucre",
+      como_llegar:
+        "Se accede por carretera siguiendo el desvío costero desde Carúpano en dirección a Río Caribe.",
+      notas_operativas:
+        "Llevar hidratación y protección solar; es una parada tranquila ideal para combinar en el mismo día con Río Caribe.",
+      zona: {
+        destino: "Península de Paria / Sucre",
+        sector: "El Morro de Puerto Santo",
+        resumen_entorno:
+          "Pueblo costero de ritmo pausado que mantiene el encanto pesquero del oriente venezolano.",
+      },
+      sitio_cercano: {
+        nombre: "Río Caribe y Playa Medina",
+        relacion:
+          "Permiten completar un recorrido variado por el litoral oriental de Sucre.",
+      },
+      reportaje_relacionado: {
+        titulo: "Río Caribe en Paria, Sucre: playas, cacao y guía",
+        slug_o_url: "/guia/rio-caribe-peninsula-de-paria-sucre",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Río Caribe en Paria, Sucre: playas, cacao y guía",
+          url: "/guia/rio-caribe-peninsula-de-paria-sucre",
+        },
+        {
+          titulo: "Playa Medina en Paria, Sucre: cómo llegar y guía",
+          url: "/guia/playa-medina-peninsula-de-paria-sucre",
+        },
+      ],
+      destino_slug: "sucre",
+    },
+  },
+
+  // Ficha 103
+  {
+    id: "guia-seed-103",
+    slug: "peninsula-de-araya-salinas-sucre",
+    titulo: "Península de Araya en Sucre: Salinas, Castillo y Guía",
+    categoria: "Destino costero e histórico",
+    destino: "Araya / Cumaná",
+    ciudad: "Araya",
+    sector: "Península de Araya / Municipio Cruz Salmerón Acosta",
+    estado: "Sucre",
+    latitud: 10.5778,
+    longitud: -64.2542,
+    coordenadas_texto: "10.5778° N, 64.2542° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Península árida y soleada frente a Cumaná en el estado Sucre, famosa por sus históricas salinas, los restos de la fortaleza colonial de Santiago de León de Araya y playas de agua clara.",
+      enfoque_viajero:
+        "Amantes de la historia, fotografía de paisaje árido-costero y escapadas de día desde Cumaná",
+      servicios_confirmados: [
+        "Patrimonio histórico y ruinas del castillo",
+        "Paisaje característico de salinas",
+        "Playas tranquilas frente al Golfo de Cariaco",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Araya, municipio Cruz Salmerón Acosta, estado Sucre",
+      como_llegar:
+        "El acceso más habitual desde Cumaná es por vía marítima en embarcación o lancha; también existe acceso terrestre por carretera dando la vuelta por el Golfo de Cariaco.",
+      notas_operativas:
+        "Llevar gorra, gafas de sol, protección solar alta y abundante agua potable, ya que el clima es muy seco y soleado.",
+      zona: {
+        destino: "Araya / Cumaná",
+        sector: "Península de Araya",
+        resumen_entorno:
+          "Contraste visual singular entre mar azul intenso, salinas rosadas/blancas y tierra árida.",
+      },
+      sitio_cercano: {
+        nombre: "Cumaná",
+        relacion:
+          "Funciona como base principal de hospedaje y punto de embarque hacia la península.",
+      },
+      reportaje_relacionado: {
+        titulo: "Cumaná en Sucre: historia, cómo llegar y guía práctica",
+        slug_o_url: "/guia/cumana-sucre-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Cumaná en Sucre: historia, cómo llegar y guía práctica",
+          url: "/guia/cumana-sucre-guia-de-viaje",
+        },
+        {
+          titulo: "Parque Nacional Mochima: cómo llegar y guía de playas",
+          url: "/guia/parque-nacional-mochima-sucre-anzoategui",
+        },
+      ],
+      destino_slug: "sucre",
+    },
+  },
+
+  // Ficha 104
+  {
+    id: "guia-seed-104",
+    slug: "el-hatillo-caracas-miranda-guia",
+    titulo: "El Hatillo en Caracas, Miranda: Gastronomía y Guía",
+    categoria: "Destino cultural y gastronómico",
+    destino: "Caracas / El Hatillo",
+    ciudad: "El Hatillo",
+    sector: "Sureste de Caracas / Municipio El Hatillo",
+    estado: "Miranda",
+    latitud: 10.4242,
+    longitud: -66.8264,
+    coordenadas_texto: "10.4242° N, 66.8264° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Encantador pueblo de origen colonial en el sureste del área metropolitana de Caracas, valorado por sus casas coloridas, plaza Bolívar, cafés, restaurantes y tiendas de artesanía.",
+      enfoque_viajero:
+        "Parejas, familias, paseos gastronómicos y visitantes que buscan un plan tranquilo cerca de Caracas",
+      servicios_confirmados: [
+        "Casco histórico peatonal y plaza Bolívar",
+        "Amplia oferta de cafés y restaurantes",
+        "Ambiente artístico y artesanal",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Casco histórico de El Hatillo, estado Miranda",
+      como_llegar:
+        "Se accede desde el sureste de Caracas siguiendo las avenidas principales hacia La Boyera y subiendo al pueblo de El Hatillo.",
+      notas_operativas:
+        "Fines de semana suele haber mayor afluencia; conviene ir temprano o prever estacionamiento en las zonas habilitadas.",
+      zona: {
+        destino: "Caracas / El Hatillo",
+        sector: "Sureste Metropolitano",
+        resumen_entorno:
+          "Combina clima ligeramente más fresco con arquitectura tradicional y buena vida gastronómica.",
+      },
+      sitio_cercano: {
+        nombre: "Las Mercedes y Chacao",
+        relacion:
+          "Complementan la oferta urbana y hotelera del este de Caracas.",
+      },
+      reportaje_relacionado: {
+        titulo: "Dónde hospedarse en Caracas: guía por zonas y consejos",
+        slug_o_url: "/guia/caracas-zonas-y-consejos",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Dónde hospedarse en Caracas: guía por zonas y consejos",
+          url: "/guia/caracas-zonas-y-consejos",
+        },
+        {
+          titulo: "Hotel Tamanaco en Caracas: ubicación, zonas y guía",
+          url: "/guia/hotel-tamanaco-caracas",
+        },
+      ],
+      destino_slug: "caracas",
+    },
+  },
+
+  // Ficha 105
+  {
+    id: "guia-seed-105",
+    slug: "naiguata-camuri-chico-la-guaira",
+    titulo: "Naiguatá y Camurí Chico en La Guaira: Cómo Llegar",
+    categoria: "Playa y litoral",
+    destino: "La Guaira",
+    ciudad: "Naiguatá / Camurí Chico",
+    sector: "Eje oriental del Litoral Central",
+    estado: "La Guaira",
+    latitud: 10.6186,
+    longitud: -66.7425,
+    coordenadas_texto: "10.6186° N, 66.7425° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Franja de playas y pueblos costeros al este de Caraballeda en el estado La Guaira, muy frecuentada por quienes buscan un día de mar sin alejarse demasiado de Caracas.",
+      enfoque_viajero:
+        "Familias, grupos y escapadas de día desde Caracas hacia el litoral central",
+      servicios_confirmados: [
+        "Balnearios y playas de fácil acceso",
+        "Servicios playeros y comida típica de costa",
+        "Tradición cultural costera en Naiguatá",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Camurí Chico y Naiguatá, estado La Guaira",
+      como_llegar:
+        "Se accede desde Caracas bajando por la autopista Caracas — La Guaira y continuando hacia el este por la avenida costera.",
+      notas_operativas:
+        "Salir temprano en fines de semana para evitar congestión y llevar protección solar e hidratación.",
+      zona: {
+        destino: "La Guaira",
+        sector: "Camurí Chico / Naiguatá",
+        resumen_entorno:
+          "Balnearios clásicos del litoral central con fondo de montaña del Waraira Repano.",
+      },
+      sitio_cercano: {
+        nombre: "La Guaira, Macuto y Caraballeda",
+        relacion:
+          "Forman parte del mismo corredor costero cercano al aeropuerto de Maiquetía.",
+      },
+      reportaje_relacionado: {
+        titulo: "La Guaira y Litoral Central: playas, acceso y guía",
+        slug_o_url: "/guia/la-guaira-litoral-central-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "La Guaira y Litoral Central: playas, acceso y guía",
+          url: "/guia/la-guaira-litoral-central-guia",
+        },
+        {
+          titulo: "Galipán en El Ávila: cómo llegar, clima y gastronomía",
+          url: "/guia/galipan-avila-la-guaira-guia",
+        },
+      ],
+      destino_slug: "la-guaira",
+    },
+  },
+
+  // Ficha 106
+  {
+    id: "guia-seed-106",
+    slug: "upata-bolivar-ruta-gran-sabana",
+    titulo: "Upata en Bolívar: Guía de Paso Rumbo a la Gran Sabana",
+    categoria: "Guía de ciudad y paso de ruta",
+    destino: "Upata / Bolívar",
+    ciudad: "Upata",
+    sector: "Municipio Piar / Troncal 10",
+    estado: "Bolívar",
+    latitud: 8.0086,
+    longitud: -62.3989,
+    coordenadas_texto: "8.0086° N, 62.3989° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Ciudad del estado Bolívar conocida como la Villa del Yocoima, ubicada estratégicamente sobre la Troncal 10 en el trayecto que une Ciudad Guayana con la Gran Sabana.",
+      enfoque_viajero:
+        "Viajeros por carretera hacia la Gran Sabana y paradas de abastecimiento en el sur",
+      servicios_confirmados: [
+        "Parada de servicios sobre la Troncal 10",
+        "Comercio, alimentación y combustible",
+        "Enlace entre Puerto Ordaz y Guasipati / El Callao",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Upata, municipio Piar, estado Bolívar",
+      como_llegar:
+        "Se accede desde Puerto Ordaz / San Félix tomando la Troncal 10 hacia el sureste.",
+      notas_operativas:
+        "Buen punto para abastecerse de agua, provisiones y combustible antes de avanzar por los tramos más largos hacia Santa Elena de Uairén.",
+      zona: {
+        destino: "Upata / Bolívar",
+        sector: "Troncal 10",
+        resumen_entorno:
+          "Transición entre la zona urbana industrial de Ciudad Guayana y los paisajes mineros y naturales del sur.",
+      },
+      sitio_cercano: {
+        nombre: "Ciudad Guayana y Gran Sabana",
+        relacion: "Polos unidos por la Troncal 10 en el oriente de Bolívar.",
+      },
+      reportaje_relacionado: {
+        titulo: "Gran Sabana en Bolívar: ruta, cómo llegar y consejos",
+        slug_o_url: "/guia/gran-sabana-bolivar-guia-de-ruta",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Gran Sabana en Bolívar: ruta, cómo llegar y consejos",
+          url: "/guia/gran-sabana-bolivar-guia-de-ruta",
+        },
+        {
+          titulo: "Ciudad Guayana y Puerto Ordaz en Bolívar: guía de viaje",
+          url: "/guia/ciudad-guayana-puerto-ordaz-bolivar-guia",
+        },
+      ],
+      destino_slug: "gran-sabana",
+    },
+  },
+
+  // Ficha 107
+  {
+    id: "guia-seed-107",
+    slug: "guia-nacional-destinos-y-rutas-venezuela",
+    titulo: "Guía Nacional de Destinos y Rutas en Venezuela",
+    categoria: "Hub nacional y guía del viajero",
+    destino: "Venezuela",
+    ciudad: "Barquisimeto",
+    sector: "Cobertura Nacional HDV",
+    estado: "Lara",
+    latitud: 10.0678,
+    longitud: -69.3474,
+    coordenadas_texto: "10.0678° N, 69.3474° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Punto de encuentro editorial de Hoteles de Venezuela que conecta guías de playa, montaña, llanos, ciudades y rutas de todo el país para planificar viajes y contactar alojamientos directamente.",
+      enfoque_viajero:
+        "Viajeros nacionales e internacionales que exploran destinos de Venezuela y buscan reservas sin intermediarios",
+      servicios_confirmados: [
+        "Acceso organizado a guías por regiones",
+        "Orientación para planificación de rutas",
+        "Enlace directo a la plataforma principal HDV",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Hoteles de Venezuela — Cobertura Nacional",
+      como_llegar:
+        "Navega por cada región (Centroccidente, Costas, Andes, Oriente, Llanos y Sur) y revisa las recomendaciones prácticas antes de salir.",
+      notas_operativas:
+        "Verifica siempre horarios, condiciones viales y políticas de estadía directamente con cada establecimiento antes de confirmar tu viaje.",
+      zona: {
+        destino: "Venezuela",
+        sector: "Todas las regiones",
+        resumen_entorno:
+          "Desde los cayos de Morrocoy y Los Roques hasta los páramos de Mérida y los tepuyes de Canaima y la Gran Sabana.",
+      },
+      sitio_cercano: {
+        nombre: "Barquisimeto, Tucacas / Morrocoy, Mérida y Margarita",
+        relacion:
+          "Principales ejes del directorio con múltiples guías conectadas entre sí.",
+      },
+      reportaje_relacionado: {
+        titulo: "Cómo reservar directo sin intermediarios en Venezuela",
+        slug_o_url:
+          "/guia/reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Explorar hoteles y posadas en Hoteles de Venezuela",
+          url: "/",
+        },
+        {
+          titulo: "Cómo reservar directo sin intermediarios en Venezuela",
+          url: "/guia/reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+        },
+        {
+          titulo: "Qué llevar según el clima de Venezuela: guía práctica",
+          url: "/guia/que-llevar-segun-clima-venezuela-guia",
+        },
+      ],
+    },
+  },
 ];

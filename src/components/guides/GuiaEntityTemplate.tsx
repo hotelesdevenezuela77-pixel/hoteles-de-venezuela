@@ -839,6 +839,20 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
               )}
             </div>
           )}
+
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <Link
+              href="/"
+              className="group inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0f172a] hover:text-[#00C8D4] transition-colors"
+            >
+              <Globe className="w-4 h-4 text-[#00C8D4] shrink-0" />
+              <span>Explorar hoteles y posadas en Hoteles de Venezuela</span>
+              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#00C8D4] group-hover:translate-x-0.5 transition-all shrink-0" />
+            </Link>
+            <span className="text-[11px] font-medium text-slate-400">
+              Reservas directas sin intermediarios
+            </span>
+          </div>
         </footer>
       </div>
     </div>
