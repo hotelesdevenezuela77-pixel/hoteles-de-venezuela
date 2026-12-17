@@ -1265,6 +1265,38 @@ export interface SaasCommercialPlan {
 
 export const SAAS_COMMERCIAL_PLANS: SaasCommercialPlan[] = [
   {
+    id: "hdv-esencial",
+    name: "HDV Esencial (0% Comisiones)",
+    rangeLabel: "$19/mes · $180/año",
+    defaultMonthlyUsd: 19,
+    tierKey: "esencial",
+    description: "Ficha verificada, mapa interactivo, galería HD, WhatsApp directo (0% comisiones) y panel base de leads."
+  },
+  {
+    id: "hdv-hoteles-3y4",
+    name: "HDV Hoteles 3 y 4★ · $1 Diario",
+    rangeLabel: "$35/mes · $365/año ($1/día)",
+    defaultMonthlyUsd: 35,
+    tierKey: "hoteles_3y4",
+    description: "Espacio publicitario económico y presencia directa para hoteles 3 y 4★: ficha verificada, mapa, galería HD, WhatsApp directo (0% comisiones) y CRM WhatsApp base."
+  },
+  {
+    id: "hdv-pro-fundador",
+    name: "HDV Pro · Cupo Fundador",
+    rangeLabel: "$39/mes · $390/año",
+    defaultMonthlyUsd: 39,
+    tierKey: "pro",
+    description: "Aplicación Web Propia, Dashboard Ejecutivo integral, prioridad en destino, Insignia Verificada HDV y soporte preferencial."
+  },
+  {
+    id: "hdv-elite-corporativo",
+    name: "HDV Elite · Corporativo",
+    rangeLabel: "$79/mes · $790/año",
+    defaultMonthlyUsd: 79,
+    tierKey: "elite",
+    description: "Dominio .com propio, Destacado en Portada, reportaje editorial SEO, acompañamiento trimestral y campaña/configuración Meta Ads."
+  },
+  {
     id: "espacio",
     name: "Membresía Espacio Publicitario",
     rangeLabel: "$20 - $35 /mes",

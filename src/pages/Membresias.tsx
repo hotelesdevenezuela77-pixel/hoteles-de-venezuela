@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
+  ArrowLeft,
   Award,
   BarChart3,
   BookOpen,
@@ -32,38 +33,28 @@ import {
 
 import { OFFICIAL_WHATSAPP_DISPLAY, OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 import {
+  MEMBERSHIP_PLANS_CATALOG,
+  getPlanPriceForCycle,
+  type MembershipBillingCycle,
+  type MembershipPlanCatalogItem,
+} from "@/config/membershipPlans";
+import {
   B2BWhatsAppLeadButton,
   trackB2BNavigationClick,
 } from "@/components/layout/B2BWhatsAppLeadButton";
 import { SeoHead } from "@/components/seo/SeoHead";
 import { supabase } from "@/lib/supabase";
-import {
-  GOLD_HAIRLINE_DIVIDER,
-  GOLD_METALLIC_GRADIENT,
-  GOLD_METALLIC_HORIZONTAL,
-  GoldCardSilkGlowBackdrop,
-  GoldSilkWavesBackdrop,
-} from "@/components/membresias/LuxuryGoldBackdrops";
 
-const PURE_BLACK = "#000000";
-const SURFACE_BLACK = "#050505";
-const GOLD_TEXT_LIGHT = "#FFF3B0";
-const GOLD_ACCENT = "#D4AF37";
 const PHONE = OFFICIAL_WHATSAPP_DISPLAY;
+const PLAYFAIR_FONT = { fontFamily: "'Playfair Display', Georgia, serif" };
+const LOBBY_BANNER_IMAGE = "/images/membresias-lobby-banner.jpg";
 
-const CINZEL_FONT = { fontFamily: "'Cinzel', 'Playfair Display', serif" };
-const PLAYFAIR_FONT = { fontFamily: "'Playfair Display', serif" };
-
-const GOLD_TEXT_GRADIENT_STYLE: React.CSSProperties = {
-  backgroundImage: GOLD_METALLIC_HORIZONTAL,
-  WebkitBackgroundClip: "text",
-  backgroundClip: "text",
-  color: "transparent",
-  WebkitTextFillColor: "transparent",
-};
-
-const GOLD_SUBTLE_BORDER =
-  "linear-gradient(135deg, rgba(124,88,18,0.55) 0%, rgba(212,175,55,0.45) 50%, rgba(138,98,22,0.45) 100%)";
+const PLAN_ICON_MAP = {
+  globe: Globe,
+  building: Building2,
+  smartphone: Smartphone,
+  crown: Crown,
+} as const;
 
 const AUTHORITY_METRICS = [
   {
@@ -71,115 +62,28 @@ const AUTHORITY_METRICS = [
     label: "Visitantes orgánicos",
     detail: "Tráfico real cualificado buscando hospedaje en Venezuela",
     icon: Users,
-    featuredIcon: false,
+    iconBg: "#00C8D4",
   },
   {
     value: "0%",
     label: "Comisiones por reserva",
     detail: "Conservas el 100% de cada reserva directa por WhatsApp o web",
     icon: ShieldCheck,
-    featuredIcon: true,
+    iconBg: "#10B981",
   },
   {
     value: "100/100",
     label: "Rendimiento técnico SEO",
     detail: "Infraestructura Edge optimizada para posicionar en Google",
     icon: TrendingUp,
-    featuredIcon: true,
+    iconBg: "#9B00CC",
   },
   {
     value: "50 Cupos",
     label: "Programa Fundadores",
-    detail: "Tarifa anual fundacional y prioridad estratégica garantizada",
+    detail: "Tarifa fundacional y prioridad estratégica garantizada",
     icon: Crown,
-    featuredIcon: true,
-  },
-];
-
-interface MembershipPlan {
-  id: string;
-  tierLabel: string;
-  name: string;
-  annualPriceUsd: number;
-  monthlyEquivalent: string;
-  period: string;
-  badgeText?: string;
-  recommended?: boolean;
-  elite?: boolean;
-  icon: typeof Globe;
-  roiNote: string;
-  summary: string;
-  features: string[];
-  cta: string;
-}
-
-const MEMBERSHIP_PLANS: MembershipPlan[] = [
-  {
-    id: "hdv-esencial",
-    tierLabel: "Plan 1 · Presencia Verificada",
-    name: "HDV Esencial",
-    annualPriceUsd: 180,
-    monthlyEquivalent: "Equivalente a $15/mes",
-    period: "/ año",
-    icon: Globe,
-    roiNote: "Recuperas toda la inversión anual con tu primera reserva directa sin comisiones OTA.",
-    summary:
-      "Presencia oficial en el directorio líder de Venezuela para recibir consultas directas de viajeros desde Google sin intermediarios.",
-    features: [
-      "Ficha verificada en el directorio oficial de Hoteles de Venezuela",
-      "Geolocalización exacta en el mapa interactivo nacional",
-      "Galería de fotos HD y atributos clave de tu establecimiento",
-      "Contacto directo por WhatsApp (0% comisiones por reserva)",
-      "Visibilidad orgánica por destino y categoría turística",
-      "Panel base de seguimiento de leads y gestión de perfil",
-    ],
-    cta: "Activar Membresía",
-  },
-  {
-    id: "hdv-pro-fundador",
-    tierLabel: "Plan 2 · 50 Cupos Fundadores",
-    name: "HDV Pro · Cupo Fundador",
-    annualPriceUsd: 390,
-    monthlyEquivalent: "Equivalente a $32.50/mes",
-    period: "/ año",
-    badgeText: "Recomendado · Cupo Fundador",
-    recommended: true,
-    icon: Smartphone,
-    roiNote: "El plan más rentable: se paga solo con 2 reservas directas frente al 15%–20% de las OTAs.",
-    summary:
-      "Tu ecosistema hotelero completo con Aplicación Web Propia, Dashboard Ejecutivo integral y prioridad en tu destino bajo cupo fundador.",
-    features: [
-      "Todo lo incluido en HDV Esencial",
-      "Aplicación Web Propia personalizada con tu identidad de marca",
-      "Dashboard Ejecutivo completo (Inventario y Tarifas, Agenda y Reservas, CRM Leads WhatsApp, Radar de Rendimiento, Analíticas y Finanzas)",
-      "Posicionamiento prioritario en tu destino y búsquedas clave",
-      "Insignia Oficial Verificada HDV de máxima confianza al viajero",
-      "Soporte técnico y acompañamiento comercial preferencial",
-    ],
-    cta: "Asegurar Cupo Fundador",
-  },
-  {
-    id: "hdv-elite-corporativo",
-    tierLabel: "Plan 3 · Posicionamiento Total",
-    name: "HDV Elite · Corporativo",
-    annualPriceUsd: 790,
-    monthlyEquivalent: "Equivalente a $65.80/mes",
-    period: "/ año",
-    badgeText: "ELITE · Hoteles Boutique & Resorts",
-    elite: true,
-    icon: Crown,
-    roiNote: "Pensado para propiedades de alto ticket que buscan dominar portada nacional, Google y captación directa.",
-    summary:
-      "Infraestructura corporativa llave en mano con dominio .com propio, presencia estelar en portada y despliegue editorial y publicitario.",
-    features: [
-      "Todo lo incluido en HDV Pro · Cupo Fundador",
-      "Dominio .com dedicado con configuración DNS y SSL Edge",
-      "Destacado Estelar en Portada (Home principal de HDV)",
-      "Reportaje editorial SEO dedicado en el blog oficial",
-      "Acompañamiento ejecutivo trimestral de conversión y métricas",
-      "1 Campaña de lanzamiento en canales oficiales HDV y configuración de Meta Ads (presupuesto de pauta pagada directo a cargo del establecimiento)",
-    ],
-    cta: "Solicitar Plan Elite",
+    iconBg: "#FF0096",
   },
 ];
 
@@ -187,6 +91,7 @@ const MEMBER_ADDONS = [
   {
     id: "addon-audiovisual",
     icon: Camera,
+    iconBg: "#00C8D4",
     name: "Producción Audiovisual y Fotografía HD",
     price: "$240",
     billing: "sesión profesional de instalaciones",
@@ -195,6 +100,7 @@ const MEMBER_ADDONS = [
   {
     id: "addon-meta-ads",
     icon: Megaphone,
+    iconBg: "#FF0096",
     name: "Campaña Extra y Configuración Meta Ads",
     price: "$190",
     billing: "estrategia + configuración + difusión HDV",
@@ -203,6 +109,7 @@ const MEMBER_ADDONS = [
   {
     id: "addon-reportaje-seo",
     icon: BookOpen,
+    iconBg: "#9B00CC",
     name: "Reportaje Editorial SEO Adicional",
     price: "$140",
     billing: "publicación permanente en blog HDV",
@@ -211,6 +118,7 @@ const MEMBER_ADDONS = [
   {
     id: "addon-destacado-home",
     icon: Star,
+    iconBg: "#0e011f",
     name: "Destacado Extra en Portada (Home)",
     price: "$110",
     billing: "ciclo prioritario de 30 días",
@@ -244,14 +152,19 @@ const EXECUTIVE_FAQS = [
       "Sí. Nunca cobramos porcentaje ni cargo por noche reservada. El viajero contacta directo con tu recepción por WhatsApp o desde tu Aplicación Web Propia y el 100% del pago ingresa directo a tu establecimiento.",
   },
   {
+    question: "¿En qué consiste el plan HDV Hoteles 3 y 4★ ($1 diario)?",
+    answer:
+      "Es un espacio publicitario económico y de presencia directa pensado especialmente para hoteles 3 y 4 estrellas ($365/año, equivalente a $1 diario, o $35/mes). Incluye ficha verificada, mapa interactivo, galería HD, atributos clave, botón directo a WhatsApp con 0% comisiones, visibilidad en la categoría Hoteles 3 y 4★ y panel base de seguimiento de leads/CRM WhatsApp.",
+  },
+  {
     question: "¿Cómo funciona la campaña y configuración de Meta Ads en el Plan Elite o Potenciadores?",
     answer:
       "Nuestro equipo realiza la estrategia, el despliegue en canales oficiales de Hoteles de Venezuela y la configuración técnica de tu campaña en Meta Ads. El presupuesto de pauta pagada a Meta (Instagram/Facebook) lo invierte directamente el establecimiento desde su propia cuenta publicitaria, con total transparencia y sin sobreprecios ocultos.",
   },
   {
-    question: "¿Cómo aplico un código de Club y Cupones o beneficio de Cupo Fundador?",
+    question: "¿Puedo elegir Pago Mensual o Pago Anual y aplicar códigos de Club y Cupones?",
     answer:
-      "Solo ingresa tu código en el validador de Club y Cupones antes de seleccionar tu membresía. Al validarse, el beneficio queda vinculado automáticamente a tu solicitud comercial por WhatsApp para el cierre inmediato.",
+      "Sí. Puedes activar cualquiera de los 4 planes en modalidad Mensual o Anual (ahorrando entre $48 y $158 al año en pago anual). Si cuentas con un código de Club y Cupones o invitación de Fundador, valídalo en esta página y se vinculará automáticamente a tu solicitud por WhatsApp.",
   },
   {
     question: "¿Qué métodos de pago aceptan y cuánto tarda la activación?",
@@ -282,6 +195,9 @@ function formatUsd(amount: number): string {
 }
 
 export function Membresias() {
+  // Selector de modalidad: Pago Anual por defecto vs. Pago Mensual
+  const [billingCycle, setBillingCycle] = useState<MembershipBillingCycle>("annual");
+
   // Calculadora interactiva de ROI (0% HDV vs 18% intermediarios OTA)
   const [avgStayUsd, setAvgStayUsd] = useState<number>(220);
   const [monthlyBookings, setMonthlyBookings] = useState<number>(6);
@@ -293,12 +209,14 @@ export function Membresias() {
     const hdvProCost = 390;
     const annualNetSavingsVsPro = Math.max(0, annualOtaFeesLost - hdvProCost);
     const bookingsToPayPro = Math.max(1, Math.ceil(hdvProCost / Math.max(1, avgStayUsd)));
+    const bookingsToPayDaily = Math.max(1, Math.ceil(365 / Math.max(1, avgStayUsd)));
     const bookingsToPayEsencial = Math.max(1, Math.ceil(180 / Math.max(1, avgStayUsd)));
     return {
       annualGrossRevenue,
       annualOtaFeesLost,
       annualNetSavingsVsPro,
       bookingsToPayPro,
+      bookingsToPayDaily,
       bookingsToPayEsencial,
     };
   }, [avgStayUsd, monthlyBookings]);
@@ -309,6 +227,9 @@ export function Membresias() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCouponState | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string>("hdv-pro-fundador");
+
+  const billingPeriodLabel = billingCycle === "annual" ? "/ año" : "/ mes";
+  const billingCycleText = billingCycle === "annual" ? "Pago Anual" : "Pago Mensual";
 
   const getDiscountedPrice = (basePrice: number): number => {
     if (!appliedCoupon) return basePrice;
@@ -321,15 +242,19 @@ export function Membresias() {
     return basePrice;
   };
 
-  const buildPlanWhatsAppMessage = (plan: MembershipPlan): string => {
-    const finalPrice = getDiscountedPrice(plan.annualPriceUsd);
+  const buildPlanWhatsAppMessage = (plan: MembershipPlanCatalogItem): string => {
+    const basePrice = getPlanPriceForCycle(plan, billingCycle);
+    const finalPrice = getDiscountedPrice(basePrice);
+    const cycleSuffix = billingCycle === "annual" ? "año" : "mes";
+    const dailyTag =
+      plan.dailyPlan && billingCycle === "annual" ? " ($1 diario)" : "";
     const couponSuffix = appliedCoupon
-      ? ` Tengo el código de Club y Cupones "${appliedCoupon.code}" (${appliedCoupon.label}, estimado con beneficio: $${finalPrice}/año).`
+      ? ` Tengo el código de Club y Cupones "${appliedCoupon.code}" (${appliedCoupon.label}, estimado con beneficio: $${finalPrice}/${cycleSuffix}).`
       : "";
     const metaNote = plan.elite
       ? " Entiendo que la configuración de Meta Ads está incluida y el presupuesto de pauta pagada corre directo por cuenta del establecimiento."
       : "";
-    return `Hola, quiero activar la Membresía Anual ${plan.name} ($${plan.annualPriceUsd}/año · 0% comisiones por reserva) en Hoteles de Venezuela.${couponSuffix}${metaNote}`;
+    return `Hola, quiero activar la membresía ${plan.name} en modalidad ${billingCycleText} ($${basePrice}/${cycleSuffix}${dailyTag} · 0% comisiones por reserva) en Hoteles de Venezuela.${couponSuffix}${metaNote}`;
   };
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
@@ -474,382 +399,132 @@ export function Membresias() {
   };
 
   const activeSelectedPlan =
-    MEMBERSHIP_PLANS.find((p) => p.id === selectedPlanId) || MEMBERSHIP_PLANS[1];
+    MEMBERSHIP_PLANS_CATALOG.find((p) => p.id === selectedPlanId) || MEMBERSHIP_PLANS_CATALOG[2];
+  const activeSelectedBasePrice = getPlanPriceForCycle(activeSelectedPlan, billingCycle);
+  const activeSelectedFinalPrice = getDiscountedPrice(activeSelectedBasePrice);
 
   return (
-    <div
-      className="min-h-screen text-white font-sans pb-20 md:pb-0"
-      style={{ backgroundColor: PURE_BLACK }}
-    >
+    <div className="min-h-screen bg-white text-[#1e293b] font-sans pb-24 md:pb-12">
       <SeoHead
-        title="Membresías Anuales para Hoteles y Posadas | 0% Comisiones | Hoteles de Venezuela"
-        description="Captura reservas directas por WhatsApp con 0% comisiones, Aplicación Web Propia y posicionamiento en Google. Membresías Anuales desde $180/año · 50 Cupos Fundadores."
+        title="Membresías para Hoteles y Posadas | 0% Comisiones | Hoteles de Venezuela"
+        description="Captura reservas directas por WhatsApp con 0% comisiones, Plan $1 Diario para Hoteles 3 y 4 estrellas, Aplicación Web Propia y posicionamiento en Google. Planes Mensuales y Anuales."
         canonicalUrl="https://hotelesdevenezuela.com/membresias"
       />
 
-      {/* ── FRANJA SUPERIOR EJECUTIVA (NEGRO #000000 + DORADO METÁLICO) ──── */}
-      <div
-        className="relative py-2.5 px-4 text-center text-xs font-semibold"
-        style={{ backgroundColor: PURE_BLACK }}
-      >
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <span
-            className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.2em] text-[10px] px-2.5 py-0.5 rounded-full text-black"
-            style={{ ...CINZEL_FONT, background: GOLD_METALLIC_GRADIENT }}
-          >
-            <Crown className="w-3 h-3 text-black" />
-            50 Cupos Fundadores
-          </span>
-          <span className="text-neutral-200">
-            Membresías Anuales desde{" "}
-            <strong style={{ color: GOLD_TEXT_LIGHT }}>$180/año</strong> ·{" "}
-            <strong style={{ color: GOLD_TEXT_LIGHT }}>0% Comisiones por Reserva</strong>
-          </span>
-          <a
-            href="#planes"
-            className="font-bold underline underline-offset-4 transition-opacity hover:opacity-85"
-            style={{ color: GOLD_TEXT_LIGHT }}
-          >
-            Ver planes ($180 · $390 · $790) →
-          </a>
-        </div>
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-[1px]"
-          style={{ background: GOLD_HAIRLINE_DIVIDER }}
+      {/* ── 1. BANNER FULL-BLEED ESTILO /alianzas-para-agencias (LOBBY MODERNO DE HOTEL) ── */}
+      <section className="w-full relative h-[440px] sm:h-[500px] lg:h-[540px] overflow-hidden">
+        <img
+          src={LOBBY_BANNER_IMAGE}
+          alt="Lobby moderno de hotel asociado a Hoteles de Venezuela"
+          className="w-full h-full object-cover scale-[1.08]"
+          loading="eager"
+          onError={(e) => {
+            (e.target as HTMLImageElement).src =
+              "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80";
+          }}
         />
-      </div>
 
-      {/* ── 1. HERO LUXURY: NEGRO #000000 + ONDAS E HILOS DORADOS FLUIDOS ── */}
-      <section
-        className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-24"
-        style={{
-          background:
-            "radial-gradient(ellipse 68% 42% at 50% 0%, rgba(212,175,55,0.13), transparent 72%), #000000",
-        }}
-      >
-        <GoldSilkWavesBackdrop idPrefix="membresias-hero" />
+        {/* Scrim corporativo sutil para contraste tipográfico impecable (sin negro puro) */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(14,1,31,0.72) 0%, rgba(26,5,51,0.52) 55%, rgba(255,255,255,0.08) 100%)",
+          }}
+        />
 
-        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 text-center">
-          {/* Insignia superior con borde dorado metálico real */}
-          <div
-            className="inline-block p-[1px] rounded-full mb-6 shadow-[0_0_28px_rgba(212,175,55,0.18)]"
-            style={{ background: GOLD_METALLIC_GRADIENT }}
-          >
-            <div
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em]"
-              style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
-            >
-              <Sparkles className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
-              <span>Plataforma SaaS Hotelera · Trato Directo Sin Intermediarios</span>
-            </div>
-          </div>
+        {/* Degradado blanco inferior continuo para fundirse con el cuerpo de la página */}
+        <div className="absolute inset-x-0 bottom-0 h-36 sm:h-44 bg-gradient-to-t from-white via-white/70 to-transparent pointer-events-none" />
+
+        {/* Contenido centrado vertical y horizontalmente */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4 sm:px-6 pb-8">
+          <p className="text-white/95 text-[10px] sm:text-xs font-extrabold tracking-[0.28em] uppercase mb-3 drop-shadow-md">
+            PLATAFORMA HOTELERA · 0% COMISIONES POR RESERVA
+          </p>
 
           <h1
-            className="text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-[1.12] tracking-tight max-w-4xl mx-auto"
+            className="text-3xl sm:text-5xl lg:text-[54px] font-bold text-white leading-[1.12] tracking-tight max-w-4xl drop-shadow-xl"
             style={PLAYFAIR_FONT}
           >
-            Captura Reservas Directas por WhatsApp con{" "}
-            <span style={GOLD_TEXT_GRADIENT_STYLE}>0% Comisiones</span>, Web Propia y
-            Posicionamiento en <span style={GOLD_TEXT_GRADIENT_STYLE}>Google</span>
+            Membresías para Hoteles y Posadas con Trato Directo por WhatsApp
           </h1>
 
-          <p className="text-neutral-200 text-base sm:text-lg mt-6 max-w-3xl mx-auto leading-relaxed font-medium">
-            Membresías Anuales desde{" "}
-            <strong style={{ color: GOLD_TEXT_LIGHT }}>$180/año</strong> ·{" "}
-            <strong style={{ color: GOLD_TEXT_LIGHT }}>0% Comisiones por Reserva</strong> ·{" "}
+          <p className="text-white/95 text-sm sm:text-base lg:text-lg mt-4 max-w-2xl leading-relaxed font-medium drop-shadow-md">
+            Planes <strong className="text-white">Mensuales o Anuales</strong> desde{" "}
+            <strong className="text-white">$180/año</strong> · Nuevo espacio publicitario{" "}
+            <strong className="text-[#7ef7ff]">$1 Diario Hoteles 3 y 4★</strong> ·{" "}
             <strong className="text-white">50 Cupos Fundadores</strong>
           </p>
 
-          <p className="text-neutral-300 text-sm sm:text-base mt-3 max-w-2xl mx-auto leading-relaxed">
-            Deja atrás las comisiones del <strong className="text-white">15% al 20%</strong> que
-            cobran los intermediarios. Conserva el 100% de cada huésped con tu propia infraestructura
-            digital y visibilidad orgánica en toda Venezuela.
-          </p>
-
-          {/* CTAs principales del Hero (Exclusivamente Negro #000000 + Gradiente Dorado) */}
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
+          <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-xl">
             <a
               href="#planes"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-2xl font-black text-sm text-black shadow-[0_14px_38px_-12px_rgba(212,175,55,0.45)] hover:brightness-105 transition-all"
-              style={{ background: GOLD_METALLIC_GRADIENT }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl font-extrabold text-xs sm:text-sm text-white shadow-xl hover:opacity-95 transition-all"
+              style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
             >
-              <span>Asegurar Cupo Fundador ($390/año)</span>
-              <ChevronRight className="w-4 h-4 text-black" />
+              <span>Ver Planes Mensuales y Anuales</span>
+              <ChevronRight className="w-4 h-4 text-white" />
             </a>
 
-            <div
-              className="w-full sm:w-auto p-[1px] rounded-2xl"
-              style={{ background: GOLD_METALLIC_GRADIENT }}
+            <B2BWhatsAppLeadButton
+              originClick="Membresias · Hero Asesoria Comercial"
+              whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+              message={`Hola, quiero conocer los planes de Membresía (${billingCycleText}: Esencial, Hoteles 3 y 4★ $1 Diario, Pro Cupo Fundador o Elite · 0% comisiones) de Hoteles de Venezuela para mi establecimiento.`}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl font-extrabold text-xs sm:text-sm bg-white hover:bg-slate-50 text-[#0f172a] shadow-lg transition-all cursor-pointer"
             >
-              <B2BWhatsAppLeadButton
-                originClick="Membresias · Hero Asesoria Ejecutiva"
-                whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                message="Hola, quiero conocer las Membresías Anuales (Esencial $180, Pro Cupo Fundador $390 o Elite $790) con 0% comisiones de Hoteles de Venezuela para mi establecimiento."
-                className="w-full inline-flex items-center justify-center gap-2 px-7 py-4 rounded-[15px] font-bold text-sm transition-colors cursor-pointer hover:bg-neutral-950"
-                style={{ backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
-              >
-                <MessageCircle className="w-4 h-4" style={{ color: GOLD_ACCENT }} />
-                <span>Asesoría Comercial · {PHONE}</span>
-              </B2BWhatsAppLeadButton>
-            </div>
-          </div>
-
-          {/* ── CALCULADORA / COMPARATIVA VISUAL DE RENTABILIDAD (NEGRO #000000 + DORADO) ─ */}
-          <div
-            className="mt-12 p-[1px] rounded-3xl shadow-[0_24px_70px_-24px_rgba(212,175,55,0.22)]"
-            style={{ background: GOLD_METALLIC_GRADIENT }}
-          >
-            <div
-              className="relative overflow-hidden rounded-[23px] p-6 sm:p-8 text-left"
-              style={{ backgroundColor: PURE_BLACK }}
-            >
-              <GoldCardSilkGlowBackdrop idPrefix="membresias-roi" intensity="featured" />
-
-              <div className="relative z-10">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6">
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                      style={{ background: GOLD_METALLIC_GRADIENT }}
-                    >
-                      <Calculator className="w-5 h-5 text-black" />
-                    </div>
-                    <div>
-                      <span
-                        className="text-[10px] font-bold uppercase tracking-[0.22em]"
-                        style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-                      >
-                        Comparativa de Rentabilidad · Retorno de Inversión Real
-                      </span>
-                      <h2
-                        className="text-xl sm:text-2xl font-bold text-white mt-0.5"
-                        style={PLAYFAIR_FONT}
-                      >
-                        0% Comisión HDV vs. Intermediarios (18% promedio)
-                      </h2>
-                    </div>
-                  </div>
-                  <div
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold self-start lg:self-auto border border-[#D4AF37]/40"
-                    style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
-                  >
-                    <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: GOLD_ACCENT }} />
-                    <span>Conservas el 100% de cada reserva directa</span>
-                  </div>
-                </div>
-
-                {/* Divisor dorado metálico con punto de luz */}
-                <div
-                  aria-hidden="true"
-                  className="w-full h-[1px] mb-6"
-                  style={{ background: GOLD_HAIRLINE_DIVIDER }}
-                />
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                  {/* Controles interactivos ligeros */}
-                  <div className="lg:col-span-5 space-y-5">
-                    <div>
-                      <div className="flex items-center justify-between text-xs font-bold mb-2">
-                        <span className="text-neutral-300">Valor promedio de estadía (USD)</span>
-                        <span
-                          className="font-black tabular-nums px-2.5 py-0.5 rounded-lg border border-[#D4AF37]/40"
-                          style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
-                        >
-                          ${avgStayUsd} USD
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={80}
-                        max={600}
-                        step={20}
-                        value={avgStayUsd}
-                        onChange={(e) => setAvgStayUsd(Number(e.target.value))}
-                        aria-label="Valor promedio de estadía en dólares"
-                        className="w-full accent-[#D4AF37] cursor-pointer"
-                      />
-                      <div className="flex justify-between text-[10px] text-neutral-400 font-semibold mt-1 tabular-nums">
-                        <span>$80</span>
-                        <span>$220</span>
-                        <span>$400</span>
-                        <span>$600</span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between text-xs font-bold mb-2">
-                        <span className="text-neutral-300">Reservas directas estimadas al mes</span>
-                        <span
-                          className="font-black tabular-nums px-2.5 py-0.5 rounded-lg border border-[#D4AF37]/40"
-                          style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
-                        >
-                          {monthlyBookings} reservas / mes
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={2}
-                        max={25}
-                        step={1}
-                        value={monthlyBookings}
-                        onChange={(e) => setMonthlyBookings(Number(e.target.value))}
-                        aria-label="Reservas directas estimadas al mes"
-                        className="w-full accent-[#D4AF37] cursor-pointer"
-                      />
-                      <div className="flex justify-between text-[10px] text-neutral-400 font-semibold mt-1 tabular-nums">
-                        <span>2 / mes</span>
-                        <span>6 / mes</span>
-                        <span>15 / mes</span>
-                        <span>25 / mes</span>
-                      </div>
-                    </div>
-
-                    <p
-                      className="text-[11px] text-neutral-300 leading-relaxed border border-[#D4AF37]/25 rounded-xl p-3"
-                      style={{ backgroundColor: SURFACE_BLACK }}
-                    >
-                      Con estadías de <strong className="text-white">${avgStayUsd}</strong>, recuperas{" "}
-                      <strong style={{ color: GOLD_TEXT_LIGHT }}>HDV Esencial ($180/año)</strong>{" "}
-                      con{" "}
-                      <strong className="text-white">
-                        {roiMetrics.bookingsToPayEsencial}{" "}
-                        {roiMetrics.bookingsToPayEsencial === 1 ? "reserva" : "reservas"}
-                      </strong>{" "}
-                      y <strong style={{ color: GOLD_TEXT_LIGHT }}>HDV Pro ($390/año)</strong> con
-                      solo{" "}
-                      <strong className="text-white">
-                        {roiMetrics.bookingsToPayPro}{" "}
-                        {roiMetrics.bookingsToPayPro === 1 ? "reserva directa" : "reservas directas"}
-                      </strong>{" "}
-                      al año.
-                    </p>
-                  </div>
-
-                  {/* Tarjetas de contraste financiero */}
-                  <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div
-                      className="rounded-2xl p-5 border border-neutral-800 flex flex-col justify-between"
-                      style={{ backgroundColor: SURFACE_BLACK }}
-                    >
-                      <div>
-                        <span
-                          className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-400"
-                          style={CINZEL_FONT}
-                        >
-                          <X className="w-3.5 h-3.5 text-neutral-400" />
-                          Intermediarios / OTAs (18%)
-                        </span>
-                        <p className="text-3xl font-black text-neutral-200 mt-3 tabular-nums">
-                          -{formatUsd(roiMetrics.annualOtaFeesLost)}
-                          <span className="text-xs font-semibold text-neutral-400"> / año</span>
-                        </p>
-                        <p className="text-xs text-neutral-300 mt-2 leading-relaxed">
-                          En comisiones cedidas al año sobre{" "}
-                          <strong className="text-white tabular-nums">
-                            {formatUsd(roiMetrics.annualGrossRevenue)}
-                          </strong>{" "}
-                          de facturación anual.
-                        </p>
-                      </div>
-                      <div className="mt-4 pt-3 border-t border-neutral-800 text-[11px] font-semibold text-neutral-400">
-                        Cuanto más vendes, más pagas en comisiones.
-                      </div>
-                    </div>
-
-                    <div
-                      className="p-[1px] rounded-2xl shadow-[0_14px_38px_-18px_rgba(212,175,55,0.45)]"
-                      style={{ background: GOLD_METALLIC_GRADIENT }}
-                    >
-                      <div
-                        className="rounded-[15px] p-5 h-full flex flex-col justify-between"
-                        style={{
-                          background:
-                            "radial-gradient(circle at 85% 15%, rgba(212,175,55,0.16), transparent 60%), #000000",
-                        }}
-                      >
-                        <div>
-                          <span
-                            className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em]"
-                            style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-                          >
-                            <Check className="w-3.5 h-3.5 stroke-[3]" style={{ color: GOLD_TEXT_LIGHT }} />
-                            HDV Pro · 0% Comisiones
-                          </span>
-                          <p
-                            className="text-3xl font-black mt-3 tabular-nums"
-                            style={GOLD_TEXT_GRADIENT_STYLE}
-                          >
-                            +{formatUsd(roiMetrics.annualNetSavingsVsPro)}
-                            <span className="text-xs font-semibold text-neutral-200 block sm:inline sm:ml-1">
-                              ahorro neto/año
-                            </span>
-                          </p>
-                          <p className="text-xs text-neutral-200 mt-2 leading-relaxed">
-                            Pagas una sola cuota fija de{" "}
-                            <strong style={{ color: GOLD_TEXT_LIGHT }}>$390/año</strong> y conservas
-                            el <strong style={{ color: GOLD_TEXT_LIGHT }}>100%</strong> de tus
-                            reservas directas.
-                          </p>
-                        </div>
-                        <div
-                          className="mt-4 pt-3 border-t border-[#D4AF37]/30 text-[11px] font-extrabold"
-                          style={{ color: GOLD_TEXT_LIGHT }}
-                        >
-                          Inversión fija anual · 0% sobre tus ingresos
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+              <MessageCircle className="w-4 h-4 text-[#FF0096]" />
+              <span>Asesoría Comercial · {PHONE}</span>
+            </B2BWhatsAppLeadButton>
           </div>
         </div>
       </section>
 
-      {/* ── BARRA DE AUTORIDAD Y MÉTRICAS REALES (JUSTO ANTES DE PRECIOS) ─── */}
-      <section className="relative z-20 -mt-8 pb-14 px-4 sm:px-6">
-        <div
-          className="max-w-6xl mx-auto p-[1px] rounded-3xl shadow-2xl"
-          style={{ background: GOLD_HAIRLINE_DIVIDER }}
-        >
-          <div
-            className="rounded-[23px] p-5 sm:p-7 border border-[#D4AF37]/20"
-            style={{ backgroundColor: PURE_BLACK }}
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {/* ── NAVEGACIÓN DE RETORNO + BARRA DE AUTORIDAD Y MÉTRICAS REALES ── */}
+      <section className="relative z-20 -mt-10 sm:-mt-12 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/50 p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-5 mb-5 border-b border-slate-100">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-500 hover:text-[#FF0096] transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>INICIO</span>
+              </Link>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00C8D4]/10 text-[#00868f] border border-[#00C8D4]/25">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#00C8D4]" />
+                  0% Comisiones por Reserva
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF0096]/10 text-[#c40072] border border-[#FF0096]/20">
+                  <Crown className="w-3.5 h-3.5 text-[#FF0096]" />
+                  50 Cupos Fundadores
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {AUTHORITY_METRICS.map((metric) => {
                 const Icon = metric.icon;
                 return (
                   <div
                     key={metric.label}
-                    className="rounded-2xl p-4 border border-[#D4AF37]/25 flex items-start gap-3.5 text-left"
-                    style={{ backgroundColor: SURFACE_BLACK }}
+                    className="rounded-2xl p-4 bg-[#F8FAFC] border border-slate-200/80 flex items-start gap-3.5 text-left"
                   >
                     <div
-                      className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-md"
-                      style={{
-                        background: metric.featuredIcon ? GOLD_METALLIC_GRADIENT : PURE_BLACK,
-                        border: metric.featuredIcon ? undefined : "1px solid rgba(212,175,55,0.55)",
-                      }}
+                      className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+                      style={{ backgroundColor: metric.iconBg }}
                     >
-                      <Icon
-                        className="w-5 h-5"
-                        style={{ color: metric.featuredIcon ? PURE_BLACK : GOLD_TEXT_LIGHT }}
-                      />
+                      <Icon className="w-5 h-5 text-white" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-2xl font-black text-white leading-none tabular-nums">
+                      <p className="text-2xl font-black text-[#0f172a] leading-none tabular-nums">
                         {metric.value}
                       </p>
-                      <p
-                        className="text-[11px] font-bold uppercase tracking-[0.14em] mt-1.5"
-                        style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-                      >
+                      <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 mt-1.5">
                         {metric.label}
                       </p>
-                      <p className="text-[11px] text-neutral-300 mt-1 leading-snug">
+                      <p className="text-[11px] text-slate-500 mt-1 leading-snug">
                         {metric.detail}
                       </p>
                     </div>
@@ -861,357 +536,586 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* ── 2. LAS 3 MEMBRESÍAS ANUALES + INTEGRACIÓN CLUB Y CUPONES ──────── */}
-      <section
-        id="planes"
-        className="py-14 sm:py-20 px-4 sm:px-6 relative overflow-hidden"
-        style={{
-          background:
-            "radial-gradient(ellipse 65% 35% at 50% 6%, rgba(212,175,55,0.09), transparent 70%), #000000",
-        }}
-      >
-        <div className="max-w-6xl mx-auto relative z-10">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <span
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.22em] border border-[#D4AF37]/45 mb-4"
-              style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
-            >
-              <Layers className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
-              Membresías Anuales B2B · 0% Comisiones
+      {/* ── 2. SELECTOR MENSUAL / ANUAL + GRILLA EQUILIBRADA DE 4 PLANES ── */}
+      <section id="planes" className="py-14 sm:py-20 px-4 sm:px-6 bg-white">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center max-w-3xl mx-auto mb-10">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[#00C8D4]/10 text-[#008b94] border border-[#00C8D4]/25 mb-3">
+              <Layers className="w-3.5 h-3.5 text-[#00C8D4]" />
+              <span>Planes Oficiales · Trato Directo Sin Intermediarios</span>
             </span>
+
             <h2
-              className="text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight"
+              className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#0f172a] tracking-tight leading-tight"
               style={PLAYFAIR_FONT}
             >
-              3 Niveles Anuales para Multiplicar tus Reservas Directas
+              Elige la Membresía Ideal para tu Hotel o Posada
             </h2>
-            <p className="text-neutral-300 text-sm sm:text-base mt-3 leading-relaxed">
-              Sin tarifas mensuales infladas ni porcentajes sobre tus habitaciones. Elige el plan
-              que impulsa la operación digital de tu propiedad durante todo el año.
+
+            <p className="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">
+              Conserva el <strong className="text-[#0f172a]">100% de cada reserva directa</strong>{" "}
+              por WhatsApp. Activa en modalidad <strong className="text-[#0f172a]">Mensual</strong>{" "}
+              o ahorra hasta <strong className="text-[#FF0096]">$158/año</strong> con{" "}
+              <strong className="text-[#0f172a]">Pago Anual</strong>.
             </p>
+
+            {/* Toggle claro Pago Mensual vs. Pago Anual (iniciando en Pago Anual) */}
+            <div className="mt-7 inline-flex flex-col sm:flex-row items-center gap-3">
+              <div
+                role="tablist"
+                aria-label="Modalidad de pago de membresías"
+                className="inline-flex items-center p-1.5 rounded-2xl bg-slate-100 border border-slate-200 shadow-inner"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={billingCycle === "monthly"}
+                  onClick={() => setBillingCycle("monthly")}
+                  className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                    billingCycle === "monthly"
+                      ? "bg-white text-[#0f172a] shadow-sm"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Pago Mensual
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={billingCycle === "annual"}
+                  onClick={() => setBillingCycle("annual")}
+                  className={`px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer inline-flex items-center gap-2 ${
+                    billingCycle === "annual"
+                      ? "text-white shadow-md"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                  style={
+                    billingCycle === "annual"
+                      ? { background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }
+                      : undefined
+                  }
+                >
+                  <span>Pago Anual</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${
+                      billingCycle === "annual"
+                        ? "bg-white text-[#FF0096]"
+                        : "bg-[#FF0096]/10 text-[#FF0096]"
+                    }`}
+                  >
+                    Ahorra hasta $158
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* ── GRILLA DE 3 PLANES ANUALES ($180 / $390 / $790) ────────────── */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-            {MEMBERSHIP_PLANS.map((plan) => {
-              const Icon = plan.icon;
+          {/* Grilla de 4 planes ordenados y equilibrados en escritorio y móvil */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch pt-3">
+            {MEMBERSHIP_PLANS_CATALOG.map((plan) => {
+              const Icon = PLAN_ICON_MAP[plan.iconKey];
               const isRec = Boolean(plan.recommended);
+              const isDaily = Boolean(plan.dailyPlan);
               const isElite = Boolean(plan.elite);
-              const isGoldFilled = isRec || isElite;
-              const finalPrice = getDiscountedPrice(plan.annualPriceUsd);
-              const hasAppliedBenefit = Boolean(appliedCoupon && finalPrice < plan.annualPriceUsd);
+
+              const basePrice = getPlanPriceForCycle(plan, billingCycle);
+              const finalPrice = getDiscountedPrice(basePrice);
+              const hasAppliedBenefit = Boolean(appliedCoupon && finalPrice < basePrice);
 
               return (
-                <div
+                <article
                   key={plan.id}
                   onMouseEnter={() => setSelectedPlanId(plan.id)}
-                  className={`relative rounded-3xl transition-all duration-300 flex ${
+                  onClick={() => setSelectedPlanId(plan.id)}
+                  className={`relative rounded-3xl p-6 sm:p-7 flex flex-col text-left transition-all duration-300 ${
                     isRec
-                      ? "p-[2px] shadow-[0_26px_72px_-20px_rgba(212,175,55,0.42)] lg:-translate-y-2"
-                      : isElite
-                        ? "p-[1.5px] shadow-[0_22px_58px_-22px_rgba(212,175,55,0.3)]"
-                        : "p-[1px] shadow-xl"
+                      ? "text-white shadow-2xl shadow-[#0e011f]/25 xl:-translate-y-2 border-2 border-[#FF0096]"
+                      : isDaily
+                        ? "bg-white text-[#1e293b] border-2 border-[#00C8D4] shadow-lg shadow-[#00C8D4]/10 hover:shadow-xl"
+                        : isElite
+                          ? "bg-white text-[#1e293b] border border-[#9B00CC]/35 shadow-md hover:shadow-xl"
+                          : "bg-white text-[#1e293b] border border-slate-200 shadow-sm hover:shadow-lg"
                   }`}
-                  style={{
-                    background: isGoldFilled ? GOLD_METALLIC_GRADIENT : GOLD_SUBTLE_BORDER,
-                  }}
+                  style={
+                    isRec
+                      ? { background: "linear-gradient(155deg, #0e011f 0%, #1a0533 100%)" }
+                      : undefined
+                  }
                 >
                   {plan.badgeText && (
                     <div
-                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 px-4 py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.18em] text-black whitespace-nowrap shadow-lg"
+                      className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-white whitespace-nowrap shadow-md"
                       style={{
-                        ...CINZEL_FONT,
-                        background: GOLD_METALLIC_GRADIENT,
+                        background: isRec
+                          ? "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)"
+                          : isDaily
+                            ? "#00C8D4"
+                            : "#9B00CC",
                       }}
                     >
                       {plan.badgeText}
                     </div>
                   )}
 
-                  <div
-                    className="relative overflow-hidden rounded-[22px] p-7 sm:p-8 flex flex-col flex-1 text-left"
-                    style={{ backgroundColor: PURE_BLACK }}
-                  >
-                    {isGoldFilled && (
-                      <GoldCardSilkGlowBackdrop
-                        idPrefix={`plan-${plan.id}`}
-                        intensity={isRec ? "featured" : "subtle"}
-                      />
-                    )}
-
-                    <div className="relative z-10 flex flex-col flex-1">
-                      {/* Cabecera del plan */}
-                      <div className="flex items-start justify-between gap-3 mb-5 pt-1">
-                        <div className="flex items-center gap-3.5">
-                          <div
-                            className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                            style={
-                              isGoldFilled
-                                ? { background: GOLD_METALLIC_GRADIENT }
-                                : {
-                                    backgroundColor: PURE_BLACK,
-                                    border: "1px solid rgba(212,175,55,0.6)",
-                                  }
-                            }
-                          >
-                            <Icon
-                              className="w-6 h-6"
-                              style={{ color: isGoldFilled ? PURE_BLACK : GOLD_TEXT_LIGHT }}
-                            />
-                          </div>
-                          <div>
-                            <p
-                              className="text-[10px] font-bold uppercase tracking-[0.18em]"
-                              style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-                            >
-                              {plan.tierLabel}
-                            </p>
-                            <h3
-                              className="text-xl font-bold text-white leading-tight mt-0.5"
-                              style={PLAYFAIR_FONT}
-                            >
-                              {plan.name}
-                            </h3>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Precio anual limpio + equivalente mensual */}
-                      <div className="pb-5 mb-5">
-                        <div className="flex items-baseline gap-2">
-                          <span
-                            className="text-4xl sm:text-5xl font-black tracking-tight tabular-nums"
-                            style={isGoldFilled ? GOLD_TEXT_GRADIENT_STYLE : { color: "#FFFFFF" }}
-                          >
-                            ${plan.annualPriceUsd}
-                          </span>
-                          <span className="text-sm font-bold text-neutral-300">{plan.period}</span>
-                        </div>
-                        <p className="text-xs font-semibold text-neutral-400 mt-1 tabular-nums">
-                          {plan.monthlyEquivalent}
-                        </p>
-
-                        {hasAppliedBenefit && appliedCoupon && (
-                          <div
-                            className="mt-3 px-3 py-2 rounded-xl border border-[#D4AF37]/50 flex items-center justify-between gap-2 text-xs"
-                            style={{ backgroundColor: SURFACE_BLACK }}
-                          >
-                            <span
-                              className="font-bold inline-flex items-center gap-1.5"
-                              style={{ color: GOLD_TEXT_LIGHT }}
-                            >
-                              <Ticket className="w-3.5 h-3.5 shrink-0" style={{ color: GOLD_ACCENT }} />
-                              Con cupón {appliedCoupon.code}:
-                            </span>
-                            <span className="font-black text-white tabular-nums">
-                              ${finalPrice} / año
-                            </span>
-                          </div>
-                        )}
-
-                        {/* Sello obligatorio 0% comisiones en negro + dorado metálico */}
-                        <div
-                          className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#D4AF37]/40 text-[10px] font-bold uppercase tracking-[0.12em]"
-                          style={{
-                            ...CINZEL_FONT,
-                            backgroundColor: SURFACE_BLACK,
-                            color: GOLD_TEXT_LIGHT,
-                          }}
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" style={{ color: GOLD_ACCENT }} />
-                          <span>0% Comisiones · Trato Directo</span>
-                        </div>
-
-                        {/* Subtítulo de ROI */}
-                        <p className="mt-3 text-xs font-semibold text-neutral-300 leading-relaxed">
-                          {plan.roiNote}
-                        </p>
-                      </div>
-
-                      {/* Divisor dorado metálico fino */}
-                      <div
-                        aria-hidden="true"
-                        className="w-full h-[1px] mb-5"
-                        style={{ background: GOLD_HAIRLINE_DIVIDER }}
-                      />
-
-                      <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed mb-6">
-                        {plan.summary}
+                  {/* Cabecera del plan */}
+                  <div className="flex items-start gap-3 mb-5 pt-1">
+                    <div
+                      className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                      style={{
+                        backgroundColor: isRec
+                          ? "#FF0096"
+                          : isDaily
+                            ? "#00C8D4"
+                            : isElite
+                              ? "#9B00CC"
+                              : "#00C8D4",
+                      }}
+                    >
+                      <Icon className="w-5 h-5 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className={`text-[10px] font-extrabold uppercase tracking-wider ${
+                          isRec
+                            ? "text-[#00C8D4]"
+                            : isDaily
+                              ? "text-[#009aa4]"
+                              : isElite
+                                ? "text-[#9B00CC]"
+                                : "text-slate-500"
+                        }`}
+                      >
+                        {plan.tierLabel}
                       </p>
-
-                      {/* Lista de beneficios (checks en dorado metálico + negro) */}
-                      <ul className="space-y-3 mb-8 flex-1">
-                        {plan.features.map((feat, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-start gap-2.5 text-xs sm:text-[13px] text-neutral-100"
-                          >
-                            <span
-                              className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5"
-                              style={
-                                isGoldFilled
-                                  ? { background: GOLD_METALLIC_GRADIENT }
-                                  : {
-                                      backgroundColor: PURE_BLACK,
-                                      border: "1px solid rgba(212,175,55,0.6)",
-                                    }
-                              }
-                            >
-                              <Check
-                                className="w-3.5 h-3.5 stroke-[3]"
-                                style={{ color: isGoldFilled ? PURE_BLACK : GOLD_TEXT_LIGHT }}
-                              />
-                            </span>
-                            <span className="leading-snug">{feat}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      {/* CTA (Negro + Dorado metálico de alto contraste) */}
-                      {isGoldFilled ? (
-                        <B2BWhatsAppLeadButton
-                          originClick={`Membresias Anuales · ${plan.name}${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
-                          subtitle={`$${finalPrice} ${plan.period} · 0% Comisiones`}
-                          whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                          message={buildPlanWhatsAppMessage(plan)}
-                          className="w-full py-4 px-5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider text-black flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all cursor-pointer"
-                          style={{ background: GOLD_METALLIC_GRADIENT }}
-                        >
-                          <span>{plan.cta}</span>
-                          <ChevronRight className="w-4 h-4 text-black" />
-                        </B2BWhatsAppLeadButton>
-                      ) : (
-                        <div
-                          className="p-[1px] rounded-2xl"
-                          style={{ background: GOLD_METALLIC_GRADIENT }}
-                        >
-                          <B2BWhatsAppLeadButton
-                            originClick={`Membresias Anuales · ${plan.name}${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
-                            subtitle={`$${finalPrice} ${plan.period} · 0% Comisiones`}
-                            whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                            message={buildPlanWhatsAppMessage(plan)}
-                            className="w-full py-4 px-5 rounded-[15px] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-neutral-950 transition-all cursor-pointer"
-                            style={{ backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
-                          >
-                            <span>{plan.cta}</span>
-                            <ChevronRight className="w-4 h-4" style={{ color: GOLD_TEXT_LIGHT }} />
-                          </B2BWhatsAppLeadButton>
-                        </div>
-                      )}
+                      <h3
+                        className={`text-lg sm:text-xl font-bold leading-tight mt-0.5 ${
+                          isRec ? "text-white" : "text-[#0f172a]"
+                        }`}
+                        style={PLAYFAIR_FONT}
+                      >
+                        {plan.name}
+                      </h3>
                     </div>
                   </div>
-                </div>
+
+                  {/* Precio dinámico según Pago Mensual / Pago Anual */}
+                  <div
+                    className={`pb-5 mb-5 border-b ${
+                      isRec ? "border-white/15" : "border-slate-100"
+                    }`}
+                  >
+                    <div className="flex items-baseline gap-1.5">
+                      <span
+                        className={`text-4xl font-black tracking-tight tabular-nums ${
+                          isRec ? "text-white" : "text-[#0f172a]"
+                        }`}
+                      >
+                        ${basePrice}
+                      </span>
+                      <span
+                        className={`text-xs font-bold ${
+                          isRec ? "text-slate-300" : "text-slate-500"
+                        }`}
+                      >
+                        USD {billingPeriodLabel}
+                      </span>
+                    </div>
+
+                    {billingCycle === "annual" ? (
+                      <div className="mt-2 space-y-1">
+                        <p
+                          className={`text-xs font-bold tabular-nums ${
+                            isRec ? "text-[#7ef7ff]" : "text-slate-600"
+                          }`}
+                        >
+                          {plan.annualMonthlyEquivalent}
+                        </p>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            isRec
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          }`}
+                        >
+                          <Check className="w-3 h-3 stroke-[3]" />
+                          Ahorras ${plan.annualSavingsUsd}/año vs. pago mensual
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="mt-2 space-y-1">
+                        <p
+                          className={`text-xs font-semibold tabular-nums ${
+                            isRec ? "text-slate-300" : "text-slate-500"
+                          }`}
+                        >
+                          Facturación mensual flexible · Sin permanencia
+                        </p>
+                        <p
+                          className={`text-[11px] font-bold ${
+                            isRec ? "text-[#7ef7ff]" : "text-[#009aa4]"
+                          }`}
+                        >
+                          En pago anual: ${plan.annualPriceUsd}/año (ahorras ${plan.annualSavingsUsd})
+                        </p>
+                      </div>
+                    )}
+
+                    {hasAppliedBenefit && appliedCoupon && (
+                      <div
+                        className={`mt-3 px-3 py-2 rounded-xl flex items-center justify-between gap-2 text-xs ${
+                          isRec
+                            ? "bg-white/10 border border-white/20 text-white"
+                            : "bg-pink-50 border border-[#FF0096]/25 text-[#0f172a]"
+                        }`}
+                      >
+                        <span className="font-bold inline-flex items-center gap-1.5 truncate">
+                          <Ticket
+                            className={`w-3.5 h-3.5 shrink-0 ${
+                              isRec ? "text-[#FF0096]" : "text-[#FF0096]"
+                            }`}
+                          />
+                          Cupón {appliedCoupon.code}:
+                        </span>
+                        <span className="font-black tabular-nums shrink-0">
+                          ${finalPrice} {billingPeriodLabel}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Sello 0% comisiones */}
+                    <div
+                      className={`mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wide ${
+                        isRec
+                          ? "bg-white/10 text-white border border-white/15"
+                          : "bg-slate-50 text-[#1e293b] border border-slate-200"
+                      }`}
+                    >
+                      <ShieldCheck
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isRec ? "text-[#00C8D4]" : "text-emerald-600"
+                        }`}
+                      />
+                      <span>0% Comisiones · Trato Directo</span>
+                    </div>
+
+                    <p
+                      className={`mt-3 text-xs leading-relaxed font-medium ${
+                        isRec ? "text-slate-200" : "text-slate-600"
+                      }`}
+                    >
+                      {plan.roiNote}
+                    </p>
+                  </div>
+
+                  {/* Resumen corto */}
+                  <p
+                    className={`text-xs leading-relaxed mb-5 ${
+                      isRec ? "text-slate-200" : "text-slate-600"
+                    }`}
+                  >
+                    {plan.summary}
+                  </p>
+
+                  {/* Lista de características */}
+                  <ul className="space-y-2.5 mb-7 flex-1">
+                    {plan.features.map((feat, idx) => (
+                      <li
+                        key={idx}
+                        className={`flex items-start gap-2.5 text-xs leading-snug ${
+                          isRec ? "text-white/95" : "text-slate-700"
+                        }`}
+                      >
+                        <span
+                          className="w-4.5 h-4.5 rounded-md flex items-center justify-center shrink-0 mt-0.5"
+                          style={{
+                            backgroundColor: isRec
+                              ? "#00C8D4"
+                              : isDaily
+                                ? "#00C8D4"
+                                : isElite
+                                  ? "#9B00CC"
+                                  : "#10B981",
+                          }}
+                        >
+                          <Check className="w-3 h-3 text-white stroke-[3]" />
+                        </span>
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* Botón CTA WhatsApp con modalidad y precio seleccionados */}
+                  <B2BWhatsAppLeadButton
+                    originClick={`Membresias · ${plan.name} · ${billingCycleText}${
+                      appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""
+                    }`}
+                    subtitle={`${billingCycleText} · $${finalPrice} ${billingPeriodLabel} · 0% Comisiones`}
+                    whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+                    message={buildPlanWhatsAppMessage(plan)}
+                    className={`w-full py-3.5 px-4 rounded-2xl font-extrabold text-xs uppercase tracking-wider text-white flex items-center justify-center gap-2 shadow-md hover:opacity-95 transition-all cursor-pointer`}
+                    style={{
+                      background: isRec
+                        ? "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)"
+                        : isDaily
+                          ? "#00C8D4"
+                          : isElite
+                            ? "#9B00CC"
+                            : "#0e011f",
+                    }}
+                  >
+                    <span>{plan.cta}</span>
+                    <ChevronRight className="w-4 h-4 text-white shrink-0" />
+                  </B2BWhatsAppLeadButton>
+                </article>
               );
             })}
           </div>
 
-          {/* ── CONEXIÓN LIMPIA CON CLUB Y CUPONES (NEGRO #000000 + DORADO) ─ */}
+          {/* ── CONEXIÓN LIMPIA CON CLUB Y CUPONES ── */}
           <div
             id="cupones"
-            className="mt-10 p-[1px] rounded-3xl shadow-xl"
-            style={{ background: GOLD_METALLIC_GRADIENT }}
+            className="mt-10 rounded-3xl bg-[#F8FAFC] border border-slate-200 shadow-sm p-6 sm:p-8"
           >
-            <div
-              className="relative overflow-hidden rounded-[23px] p-6 sm:p-8"
-              style={{ backgroundColor: PURE_BLACK }}
-            >
-              <GoldCardSilkGlowBackdrop idPrefix="membresias-cupones" intensity="subtle" />
-
-              <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center text-left">
-                <div className="lg:col-span-6 flex items-start gap-4">
-                  <div
-                    className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                    style={{ background: GOLD_METALLIC_GRADIENT }}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center text-left">
+              <div className="lg:col-span-6 flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#FF0096] flex items-center justify-center shrink-0 shadow-md">
+                  <Ticket className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#FF0096]">
+                    <Tag className="w-3 h-3" />
+                    Club y Cupones · Beneficio Promocional / Cupos Fundadores
+                  </span>
+                  <h3
+                    className="text-lg sm:text-xl font-bold text-[#0f172a] mt-1"
+                    style={PLAYFAIR_FONT}
                   >
-                    <Ticket className="w-6 h-6 text-black" />
+                    ¿Cuentas con un Código de Cupón o Invitación de Fundador?
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+                    Valida aquí tu código del módulo{" "}
+                    <strong className="text-[#0f172a]">Club y Cupones</strong> para calcular tu
+                    beneficio en modalidad Mensual o Anual y adjuntarlo automáticamente al activar
+                    tu plan.
+                  </p>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                {appliedCoupon ? (
+                  <div className="rounded-2xl p-4 bg-white border-2 border-[#00C8D4] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-wider text-[#008b94] flex items-center gap-1.5">
+                        <Check className="w-4 h-4 stroke-[3] text-emerald-600" />
+                        Cupón activo: {appliedCoupon.code}
+                      </p>
+                      <p className="text-xs text-slate-600 mt-1 font-semibold">
+                        {appliedCoupon.label} — aplicado a cualquiera de los 4 planes en{" "}
+                        {billingCycleText}.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedCoupon(null);
+                        setCouponInput("");
+                        setCouponError(null);
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                      <span>Quitar</span>
+                    </button>
                   </div>
-                  <div>
-                    <span
-                      className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.2em]"
-                      style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
+                ) : (
+                  <form onSubmit={handleApplyCoupon} className="flex flex-col sm:flex-row gap-3">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        if (couponError) setCouponError(null);
+                      }}
+                      placeholder="Ej. FUNDADOR50 o código Club y Cupones"
+                      aria-label="Código de cupón de Club y Cupones"
+                      className="flex-1 px-4 py-3.5 rounded-2xl bg-white border border-slate-300 text-[#0f172a] placeholder:text-slate-400 text-xs sm:text-sm font-bold uppercase tracking-wider focus:outline-none focus:border-[#00C8D4]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={couponLoading}
+                      className="px-6 py-3.5 rounded-2xl font-extrabold text-xs uppercase tracking-wider text-white flex items-center justify-center gap-2 shadow-md hover:opacity-95 transition-all cursor-pointer disabled:opacity-60 shrink-0"
+                      style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
                     >
-                      <Tag className="w-3 h-3" style={{ color: GOLD_ACCENT }} />
-                      Club y Cupones · Beneficio Promocional / Cupos Fundadores
+                      {couponLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                      ) : (
+                        <Ticket className="w-4 h-4 text-white" />
+                      )}
+                      <span>Validar Cupón</span>
+                    </button>
+                  </form>
+                )}
+
+                {couponError && (
+                  <p className="text-xs text-[#c40072] font-semibold mt-2.5">{couponError}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 3. CALCULADORA / COMPARATIVA DE RENTABILIDAD (0% HDV VS. 18% OTAs) ── */}
+      <section className="py-14 sm:py-18 px-4 sm:px-6 bg-[#F8FAFC] border-y border-slate-200/70">
+        <div className="max-w-6xl mx-auto">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-lg shadow-slate-200/50 p-6 sm:p-9 text-left">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-100">
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-[#00C8D4] flex items-center justify-center shrink-0 shadow-sm">
+                  <Calculator className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#009aa4]">
+                    Comparativa de Rentabilidad · Retorno de Inversión Real
+                  </span>
+                  <h2
+                    className="text-xl sm:text-2xl font-bold text-[#0f172a] mt-0.5"
+                    style={PLAYFAIR_FONT}
+                  >
+                    0% Comisión HDV vs. Intermediarios (18% promedio)
+                  </h2>
+                </div>
+              </div>
+              <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold self-start lg:self-auto bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Conservas el 100% de cada reserva directa</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              {/* Controles interactivos */}
+              <div className="lg:col-span-5 space-y-5">
+                <div>
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className="text-slate-600">Valor promedio de estadía (USD)</span>
+                    <span className="font-black tabular-nums px-2.5 py-0.5 rounded-lg bg-slate-100 text-[#0f172a] border border-slate-200">
+                      ${avgStayUsd} USD
                     </span>
-                    <h3
-                      className="text-lg sm:text-xl font-bold text-white mt-1"
-                      style={PLAYFAIR_FONT}
-                    >
-                      ¿Cuentas con un Código de Cupón o Invitación de Fundador?
-                    </h3>
-                    <p className="text-xs sm:text-sm text-neutral-300 mt-1 leading-relaxed">
-                      Valida aquí tu código del módulo{" "}
-                      <strong className="text-white">Club y Cupones</strong> para calcular tu
-                      beneficio anual y adjuntarlo automáticamente al activar tu plan.
-                    </p>
+                  </div>
+                  <input
+                    type="range"
+                    min={80}
+                    max={600}
+                    step={20}
+                    value={avgStayUsd}
+                    onChange={(e) => setAvgStayUsd(Number(e.target.value))}
+                    aria-label="Valor promedio de estadía en dólares"
+                    className="w-full accent-[#FF0096] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-400 font-semibold mt-1 tabular-nums">
+                    <span>$80</span>
+                    <span>$220</span>
+                    <span>$400</span>
+                    <span>$600</span>
                   </div>
                 </div>
 
-                <div className="lg:col-span-6">
-                  {appliedCoupon ? (
-                    <div
-                      className="rounded-2xl p-4 border border-[#D4AF37]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                      style={{ backgroundColor: SURFACE_BLACK }}
-                    >
-                      <div>
-                        <p
-                          className="text-xs font-black uppercase tracking-wider flex items-center gap-1.5"
-                          style={{ color: GOLD_TEXT_LIGHT }}
-                        >
-                          <Check className="w-4 h-4 stroke-[3]" style={{ color: GOLD_TEXT_LIGHT }} />
-                          Cupón activo: {appliedCoupon.code}
-                        </p>
-                        <p className="text-xs text-neutral-200 mt-1 font-semibold">
-                          {appliedCoupon.label} — aplicado al abrir cualquiera de los 3 planes
-                          anuales.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAppliedCoupon(null);
-                          setCouponInput("");
-                          setCouponError(null);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#D4AF37]/40 hover:bg-neutral-900 text-xs font-bold text-white transition-colors shrink-0 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Quitar</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleApplyCoupon} className="flex flex-col sm:flex-row gap-3">
-                      <input
-                        type="text"
-                        value={couponInput}
-                        onChange={(e) => {
-                          setCouponInput(e.target.value.toUpperCase());
-                          if (couponError) setCouponError(null);
-                        }}
-                        placeholder="Ej. FUNDADOR50 o código Club y Cupones"
-                        aria-label="Código de cupón de Club y Cupones"
-                        className="flex-1 px-4 py-3.5 rounded-2xl border border-[#D4AF37]/35 text-white placeholder:text-neutral-500 text-xs sm:text-sm font-bold uppercase tracking-wider focus:outline-none focus:border-[#FFF3B0]"
-                        style={{ backgroundColor: SURFACE_BLACK }}
-                      />
-                      <button
-                        type="submit"
-                        disabled={couponLoading}
-                        className="px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider text-black flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all cursor-pointer disabled:opacity-60 shrink-0"
-                        style={{ background: GOLD_METALLIC_GRADIENT }}
-                      >
-                        {couponLoading ? (
-                          <Loader2 className="w-4 h-4 animate-spin text-black" />
-                        ) : (
-                          <Ticket className="w-4 h-4 text-black" />
-                        )}
-                        <span>Validar Cupón</span>
-                      </button>
-                    </form>
-                  )}
+                <div>
+                  <div className="flex items-center justify-between text-xs font-bold mb-2">
+                    <span className="text-slate-600">Reservas directas estimadas al mes</span>
+                    <span className="font-black tabular-nums px-2.5 py-0.5 rounded-lg bg-slate-100 text-[#0f172a] border border-slate-200">
+                      {monthlyBookings} reservas / mes
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={25}
+                    step={1}
+                    value={monthlyBookings}
+                    onChange={(e) => setMonthlyBookings(Number(e.target.value))}
+                    aria-label="Reservas directas estimadas al mes"
+                    className="w-full accent-[#00C8D4] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-slate-400 font-semibold mt-1 tabular-nums">
+                    <span>2 / mes</span>
+                    <span>6 / mes</span>
+                    <span>15 / mes</span>
+                    <span>25 / mes</span>
+                  </div>
+                </div>
 
-                  {couponError && (
-                    <p className="text-xs text-amber-200 font-semibold mt-2.5">{couponError}</p>
-                  )}
+                <p className="text-xs text-slate-600 leading-relaxed bg-[#F8FAFC] border border-slate-200 rounded-xl p-3.5">
+                  Con estadías de <strong className="text-[#0f172a]">${avgStayUsd}</strong>,
+                  recuperas <strong className="text-[#008b94]">HDV Esencial ($180/año)</strong> con{" "}
+                  <strong className="text-[#0f172a]">
+                    {roiMetrics.bookingsToPayEsencial}{" "}
+                    {roiMetrics.bookingsToPayEsencial === 1 ? "reserva" : "reservas"}
+                  </strong>
+                  , <strong className="text-[#008b94]">Hoteles 3 y 4★ ($365/año · $1/día)</strong>{" "}
+                  con{" "}
+                  <strong className="text-[#0f172a]">
+                    {roiMetrics.bookingsToPayDaily}{" "}
+                    {roiMetrics.bookingsToPayDaily === 1 ? "reserva" : "reservas"}
+                  </strong>{" "}
+                  y <strong className="text-[#FF0096]">HDV Pro ($390/año)</strong> con solo{" "}
+                  <strong className="text-[#0f172a]">
+                    {roiMetrics.bookingsToPayPro}{" "}
+                    {roiMetrics.bookingsToPayPro === 1 ? "reserva directa" : "reservas directas"}
+                  </strong>{" "}
+                  al año.
+                </p>
+              </div>
+
+              {/* Tarjetas de contraste financiero */}
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl p-5 bg-[#F8FAFC] border border-slate-200 flex flex-col justify-between">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                      <X className="w-3.5 h-3.5 text-rose-500" />
+                      Intermediarios / OTAs (18%)
+                    </span>
+                    <p className="text-3xl font-black text-rose-600 mt-3 tabular-nums">
+                      -{formatUsd(roiMetrics.annualOtaFeesLost)}
+                      <span className="text-xs font-semibold text-slate-500"> / año</span>
+                    </p>
+                    <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                      En comisiones cedidas al año sobre{" "}
+                      <strong className="text-[#0f172a] tabular-nums">
+                        {formatUsd(roiMetrics.annualGrossRevenue)}
+                      </strong>{" "}
+                      de facturación anual.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-slate-200 text-[11px] font-semibold text-slate-500">
+                    Cuanto más vendes, más pagas en comisiones.
+                  </div>
+                </div>
+
+                <div
+                  className="rounded-2xl p-5 text-white flex flex-col justify-between shadow-lg"
+                  style={{ background: "linear-gradient(145deg, #0e011f 0%, #1a0533 100%)" }}
+                >
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#00C8D4]">
+                      <Check className="w-3.5 h-3.5 stroke-[3] text-[#00C8D4]" />
+                      HDV Pro · 0% Comisiones
+                    </span>
+                    <p className="text-3xl font-black text-white mt-3 tabular-nums">
+                      +{formatUsd(roiMetrics.annualNetSavingsVsPro)}
+                      <span className="text-xs font-semibold text-[#7ef7ff] block sm:inline sm:ml-1">
+                        ahorro neto/año
+                      </span>
+                    </p>
+                    <p className="text-xs text-slate-200 mt-2 leading-relaxed">
+                      Pagas una cuota fija de{" "}
+                      <strong className="text-white">$390/año</strong> (o $39/mes) y conservas el{" "}
+                      <strong className="text-[#7ef7ff]">100%</strong> de tus reservas directas.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-white/15 text-[11px] font-extrabold text-[#7ef7ff]">
+                    Inversión fija · 0% sobre tus ingresos
+                  </div>
                 </div>
               </div>
             </div>
@@ -1219,66 +1123,43 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* Divisor dorado horizontal entre secciones */}
-      <div
-        aria-hidden="true"
-        className="w-full h-[1px]"
-        style={{ background: GOLD_HAIRLINE_DIVIDER }}
-      />
-
-      {/* ── 3. POTENCIADORES EXCLUSIVOS PARA MIEMBROS ─────────────────────── */}
-      <section
-        id="potenciadores"
-        className="py-16 sm:py-20 px-4 sm:px-6"
-        style={{ backgroundColor: PURE_BLACK }}
-      >
-        <div className="max-w-6xl mx-auto">
+      {/* ── 4. POTENCIADORES EXCLUSIVOS PARA MIEMBROS ── */}
+      <section id="potenciadores" className="py-16 sm:py-20 px-4 sm:px-6 bg-white">
+        <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 text-left">
             <div className="max-w-2xl">
-              <span
-                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/40 mb-3"
-                style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
-              >
-                <Sparkles className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
+              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#9B00CC]/10 text-[#9B00CC] border border-[#9B00CC]/20 mb-3">
+                <Sparkles className="w-3.5 h-3.5 text-[#9B00CC]" />
                 Servicios Adicionales B2B
               </span>
               <h2
-                className="text-2xl sm:text-4xl font-bold text-white tracking-tight"
+                className="text-2xl sm:text-4xl font-bold text-[#0f172a] tracking-tight"
                 style={PLAYFAIR_FONT}
               >
                 Potenciadores Exclusivos para Miembros
               </h2>
-              <p className="text-neutral-300 text-sm mt-2 leading-relaxed">
-                Complementa tu membresía anual con producción visual profesional, campañas
-                adicionales o exposición prioritaria en temporadas de alta demanda.
+              <p className="text-slate-600 text-sm mt-2 leading-relaxed">
+                Complementa tu membresía con producción visual profesional, campañas adicionales o
+                exposición prioritaria en temporadas de alta demanda.
               </p>
             </div>
-            <div
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-[#D4AF37]/40 text-xs font-bold shrink-0 self-start md:self-auto"
-              style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
-            >
-              <ShieldCheck className="w-4 h-4" style={{ color: GOLD_ACCENT }} />
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-extrabold text-emerald-700 shrink-0 self-start md:self-auto">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
               <span>0% comisiones sobre reservas generadas</span>
             </div>
           </div>
 
           {/* Aclaratoria transparente sobre pauta pagada en Meta Ads */}
-          <div
-            className="mb-8 rounded-2xl p-4 sm:p-5 border border-[#D4AF37]/40 flex items-start gap-3.5 text-left"
-            style={{ backgroundColor: SURFACE_BLACK }}
-          >
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-              style={{ background: GOLD_METALLIC_GRADIENT }}
-            >
-              <Megaphone className="w-4 h-4 text-black" />
+          <div className="mb-8 rounded-2xl p-4 sm:p-5 bg-[#F8FAFC] border border-slate-200 flex items-start gap-3.5 text-left">
+            <div className="w-9 h-9 rounded-xl bg-[#FF0096] flex items-center justify-center shrink-0 mt-0.5">
+              <Megaphone className="w-4 h-4 text-white" />
             </div>
-            <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
-              <strong className="text-white">Transparencia en Meta Ads:</strong> Tanto en el plan{" "}
-              <strong style={{ color: GOLD_TEXT_LIGHT }}>HDV Elite ($790/año)</strong> como en los
-              potenciadores de campañas extra, Hoteles de Venezuela incluye la estrategia, difusión
-              en canales oficiales y configuración técnica;{" "}
-              <strong style={{ color: GOLD_TEXT_LIGHT }}>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <strong className="text-[#0f172a]">Transparencia en Meta Ads:</strong> Tanto en el
+              plan <strong className="text-[#9B00CC]">HDV Elite ($79/mes · $790/año)</strong> como
+              en los potenciadores de campañas extra, Hoteles de Venezuela incluye la estrategia,
+              difusión en canales oficiales y configuración técnica;{" "}
+              <strong className="text-[#0f172a]">
                 el presupuesto de pauta pagada en Meta Ads corre directamente por cuenta del
                 establecimiento
               </strong>
@@ -1292,51 +1173,47 @@ export function Membresias() {
               return (
                 <div
                   key={addon.id}
-                  className="rounded-3xl p-6 border border-[#D4AF37]/30 hover:border-[#FFF3B0]/70 flex flex-col justify-between text-left transition-all"
-                  style={{ backgroundColor: SURFACE_BLACK }}
+                  className="rounded-3xl p-6 bg-white border border-slate-200 hover:border-[#00C8D4] shadow-sm hover:shadow-lg flex flex-col justify-between text-left transition-all"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-4">
                       <div
-                        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                        style={{ background: GOLD_METALLIC_GRADIENT }}
+                        className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm"
+                        style={{ backgroundColor: addon.iconBg }}
                       >
-                        <Icon className="w-5 h-5 text-black" />
+                        <Icon className="w-5 h-5 text-white" />
                       </div>
                       <div className="text-right">
-                        <span
-                          className="text-2xl font-black tabular-nums block leading-none"
-                          style={GOLD_TEXT_GRADIENT_STYLE}
-                        >
+                        <span className="text-2xl font-black text-[#0f172a] tabular-nums block leading-none">
                           {addon.price}
                         </span>
-                        <span className="text-[10px] font-semibold text-neutral-400">USD</span>
+                        <span className="text-[10px] font-bold text-slate-400">USD</span>
                       </div>
                     </div>
 
                     <h3
-                      className="text-base font-bold text-white leading-snug"
+                      className="text-base font-bold text-[#0f172a] leading-snug"
                       style={PLAYFAIR_FONT}
                     >
                       {addon.name}
                     </h3>
-                    <p
-                      className="text-[10px] font-bold uppercase tracking-[0.14em] mt-1.5"
-                      style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-                    >
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#009aa4] mt-1.5">
                       {addon.billing}
                     </p>
-                    <p className="text-xs text-neutral-300 mt-3 leading-relaxed">{addon.desc}</p>
+                    <p className="text-xs text-slate-600 mt-3 leading-relaxed">{addon.desc}</p>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-neutral-800">
+                  <div className="mt-6 pt-4 border-t border-slate-100">
                     <B2BWhatsAppLeadButton
                       originClick={`Potenciadores Miembros · ${addon.name}`}
                       subtitle={`${addon.price} USD`}
                       whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                      message={`Hola, deseo información sobre el potenciador "${addon.name}" (${addon.price} USD) para miembros de Hoteles de Venezuela.${addon.id === "addon-meta-ads" ? " Entiendo que el presupuesto de pauta pagada en Meta Ads corre directamente por cuenta de mi establecimiento." : ""}`}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#D4AF37]/45 hover:border-[#FFF3B0]/80 text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                      style={{ backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
+                      message={`Hola, deseo información sobre el potenciador "${addon.name}" (${addon.price} USD) para miembros de Hoteles de Venezuela.${
+                        addon.id === "addon-meta-ads"
+                          ? " Entiendo que el presupuesto de pauta pagada en Meta Ads corre directamente por cuenta de mi establecimiento."
+                          : ""
+                      }`}
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#F8FAFC] hover:bg-[#00C8D4] text-[#0f172a] hover:text-white border border-slate-200 hover:border-[#00C8D4] text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
                       <span>Solicitar Potenciador</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -1349,167 +1226,114 @@ export function Membresias() {
         </div>
       </section>
 
-      {/* Divisor dorado horizontal */}
-      <div
-        aria-hidden="true"
-        className="w-full h-[1px]"
-        style={{ background: GOLD_HAIRLINE_DIVIDER }}
-      />
-
-      {/* ── 4. COMPARATIVO: PÁGINA WEB TRADICIONAL VS. APLICACIÓN WEB HDV ── */}
-      <section
-        className="py-16 sm:py-20 px-4 sm:px-6"
-        style={{ backgroundColor: PURE_BLACK }}
-      >
+      {/* ── 5. COMPARATIVO: PÁGINA WEB TRADICIONAL VS. APLICACIÓN WEB HDV ── */}
+      <section className="py-16 sm:py-20 px-4 sm:px-6 bg-[#F8FAFC] border-y border-slate-200/70">
         <div className="max-w-5xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <span
-              className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/45 mb-3"
-              style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
-            >
-              <BarChart3 className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#00C8D4]/10 text-[#008b94] border border-[#00C8D4]/25 mb-3">
+              <BarChart3 className="w-3.5 h-3.5 text-[#00C8D4]" />
               Tecnología Hotelera Real
             </span>
             <h2
-              className="text-2xl sm:text-4xl font-bold text-white"
+              className="text-2xl sm:text-4xl font-bold text-[#0f172a]"
               style={PLAYFAIR_FONT}
             >
               ¿Página Web tradicional vs. Aplicación Web HDV?
             </h2>
-            <p className="text-neutral-300 text-sm mt-2">
+            <p className="text-slate-600 text-sm mt-2">
               Por qué los hoteles y posadas modernos están migrando de sitios estáticos a una
               plataforma conectada con reservas directas y 0% comisiones.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-            {/* Opción tradicional en negro sobrio sin brillo dorado */}
-            <div
-              className="rounded-3xl border border-neutral-800 p-7 sm:p-8 flex flex-col justify-between text-left"
-              style={{ backgroundColor: SURFACE_BLACK }}
-            >
+            {/* Opción tradicional: fondo blanco y borde gris sutil */}
+            <div className="rounded-3xl bg-white border border-slate-200 p-7 sm:p-8 flex flex-col justify-between text-left shadow-sm">
               <div>
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="w-10 h-10 rounded-xl bg-neutral-900 border border-neutral-700 flex items-center justify-center shrink-0">
-                    <X className="w-5 h-5 text-neutral-400" />
+                  <div className="w-10 h-10 rounded-xl bg-slate-200 flex items-center justify-center shrink-0">
+                    <X className="w-5 h-5 text-slate-600" />
                   </div>
                   <div>
-                    <p
-                      className="text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500"
-                      style={CINZEL_FONT}
-                    >
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                       Modelo Obsoleto
                     </p>
-                    <h3 className="font-bold text-neutral-200 text-xl" style={PLAYFAIR_FONT}>
+                    <h3 className="font-bold text-[#0f172a] text-xl" style={PLAYFAIR_FONT}>
                       Página Web Tradicional
                     </h3>
                   </div>
                 </div>
                 <ul className="space-y-3.5">
                   {WEB_COMPARISON.tradicional.map((item, i) => (
-                    <li key={i} className="flex items-start gap-3 text-sm text-neutral-400">
-                      <X className="w-4 h-4 text-neutral-500 shrink-0 mt-0.5" />
+                    <li key={i} className="flex items-start gap-3 text-sm text-slate-600">
+                      <X className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
                       <span>{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <div className="mt-7 pt-4 border-t border-neutral-800 text-xs font-semibold text-neutral-500">
+              <div className="mt-7 pt-4 border-t border-slate-100 text-xs font-semibold text-slate-500">
                 Requiere pagos recurrentes de diseño, hosting externo y comisiones aparte en OTAs.
               </div>
             </div>
 
-            {/* Opción destacada: negro #000000 + marco dorado metálico + ondas suaves */}
-            <div
-              className="p-[2px] rounded-3xl shadow-[0_24px_65px_-22px_rgba(212,175,55,0.35)] flex"
-              style={{ background: GOLD_METALLIC_GRADIENT }}
-            >
-              <div
-                className="relative overflow-hidden rounded-[22px] p-7 sm:p-8 text-white flex flex-col justify-between flex-1 text-left"
-                style={{ backgroundColor: PURE_BLACK }}
-              >
-                <GoldCardSilkGlowBackdrop idPrefix="membresias-webapp-cmp" intensity="featured" />
-                <div
-                  className="absolute top-4 right-5 z-20 px-3.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-[0.18em] text-black shadow-md"
-                  style={{
-                    ...CINZEL_FONT,
-                    background: GOLD_METALLIC_GRADIENT,
-                  }}
-                >
-                  Recomendado
-                </div>
+            {/* Opción recomendada: Azul Turquesa #00C8D4 sólido con textos/checks en blanco y etiqueta rosa "Recomendado" */}
+            <div className="relative rounded-3xl bg-[#00C8D4] p-7 sm:p-8 text-white flex flex-col justify-between text-left shadow-xl shadow-[#00C8D4]/25">
+              <div className="absolute -top-3.5 right-6 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FF0096] text-white shadow-md">
+                Recomendado
+              </div>
 
-                <div className="relative z-10">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-md"
-                      style={{ background: GOLD_METALLIC_GRADIENT }}
-                    >
-                      <Smartphone className="w-5 h-5 text-black" />
-                    </div>
-                    <div>
-                      <p
-                        className="text-[10px] font-bold uppercase tracking-[0.18em]"
-                        style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-                      >
-                        Ecosistema Oficial
-                      </p>
-                      <h3 className="font-bold text-white text-xl" style={PLAYFAIR_FONT}>
-                        Aplicación Web HDV
-                      </h3>
-                    </div>
+              <div>
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                    <Smartphone className="w-5 h-5 text-white" />
                   </div>
-                  <ul className="space-y-3.5">
-                    {WEB_COMPARISON.hdv.map((item, i) => (
-                      <li key={i} className="flex items-start gap-3 text-sm text-neutral-100">
-                        <Check
-                          className="w-4 h-4 shrink-0 mt-0.5 stroke-[3]"
-                          style={{ color: GOLD_TEXT_LIGHT }}
-                        />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div>
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-white/90">
+                      Ecosistema Oficial
+                    </p>
+                    <h3 className="font-bold text-white text-xl" style={PLAYFAIR_FONT}>
+                      Aplicación Web HDV
+                    </h3>
+                  </div>
                 </div>
+                <ul className="space-y-3.5">
+                  {WEB_COMPARISON.hdv.map((item, i) => (
+                    <li key={i} className="flex items-start gap-3 text-sm text-white font-medium">
+                      <Check className="w-4 h-4 text-white shrink-0 mt-0.5 stroke-[3]" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-                <div className="relative z-10 mt-7 pt-4 border-t border-[#D4AF37]/30 flex items-center justify-between gap-2 flex-wrap">
-                  <p className="text-sm font-black" style={GOLD_TEXT_GRADIENT_STYLE}>
-                    Incluida desde HDV Pro · $390/año
-                  </p>
-                  <span className="text-[11px] font-bold" style={{ color: GOLD_TEXT_LIGHT }}>
-                    0% Comisiones · Mantenimiento incluido
-                  </span>
-                </div>
+              <div className="mt-7 pt-4 border-t border-white/25 flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-sm font-black text-white">
+                  Incluida desde HDV Pro · $39/mes o $390/año
+                </p>
+                <span className="text-[11px] font-bold text-white/90">
+                  0% Comisiones · Mantenimiento incluido
+                </span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Divisor dorado horizontal */}
-      <div
-        aria-hidden="true"
-        className="w-full h-[1px]"
-        style={{ background: GOLD_HAIRLINE_DIVIDER }}
-      />
-
-      {/* ── 5. OBJECIONES RESUELTAS + RECLAMO DE FICHAS + MÉTODOS DE PAGO ── */}
-      <section
-        className="py-16 sm:py-20 px-4 sm:px-6"
-        style={{ backgroundColor: PURE_BLACK }}
-      >
-        <div className="max-w-5xl mx-auto space-y-10">
-          {/* Bloque de Objeciones Resueltas */}
+      {/* ── 6. PREGUNTAS FRECUENTES + RECLAMO DE FICHAS + MÉTODOS DE PAGO ── */}
+      <section className="py-16 sm:py-20 px-4 sm:px-6 bg-white">
+        <div className="max-w-5xl mx-auto space-y-12">
+          {/* Bloque de Objeciones Resueltas / FAQ */}
           <div>
             <div className="text-center max-w-2xl mx-auto mb-8">
-              <span
-                className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.2em] border border-[#D4AF37]/40 mb-3"
-                style={{ ...CINZEL_FONT, backgroundColor: PURE_BLACK, color: GOLD_TEXT_LIGHT }}
-              >
-                <HelpCircle className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
+              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#FF0096]/10 text-[#FF0096] border border-[#FF0096]/20 mb-3">
+                <HelpCircle className="w-3.5 h-3.5 text-[#FF0096]" />
                 Decisiones Claras · Sin Letra Pequeña
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-white" style={PLAYFAIR_FONT}>
+              <h2
+                className="text-2xl sm:text-3xl font-bold text-[#0f172a]"
+                style={PLAYFAIR_FONT}
+              >
                 Preguntas Frecuentes de Propietarios y Gerentes
               </h2>
             </div>
@@ -1518,16 +1342,15 @@ export function Membresias() {
               {EXECUTIVE_FAQS.map((faq) => (
                 <div
                   key={faq.question}
-                  className="rounded-2xl p-6 border border-[#D4AF37]/25"
-                  style={{ backgroundColor: SURFACE_BLACK }}
+                  className="rounded-2xl p-6 bg-[#F8FAFC] border border-slate-200/90"
                 >
                   <h3
-                    className="text-sm sm:text-base font-bold text-white leading-snug"
+                    className="text-sm sm:text-base font-bold text-[#0f172a] leading-snug"
                     style={PLAYFAIR_FONT}
                   >
                     {faq.question}
                   </h3>
-                  <p className="text-xs sm:text-sm text-neutral-300 mt-2.5 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed">
                     {faq.answer}
                   </p>
                 </div>
@@ -1536,112 +1359,85 @@ export function Membresias() {
           </div>
 
           {/* Bloque: ¿Tu hotel o posada ya está en la plataforma? */}
-          <div
-            className="p-[1px] rounded-3xl shadow-xl"
-            style={{ background: GOLD_METALLIC_GRADIENT }}
-          >
-            <div
-              className="relative overflow-hidden rounded-[23px] p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left"
-              style={{ backgroundColor: PURE_BLACK }}
-            >
-              <GoldCardSilkGlowBackdrop idPrefix="membresias-claim" intensity="subtle" />
-
-              <div className="relative z-10 lg:col-span-7 space-y-4">
-                <div
-                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#D4AF37]/40 text-[10px] font-bold uppercase tracking-[0.18em]"
-                  style={{
-                    ...CINZEL_FONT,
-                    backgroundColor: SURFACE_BLACK,
-                    color: GOLD_TEXT_LIGHT,
-                  }}
-                >
-                  <Search className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} />
-                  <span>Reclamo de Fichas en el Directorio</span>
-                </div>
-                <h2
-                  className="text-2xl sm:text-3xl font-bold text-white leading-tight"
-                  style={PLAYFAIR_FONT}
-                >
-                  ¿Tu hotel o posada ya está en la plataforma?
-                </h2>
-                <p className="text-neutral-300 text-sm leading-relaxed">
-                  Si tu establecimiento ya cuenta con una ficha pre-registrada en{" "}
-                  <strong className="text-white">Hoteles de Venezuela</strong>, puedes validar tu
-                  titularidad en minutos para actualizar tarifas, fotografías, enlaces de WhatsApp
-                  directo y asegurar tu Cupo Fundador con{" "}
-                  <strong style={{ color: GOLD_TEXT_LIGHT }}>0% comisiones</strong>.
-                </p>
-                <div className="flex flex-wrap gap-3 pt-1 text-xs text-neutral-300 font-semibold">
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} /> Verificación de
-                    titularidad
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} /> Sello Verificado
-                    HDV
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5" style={{ color: GOLD_ACCENT }} /> Control
-                    total del Dashboard
-                  </span>
-                </div>
+          <div className="rounded-3xl bg-[#F8FAFC] border border-slate-200 p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left shadow-sm">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-[#9B00CC]">
+                <Search className="w-3.5 h-3.5 text-[#9B00CC]" />
+                <span>Reclamo de Fichas en el Directorio</span>
               </div>
-
-              <div className="relative z-10 lg:col-span-5 flex flex-col gap-3">
-                <Link
-                  href="/pre-registro"
-                  onClick={() =>
-                    trackB2BNavigationClick("Membresias · Reclamar o Pre-Registrar Ficha")
-                  }
-                  className="w-full py-3.5 px-6 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wider text-black flex items-center justify-center gap-2 shadow-lg hover:brightness-105 transition-all text-center"
-                  style={{ background: GOLD_METALLIC_GRADIENT }}
-                >
-                  <span>Reclamar o Pre-Registrar Ficha</span>
-                  <ChevronRight className="w-4 h-4 text-black" />
-                </Link>
-
-                <Link
-                  href="/mis-negocios"
-                  onClick={() => trackB2BNavigationClick("Membresias · Acceder Panel Propietario")}
-                  className="w-full py-3.5 px-6 rounded-2xl font-bold text-xs sm:text-sm border border-[#D4AF37]/40 hover:border-[#FFF3B0]/80 flex items-center justify-center gap-2 transition-all text-center"
-                  style={{ backgroundColor: SURFACE_BLACK, color: GOLD_TEXT_LIGHT }}
-                >
-                  <span>Acceder a mi Panel de Propietario</span>
-                </Link>
+              <h2
+                className="text-2xl sm:text-3xl font-bold text-[#0f172a] leading-tight"
+                style={PLAYFAIR_FONT}
+              >
+                ¿Tu hotel o posada ya está en la plataforma?
+              </h2>
+              <p className="text-slate-600 text-sm leading-relaxed">
+                Si tu establecimiento ya cuenta con una ficha pre-registrada en{" "}
+                <strong className="text-[#0f172a]">Hoteles de Venezuela</strong>, puedes validar tu
+                titularidad en minutos para actualizar tarifas, fotografías, enlaces de WhatsApp
+                directo y asegurar tu membresía con{" "}
+                <strong className="text-[#FF0096]">0% comisiones</strong>.
+              </p>
+              <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-600 font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#00C8D4]" /> Verificación de titularidad
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Award className="w-3.5 h-3.5 text-[#FF0096]" /> Sello Verificado HDV
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-[#9B00CC]" /> Control total del Dashboard
+                </span>
               </div>
+            </div>
+
+            <div className="lg:col-span-5 flex flex-col gap-3">
+              <Link
+                href="/pre-registro"
+                onClick={() =>
+                  trackB2BNavigationClick("Membresias · Reclamar o Pre-Registrar Ficha")
+                }
+                className="w-full py-3.5 px-6 rounded-2xl font-extrabold text-xs sm:text-sm uppercase tracking-wider text-white flex items-center justify-center gap-2 shadow-md hover:opacity-95 transition-all text-center"
+                style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+              >
+                <span>Reclamar o Pre-Registrar Ficha</span>
+                <ChevronRight className="w-4 h-4 text-white" />
+              </Link>
+
+              <Link
+                href="/mis-negocios"
+                onClick={() => trackB2BNavigationClick("Membresias · Acceder Panel Propietario")}
+                className="w-full py-3.5 px-6 rounded-2xl font-bold text-xs sm:text-sm bg-white hover:bg-slate-100 border border-slate-200 text-[#0f172a] flex items-center justify-center gap-2 transition-all text-center"
+              >
+                <span>Acceder a mi Panel de Propietario</span>
+              </Link>
             </div>
           </div>
 
           {/* Métodos de Pago Internacionales y Nacionales */}
-          <div
-            className="rounded-3xl p-7 sm:p-9 border border-[#D4AF37]/30"
-            style={{ backgroundColor: SURFACE_BLACK }}
-          >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-800 text-left">
+          <div className="rounded-3xl p-7 sm:p-9 bg-white border border-slate-200 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100 text-left">
               <div className="flex items-center gap-3.5">
-                <div
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
-                  style={{ background: GOLD_METALLIC_GRADIENT }}
-                >
-                  <CreditCard className="w-5 h-5 text-black" />
+                <div className="w-11 h-11 rounded-2xl bg-[#00C8D4] flex items-center justify-center shrink-0 shadow-sm">
+                  <CreditCard className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-white" style={PLAYFAIR_FONT}>
+                  <h3 className="text-lg sm:text-xl font-bold text-[#0f172a]" style={PLAYFAIR_FONT}>
                     Métodos de Pago Internacionales y Nacionales
                   </h3>
-                  <p className="text-xs sm:text-sm text-neutral-300 mt-0.5">
-                    Facilidades de pago corporativo en divisas o bolívares con verificación inmediata.
+                  <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+                    Facilidades de pago corporativo en divisas o bolívares con verificación
+                    inmediata.
                   </p>
                 </div>
               </div>
 
               <Link
                 href="/reportar-pago"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider text-black shadow-md hover:brightness-105 transition-all shrink-0"
-                style={{ background: GOLD_METALLIC_GRADIENT }}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-xs font-extrabold uppercase tracking-wider text-white bg-[#00C8D4] hover:opacity-95 shadow-sm transition-all shrink-0"
               >
                 <span>Reportar Pago Realizado</span>
-                <ChevronRight className="w-4 h-4 text-black" />
+                <ChevronRight className="w-4 h-4 text-white" />
               </Link>
             </div>
 
@@ -1649,110 +1445,84 @@ export function Membresias() {
               {PAYMENT_METHODS.map((pm) => (
                 <div
                   key={pm.name}
-                  className="rounded-2xl p-3.5 border border-[#D4AF37]/20"
-                  style={{ backgroundColor: PURE_BLACK }}
+                  className="rounded-2xl p-3.5 bg-[#F8FAFC] border border-slate-200/80"
                 >
-                  <p className="text-xs font-extrabold text-white">{pm.name}</p>
-                  <p className="text-[11px] text-neutral-400 mt-1 leading-snug">{pm.detail}</p>
+                  <p className="text-xs font-extrabold text-[#0f172a]">{pm.name}</p>
+                  <p className="text-[11px] text-slate-500 mt-1 leading-snug">{pm.detail}</p>
                 </div>
               ))}
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* ── CIERRE DE CONVERSIÓN B2B (EXCLUSIVO NEGRO #000000 + DORADO METÁLICO) ─ */}
-      <section className="py-16 px-4 sm:px-6" style={{ backgroundColor: PURE_BLACK }}>
-        <div className="max-w-5xl mx-auto">
+          {/* ── 7. BANNER DE CIERRE ESTILO /alianzas-para-agencias (GRADIENTE MAGENTA/PÚRPURA) ── */}
           <div
-            className="p-[2px] rounded-3xl shadow-[0_24px_70px_-22px_rgba(212,175,55,0.4)]"
-            style={{ background: GOLD_METALLIC_GRADIENT }}
+            className="rounded-3xl p-8 sm:p-12 text-white text-center space-y-6 shadow-2xl relative overflow-hidden"
+            style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
           >
-            <div
-              className="rounded-[22px] p-8 sm:p-12 text-center relative overflow-hidden"
-              style={{
-                background:
-                  "radial-gradient(ellipse 65% 55% at 50% 0%, rgba(212,175,55,0.16), transparent 70%), #000000",
-              }}
-            >
-              <GoldCardSilkGlowBackdrop idPrefix="membresias-bottom-cta" intensity="banner" />
-              <div className="relative z-10 max-w-2xl mx-auto">
-                <div
-                  className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg"
-                  style={{ background: GOLD_METALLIC_GRADIENT }}
-                >
-                  <Crown className="w-7 h-7 text-black" />
-                </div>
+            <div className="max-w-3xl mx-auto space-y-3 relative z-10">
+              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-black bg-white/20 text-white backdrop-blur-md uppercase tracking-wider">
+                <Sparkles className="w-3.5 h-3.5 text-white" />
+                <span>50 CUPOS FUNDADORES · 0% COMISIONES</span>
+              </span>
 
-                <span
-                  className="inline-block text-[10px] font-bold uppercase tracking-[0.22em] mb-2"
-                  style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-                >
-                  50 Cupos Fundadores · 0% Comisiones
-                </span>
+              <h2
+                className="text-2xl sm:text-4xl font-bold tracking-tight text-white drop-shadow-sm leading-tight"
+                style={PLAYFAIR_FONT}
+              >
+                ¿Listo para Activar tu Membresía y Recibir Reservas Directas sin Intermediarios?
+              </h2>
 
-                <h2
-                  className="text-2xl sm:text-4xl font-bold text-white leading-tight"
-                  style={PLAYFAIR_FONT}
-                >
-                  Asegura tu posición en la red hotelera líder de Venezuela
-                </h2>
-                <p className="text-neutral-200 text-sm sm:text-base mt-3 mb-8 leading-relaxed">
-                  Conversa directo con nuestro equipo comercial para activar tu membresía anual (
-                  <strong style={{ color: GOLD_TEXT_LIGHT }}>Esencial $180</strong>,{" "}
-                  <strong style={{ color: GOLD_TEXT_LIGHT }}>Pro Cupo Fundador $390</strong> o{" "}
-                  <strong style={{ color: GOLD_TEXT_LIGHT }}>Elite $790</strong>) y recibir reservas
-                  directas con <strong style={{ color: GOLD_TEXT_LIGHT }}>0% comisiones</strong>.
-                </p>
+              <p className="text-white/95 text-sm sm:text-base leading-relaxed font-medium">
+                Conversa directamente con nuestro equipo comercial para activar tu plan en{" "}
+                <strong>{billingCycleText}</strong> (Esencial, Hoteles 3 y 4★ $1 Diario, Pro Cupo
+                Fundador o Elite) y conservar el 100% de tus ingresos.
+              </p>
+            </div>
 
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                  <B2BWhatsAppLeadButton
-                    originClick={`Membresias · Cierre WhatsApp Comercial${appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""}`}
-                    whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
-                    message={`Hola, deseo hablar con el equipo comercial de Hoteles de Venezuela para activar mi Membresía Anual (Esencial $180, Pro Cupo Fundador $390 o Elite $790 · 0% comisiones).${appliedCoupon ? ` Cuento con el cupón "${appliedCoupon.code}" (${appliedCoupon.label}).` : ""}`}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-9 py-4 rounded-2xl font-black text-sm text-black shadow-xl hover:brightness-105 transition-all cursor-pointer"
-                    style={{ background: GOLD_METALLIC_GRADIENT }}
-                  >
-                    <MessageCircle className="w-5 h-5 text-black" />
-                    <span>Hablar por WhatsApp Comercial</span>
-                  </B2BWhatsAppLeadButton>
+            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4 relative z-10">
+              <B2BWhatsAppLeadButton
+                originClick={`Membresias · Cierre WhatsApp Comercial · ${billingCycleText}${
+                  appliedCoupon ? ` · Cupón ${appliedCoupon.code}` : ""
+                }`}
+                whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
+                message={`Hola, deseo hablar con el equipo comercial de Hoteles de Venezuela para activar una membresía en modalidad ${billingCycleText} (Esencial, Hoteles 3 y 4★ $1 Diario, Pro Cupo Fundador o Elite · 0% comisiones).${
+                  appliedCoupon
+                    ? ` Cuento con el cupón "${appliedCoupon.code}" (${appliedCoupon.label}).`
+                    : ""
+                }`}
+                className="w-full sm:w-auto bg-white hover:bg-slate-50 text-[#FF0096] font-extrabold text-sm px-8 py-4 rounded-2xl shadow-xl transition-all hover:-translate-y-0.5 inline-flex items-center justify-center gap-2.5 cursor-pointer"
+              >
+                <MessageCircle className="w-5 h-5 text-[#FF0096]" />
+                <span>Contactar Asesoría por WhatsApp</span>
+              </B2BWhatsAppLeadButton>
 
-                  <span className="text-xs font-bold" style={{ color: GOLD_TEXT_LIGHT }}>
-                    Atención directa B2B · {PHONE}
-                  </span>
-                </div>
-              </div>
+              <span className="text-xs font-extrabold text-white/95 tracking-wide">
+                WhatsApp Comercial Directo · {PHONE}
+              </span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── STICKY CTA MÓVIL (NEGRO #000000 + DORADO METÁLICO) ────────────── */}
-      <div
-        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-[#D4AF37]/40 px-4 py-3"
-        style={{ backgroundColor: PURE_BLACK }}
-      >
+      {/* ── STICKY CTA MÓVIL LIMPIO (REFLEJA PLAN Y MODALIDAD SELECCIONADA) ── */}
+      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-2xl">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 text-left">
-            <p
-              className="text-[10px] font-bold uppercase tracking-wider truncate"
-              style={{ ...CINZEL_FONT, color: GOLD_TEXT_LIGHT }}
-            >
-              {activeSelectedPlan.name} · 0% Comisiones
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#9B00CC] truncate">
+              {activeSelectedPlan.shortName} · {billingCycleText}
             </p>
-            <p className="text-sm font-black text-white tabular-nums">
-              ${getDiscountedPrice(activeSelectedPlan.annualPriceUsd)} / año
+            <p className="text-sm font-black text-[#0f172a] tabular-nums">
+              ${activeSelectedFinalPrice} {billingPeriodLabel} · 0% comisiones
             </p>
           </div>
           <B2BWhatsAppLeadButton
-            originClick={`Membresias · Sticky Mobile · ${activeSelectedPlan.name}`}
+            originClick={`Membresias · Sticky Mobile · ${activeSelectedPlan.name} · ${billingCycleText}`}
             whatsappNumber={OFFICIAL_WHATSAPP_NUMBER}
             message={buildPlanWhatsAppMessage(activeSelectedPlan)}
-            className="px-4 py-2.5 rounded-xl font-black text-xs text-black shrink-0 flex items-center gap-1.5 shadow-lg cursor-pointer"
-            style={{ background: GOLD_METALLIC_GRADIENT }}
+            className="px-4 py-2.5 rounded-xl font-extrabold text-xs text-white shadow-md shrink-0 cursor-pointer"
+            style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
           >
-            <span>{activeSelectedPlan.cta}</span>
-            <ChevronRight className="w-3.5 h-3.5 text-black" />
+            {activeSelectedPlan.cta}
           </B2BWhatsAppLeadButton>
         </div>
       </div>
