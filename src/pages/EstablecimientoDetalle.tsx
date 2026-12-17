@@ -36,7 +36,11 @@ import {
   isRestrictedSandboxOwnerEmail
 } from "../lib/ownerAccessPolicy";
 import { SeoHead } from "@/components/seo/SeoHead";
-import { LocationMapBlock, parseValidCoordinates } from "@/components/shared/LocationMapBlock";
+import {
+  LocationMapBlock,
+  resolveFirstValidCoordinates,
+} from "@/components/shared/LocationMapBlock";
+import { findMatchingGuiaEntityForEstablishment } from "@/lib/guiaEntitiesService";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 import { EstablishmentV15DetailSections } from "@/components/establishment/EstablishmentV15DetailSections";
 import { DirectWhatsAppReservationSection } from "@/components/establishment/DirectWhatsAppReservationSection";
@@ -648,6 +652,19 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             whatsapp: tenantContact?.whatsapp || dbData.whatsapp || dbData.phone
           });
 
+          const matchedGuiaForCoords = findMatchingGuiaEntityForEstablishment(
+            dbData.slug || slug,
+            dbData.destinations?.slug || dbData.destination_slug,
+            validatedReceipt?.destinationName || dbData.destinations?.name || dbData.destination_name
+          );
+          const resolvedCoords = resolveFirstValidCoordinates(
+            dbData,
+            preregOverride,
+            validatedReceipt,
+            dbData.category_metadata,
+            matchedGuiaForCoords
+          );
+
           const mapped: EstablishmentDetail = {
             id: dbData.id,
             slug: dbData.slug,
@@ -728,16 +745,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             features: dbData.features,
             has_reservations_enabled: dbData.has_reservations_enabled || false,
             images: allImages,
-            latitude:
-              parseValidCoordinates(
-                dbData.latitude ?? (dbData as any).latitud ?? validatedReceipt?.latitude,
-                dbData.longitude ?? (dbData as any).longitud ?? validatedReceipt?.longitude
-              )?.lat ?? undefined,
-            longitude:
-              parseValidCoordinates(
-                dbData.latitude ?? (dbData as any).latitud ?? validatedReceipt?.latitude,
-                dbData.longitude ?? (dbData as any).longitud ?? validatedReceipt?.longitude
-              )?.lng ?? undefined,
+            latitude: resolvedCoords?.lat ?? undefined,
+            longitude: resolvedCoords?.lng ?? undefined,
             hours: dbData.hours,
             whatsapp: validatedReceipt?.whatsappNumber || tenantContact?.whatsapp || dbData.whatsapp,
             status: dbData.status || "approved",
@@ -2684,7 +2693,11 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 title={establishment.name}
                 latitud={establishment.latitude}
                 longitud={establishment.longitude}
-                heightClassName="h-52 sm:h-56"
+                heightClassName={
+                  isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)
+                    ? "h-52 sm:h-56"
+                    : "h-64 sm:h-72"
+                }
                 className="mt-4 pt-4 border-t border-slate-100"
               />
 

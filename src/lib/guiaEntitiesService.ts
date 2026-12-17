@@ -149,6 +149,56 @@ export function getAllSeedGuiaEntities(): GuiaEntity[] {
   );
 }
 
+function slugifyToken(value?: string | null): string {
+  if (!value) return "";
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Busca una ficha de guía coincidente para un establecimiento (por slug exacto
+ * o por `slug-destino`, ej. `hotel-jirahara` + `barquisimeto` -> `hotel-jirahara-barquisimeto`).
+ */
+export function findMatchingGuiaEntityForEstablishment(
+  slug: string,
+  destinationSlug?: string | null,
+  destinationName?: string | null
+): GuiaEntity | null {
+  const cleanSlug = normalizeSlugKey(slug);
+  if (!cleanSlug) return null;
+
+  const exact = getGuiaEntityFromSeed(cleanSlug);
+  if (exact) return exact;
+
+  const destTokens = Array.from(
+    new Set([slugifyToken(destinationSlug), slugifyToken(destinationName)].filter(Boolean))
+  );
+
+  for (const destToken of destTokens) {
+    const combined = getGuiaEntityFromSeed(`${cleanSlug}-${destToken}`);
+    if (combined) return combined;
+  }
+
+  for (const raw of GUIAS_ENTITIES_SEED) {
+    const gSlug = normalizeSlugKey(raw.slug);
+    if (!gSlug.startsWith(`${cleanSlug}-`)) continue;
+    const gDestTokens = [
+      slugifyToken(raw.destino),
+      slugifyToken(raw.ciudad),
+      slugifyToken(raw.datos_guia?.destino_slug),
+    ].filter(Boolean);
+    if (destTokens.length === 0 || destTokens.some((t) => gDestTokens.includes(t))) {
+      return normalizeGuiaEntity(raw);
+    }
+  }
+
+  return null;
+}
+
 /**
  * Resuelve una guía estructurada por slug.
  * Prioriza el catálogo local de lotes cargados (`GUIAS_ENTITIES_SEED`) y queda preparado

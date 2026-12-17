@@ -38,6 +38,49 @@ export function parseValidCoordinates(
   return { lat, lng };
 }
 
+/**
+ * Extrae coordenadas válidas desde cualquier objeto de establecimiento o guía,
+ * aceptando `latitude`/`longitude`, `latitud`/`longitud`, `lat`/`lng`, `lat`/`lon`
+ * y sub-objetos `coordinates`, `location` o `gps`.
+ */
+export function extractCoordinatesFromObject(source: unknown): ValidCoordinates | null {
+  if (!source || typeof source !== "object") return null;
+  const obj = source as Record<string, any>;
+
+  const directPairs: Array<[unknown, unknown]> = [
+    [obj.latitude, obj.longitude],
+    [obj.latitud, obj.longitud],
+    [obj.lat, obj.lng],
+    [obj.lat, obj.lon],
+  ];
+
+  for (const [latRaw, lngRaw] of directPairs) {
+    const parsed = parseValidCoordinates(latRaw as any, lngRaw as any);
+    if (parsed) return parsed;
+  }
+
+  for (const nestedKey of ["coordinates", "location", "gps"]) {
+    const nested = obj[nestedKey];
+    if (nested && typeof nested === "object") {
+      const nestedCoords = extractCoordinatesFromObject(nested);
+      if (nestedCoords) return nestedCoords;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Recorre múltiples fuentes en orden de prioridad y devuelve el primer par de coordenadas válidas.
+ */
+export function resolveFirstValidCoordinates(...sources: unknown[]): ValidCoordinates | null {
+  for (const src of sources) {
+    const coords = extractCoordinatesFromObject(src);
+    if (coords) return coords;
+  }
+  return null;
+}
+
 export interface LocationMapBlockProps {
   title: string;
   latitud?: number | string | null;
