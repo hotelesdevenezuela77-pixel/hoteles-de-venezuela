@@ -40,6 +40,142 @@ export interface GuiaEntityTemplateProps {
   guia: GuiaEntity;
 }
 
+type HomeLinkSemanticGroup = "costa" | "montana" | "ciudad" | "cultural";
+
+interface HomeReturnLinkCopy {
+  intro: string;
+  anchorText: string;
+  sublabel: string;
+}
+
+function hashSlugDeterministically(slug: string): number {
+  let hash = 5381;
+  const normalized = slug.trim().toLowerCase();
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = ((hash << 5) + hash + normalized.charCodeAt(i)) >>> 0;
+  }
+  return hash;
+}
+
+function resolveHomeSemanticGroup(categoria?: string | null): HomeLinkSemanticGroup {
+  const cat = (categoria || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  if (/(playa|isla|costa|costero|nautic|surf|litoral|cayo|marino|pesquero)/.test(cat)) {
+    return "costa";
+  }
+  if (/(montana|paramo|parque|naturaleza|natural|andes|llano|llanero|mirador|ecotur)/.test(cat)) {
+    return "montana";
+  }
+  if (/(ciudad|negocio|transito|urbano|hotel|zona|aereo|corporativ|paso de ruta)/.test(cat)) {
+    return "ciudad";
+  }
+  return "cultural";
+}
+
+function buildDeterministicHomeReturnCopy(params: {
+  slug: string;
+  categoria?: string | null;
+  ciudad?: string | null;
+  estado?: string | null;
+}): HomeReturnLinkCopy {
+  const place =
+    cleanGuiaText(params.ciudad) ||
+    cleanGuiaText(params.estado) ||
+    "Venezuela";
+  const group = resolveHomeSemanticGroup(params.categoria);
+  const hash = hashSlugDeterministically(params.slug || place);
+  const variantIdx = hash % 3;
+  const introIdx = Math.floor(hash / 3) % 3;
+
+  const variantsByGroup: Record<
+    HomeLinkSemanticGroup,
+    {
+      intros: [string, string, string];
+      anchors: [string, string, string];
+      sublabels: [string, string, string];
+    }
+  > = {
+    costa: {
+      intros: [
+        `¿Buscas estadía directa cerca de la costa en ${place}?`,
+        `Planifica tu escapada de playa en ${place} sin intermediarios:`,
+        `Encuentra posadas y alojamientos costeros para tu viaje a ${place}:`,
+      ],
+      anchors: [
+        "Ver posadas y hoteles de playa en Hoteles de Venezuela",
+        "Explorar alojamientos costeros en Hoteles de Venezuela",
+        "Descubrir hospedajes frente al mar en Hoteles de Venezuela",
+      ],
+      sublabels: [
+        "Contacto directo por WhatsApp · 0% comisiones",
+        "Trato directo con cada anfitrión en Venezuela",
+        "Reservas sin intermediarios en todo el litoral",
+      ],
+    },
+    montana: {
+      intros: [
+        `¿Buscas dónde quedarte para explorar ${place}?`,
+        `Organiza tu ruta de naturaleza en ${place} con trato directo:`,
+        `Conecta tu visita a ${place} con hospedajes de montaña y posadas:`,
+      ],
+      anchors: [
+        "Explorar posadas y cabañas en Hoteles de Venezuela",
+        "Ver alojamientos de montaña y naturaleza en Hoteles de Venezuela",
+        "Buscar hospedajes verificados en Hoteles de Venezuela",
+      ],
+      sublabels: [
+        "Reserva directo con los propietarios · Sin comisiones",
+        "Guía nacional de hospedajes y rutas en Venezuela",
+        "Contacto directo sin intermediarios",
+      ],
+    },
+    ciudad: {
+      intros: [
+        `¿Buscas estadía directa en ${place}?`,
+        `Coordina tu viaje o parada en ${place} sin comisiones de terceros:`,
+        `Consulta opciones de alojamiento en ${place} y el resto del país:`,
+      ],
+      anchors: [
+        "Explorar hoteles en Venezuela sin intermediarios",
+        "Consultar el directorio oficial de Hoteles de Venezuela",
+        "Ver hoteles y hospedajes urbanos en Hoteles de Venezuela",
+      ],
+      sublabels: [
+        "Tarifas y atención directa con cada hotel",
+        "Directorio oficial · 0% comisiones por reserva",
+        "Comunicación directa con recepción y anfitriones",
+      ],
+    },
+    cultural: {
+      intros: [
+        `¿Planeas visitar ${place} próximamente?`,
+        `Descubre opciones de hospedaje directo para tu recorrido por ${place}:`,
+        `Completa tu itinerario por ${place} reservando sin intermediarios:`,
+      ],
+      anchors: [
+        "Explorar hoteles y posadas en Hoteles de Venezuela",
+        "Volver a la guía principal de Hoteles de Venezuela",
+        "Descubrir destinos y alojamientos en Hoteles de Venezuela",
+      ],
+      sublabels: [
+        "Trato directo con hoteles y posadas de Venezuela",
+        "Sin intermediarios · 0% comisiones",
+        "Directorio turístico oficial de Venezuela",
+      ],
+    },
+  };
+
+  const selected = variantsByGroup[group];
+  return {
+    intro: selected.intros[introIdx],
+    anchorText: selected.anchors[variantIdx],
+    sublabel: selected.sublabels[(variantIdx + introIdx) % 3],
+  };
+}
+
 export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
   const datos = guia.datos_guia || {};
 
@@ -174,6 +310,17 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
       })
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
   }, [datos.enlaces_sugeridos]);
+
+  const homeReturnCopy = useMemo(
+    () =>
+      buildDeterministicHomeReturnCopy({
+        slug: guia.slug,
+        categoria: guia.categoria,
+        ciudad: guia.ciudad,
+        estado: guia.estado,
+      }),
+    [guia.slug, guia.categoria, guia.ciudad, guia.estado]
+  );
 
   // Metadatos SEO exclusivos de /guia/:slug (sin tocar nunca el <title> del Home)
   const canonicalUrl = `https://hotelesdevenezuela.com/guia/${guia.slug}`;
@@ -840,17 +987,20 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
             </div>
           )}
 
-          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <Link
-              href="/"
-              className="group inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0f172a] hover:text-[#00C8D4] transition-colors"
-            >
-              <Globe className="w-4 h-4 text-[#00C8D4] shrink-0" />
-              <span>Explorar hoteles y posadas en Hoteles de Venezuela</span>
-              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#00C8D4] group-hover:translate-x-0.5 transition-all shrink-0" />
-            </Link>
-            <span className="text-[11px] font-medium text-slate-400">
-              Reservas directas sin intermediarios
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="space-y-1">
+              <p className="text-xs text-slate-500 font-medium">{homeReturnCopy.intro}</p>
+              <Link
+                href="/"
+                className="group inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0f172a] hover:text-[#00C8D4] transition-colors"
+              >
+                <Globe className="w-4 h-4 text-[#00C8D4] shrink-0" />
+                <span>{homeReturnCopy.anchorText}</span>
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#00C8D4] group-hover:translate-x-0.5 transition-all shrink-0" />
+              </Link>
+            </div>
+            <span className="text-[11px] font-medium text-slate-400 shrink-0">
+              {homeReturnCopy.sublabel}
             </span>
           </div>
         </footer>
