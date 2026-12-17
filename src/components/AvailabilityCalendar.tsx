@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
+import { resolvePersistableEstablishmentId } from "../lib/ownerPersistence";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -14,7 +15,8 @@ import {
   MapPin,
   MessageCircle,
   CheckCircle2,
-  Clock
+  Clock,
+  Building2
 } from "lucide-react";
 
 interface CalendarDay {
@@ -87,10 +89,12 @@ export const INFLUENCER_PUBLIC_SERVICES = [
 interface AvailabilityCalendarProps {
   establishmentId: number;
   establishmentName?: string;
+  establishmentSlug?: string;
   isCreatorCategory?: boolean;
   whatsapp?: string;
   preselectedServiceId?: string;
   compactRooms?: boolean;
+  onNavigateToInventory?: () => void;
 }
 
 export function getInfluencerStorageKeys(establishmentId: number): string[] {
@@ -115,10 +119,12 @@ export function getCreatorAgendaStorageKeys(establishmentId: number): string[] {
 export function AvailabilityCalendar({
   establishmentId,
   establishmentName = "Creador Oficial",
+  establishmentSlug,
   isCreatorCategory = false,
   whatsapp,
   preselectedServiceId,
-  compactRooms = false
+  compactRooms = false,
+  onNavigateToInventory
 }: AvailabilityCalendarProps) {
   const [calendar, setCalendar] = useState<CalendarDay[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,6 +132,7 @@ export function AvailabilityCalendar({
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedRoom, setSelectedRoom] = useState<number | null>(null);
   const [rooms, setRooms] = useState<{ id: number; name: string }[]>([]);
+  const activeFetchEstIdRef = useRef<number>(establishmentId);
 
   // Estados exclusivos para reserva interactiva de Influencer / Creador (independiente por establishmentId)
   const [selectedServiceId, setSelectedServiceId] = useState<string>(
@@ -155,7 +162,17 @@ export function AvailabilityCalendar({
 
   const dayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
+  // Reiniciar estado de habitaciones inmediatamente al cambiar de establecimiento
+  useEffect(() => {
+    activeFetchEstIdRef.current = establishmentId;
+    setRooms([]);
+    setSelectedRoom(null);
+    setCalendar([]);
+  }, [establishmentId]);
+
   const fetchCalendar = async () => {
+    const requestedEstId = Number(establishmentId);
+    activeFetchEstIdRef.current = requestedEstId;
     try {
       setLoading(true);
       setError(null);
@@ -248,56 +265,140 @@ export function AvailabilityCalendar({
         return;
       }
 
-      // MODO HOTEL / POSADA TRADICIONAL
-      const { data: dbRooms, error: roomsErr } = await supabase
-        .from("rooms")
-        .select("*")
-        .eq("establishment_id", establishmentId)
-        .eq("is_active", true);
+      // MODO HOTEL / POSADA TRADICIONAL (Aislamiento estricto por establishment_id real)
+      const realEstId = await resolvePersistableEstablishmentId({
+        establishmentId: requestedEstId,
+        establishmentSlug,
+        establishmentName
+      });
 
-      if (roomsErr) throw roomsErr;
+      if (activeFetchEstIdRef.current !== requestedEstId) return;
 
-      let finalRooms = dbRooms || [];
+      const templateMockNames = new Set([
+        "apartamento suite vista al mar",
+        "habitacion matrimonial executive",
+        "habitación matrimonial executive",
+        "apartamento duplex familiar",
+        "apartamento dúplex familiar"
+      ]);
 
-      const mappedRooms = finalRooms.map((r) => ({
-        id: r.id,
-        name: r.name,
-        quantity: r.quantity,
-        price: r.price_per_night
-      }));
-      setRooms(mappedRooms);
-      if (!selectedRoom && mappedRooms.length > 0) {
-        setSelectedRoom(mappedRooms[0].id);
+      let dbRooms: any[] = [];
+      if (realEstId) {
+        let roomsQuery = supabase
+          .from("rooms")
+          .select("*")
+          .eq("establishment_id", realEstId);
+
+        if (!compactRooms) {
+          roomsQuery = roomsQuery.eq("is_active", true);
+        }
+
+        const { data: fetchedRooms, error: roomsErr } = await roomsQuery;
+        if (roomsErr) throw roomsErr;
+        if (activeFetchEstIdRef.current !== requestedEstId) return;
+
+        dbRooms = (fetchedRooms || []).filter((r: any) => {
+          if (r?.is_example === true) return false;
+          if (Number(r.establishment_id) !== Number(realEstId)) return false;
+          if (templateMockNames.has(String(r.name || "").trim().toLowerCase())) return false;
+          return true;
+        });
       }
 
-      const { data: dbReservations, error: resErr } = await supabase
-        .from("reservations")
-        .select("*")
-        .eq("establishment_id", establishmentId)
-        .in("status", ["pending", "confirmed", "checked_in"])
-        .lte("check_in_date", endDateStr)
-        .gte("check_out_date", startDateStr);
+      // Respaldo local estrictamente segmentado por establecimiento (nunca mezcla propiedades)
+      const scopedLocalKeys = Array.from(
+        new Set(
+          [
+            `hdv_custom_rooms_est_${requestedEstId}`,
+            realEstId ? `hdv_custom_rooms_est_${realEstId}` : null
+          ].filter(Boolean) as string[]
+        )
+      );
+      const dbRoomIds = new Set(dbRooms.map((r: any) => Number(r.id)));
+      const localScopedRooms: any[] = [];
+      for (const k of scopedLocalKeys) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(k) || "[]");
+          if (!Array.isArray(parsed)) continue;
+          for (const r of parsed) {
+            if (!r || r.is_example === true) continue;
+            const matchesThisEst =
+              Number(r.establishment_id) === requestedEstId ||
+              (realEstId !== null && Number(r.establishment_id) === realEstId);
+            if (!matchesThisEst) continue;
+            if (!compactRooms && r.is_active === false) continue;
+            if (templateMockNames.has(String(r.name || "").trim().toLowerCase())) continue;
+            if (dbRoomIds.has(Number(r.id))) continue;
+            if (localScopedRooms.some((x) => Number(x.id) === Number(r.id))) continue;
+            localScopedRooms.push(r);
+          }
+        } catch {
+          // ignore malformed local cache
+        }
+      }
 
-      if (resErr) throw resErr;
+      const finalRooms = [...dbRooms, ...localScopedRooms];
+
+      const mappedRooms = finalRooms.map((r) => ({
+        id: Number(r.id),
+        name: String(r.name || "Unidad"),
+        quantity: Math.max(1, Number(r.quantity || 1)),
+        price: Number(r.price_per_night || 0)
+      }));
+      setRooms(mappedRooms);
+
+      // Regla estricta: si no hay habitaciones cargadas para este establecimiento, no mostrar habitaciones ni disponibilidad ficticia
+      if (mappedRooms.length === 0) {
+        setSelectedRoom(null);
+        setCalendar([]);
+        return;
+      }
+
+      setSelectedRoom((prev) =>
+        prev !== null && mappedRooms.some((r) => r.id === prev) ? prev : mappedRooms[0].id
+      );
+
+      let dbReservations: any[] = [];
+      if (realEstId) {
+        const { data: fetchedRes, error: resErr } = await supabase
+          .from("reservations")
+          .select("*")
+          .eq("establishment_id", realEstId)
+          .in("status", ["pending", "confirmed", "checked_in"])
+          .lte("check_in_date", endDateStr)
+          .gte("check_out_date", startDateStr);
+
+        if (resErr) throw resErr;
+        dbReservations = fetchedRes || [];
+      }
+
+      if (activeFetchEstIdRef.current !== requestedEstId) return;
 
       const localResKey = "hdv_mock_reservations";
       const localReservations = JSON.parse(localStorage.getItem(localResKey) || "[]").filter(
         (r: any) =>
-          r.establishment_id === establishmentId &&
+          (Number(r.establishment_id) === requestedEstId ||
+            (realEstId !== null && Number(r.establishment_id) === realEstId)) &&
           ["pending", "confirmed", "checked_in"].includes(r.status) &&
           r.check_in_date <= endDateStr &&
           r.check_out_date >= startDateStr
       );
 
-      const combinedReservations = [...(dbReservations || []), ...localReservations];
+      const combinedReservations = [...dbReservations, ...localReservations];
 
-      const { data: dbSeasons, error: seasonsErr } = await supabase
-        .from("seasonal_pricing")
-        .select("*")
-        .eq("establishment_id", establishmentId)
-        .eq("is_active", true);
+      let dbSeasons: any[] = [];
+      if (realEstId) {
+        const { data: fetchedSeasons, error: seasonsErr } = await supabase
+          .from("seasonal_pricing")
+          .select("*")
+          .eq("establishment_id", realEstId)
+          .eq("is_active", true);
 
-      if (seasonsErr) throw seasonsErr;
+        if (seasonsErr) throw seasonsErr;
+        dbSeasons = fetchedSeasons || [];
+      }
+
+      if (activeFetchEstIdRef.current !== requestedEstId) return;
 
       let maintenanceBlocks: { room_id: number | null; start_date: string; end_date: string }[] = [];
       try {
@@ -405,7 +506,7 @@ export function AvailabilityCalendar({
         tempCalendar.push({
           date: dateStr,
           rooms: roomsData,
-          has_availability: roomsData.length > 0 ? roomsData.some((r) => r.is_available) : true,
+          has_availability: roomsData.length > 0 ? roomsData.some((r) => r.is_available) : false,
           season: seasonName,
           price_multiplier: multiplier
         });
@@ -433,11 +534,13 @@ export function AvailabilityCalendar({
     const handleUpdate = () => fetchCalendar();
     window.addEventListener("hdv_influencer_booking_updated", handleUpdate);
     window.addEventListener("hdv_reservations_updated", handleUpdate);
+    window.addEventListener("hdv_custom_rooms_updated", handleUpdate);
     return () => {
       window.removeEventListener("hdv_influencer_booking_updated", handleUpdate);
       window.removeEventListener("hdv_reservations_updated", handleUpdate);
+      window.removeEventListener("hdv_custom_rooms_updated", handleUpdate);
     };
-  }, [establishmentId, currentMonth, isCreatorCategory]);
+  }, [establishmentId, establishmentSlug, currentMonth, isCreatorCategory]);
 
   const prevMonth = () => {
     setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1));
@@ -743,6 +846,32 @@ export function AvailabilityCalendar({
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="w-8 h-8 animate-spin text-[#FF0096]" />
+          </div>
+        ) : !isCreatorCategory && rooms.length === 0 ? (
+          <div className="py-14 px-6 text-center rounded-2xl border border-dashed border-slate-200 bg-[#F8FAFC] space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#00C8D4] text-white flex items-center justify-center mx-auto shadow-xs">
+              <Building2 className="w-6 h-6 text-white" />
+            </div>
+            <div className="space-y-1 max-w-md mx-auto">
+              <h4 className="font-serif font-black text-sm sm:text-base text-slate-700">
+                Sin habitaciones o unidades cargadas
+              </h4>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Este establecimiento aún no tiene habitaciones ni unidades registradas en su inventario. Agrega tus unidades reales para visualizar y gestionar la disponibilidad por fecha.
+              </p>
+            </div>
+            {onNavigateToInventory && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={onNavigateToInventory}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-[11px] font-black uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-white" />
+                  <span>Ir a Inventario de Habitaciones</span>
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <>

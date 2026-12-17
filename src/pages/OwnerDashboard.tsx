@@ -37,6 +37,7 @@ import { OwnerTechnicalSupportModule } from "@/components/owner/OwnerTechnicalSu
 import { OwnerWhatsAppCRMModule } from "@/components/owner/OwnerWhatsAppCRMModule";
 import { fetchConsolidatedLeadsForEstablishments } from "@/lib/capturedLeadsStore";
 import { resolveRealEstablishmentForLead } from "../components/layout/TrackedWhatsAppButton";
+import { resolvePersistableEstablishmentId } from "@/lib/ownerPersistence";
 import { OwnerOverviewRedesign } from "@/components/owner/OwnerOverviewRedesign";
 import { AddEstablishmentWizardModal } from "@/components/owner/AddEstablishmentWizardModal";
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
@@ -1347,7 +1348,7 @@ export function OwnerDashboard() {
     const checkInStr = newCheckInDate.toISOString().split("T")[0];
     const checkOutStr = newCheckOutDate.toISOString().split("T")[0];
 
-    const targetRoom = rooms.find(rm => rm.id === targetRoomId);
+    const targetRoom = establishmentRooms.find(rm => rm.id === targetRoomId);
     const estId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
 
     // Check maintenance on target unit or dates
@@ -1370,7 +1371,7 @@ export function OwnerDashboard() {
     // Check for overlap / overbooking (respecting room quantity + confirmed availability locks)
     const targetQty = Math.max(1, Number(targetRoom?.quantity || 1));
     const confirmedLocks = getConfirmedAvailabilityLocks(estId);
-    const overlappingReservations = reservations.filter(r => {
+    const overlappingReservations = establishmentReservations.filter(r => {
       if (r.id === resId) return false;
       if (!["confirmed", "pending", "checked_in"].includes(r.status)) return false;
 
@@ -2253,38 +2254,73 @@ export function OwnerDashboard() {
     }
   }, [activeOwnerId, authLoading, isOwnerOrAdmin, hasOwnerInviteQuery]);
 
-  // Fetch Rooms
+  // Clave estrictamente segmentada por establecimiento para respaldo local de habitaciones
+  const getScopedCustomRoomsKey = (estId: number) => `hdv_custom_rooms_est_${estId}`;
+
+  const isTemplateOrMockRoom = (r: any): boolean => {
+    if (!r || r.is_example === true) return true;
+    const defaultMockRoomNames = new Set([
+      "apartamento suite vista al mar",
+      "habitacion matrimonial executive",
+      "habitación matrimonial executive",
+      "apartamento duplex familiar",
+      "apartamento dúplex familiar"
+    ]);
+    return defaultMockRoomNames.has(String(r.name || "").trim().toLowerCase());
+  };
+
+  // Fetch Rooms (Aislamiento estricto: sin habitaciones cargadas para este establishment_id -> [])
   const fetchRooms = async (estId: number) => {
     // Guardia de Seguridad: Validar que el estId pertenezca a los establecimientos del usuario logueado
     if (!isAdmin && establishments.length > 0 && !establishments.some(e => Number(e.id) === Number(estId))) {
       console.warn("[Security Guard] Bloqueado intento de consulta en establecimiento ajeno:", estId);
+      setRooms([]);
       return;
     }
 
-    latestRoomsFetchEstIdRef.current = Number(estId);
+    const targetEstId = Number(estId);
+    latestRoomsFetchEstIdRef.current = targetEstId;
+    // Limpiar de inmediato para evitar que se filtren habitaciones de otro hotel durante el cambio
+    setRooms([]);
+
     try {
       setLoadingRooms(true);
-      const estObj = establishments.find(e => Number(e.id) === Number(estId));
-      const resolvedEst =
-        Number(estId) >= 900000
-          ? await resolveRealEstablishmentForLead({
-              establishmentId: Number(estId),
-              establishmentSlug: estObj?.slug,
-              establishmentName: estObj?.name
-            })
-          : { id: Number(estId), name: estObj?.name || "", slug: estObj?.slug || "" };
-      const dbEstId = resolvedEst.id && resolvedEst.id > 0 ? resolvedEst.id : Number(estId);
+      const estObj = establishments.find(e => Number(e.id) === targetEstId);
+      const dbEstId = await resolvePersistableEstablishmentId({
+        establishmentId: targetEstId,
+        establishmentSlug: estObj?.slug,
+        establishmentName: estObj?.name
+      });
 
-      const { data, error } = await supabase
-        .from("rooms")
-        .select("*")
-        .eq("establishment_id", dbEstId);
-
-      if (latestRoomsFetchEstIdRef.current !== Number(estId)) {
+      if (latestRoomsFetchEstIdRef.current !== targetEstId) {
         return;
       }
 
-      const dbRooms = (!error && data) ? data : [];
+      let dbRooms: any[] = [];
+      if (dbEstId) {
+        const { data, error } = await supabase
+          .from("rooms")
+          .select("*")
+          .eq("establishment_id", dbEstId);
+
+        if (latestRoomsFetchEstIdRef.current !== targetEstId) {
+          return;
+        }
+
+        if (!error && Array.isArray(data)) {
+          dbRooms = data
+            .filter(
+              (r: any) =>
+                Number(r.establishment_id) === Number(dbEstId) &&
+                !isTemplateOrMockRoom(r)
+            )
+            .map((r: any) => ({
+              ...r,
+              establishment_id: targetEstId,
+              db_establishment_id: Number(dbEstId)
+            }));
+        }
+      }
 
       // Leer y sincronizar fotos de estado local de forma fluida sin bloquear la carga
       try {
@@ -2309,41 +2345,53 @@ export function OwnerDashboard() {
         console.warn("Error leyendo fotos de localStorage:", e);
       }
 
-      // Combine with local rooms in localStorage (filtrando plantillas antiguas y evitando duplicados con DB)
-      const localRoomsKey = "hdv_custom_rooms";
-      const defaultMockRoomNames = new Set([
-        "apartamento suite vista al mar",
-        "habitacion matrimonial executive",
-        "habitación matrimonial executive",
-        "apartamento duplex familiar",
-        "apartamento dúplex familiar"
-      ]);
+      // Leer respaldo local EXCLUSIVAMENTE de claves segmentadas por establishment_id (nunca pool global)
+      const scopedKeys = Array.from(
+        new Set(
+          [
+            getScopedCustomRoomsKey(targetEstId),
+            dbEstId && dbEstId !== targetEstId ? getScopedCustomRoomsKey(dbEstId) : null
+          ].filter(Boolean) as string[]
+        )
+      );
       const dbRoomIds = new Set(dbRooms.map((r: any) => Number(r.id)));
       const dbRoomNameKeys = new Set(
         dbRooms.map((r: any) => `${String(r.name || "").trim().toLowerCase()}|${String(r.room_number || "").trim().toLowerCase()}`)
       );
-      const localRooms = JSON.parse(localStorage.getItem(localRoomsKey) || "[]").filter(
-        (r: any) => {
-          const matchesEst =
-            Number(r.establishment_id) === Number(estId) ||
-            Number(r.establishment_id) === Number(dbEstId);
-          if (!matchesEst) return false;
-          const lowerName = String(r.name || "").trim().toLowerCase();
-          if (defaultMockRoomNames.has(lowerName)) return false;
-          if (dbRoomIds.has(Number(r.id))) return false;
-          const nameKey = `${lowerName}|${String(r.room_number || "").trim().toLowerCase()}`;
-          if (dbRoomNameKeys.has(nameKey)) return false;
-          return true;
+
+      const localRooms: any[] = [];
+      for (const scopedKey of scopedKeys) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(scopedKey) || "[]");
+          if (!Array.isArray(parsed)) continue;
+          for (const r of parsed) {
+            if (isTemplateOrMockRoom(r)) continue;
+            const matchesEst =
+              Number(r.establishment_id) === targetEstId ||
+              (dbEstId !== null && Number(r.establishment_id) === Number(dbEstId));
+            if (!matchesEst) continue;
+            if (dbRoomIds.has(Number(r.id))) continue;
+            const lowerName = String(r.name || "").trim().toLowerCase();
+            const nameKey = `${lowerName}|${String(r.room_number || "").trim().toLowerCase()}`;
+            if (dbRoomNameKeys.has(nameKey)) continue;
+            if (localRooms.some((x) => Number(x.id) === Number(r.id))) continue;
+            localRooms.push({
+              ...r,
+              establishment_id: targetEstId
+            });
+          }
+        } catch {
+          // ignore malformed local cache
         }
-      );
+      }
 
       const combined = [...dbRooms, ...localRooms];
 
-      // Si no hay habitaciones reales registradas en Supabase ni en almacenamiento local,
-      // dejamos el arreglo limpio en [] sin pre-poblar ni contaminar hdv_custom_rooms.
+      // Si no hay habitaciones reales registradas para este establecimiento, dejar estrictamente vacío []
       setRooms(combined);
     } catch (err) {
       console.error("Error fetching rooms:", err);
+      setRooms([]);
     } finally {
       setLoadingRooms(false);
     }
@@ -2564,18 +2612,20 @@ export function OwnerDashboard() {
         console.warn("Supabase room insert error, saving to local custom rooms:", err);
       }
 
-      // Solo guardar en hdv_custom_rooms si falló Supabase (evita duplicados cuando DB sí guardó)
+      // Solo guardar en respaldo local segmentado por establecimiento si falló Supabase
       if (!savedInSupabase) {
+        const targetEstId = Number(selectedCalendarEst);
         insertedRoom = {
           id: Date.now(),
           ...payload,
-          establishment_id: Number(selectedCalendarEst),
+          establishment_id: targetEstId,
           is_example: false
         };
-        const localRoomsKey = "hdv_custom_rooms";
-        const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
-        localStorage.setItem(localRoomsKey, JSON.stringify([insertedRoom, ...existing]));
+        const scopedKey = getScopedCustomRoomsKey(targetEstId);
+        const existing = JSON.parse(localStorage.getItem(scopedKey) || "[]");
+        localStorage.setItem(scopedKey, JSON.stringify([insertedRoom, ...(Array.isArray(existing) ? existing : [])]));
       }
+      window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
 
       setNewRoomModalOpen(false);
       setRoomFormData({
@@ -2654,24 +2704,24 @@ export function OwnerDashboard() {
       console.warn("Error editando unidad en Supabase:", err);
     }
 
-    // Evitar duplicados en hdv_custom_rooms si la actualización en Supabase tuvo éxito
-    const localRoomsKey = "hdv_custom_rooms";
-    const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
-    const idx = existing.findIndex((r: any) => Number(r.id) === Number(editingRoomId));
-    if (updatedInSupabase) {
-      if (idx !== -1) {
-        const cleaned = existing.filter((r: any) => Number(r.id) !== Number(editingRoomId));
-        localStorage.setItem(localRoomsKey, JSON.stringify(cleaned));
-      }
-    } else {
-      let updated;
-      if (idx !== -1) {
-        existing[idx] = { ...existing[idx], ...payload };
-        updated = existing;
+    // Actualizar solo el respaldo local segmentado de este establecimiento (sin duplicados si DB guardó)
+    const targetEstId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    if (targetEstId) {
+      const scopedKey = getScopedCustomRoomsKey(targetEstId);
+      const existing = JSON.parse(localStorage.getItem(scopedKey) || "[]");
+      const list = Array.isArray(existing) ? existing : [];
+      const idx = list.findIndex((r: any) => Number(r.id) === Number(editingRoomId));
+      if (updatedInSupabase) {
+        if (idx !== -1) {
+          localStorage.setItem(scopedKey, JSON.stringify(list.filter((r: any) => Number(r.id) !== Number(editingRoomId))));
+        }
       } else {
-        updated = [{ id: editingRoomId, establishment_id: Number(selectedCalendarEst), ...payload }, ...existing];
+        const updated =
+          idx !== -1
+            ? list.map((r: any, i: number) => (i === idx ? { ...r, ...payload } : r))
+            : [{ id: editingRoomId, establishment_id: targetEstId, ...payload }, ...list];
+        localStorage.setItem(scopedKey, JSON.stringify(updated));
       }
-      localStorage.setItem(localRoomsKey, JSON.stringify(updated));
     }
     window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
 
@@ -2690,20 +2740,28 @@ export function OwnerDashboard() {
   };
 
   const handlePublishPhotosToLiveDomain = async () => {
+    const estId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    if (!estId) return;
+    if (establishmentRooms.length === 0) {
+      alert("Este establecimiento aún no tiene habitaciones cargadas en su Inventario.");
+      return;
+    }
     setIsSyncingPhotos(true);
     try {
-      const estId = Number(selectedCalendarEst || 2);
-      const estObj = establishments.find(e => Number(e.id) === estId);
-      const resolvedEst = await resolveRealEstablishmentForLead({
+      const estObj = establishments.find(e => Number(e.id) === estId) || activeEstablishment;
+      const dbEstId = await resolvePersistableEstablishmentId({
         establishmentId: estId,
         establishmentSlug: estObj?.slug,
         establishmentName: estObj?.name
       });
-      const dbEstId = resolvedEst.id && resolvedEst.id > 0 ? resolvedEst.id : estId;
+      if (!dbEstId) {
+        alert("Este establecimiento aún no posee un registro sincronizado en Supabase para publicar fotos.");
+        return;
+      }
       const savedLocalPhotos = JSON.parse(localStorage.getItem("hdv_room_photos") || "{}");
-      
+
       let count = 0;
-      for (const room of rooms) {
+      for (const room of establishmentRooms) {
         const roomId = room.id;
         const localPhotos = savedLocalPhotos[roomId] || savedLocalPhotos[String(roomId)] || roomPhotos[roomId] || [];
         const dbPhotos = room.photos || (room.primary_image ? [room.primary_image] : []);
@@ -2733,7 +2791,7 @@ export function OwnerDashboard() {
         }
       }
 
-      alert(`⚡ ¡ENVIADO A LA NUBE! ${count} Unidades e imágenes reales han sido publicadas en la base de datos de Supabase.\n\nAl refrescar apartoposadadelmar.net se reflejarán tus fotos reales.`);
+      alert(`¡ENVIADO A LA NUBE! ${count} unidad(es) e imágenes reales de ${estObj?.name || "tu establecimiento"} han sido publicadas en Supabase.`);
       fetchRooms(estId);
     } catch (err) {
       console.error("Error al publicar fotos:", err);
@@ -2744,30 +2802,38 @@ export function OwnerDashboard() {
   };
 
   const handlePublishAreaPhotosToLiveDomain = async () => {
+    const estId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    if (!estId) return;
     setIsSyncingPhotos(true);
     try {
-      const estId = Number(selectedCalendarEst || 2);
+      const estObj = establishments.find(e => Number(e.id) === estId) || activeEstablishment;
+      const dbEstId = await resolvePersistableEstablishmentId({
+        establishmentId: estId,
+        establishmentSlug: estObj?.slug,
+        establishmentName: estObj?.name
+      });
       const savedAreaPhotos = JSON.parse(localStorage.getItem("hdv_area_photos") || "{}");
       const estPhotos =
         savedAreaPhotos[estId] ||
         savedAreaPhotos[String(estId)] ||
-        (savedAreaPhotos.piscina || savedAreaPhotos.restaurante || savedAreaPhotos.fachada || savedAreaPhotos.lobby ? savedAreaPhotos : null) ||
         areaPhotos[estId] ||
-        areaPhotos;
+        {};
 
-      const { error } = await supabase
-        .from("establishments")
-        .update({ facility_photos: estPhotos })
-        .eq("id", estId);
+      if (dbEstId) {
+        const { error } = await supabase
+          .from("establishments")
+          .update({ facility_photos: estPhotos })
+          .eq("id", dbEstId);
 
-      if (error) console.warn("Error guardando facility_photos en Supabase:", error);
+        if (error) console.warn("Error guardando facility_photos en Supabase:", error);
+      }
 
       localStorage.setItem("hdv_area_photos", JSON.stringify({ ...savedAreaPhotos, [estId]: estPhotos }));
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("hdv_area_photos_updated"));
       }
 
-      alert(`📸 ¡GALERÍA DE INSTALACIONES PUBLICADA! Se han guardado y publicado las fotografías de las instalaciones para la posada.\n\nYa son visibles en formato Collage en apartoposadadelmar.net.`);
+      alert(`¡GALERÍA DE INSTALACIONES PUBLICADA! Se han guardado las fotografías de las instalaciones de ${estObj?.name || "tu establecimiento"}.`);
     } catch (err) {
       console.error("Error al publicar fotos de instalaciones:", err);
       alert("Hubo una pequeña interrupción al conectar con Supabase. Intente nuevamente.");
@@ -2789,13 +2855,19 @@ export function OwnerDashboard() {
       console.warn("Error cambiando estado activo:", err);
     }
 
-    // Persist toggle status locally
-    const localRoomsKey = "hdv_custom_rooms";
-    const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
-    const updated = existing.map((r: any) => r.id === room.id ? { ...r, is_active: newStatus } : r);
-    localStorage.setItem(localRoomsKey, JSON.stringify(updated));
+    // Persist toggle status in scoped localStorage key for this establishment
+    const targetEstId = Number(selectedCalendarEst || room.establishment_id || activeEstablishment?.id || 0);
+    if (targetEstId) {
+      const scopedKey = getScopedCustomRoomsKey(targetEstId);
+      const existing = JSON.parse(localStorage.getItem(scopedKey) || "[]");
+      if (Array.isArray(existing) && existing.length > 0) {
+        const updated = existing.map((r: any) => (Number(r.id) === Number(room.id) ? { ...r, is_active: newStatus } : r));
+        localStorage.setItem(scopedKey, JSON.stringify(updated));
+      }
+    }
 
     setRooms(prev => prev.map(r => r.id === room.id ? { ...r, is_active: newStatus } : r));
+    window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
   };
 
   // Delete Room type handler
@@ -2807,10 +2879,16 @@ export function OwnerDashboard() {
       console.warn("DB delete failed, filtering local state:", err);
     }
 
-    // Delete from localStorage as well
-    const localRoomsKey = "hdv_custom_rooms";
-    const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
-    localStorage.setItem(localRoomsKey, JSON.stringify(existing.filter((r: any) => r.id !== id)));
+    // Delete from scoped localStorage key for this establishment
+    const targetEstId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    if (targetEstId) {
+      const scopedKey = getScopedCustomRoomsKey(targetEstId);
+      const existing = JSON.parse(localStorage.getItem(scopedKey) || "[]");
+      if (Array.isArray(existing)) {
+        localStorage.setItem(scopedKey, JSON.stringify(existing.filter((r: any) => Number(r.id) !== Number(id))));
+      }
+    }
+    window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
 
     if (selectedCalendarEst) {
       fetchRooms(Number(selectedCalendarEst));
@@ -2988,7 +3066,7 @@ export function OwnerDashboard() {
     tomorrowDate.setDate(todayDate.getDate() + 1);
     const todayStr = todayDate.toISOString().split("T")[0];
     const tomorrowStr = tomorrowDate.toISOString().split("T")[0];
-    const defaultRoom = rooms.find(r => r.is_active !== false) || rooms[0] || null;
+    const defaultRoom = establishmentRooms.find(r => r.is_active !== false) || establishmentRooms[0] || null;
     const initialRate = defaultRoom ? Number(defaultRoom.price_per_night || 0) : 0;
 
     setManualResError(null);
@@ -3017,7 +3095,7 @@ export function OwnerDashboard() {
     setManualResForm(prev => {
       const next = { ...prev, ...patch };
       if (!manualResCustomTotal) {
-        const chosenRoom = rooms.find(r => String(r.id) === String(next.roomId));
+        const chosenRoom = establishmentRooms.find(r => String(r.id) === String(next.roomId));
         const nights = Math.max(1, calculateNightsBetween(next.checkIn, next.checkOut));
         const nightly = chosenRoom ? Number(chosenRoom.price_per_night || 0) : 0;
         if (nightly > 0) {
@@ -3056,14 +3134,19 @@ export function OwnerDashboard() {
       return;
     }
 
-    const selectedRoom = rooms.find(r => String(r.id) === String(manualResForm.roomId)) || null;
-    const resolvedRoomName =
-      selectedRoom?.name || manualResForm.customRoomName.trim() || "Habitación / Unidad Estándar";
-
-    if (rooms.length > 0 && !selectedRoom && !manualResForm.customRoomName.trim()) {
-      setManualResError("Selecciona una habitación o apartamento del inventario.");
+    if (establishmentRooms.length === 0) {
+      setManualResError(
+        "Este establecimiento aún no tiene habitaciones o unidades cargadas. Agrégalas primero en Inventario de Habitaciones."
+      );
       return;
     }
+
+    const selectedRoom = establishmentRooms.find(r => String(r.id) === String(manualResForm.roomId)) || null;
+    if (!selectedRoom) {
+      setManualResError("Selecciona una habitación o apartamento registrado de este establecimiento.");
+      return;
+    }
+    const resolvedRoomName = selectedRoom.name;
 
     // 1. Validación: unidad en mantenimiento o inactiva
     if (selectedRoom && selectedRoom.is_active === false) {
@@ -3113,7 +3196,7 @@ export function OwnerDashboard() {
     // 3. Validación: solapamiento con reservas activas y bloqueos confirmados
     const unitQty = Math.max(1, Number(selectedRoom?.quantity || 1));
     const confirmedLocks = getConfirmedAvailabilityLocks(estId);
-    const roomActiveReservations = reservations.filter(r => {
+    const roomActiveReservations = establishmentReservations.filter(r => {
       if (!["confirmed", "pending", "checked_in"].includes(r.status)) return false;
       if (r.establishment_id && Number(r.establishment_id) !== estId) return false;
       const sameRoom = selectedRoom
@@ -3651,7 +3734,7 @@ export function OwnerDashboard() {
     const estId = Number(targetRes?.establishment_id || selectedCalendarEst || activeEstablishment?.id || 0);
 
     if (status === "confirmed" && targetRes && estId) {
-      const targetRoom = rooms.find(
+      const targetRoom = establishmentRooms.find(
         rm =>
           (targetRes.room_id && Number(rm.id) === Number(targetRes.room_id)) ||
           (targetRes.room_type && String(rm.name || "").toLowerCase() === targetRes.room_type.toLowerCase())
@@ -4006,6 +4089,13 @@ export function OwnerDashboard() {
     establishments.find(e => Number(e.id) === Number(selectedCalendarEst)) ||
     establishments[0] ||
     defaultFallbackEst;
+  const establishmentRooms = (rooms || []).filter(
+    r =>
+      r &&
+      r.is_example !== true &&
+      Boolean(activeEstablishment?.id) &&
+      Number(r.establishment_id) === Number(activeEstablishment.id)
+  );
   const establishmentReservations = (reservations || []).filter(
     r => !activeEstablishment?.id || Number(r.establishment_id) === Number(activeEstablishment.id)
   );
@@ -4052,7 +4142,7 @@ export function OwnerDashboard() {
     : activeTierRaw.includes("fundador")
     ? { label: "Programa 50 Fundadores", price: "Exonerado · $0 USD" }
     : { label: "Plan Esencial Anual", price: "$180 USD/Año" };
-  const totalRooms = (rooms || []).reduce((sum, r) => sum + (r.quantity || 1), 0);
+  const totalRooms = establishmentRooms.reduce((sum, r) => sum + (r.quantity || 1), 0);
 
   // Dynamic occupancy count for today (strictly scoped to activeEstablishment)
   const todayStr = new Date().toISOString().split("T")[0];
@@ -5017,7 +5107,7 @@ export function OwnerDashboard() {
             key={`overview-${activeEstablishment.id}`}
             activeEstablishment={activeEstablishment}
             establishmentsCount={establishments.length}
-            rooms={rooms}
+            rooms={establishmentRooms}
             reservations={establishmentReservations}
             activeReservationsCount={activeReservations.length}
             leads={establishmentLeads}
@@ -5575,7 +5665,14 @@ export function OwnerDashboard() {
                   <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Planilla de Disponibilidad</h3>
                   {selectedCalendarEst ? (
                     <div className="w-full bg-white border border-gray-200 rounded-3xl p-4 sm:p-6 shadow-sm">
-                      <AvailabilityCalendar establishmentId={Number(selectedCalendarEst)} compactRooms />
+                      <AvailabilityCalendar
+                        key={`avail-cal-${activeEstablishment.id}`}
+                        establishmentId={Number(activeEstablishment.id)}
+                        establishmentSlug={activeEstablishment?.slug || ""}
+                        establishmentName={activeEstablishment?.name || ""}
+                        compactRooms
+                        onNavigateToInventory={() => setActiveTab("inventario")}
+                      />
                     </div>
                   ) : (
                     <div className="w-full text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
@@ -5646,8 +5743,10 @@ export function OwnerDashboard() {
                             onChange={e => setBulkRoom(e.target.value)}
                             className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-1 focus:ring-brand-turquesa"
                           >
-                            <option value="" className="text-slate-500">Todas las habitaciones</option>
-                            {rooms.map(room => (
+                            <option value="" className="text-slate-500">
+                              {establishmentRooms.length > 0 ? "Todas las habitaciones" : "Sin habitaciones cargadas"}
+                            </option>
+                            {establishmentRooms.map(room => (
                               <option key={room.id} value={room.id} className="text-slate-500">{room.name}</option>
                             ))}
                           </select>
@@ -5731,167 +5830,220 @@ export function OwnerDashboard() {
                   </span>
                 </div>
 
-                {rooms.length === 0 ? (
-                  <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
-                    <p className="text-xs text-gray-400 font-bold">Por favor configura las tipologías de habitación en la pestaña "Inventario" para usar el timeline.</p>
-                  </div>
-                ) : (
-                  <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden p-6">
-                    <div className="overflow-x-auto">
-                      <div className="relative min-w-[1400px]">
-
-                        {/* Timeline Grid Header */}
-                        <div className="grid border-b border-gray-200 pb-2" style={{ gridTemplateColumns: `180px repeat(${getTimelineDays().length}, minmax(45px, 1fr))` }}>
-                          <div className="text-[10px] font-black uppercase text-gray-400 select-none">Habitaciones / Unidades</div>
-                          {getTimelineDays().map((day, idx) => (
-                            <div key={idx} className="text-center select-none font-bold text-[9px] text-gray-400 border-l border-gray-100 pb-1">
-                              <span className="block text-[8px] font-medium text-gray-300">{day.toLocaleDateString("es-VE", { weekday: "short" })}</span>
-                              <span>{day.getDate()}</span>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Room Rows */}
-                        <div className="divide-y divide-gray-100 mt-2">
-                          {rooms.map(room => {
-                            const days = getTimelineDays();
-                            // Get active month limits
-                            const monthStartStr = days[0].toISOString().split("T")[0];
-                            const monthEndStr = days[days.length - 1].toISOString().split("T")[0];
-                            const estIdForTimeline = Number(selectedCalendarEst || activeEstablishment?.id || 0);
-                            const estMaintBlocks = getMaintenanceBlocks(estIdForTimeline);
-                            const estConfirmedLocks = getConfirmedAvailabilityLocks(estIdForTimeline);
-
-                            // Find active reservations (Confirmadas y Pendientes) for this room within this month
-                            const roomReservations = reservations.filter(r => {
-                              const sameRoom = (r as any).room_id === room.id || (r.room_type || "").toLowerCase() === String(room.name || "").toLowerCase();
-                              const matchesDates = r.check_in_date <= monthEndStr && r.check_out_date >= monthStartStr;
-                              return sameRoom && matchesDates && ["confirmed", "pending", "checked_in"].includes(r.status);
-                            });
-
-                            return (
-                              <div key={room.id} className="grid relative min-h-[56px] items-center" style={{ gridTemplateColumns: `180px repeat(${days.length}, minmax(45px, 1fr))` }}>
-
-                                {/* Room Label Left */}
-                                <div className="pr-4 py-2 border-r border-gray-100 min-h-[56px] flex flex-col justify-center bg-gray-50/30">
-                                  <span className="font-extrabold text-xs text-slate-400 block truncate">{room.name}</span>
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-[9px] text-gray-400 font-bold font-mono">${room.price_per_night} USD</span>
-                                    {room.is_active === false && (
-                                      <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[8px] font-black uppercase">Mant.</span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Drag over Drop cells */}
-                                {days.map((day, dIdx) => {
-                                  const dateStr = day.toISOString().split("T")[0];
-                                  const isMaintDay =
-                                    room.is_active === false ||
-                                    estMaintBlocks.some(
-                                      b => (b.room_id === null || b.room_id === room.id) && dateStr >= b.start_date && dateStr <= b.end_date
-                                    );
-                                  const isConfirmedLockedDay =
-                                    !isMaintDay &&
-                                    estConfirmedLocks.some(
-                                      lock =>
-                                        (Number(lock.room_id) === Number(room.id) ||
-                                          (lock.room_type || "").toLowerCase() === String(room.name || "").toLowerCase()) &&
-                                        dateStr >= lock.check_in_date &&
-                                        dateStr < lock.check_out_date
-                                    );
-                                  return (
-                                    <div
-                                      key={dIdx}
-                                      onDragOver={e => e.preventDefault()}
-                                      onDrop={e => handleDropReservation(e, room.id, dateStr)}
-                                      title={
-                                        isMaintDay
-                                          ? "En mantenimiento / bloqueado"
-                                          : isConfirmedLockedDay
-                                          ? "Día ocupado por reserva confirmada"
-                                          : undefined
-                                      }
-                                      className={`border-r border-gray-100 min-h-[56px] transition-colors relative ${
-                                        isMaintDay
-                                          ? "bg-slate-200/70"
-                                          : isConfirmedLockedDay
-                                          ? "bg-rose-50/75"
-                                          : "hover:bg-slate-50/50"
-                                      }`}
-                                    />
-                                  );
-                                })}
-
-                                {/* Absolute placed draggable reservations blocks */}
-                                {roomReservations.map(res => {
-                                  // Compute positioning
-                                  const resCheckIn = new Date(`${res.check_in_date}T00:00:00`);
-                                  const resCheckOut = new Date(`${res.check_out_date}T00:00:00`);
-
-                                  // Find start day index relative to this month's days
-                                  let startIdx = days.findIndex(d => d.toISOString().split("T")[0] === res.check_in_date);
-                                  // Fallback if check_in is in previous month
-                                  if (startIdx === -1) {
-                                    if (res.check_in_date < monthStartStr) {
-                                      startIdx = 0;
-                                    } else {
-                                      return null; // out of bounds
-                                    }
-                                  }
-
-                                  // Calculate span length of reservation within the month
-                                  const checkInDateClamped = res.check_in_date < monthStartStr ? new Date(`${monthStartStr}T00:00:00`) : resCheckIn;
-                                  const checkOutDateClamped = res.check_out_date > monthEndStr ? new Date(`${monthEndStr}T00:00:00`) : resCheckOut;
-                                  const spanDays = Math.max(1, Math.round((checkOutDateClamped.getTime() - checkInDateClamped.getTime()) / (1000 * 60 * 60 * 24)));
-
-                                  const nights = Math.max(1, Math.round((resCheckOut.getTime() - resCheckIn.getTime()) / (1000 * 60 * 60 * 24)));
-                                  const sourceMeta = getReservationSourceMeta(res.source);
-                                  const isPending = res.status === "pending";
-
-                                  return (
-                                    <div
-                                      key={res.id}
-                                      draggable
-                                      onClick={e => {
-                                        e.stopPropagation();
-                                        setConfirmDeleteTimelineRes(false);
-                                        setSelectedTimelineRes(res);
-                                      }}
-                                      onDragStart={e => {
-                                        e.dataTransfer.setData("text/plain", res.id.toString());
-                                        e.dataTransfer.effectAllowed = "move";
-                                      }}
-                                      className={`absolute ${
-                                        isPending
-                                          ? "bg-amber-500 hover:bg-amber-600"
-                                          : "bg-brand-magenta hover:bg-brand-magenta/95"
-                                      } text-white text-[9px] font-black p-1.5 rounded-xl truncate shadow-md hover:shadow-lg cursor-grab active:cursor-grabbing hover:scale-[1.01] transition-all flex flex-col justify-center z-20 border border-white/10`}
-                                      style={{
-                                        left: `calc(180px + ${startIdx * 100 / days.length}% + 2px)`,
-                                        width: `calc(${spanDays * 100 / days.length}% - 4px)`,
-                                        height: "42px",
-                                        top: "7px"
-                                      }}
-                                      title={`Clic para ver detalle o eliminar · Arrastra para mover\nHuésped: ${res.guest_name}\nOrigen: ${sourceMeta.label}\nEstado: ${isPending ? "Pendiente" : "Confirmada"}\nHabitación: ${room.name}\nEntrada: ${res.check_in_date}\nSalida: ${res.check_out_date}\nTotal: ${nights} noches - $${res.total_price} USD`}
-                                    >
-                                      <span className="truncate font-serif font-black block">{res.guest_name}</span>
-                                      <span className="text-[8px] text-white/90 font-bold block truncate">
-                                        {sourceMeta.label} • {nights}n • ${res.total_price}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                      </div>
+                {establishmentRooms.length === 0 ? (
+                  <div className="text-center py-16 px-6 bg-white border border-dashed border-slate-200 rounded-3xl space-y-3">
+                    <div className="w-12 h-12 rounded-2xl bg-[#00C8D4] text-white flex items-center justify-center mx-auto shadow-xs">
+                      <CalendarRange className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="space-y-1 max-w-md mx-auto">
+                      <h4 className="font-serif font-black text-sm sm:text-base text-slate-700">
+                        Sin habitaciones cargadas para el Timeline PMS
+                      </h4>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        Este establecimiento aún no tiene habitaciones ni unidades registradas. Agrega tus unidades reales en Inventario de Habitaciones para visualizar y arrastrar reservas en el Timeline.
+                      </p>
+                    </div>
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("inventario")}
+                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-[11px] font-black uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                      >
+                        <Building2 className="w-3.5 h-3.5 text-white" />
+                        <span>Ir a Inventario de Habitaciones</span>
+                      </button>
                     </div>
                   </div>
-                )}
+                ) : (() => {
+                  const timelineDays = getTimelineDays();
+                  const monthStartStr = timelineDays[0].toISOString().split("T")[0];
+                  const monthEndStr = timelineDays[timelineDays.length - 1].toISOString().split("T")[0];
+                  const estIdForTimeline = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+                  const estMaintBlocks = getMaintenanceBlocks(estIdForTimeline);
+                  const estConfirmedLocks = getConfirmedAvailabilityLocks(estIdForTimeline);
+                  const minTimelineWidthPx = 176 + timelineDays.length * 36;
+
+                  return (
+                    <div className="w-full max-w-full bg-white border border-slate-200/90 rounded-3xl shadow-sm overflow-hidden p-4 sm:p-5">
+                      <div className="w-full overflow-x-auto pb-2">
+                        <div className="w-full" style={{ minWidth: `${minTimelineWidthPx}px` }}>
+
+                          {/* Timeline Grid Header (Columna izquierda fija + Track de días proporcional) */}
+                          <div className="flex items-stretch border-b border-slate-200 pb-2">
+                            <div className="w-[176px] shrink-0 sticky left-0 z-30 bg-white pr-3 pl-1 border-r border-slate-200/90 flex items-end">
+                              <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider select-none">
+                                Habitaciones / Unidades
+                              </span>
+                            </div>
+                            <div
+                              className="flex-1 grid"
+                              style={{ gridTemplateColumns: `repeat(${timelineDays.length}, minmax(36px, 1fr))` }}
+                            >
+                              {timelineDays.map((day, idx) => (
+                                <div
+                                  key={idx}
+                                  className="text-center select-none font-bold text-[10px] text-slate-500 border-l border-slate-100 pb-1"
+                                >
+                                  <span className="block text-[8px] font-semibold uppercase text-slate-400">
+                                    {day.toLocaleDateString("es-VE", { weekday: "short" }).replace(".", "")}
+                                  </span>
+                                  <span className="tabular-nums">{day.getDate()}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Room Rows */}
+                          <div className="divide-y divide-slate-100 mt-1">
+                            {establishmentRooms.map(room => {
+                              // Solo reservaciones de ESTE establecimiento y ESTA habitación dentro del mes
+                              const roomReservations = establishmentReservations.filter(r => {
+                                const sameRoom =
+                                  Number((r as any).room_id) === Number(room.id) ||
+                                  (r.room_type || "").toLowerCase() === String(room.name || "").toLowerCase();
+                                const matchesDates = r.check_in_date <= monthEndStr && r.check_out_date > monthStartStr;
+                                return sameRoom && matchesDates && ["confirmed", "pending", "checked_in"].includes(r.status);
+                              });
+
+                              return (
+                                <div key={room.id} className="flex items-stretch min-h-[58px]">
+
+                                  {/* Room Label Left (Fijo al desplazar horizontalmente) */}
+                                  <div className="w-[176px] shrink-0 sticky left-0 z-30 bg-white pr-3 pl-1 py-2 border-r border-slate-200/90 flex flex-col justify-center">
+                                    <span className="font-extrabold text-xs text-slate-700 block truncate" title={room.name}>
+                                      {room.name}
+                                    </span>
+                                    <div className="flex items-center gap-1.5 mt-0.5">
+                                      <span className="text-[9px] text-slate-400 font-bold font-mono tabular-nums">
+                                        ${room.price_per_night} USD
+                                      </span>
+                                      {room.is_active === false && (
+                                        <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[8px] font-black uppercase">
+                                          Mant.
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {/* Track de Días + Bloques Drag & Drop con cálculo exacto sobre el 100% del track */}
+                                  <div
+                                    className="relative flex-1 grid"
+                                    style={{ gridTemplateColumns: `repeat(${timelineDays.length}, minmax(36px, 1fr))` }}
+                                  >
+                                    {timelineDays.map((day, dIdx) => {
+                                      const dateStr = day.toISOString().split("T")[0];
+                                      const isMaintDay =
+                                        room.is_active === false ||
+                                        estMaintBlocks.some(
+                                          b => (b.room_id === null || b.room_id === room.id) && dateStr >= b.start_date && dateStr <= b.end_date
+                                        );
+                                      const isConfirmedLockedDay =
+                                        !isMaintDay &&
+                                        estConfirmedLocks.some(
+                                          lock =>
+                                            (Number(lock.room_id) === Number(room.id) ||
+                                              (lock.room_type || "").toLowerCase() === String(room.name || "").toLowerCase()) &&
+                                            dateStr >= lock.check_in_date &&
+                                            dateStr < lock.check_out_date
+                                        );
+                                      return (
+                                        <div
+                                          key={dIdx}
+                                          onDragOver={e => e.preventDefault()}
+                                          onDrop={e => handleDropReservation(e, room.id, dateStr)}
+                                          title={
+                                            isMaintDay
+                                              ? "En mantenimiento / bloqueado"
+                                              : isConfirmedLockedDay
+                                              ? "Día ocupado por reserva confirmada"
+                                              : undefined
+                                          }
+                                          className={`border-l border-slate-100 min-h-[58px] transition-colors ${
+                                            isMaintDay
+                                              ? "bg-slate-200/70"
+                                              : isConfirmedLockedDay
+                                              ? "bg-rose-50/75"
+                                              : "hover:bg-slate-50/60"
+                                          }`}
+                                        />
+                                      );
+                                    })}
+
+                                    {/* Bloques de reservas alineados exactamente al track de días sin recorte derecho */}
+                                    {roomReservations.map(res => {
+                                      const resCheckIn = new Date(`${res.check_in_date}T00:00:00`);
+                                      const resCheckOut = new Date(`${res.check_out_date}T00:00:00`);
+
+                                      let startIdx = timelineDays.findIndex(d => d.toISOString().split("T")[0] === res.check_in_date);
+                                      if (startIdx === -1) {
+                                        if (res.check_in_date < monthStartStr) {
+                                          startIdx = 0;
+                                        } else {
+                                          return null;
+                                        }
+                                      }
+
+                                      const checkInDateClamped = res.check_in_date < monthStartStr ? new Date(`${monthStartStr}T00:00:00`) : resCheckIn;
+                                      const monthNextDay = new Date(`${monthEndStr}T00:00:00`);
+                                      monthNextDay.setDate(monthNextDay.getDate() + 1);
+                                      const checkOutDateClamped = resCheckOut > monthNextDay ? monthNextDay : resCheckOut;
+                                      const rawSpanDays = Math.max(
+                                        1,
+                                        Math.round((checkOutDateClamped.getTime() - checkInDateClamped.getTime()) / (1000 * 60 * 60 * 24))
+                                      );
+                                      const spanDays = Math.max(1, Math.min(timelineDays.length - startIdx, rawSpanDays));
+                                      const nights = Math.max(
+                                        1,
+                                        Math.round((resCheckOut.getTime() - resCheckIn.getTime()) / (1000 * 60 * 60 * 24))
+                                      );
+                                      const sourceMeta = getReservationSourceMeta(res.source);
+                                      const isPending = res.status === "pending";
+
+                                      return (
+                                        <div
+                                          key={res.id}
+                                          draggable
+                                          onClick={e => {
+                                            e.stopPropagation();
+                                            setConfirmDeleteTimelineRes(false);
+                                            setSelectedTimelineRes(res);
+                                          }}
+                                          onDragStart={e => {
+                                            e.dataTransfer.setData("text/plain", res.id.toString());
+                                            e.dataTransfer.effectAllowed = "move";
+                                          }}
+                                          className={`absolute ${
+                                            isPending
+                                              ? "bg-amber-500 hover:bg-amber-600"
+                                              : "bg-brand-magenta hover:bg-brand-magenta/95"
+                                          } text-white text-[9px] font-black px-2 py-1 rounded-xl overflow-hidden shadow-md hover:shadow-lg cursor-grab active:cursor-grabbing hover:scale-[1.01] transition-all flex flex-col justify-center z-20 border border-white/15`}
+                                          style={{
+                                            left: `calc(${(startIdx / timelineDays.length) * 100}% + 2px)`,
+                                            width: `calc(${(spanDays / timelineDays.length) * 100}% - 4px)`,
+                                            height: "42px",
+                                            top: "8px"
+                                          }}
+                                          title={`Clic para ver detalle o eliminar · Arrastra para mover\nHuésped: ${res.guest_name}\nOrigen: ${sourceMeta.label}\nEstado: ${isPending ? "Pendiente" : "Confirmada"}\nHabitación: ${room.name}\nEntrada: ${res.check_in_date}\nSalida: ${res.check_out_date}\nTotal: ${nights} noches - $${res.total_price} USD`}
+                                        >
+                                          <span className="truncate font-serif font-black block">{res.guest_name}</span>
+                                          <span className="text-[8px] text-white/90 font-bold block truncate">
+                                            {sourceMeta.label} • {nights}n • ${res.total_price}
+                                          </span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -5927,20 +6079,20 @@ export function OwnerDashboard() {
                   onClick={handlePublishAreaPhotosToLiveDomain}
                   disabled={isSyncingPhotos}
                   className="bg-[#00C8D4] hover:bg-[#00b3be] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase tracking-wide shadow-md hover:scale-102 transition-all shrink-0 border border-white/20"
-                  title="Publicar fotos de Piscina, Fachada, Lobby y Áreas Comunes para verse en formato Collage en apartoposadadelmar.net"
+                  title="Publicar fotos de Piscina, Fachada, Lobby y Áreas Comunes para este establecimiento"
                 >
                   {isSyncingPhotos ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-white" />}
-                  <span>📸 Publicar Galería de Instalaciones (Collage Vivo)</span>
+                  <span>Publicar Galería de Instalaciones</span>
                 </button>
 
                 <button
                   onClick={handlePublishPhotosToLiveDomain}
-                  disabled={isSyncingPhotos}
-                  className="bg-[#FF0096] hover:bg-[#d9007f] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase tracking-wide shadow-md hover:scale-102 transition-all shrink-0 border border-white/20"
-                  title="Enviar imágenes reales a Supabase DB para actualizar apartoposadadelmar.net"
+                  disabled={isSyncingPhotos || establishmentRooms.length === 0}
+                  className="bg-[#FF0096] hover:bg-[#d9007f] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase tracking-wide shadow-md hover:scale-102 transition-all shrink-0 border border-white/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Sincronizar imágenes reales de las habitaciones de este establecimiento con Supabase"
                 >
                   {isSyncingPhotos ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-white" />}
-                  <span>⚡ Publicar Fotos de Habitaciones</span>
+                  <span>Publicar Fotos de Habitaciones</span>
                 </button>
 
                 <button
@@ -5971,14 +6123,46 @@ export function OwnerDashboard() {
                 <Loader2 className="w-10 h-10 animate-spin text-brand-magenta mx-auto mb-2" />
                 <p className="text-xs text-gray-400 font-bold">Obteniendo unidades operativas...</p>
               </div>
-            ) : rooms.length === 0 ? (
-              <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
-                <Building2 className="w-16 h-16 text-gray-200 mx-auto mb-3" />
-                <p className="text-xs text-gray-400 font-bold">Aún no se han configurado unidades operativas para este establecimiento.</p>
+            ) : establishmentRooms.length === 0 ? (
+              <div className="text-center py-16 bg-white border border-dashed border-slate-200 rounded-3xl p-6 space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#00C8D4] text-white flex items-center justify-center mx-auto shadow-xs">
+                  <Building2 className="w-6 h-6 text-white" />
+                </div>
+                <div className="space-y-1 max-w-md mx-auto">
+                  <h4 className="font-serif font-black text-sm sm:text-base text-slate-700">
+                    Sin habitaciones ni unidades cargadas
+                  </h4>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Aún no se han registrado habitaciones o unidades para <strong>{activeEstablishment?.name}</strong>. Agrega tu primera unidad operativa para gestionar tarifas, disponibilidad y reservas.
+                  </p>
+                </div>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoomFormData({
+                        name: "",
+                        description: "",
+                        capacity: 2,
+                        price_per_night: 100,
+                        quantity: 1,
+                        amenities: "",
+                        is_active: false,
+                        room_number: "",
+                        primary_image: ""
+                      });
+                      setNewRoomModalOpen(true);
+                    }}
+                    className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Agregar Primera Unidad</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-8">
-                {rooms.map(room => {
+                {establishmentRooms.map(room => {
                   const rawPhotos = roomPhotos[room.id] ?? room.photos ?? (room.primary_image ? [room.primary_image] : []);
                   const photos: string[] = Array.isArray(rawPhotos)
                     ? rawPhotos.map(p => String(p))
@@ -6837,17 +7021,17 @@ export function OwnerDashboard() {
         const nights = Math.max(1, calculateNightsBetween(res.check_in_date, res.check_out_date));
         return (
           <div
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+            className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
             onClick={() => {
               setSelectedTimelineRes(null);
               setConfirmDeleteTimelineRes(false);
             }}
           >
             <div
-              className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 text-left"
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 my-auto text-left"
               onClick={e => e.stopPropagation()}
             >
-              <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+              <div className="shrink-0 bg-white border-b border-slate-200 px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 mb-1">
                     {res.confirmation_code && (
@@ -6883,8 +7067,8 @@ export function OwnerDashboard() {
                 </button>
               </div>
 
-              <div className="p-6 space-y-4">
-                <div className="grid grid-cols-2 gap-3 bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 text-xs">
+              <div className="flex-1 overflow-y-auto min-h-0 p-5 sm:p-6 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F8FAFC] border border-slate-200/80 rounded-2xl p-4 text-xs">
                   <div>
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Unidad / Habitación</span>
                     <span className="font-black text-[#00C8D4]">{res.room_type || "Por asignar"}</span>
@@ -7004,18 +7188,24 @@ export function OwnerDashboard() {
 
       {/* Modal Ágil: + Nueva Reserva Manual (Teléfono, WhatsApp o Recepción) */}
       {manualResModalOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200 my-6 text-left">
-            <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-3">
+        <div
+          className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+          onClick={() => setManualResModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 my-auto text-left"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="shrink-0 bg-white border-b border-slate-200 px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#FF0096] to-[#9B00CC] flex items-center justify-center text-white shrink-0 shadow-sm">
                   <CalendarRange className="w-5 h-5 text-white" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block truncate">
                     {activeEstablishment?.name || "Gestión Directa · 0% Comisiones"}
                   </span>
-                  <h3 className="font-serif font-black text-base sm:text-lg text-slate-500 leading-tight">
+                  <h3 className="font-serif font-black text-base sm:text-lg text-slate-700 leading-tight">
                     Nueva Reserva Manual Directa
                   </h3>
                 </div>
@@ -7030,7 +7220,11 @@ export function OwnerDashboard() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateManualReservation} className="p-6 space-y-4">
+            <form
+              onSubmit={handleCreateManualReservation}
+              className="flex flex-col flex-1 min-h-0 overflow-hidden"
+            >
+              <div className="flex-1 overflow-y-auto min-h-0 p-5 sm:p-6 space-y-4">
               {manualResError && (
                 <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
@@ -7044,29 +7238,46 @@ export function OwnerDashboard() {
                   <label className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">
                     Unidad / Habitación o Apartamento *
                   </label>
-                  {rooms.length > 0 ? (
+                  {establishmentRooms.length > 0 ? (
                     <select
                       required
                       value={manualResForm.roomId}
                       onChange={e => handleManualResRoomOrDatesChange({ roomId: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                     >
                       <option value="">Selecciona unidad...</option>
-                      {rooms.map(room => (
+                      {establishmentRooms.map(room => (
                         <option key={room.id} value={room.id}>
                           {room.name} (${room.price_per_night || 0}/noche){room.is_active === false ? " — En mantenimiento" : ""}
                         </option>
                       ))}
                     </select>
                   ) : (
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ej: Habitación Matrimonial A1"
-                      value={manualResForm.customRoomName}
-                      onChange={e => setManualResForm(prev => ({ ...prev, customRoomName: e.target.value }))}
-                      className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-slate-200 rounded-xl text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
-                    />
+                    <div className="space-y-2">
+                      <select
+                        disabled
+                        value=""
+                        className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-400 cursor-not-allowed"
+                      >
+                        <option value="">Sin habitaciones cargadas en este establecimiento</option>
+                      </select>
+                      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-semibold flex flex-col gap-1.5">
+                        <span>
+                          Aún no hay habitaciones registradas para <strong>{activeEstablishment?.name}</strong>. Agrégalas primero en Inventario.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualResModalOpen(false);
+                            setActiveTab("inventario");
+                          }}
+                          className="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[10px] font-black uppercase tracking-wider cursor-pointer"
+                        >
+                          <Building2 className="w-3 h-3 text-white" />
+                          <span>Ir a Inventario</span>
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
 
@@ -7181,7 +7392,7 @@ export function OwnerDashboard() {
                         type="button"
                         onClick={() => {
                           setManualResCustomTotal(false);
-                          const chosenRoom = rooms.find(r => String(r.id) === String(manualResForm.roomId));
+                          const chosenRoom = establishmentRooms.find(r => String(r.id) === String(manualResForm.roomId));
                           const n = Math.max(1, calculateNightsBetween(manualResForm.checkIn, manualResForm.checkOut));
                           const nightly = chosenRoom ? Number(chosenRoom.price_per_night || 0) : 0;
                           if (nightly > 0) {
@@ -7267,18 +7478,20 @@ export function OwnerDashboard() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              </div>
+
+              <div className="shrink-0 px-5 sm:px-6 py-4 bg-slate-50/90 border-t border-slate-200/80 flex flex-wrap items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setManualResModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-slate-200/80 hover:bg-slate-200 text-slate-600 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingManualRes}
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer inline-flex items-center gap-2 disabled:opacity-60"
+                  disabled={submittingManualRes || establishmentRooms.length === 0}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submittingManualRes ? (
                     <>
