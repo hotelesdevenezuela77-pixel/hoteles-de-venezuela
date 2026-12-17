@@ -4077,4 +4077,1347 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
       destino_slug: "",
     },
   },
+
+  // ═══════════════════════════════════════════════════════════════
+  // LOTE 4 (Fichas 61 a 80)
+  // ═══════════════════════════════════════════════════════════════
+
+  // Ficha 61
+  {
+    id: "guia-seed-061",
+    slug: "guanare-portuguesa-guia-de-viaje",
+    titulo: "Guanare en Portuguesa: Cómo Llegar, Clima y Guía Práctica",
+    categoria: "Destino cultural y de ruta",
+    destino: "Guanare",
+    ciudad: "Guanare",
+    sector: "Casco Central / Llanos Occidentales",
+    estado: "Portuguesa",
+    latitud: 9.0418,
+    longitud: -69.7421,
+    coordenadas_texto: "9.0418° N, 69.7421° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Portuguesa y punto clave en los llanos occidentales, conocida por su tradición espiritual, actividad agrícola y conexión carretera entre el centroccidente, los Andes y los llanos.",
+      enfoque_viajero:
+        "Peregrinaciones y turismo religioso, viajeros por carretera y conexiones hacia Barinas o Boconó",
+      servicios_confirmados: [
+        "Tradición cultural y religiosa de la ciudad",
+        "Conexión carretera en los llanos occidentales",
+        "Servicios urbanos de hospedaje y paso",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Guanare, estado Portuguesa",
+      como_llegar:
+        "Ubicada sobre el eje vial de los llanos occidentales, con conexión por carretera desde Barquisimeto / Lara y hacia Barinas o Trujillo.",
+      notas_operativas:
+        "Llevar ropa ligera, hidratación y protección solar por el clima cálido; planificar traslados con antelación en fechas de mayor afluencia.",
+      zona: {
+        destino: "Guanare",
+        sector: "Portuguesa",
+        resumen_entorno:
+          "Eje de paso y destino regional con fuerte identidad llanera y fácil enlace tanto a rutas de montaña como a la sabana.",
+      },
+      sitio_cercano: {
+        nombre: "Barinas y Boconó",
+        relacion:
+          "Ofrecen continuidad natural hacia los llanos o los Andes trujillanos.",
+      },
+      reportaje_relacionado: {
+        titulo: "Barinas en Venezuela: guía de ruta entre llanos y Andes",
+        slug_o_url: "/guia/barinas-piedemonte-y-llanos-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Barinas en Venezuela: guía de ruta entre llanos y Andes",
+          url: "/guia/barinas-piedemonte-y-llanos-guia",
+        },
+        {
+          titulo: "Boconó en Trujillo: clima, cómo llegar y guía de montaña",
+          url: "/guia/bocono-trujillo-guia-de-montana",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 62
+  {
+    id: "guia-seed-062",
+    slug: "san-felipe-yaracuy-guia-de-viaje",
+    titulo: "San Felipe en Yaracuy: Cómo Llegar y Guía de Viaje",
+    categoria: "Destino de valle y naturaleza",
+    destino: "San Felipe",
+    ciudad: "San Felipe",
+    sector: "Valle del Yaracuy / Parque Yurubí",
+    estado: "Yaracuy",
+    latitud: 10.3399,
+    longitud: -68.7425,
+    coordenadas_texto: "10.3399° N, 68.7425° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Yaracuy rodeada de vegetación, clima templado a cálido y cercanía con el Parque Nacional Yurubí, en el corredor natural entre Lara y la costa/centro.",
+      enfoque_viajero:
+        "Viajeros por carretera entre Lara y el centro/costa, amantes de la naturaleza y escapadas tranquilas",
+      servicios_confirmados: [
+        "Entorno verde y cercanía al Parque Yurubí",
+        "Servicios urbanos en el valle del Yaracuy",
+        "Conexión carretera con Barquisimeto y Morón/Tucacas",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "San Felipe, municipio San Felipe, estado Yaracuy",
+      como_llegar:
+        "Se conecta por carretera desde Barquisimeto hacia el valle del Yaracuy y desde allí hacia el eje costero o central.",
+      notas_operativas:
+        "Llevar ropa cómoda, hidratación y repelente si visitas zonas arboladas; confirmar condiciones de acceso y horarios antes de desplazarte a áreas naturales.",
+      zona: {
+        destino: "San Felipe",
+        sector: "Yaracuy",
+        resumen_entorno:
+          "Valle agrícola con ambiente más relajado y arbolado, útil tanto como parada de ruta como para un descanso corto.",
+      },
+      sitio_cercano: {
+        nombre: "Parque Nacional Yurubí y corredor hacia Tucacas / Morrocoy",
+        relacion:
+          "Permiten combinar un entorno boscoso con salidas hacia el litoral falconiano.",
+      },
+      reportaje_relacionado: {
+        titulo: "Ruta Barquisimeto a Tucacas y Morrocoy: guía práctica",
+        slug_o_url: "/guia/ruta-barquisimeto-tucacas-morrocoy",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Ruta Barquisimeto a Tucacas y Morrocoy: guía práctica",
+          url: "/guia/ruta-barquisimeto-tucacas-morrocoy",
+        },
+        {
+          titulo: "Guía práctica para viajar a Tucacas y Morrocoy",
+          url: "/guia/tucacas-morrocoy-guia-viajero",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 63
+  {
+    id: "guia-seed-063",
+    slug: "ciudad-bolivar-orinoco-guia-historica",
+    titulo: "Ciudad Bolívar y el Río Orinoco: Historia y Guía",
+    categoria: "Destino histórico y fluvial",
+    destino: "Ciudad Bolívar",
+    ciudad: "Ciudad Bolívar",
+    sector: "Casco Histórico / Orillas del Río Orinoco",
+    estado: "Bolívar",
+    latitud: 8.1292,
+    longitud: -63.5409,
+    coordenadas_texto: "8.1292° N, 63.5409° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Ciudad histórica a orillas del río Orinoco en el estado Bolívar, destacada por su arquitectura colonial, miradores sobre el río, paseos al atardecer y su rol en la historia venezolana.",
+      enfoque_viajero:
+        "Interés histórico, fotografía fluvial y de atardecer, y rutas por el oriente y sur del país",
+      servicios_confirmados: [
+        "Casco histórico y arquitectura tradicional",
+        "Vistas y paseos junto al río Orinoco",
+        "Enlace hacia Ciudad Guayana y la Gran Sabana",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Ciudad Bolívar, municipio Heres, estado Bolívar",
+      como_llegar:
+        "Conectada por carretera con el oriente del país y con Ciudad Guayana, además de contar con conexión aérea regional.",
+      notas_operativas:
+        "Recorrer el casco histórico y el borde del río en la mañana o al caer la tarde para evitar el calor fuerte; llevar hidratación y sombrero.",
+      zona: {
+        destino: "Ciudad Bolívar",
+        sector: "Orinoco / Casco Histórico",
+        resumen_entorno:
+          "Mezcla calles empedradas, historia republicana y la amplitud del río Orinoco en un entorno de gran carácter.",
+      },
+      sitio_cercano: {
+        nombre: "Ciudad Guayana (Puerto Ordaz) y Troncal 10",
+        relacion:
+          "Completan la ruta por el estado Bolívar hacia los parques y paisajes del sur.",
+      },
+      reportaje_relacionado: {
+        titulo: "Ciudad Guayana y Puerto Ordaz en Bolívar: guía de viaje",
+        slug_o_url: "/guia/ciudad-guayana-puerto-ordaz-bolivar-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Ciudad Guayana y Puerto Ordaz en Bolívar: guía de viaje",
+          url: "/guia/ciudad-guayana-puerto-ordaz-bolivar-guia",
+        },
+        {
+          titulo: "Gran Sabana en Bolívar: ruta, cómo llegar y consejos",
+          url: "/guia/gran-sabana-bolivar-guia-de-ruta",
+        },
+      ],
+      destino_slug: "canaima",
+    },
+  },
+
+  // Ficha 64
+  {
+    id: "guia-seed-064",
+    slug: "guarico-llanos-centrales-guia",
+    titulo: "Guárico y Llanos Centrales: Guía de Ruta y Viaje",
+    categoria: "Destino de llanos y ruta",
+    destino: "Guárico",
+    ciudad: "San Juan de los Morros / Calabozo",
+    sector: "Llanos Centrales y Morros de San Juan",
+    estado: "Guárico",
+    latitud: 9.9115,
+    longitud: -67.3536,
+    coordenadas_texto: "9.9115° N, 67.3536° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Corredor entre el centro del país y los llanos centrales en el estado Guárico, marcado por formaciones como los Morros de San Juan y la transición hacia extensas sabanas y embalses.",
+      enfoque_viajero:
+        "Viajeros por carretera hacia los llanos o el sur, amantes de paisajes abiertos y rutas terrestres",
+      servicios_confirmados: [
+        "Transición entre centro del país y sabana llanera",
+        "Paisajes característicos como los Morros de San Juan",
+        "Conexión vial hacia Apure y el oriente",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "San Juan de los Morros y corredor central, estado Guárico",
+      como_llegar:
+        "Se accede por carretera desde Aragua / Maracay o Caracas hacia el sur en dirección a los llanos centrales.",
+      notas_operativas:
+        "Llevar ropa fresca, protector solar, repelente e hidratación; verificar condiciones de la vía y disponibilidad de servicios en tramos largos.",
+      zona: {
+        destino: "Guárico",
+        sector: "Llanos Centrales",
+        resumen_entorno:
+          "Ofrece el contraste entre formaciones rocosas del norte guariqueño y la amplitud de las sabanas del llano.",
+      },
+      sitio_cercano: {
+        nombre: "Apure y Maracay",
+        relacion:
+          "Enlazan este corredor con los llanos occidentales y el eje central del país.",
+      },
+      reportaje_relacionado: {
+        titulo: "Apure y Los Llanos venezolanos: guía de viaje y consejos",
+        slug_o_url: "/guia/apure-llanos-venezolanos-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Apure y Los Llanos venezolanos: guía de viaje y consejos",
+          url: "/guia/apure-llanos-venezolanos-guia",
+        },
+        {
+          titulo: "Marriott Maracay Golf Resort",
+          url: "/guia/marriott-maracay-golf-resort",
+        },
+      ],
+      destino_slug: "apure",
+    },
+  },
+
+  // Ficha 65
+  {
+    id: "guia-seed-065",
+    slug: "reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+    titulo: "Cómo Reservar Directo sin Intermediarios en Venezuela",
+    categoria: "Guía práctica del viajero",
+    destino: "Venezuela",
+    ciudad: "Barquisimeto",
+    sector: "Directorio Nacional HDV",
+    estado: "Lara",
+    latitud: 10.0678,
+    longitud: -69.3474,
+    coordenadas_texto: "10.0678° N, 69.3474° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Recomendaciones claras para coordinar estadías y consultas directas con hoteles, posadas y establecimientos en Venezuela sin comisiones de intermediarios.",
+      enfoque_viajero:
+        "Viajeros nacionales e internacionales que buscan trato directo, claridad en condiciones y atención personalizada",
+      servicios_confirmados: [
+        "Orientación para trato directo con establecimientos",
+        "Checklist de preguntas clave antes de confirmar",
+        "Conexión con guías de destinos y rutas",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Cobertura nacional en Hoteles de Venezuela",
+      como_llegar:
+        "Explora la guía o ficha del destino o establecimiento de tu interés y contacta directamente al alojamiento cuando cuente con canal propio publicado.",
+      notas_operativas:
+        "Verifica siempre horarios de check-in/check-out, políticas de cancelación, respaldo de servicios básicos y medios de pago directamente con el establecimiento.",
+      zona: {
+        destino: "Venezuela",
+        sector: "Guías y establecimientos",
+        resumen_entorno:
+          "Reúne guías prácticas por ciudad, ruta y atractivo para que el viajero planifique con información clara antes de desplazarse.",
+      },
+      sitio_cercano: {
+        nombre: "Barquisimeto, Cubiro y Tucacas / Morrocoy",
+        relacion:
+          "Destinos de referencia del directorio con guías detalladas de zona y acceso.",
+      },
+      reportaje_relacionado: {
+        titulo: "Dónde hospedarse en Barquisimeto: guía por zonas",
+        slug_o_url: "/guia/como-elegir-hotel-en-barquisimeto-por-zona",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Dónde hospedarse en Barquisimeto: guía por zonas",
+          url: "/guia/como-elegir-hotel-en-barquisimeto-por-zona",
+        },
+        {
+          titulo: "Guía práctica para viajar a Tucacas y Morrocoy",
+          url: "/guia/tucacas-morrocoy-guia-viajero",
+        },
+        {
+          titulo: "Qué ver y hacer en Barquisimeto: parques y rutas",
+          url: "/guia/barquisimeto-parques-y-rutas",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 66
+  {
+    id: "guia-seed-066",
+    slug: "tucupita-delta-del-orinoco-guia",
+    titulo: "Tucupita y Delta del Orinoco: Cómo Llegar y Guía",
+    categoria: "Destino natural y fluvial",
+    destino: "Tucupita / Delta del Orinoco",
+    ciudad: "Tucupita",
+    sector: "Delta del Orinoco / Caño Mánamo",
+    estado: "Delta Amacuro",
+    latitud: 9.0622,
+    longitud: -62.0517,
+    coordenadas_texto: "9.0622° N, 62.0517° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Delta Amacuro y punto de partida hacia los caños del Delta del Orinoco, reconocida por su entorno fluvial, vegetación tropical, fauna silvestre y cultura warao.",
+      enfoque_viajero:
+        "Amantes del ecoturismo, fotografía de naturaleza, navegación por caños y experiencias culturales en el oriente del país",
+      servicios_confirmados: [
+        "Base urbana y embarcadero hacia el delta",
+        "Rutas de navegación por caños y ríos",
+        "Entorno de selva tropical y biodiversidad",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Tucupita, municipio Tucupita, estado Delta Amacuro",
+      como_llegar:
+        "Se accede por carretera desde Maturín (Monagas) o Ciudad Guayana (Bolívar) hacia la capital deltana.",
+      notas_operativas:
+        "Llevar ropa ligera de secado rápido, repelente, impermeable, protector solar e hidratación; coordinar siempre las excursiones fluviales con guías u operadores locales.",
+      zona: {
+        destino: "Tucupita / Delta del Orinoco",
+        sector: "Caño Mánamo",
+        resumen_entorno:
+          "Red de ríos, islas y vegetación densa que ofrece una experiencia de naturaleza distinta al resto del oriente venezolano.",
+      },
+      sitio_cercano: {
+        nombre: "Maturín y Ciudad Guayana",
+        relacion:
+          "Sirven como nodos viales y aéreos principales para enlazar la visita al delta.",
+      },
+      reportaje_relacionado: {
+        titulo: "Maturín en Monagas: cómo llegar, clima y guía práctica",
+        slug_o_url: "/guia/maturin-monagas-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Maturín en Monagas: cómo llegar, clima y guía práctica",
+          url: "/guia/maturin-monagas-guia-de-viaje",
+        },
+        {
+          titulo: "Ciudad Guayana y Puerto Ordaz en Bolívar: guía de viaje",
+          url: "/guia/ciudad-guayana-puerto-ordaz-bolivar-guia",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 67
+  {
+    id: "guia-seed-067",
+    slug: "puerto-ayacucho-amazonas-guia-de-viaje",
+    titulo: "Puerto Ayacucho en Amazonas: Cómo Llegar y Guía",
+    categoria: "Destino de selva y naturaleza",
+    destino: "Puerto Ayacucho",
+    ciudad: "Puerto Ayacucho",
+    sector: "Eje Orinoco / Alto Orinoco",
+    estado: "Amazonas",
+    latitud: 5.6639,
+    longitud: -67.6236,
+    coordenadas_texto: "5.6639° N, 67.6236° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Amazonas a orillas del río Orinoco, puerta de entrada a paisajes de selva, ríos caudalosos, rápidos y comunidades tradicionales del sur venezolano.",
+      enfoque_viajero:
+        "Viajeros de naturaleza, expediciones culturales, fotografía fluvial y rutas por el sur de Venezuela",
+      servicios_confirmados: [
+        "Servicios urbanos y base logística del estado",
+        "Acceso a paseos fluviales y miradores del Orinoco",
+        "Tradición artesanal y cultural amazónica",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Puerto Ayacucho, municipio Atures, estado Amazonas",
+      como_llegar:
+        "Se accede principalmente por vía aérea hacia el Aeropuerto Cacique Aramare o por carretera en ruta larga desde los llanos (vía Apure / Bolívar según estado de la vía).",
+      notas_operativas:
+        "Llevar ropa ligera, repelente, hidratación, protección solar e impermeable; verificar condiciones de acceso y permisos antes de recorrer zonas protegidas.",
+      zona: {
+        destino: "Puerto Ayacucho",
+        sector: "Amazonas",
+        resumen_entorno:
+          "Combina selva, formaciones rocosas del escudo guayanés y la inmensidad del río Orinoco.",
+      },
+      sitio_cercano: {
+        nombre: "Raudales de Atures y miradores del Orinoco",
+        relacion:
+          "Representan algunos de los paisajes fluviales más característicos de la región.",
+      },
+      reportaje_relacionado: {
+        titulo: "Ciudad Bolívar y el Río Orinoco: historia y guía",
+        slug_o_url: "/guia/ciudad-bolivar-orinoco-guia-historica",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Ciudad Bolívar y el Río Orinoco: historia y guía",
+          url: "/guia/ciudad-bolivar-orinoco-guia-historica",
+        },
+        {
+          titulo: "Parque Nacional Canaima en Bolívar: cómo llegar y guía",
+          url: "/guia/canaima-parque-nacional-bolivar-guia",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 68
+  {
+    id: "guia-seed-068",
+    slug: "higuerote-barlovento-miranda-guia",
+    titulo: "Higuerote en Miranda: Playas, Cómo Llegar y Guía",
+    categoria: "Destino costero y playas",
+    destino: "Higuerote",
+    ciudad: "Higuerote",
+    sector: "Barlovento / Litoral de Miranda",
+    estado: "Miranda",
+    latitud: 10.4836,
+    longitud: -66.1003,
+    coordenadas_texto: "10.4836° N, 66.1003° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Principal destino costero de la región de Barlovento en el estado Miranda, muy frecuentado para escapadas de playa, canales náuticos y descanso desde Caracas.",
+      enfoque_viajero:
+        "Familias, grupos y escapadas de fin de semana de playa desde la capital",
+      servicios_confirmados: [
+        "Playas y acceso a canales náuticos",
+        "Opciones de posadas, clubes y casas vacacionales",
+        "Conexión carretera con Caracas",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Higuerote, municipio Brión, estado Miranda",
+      como_llegar:
+        "Se accede desde Caracas tomando la autopista Gran Mariscal de Ayacucho hacia Guarenas / Guatire y continuando hacia el litoral barloventeño.",
+      notas_operativas:
+        "Salir temprano en fines de semana y feriados para evitar tráfico en la autopista; llevar protección solar, repelente e hidratación.",
+      zona: {
+        destino: "Higuerote",
+        sector: "Barlovento",
+        resumen_entorno:
+          "Ambiente costero cálido con acceso hacia embarcaderos y playas cercanas del litoral mirandino.",
+      },
+      sitio_cercano: {
+        nombre: "Caracas y eje costero de Carenero",
+        relacion:
+          "Facilitan organizar escapadas cortas de fin de semana o salidas en embarcación.",
+      },
+      reportaje_relacionado: {
+        titulo: "Dónde hospedarse en Caracas: guía por zonas y consejos",
+        slug_o_url: "/guia/caracas-zonas-y-consejos",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Dónde hospedarse en Caracas: guía por zonas y consejos",
+          url: "/guia/caracas-zonas-y-consejos",
+        },
+        {
+          titulo: "La Guaira y Litoral Central: playas, acceso y guía",
+          url: "/guia/la-guaira-litoral-central-guia",
+        },
+      ],
+      destino_slug: "caracas",
+    },
+  },
+
+  // Ficha 69
+  {
+    id: "guia-seed-069",
+    slug: "san-carlos-cojedes-guia-de-ruta",
+    titulo: "San Carlos en Cojedes: Guía de Ruta y Viaje",
+    categoria: "Guía de ciudad y ruta llanera",
+    destino: "San Carlos",
+    ciudad: "San Carlos",
+    sector: "Llanos Altos / Municipio Ezequiel Zamora",
+    estado: "Cojedes",
+    latitud: 9.6612,
+    longitud: -68.5827,
+    coordenadas_texto: "9.6612° N, 68.5827° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Cojedes en los llanos altos centrales, ubicada sobre la ruta que une Carabobo con los llanos occidentales hacia Portuguesa y Barinas.",
+      enfoque_viajero:
+        "Viajeros por carretera, turismo regional y conexiones entre el centro y el occidente llanero",
+      servicios_confirmados: [
+        "Eje de paso sobre la Troncal 5",
+        "Servicios urbanos básicos y comercios",
+        "Transición paisajística hacia la sabana",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "San Carlos, estado Cojedes",
+      como_llegar:
+        "Conectada por carretera con Valencia (Carabobo) hacia el noreste y con Acarigua / Guanare (Portuguesa) hacia el suroeste.",
+      notas_operativas:
+        "Llevar hidratación y ropa ligera por el clima cálido; planificar paradas de descanso y combustible en viajes largos por la Troncal 5.",
+      zona: {
+        destino: "San Carlos",
+        sector: "Cojedes",
+        resumen_entorno:
+          "Entorno tranquilo de transición entre las colinas centrales y las llanuras abiertas del occidente.",
+      },
+      sitio_cercano: {
+        nombre: "Valencia y Guanare",
+        relacion:
+          "Conectan este tramo con dos de los principales corredores urbanos y llaneros del país.",
+      },
+      reportaje_relacionado: {
+        titulo: "Guanare en Portuguesa: cómo llegar, clima y guía práctica",
+        slug_o_url: "/guia/guanare-portuguesa-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Guanare en Portuguesa: cómo llegar, clima y guía práctica",
+          url: "/guia/guanare-portuguesa-guia-de-viaje",
+        },
+        {
+          titulo: "Valencia en Carabobo: guía de zonas y consejos de viaje",
+          url: "/guia/valencia-carabobo-guia-de-zonas",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 70
+  {
+    id: "guia-seed-070",
+    slug: "que-llevar-segun-clima-venezuela-guia",
+    titulo: "Qué Llevar al Viajar por Venezuela según el Clima",
+    categoria: "Guía práctica del viajero",
+    destino: "Venezuela",
+    ciudad: "Barquisimeto",
+    sector: "Cobertura Nacional HDV",
+    estado: "Lara",
+    latitud: 10.0678,
+    longitud: -69.3474,
+    coordenadas_texto: "10.0678° N, 69.3474° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Checklist práctico de equipaje para viajar por Venezuela según tu destino: frío de montaña en Andes o Cubiro, sol y mar en Morrocoy o Margarita, y sabana en los Llanos.",
+      enfoque_viajero:
+        "Viajeros nacionales e internacionales que combinan distintos destinos en un mismo viaje",
+      servicios_confirmados: [
+        "Checklist práctico de equipaje",
+        "Recomendaciones por tipo de clima",
+        "Consejos de hidratación y protección solar",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Recomendaciones generales para rutas en Venezuela",
+      como_llegar:
+        "Antes de armar tu maleta, revisa si tu itinerario cruza zonas de altura (Mérida, Cubiro, Sanare, Colonia Tovar) o litoral y sabana.",
+      notas_operativas:
+        "Lleva siempre protector solar, hidratación reutilizable, calzado cómodo según terreno y un abrigo ligero en capas para trayectos de montaña o carretera.",
+      zona: {
+        destino: "Venezuela",
+        sector: "Guía de planificación",
+        resumen_entorno:
+          "Venezuela permite pasar de playas cálidas a bosques nublados y páramos fríos en pocas horas de viaje.",
+      },
+      sitio_cercano: {
+        nombre: "Cubiro, Mérida y Tucacas / Morrocoy",
+        relacion:
+          "Ejemplos clásicos de la diversidad de climas y paisajes del país.",
+      },
+      reportaje_relacionado: {
+        titulo: "Cómo reservar directo sin intermediarios en Venezuela",
+        slug_o_url: "/guia/reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Cómo reservar directo sin intermediarios en Venezuela",
+          url: "/guia/reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+        },
+        {
+          titulo: "Guía práctica para viajar a Tucacas y Morrocoy",
+          url: "/guia/tucacas-morrocoy-guia-viajero",
+        },
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 71
+  {
+    id: "guia-seed-071",
+    slug: "paramo-de-mucubaji-santo-domingo-merida",
+    titulo: "Páramo de Mucubají y Santo Domingo en Mérida: Guía",
+    categoria: "Destino de alta montaña y parque nacional",
+    destino: "Páramo de Mucubají / Santo Domingo",
+    ciudad: "Santo Domingo / Mucuchíes",
+    sector: "Páramo de Mucubají / Parque Nacional Sierra Nevada",
+    estado: "Mérida",
+    latitud: 8.7972,
+    longitud: -70.8286,
+    coordenadas_texto: "8.7972° N, 70.8286° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Corredor de alta montaña en el estado Mérida famoso por la Laguna de Mucubají, los frailejones, el clima frío de páramo y las posadas tradicionales de la zona de Santo Domingo.",
+      enfoque_viajero:
+        "Amantes del frío, senderismo de altura, fotografía de paisaje y escapadas románticas o familiares",
+      servicios_confirmados: [
+        "Clima frío de páramo y altura",
+        "Rutas de caminata hacia lagunas glaciares",
+        "Enlace carretero entre Mérida y Barinas",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Carretera Trasandina, sector Laguna de Mucubají / Santo Domingo, estado Mérida",
+      como_llegar:
+        "Se accede por la Carretera Trasandina subiendo desde Mérida hacia Mucuchíes o desde Barinas subiendo por la vía a Santo Domingo.",
+      notas_operativas:
+        "Llevar ropa térmica o abrigo en capas, calzado cerrado para caminata, hidratación y protector solar; caminar con calma para aclimatarse a la altura.",
+      zona: {
+        destino: "Páramo de Mucubají / Santo Domingo",
+        sector: "Sierra Nevada de Mérida",
+        resumen_entorno:
+          "Uno de los paisajes de páramo más emblemáticos de Venezuela, con neblina frecuente, vegetación de frailejones y vistas amplias de la cordillera.",
+      },
+      sitio_cercano: {
+        nombre: "Laguna de Mucubají y pueblo de Mucuchíes",
+        relacion:
+          "Permiten combinar senderismo en altura con gastronomía andina y hospedaje acogedor.",
+      },
+      reportaje_relacionado: {
+        titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+        slug_o_url: "/guia/merida-sierra-nevada-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+        {
+          titulo: "Barinas en Venezuela: guía de ruta entre llanos y Andes",
+          url: "/guia/barinas-piedemonte-y-llanos-guia",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
+
+  // Ficha 72
+  {
+    id: "guia-seed-072",
+    slug: "carupano-peninsula-de-paria-sucre",
+    titulo: "Carúpano y Península de Paria en Sucre: Guía de Viaje",
+    categoria: "Destino costero y cultural",
+    destino: "Carúpano / Paria",
+    ciudad: "Carúpano",
+    sector: "Eje Carúpano — Río Caribe / Península de Paria",
+    estado: "Sucre",
+    latitud: 10.6678,
+    longitud: -63.2585,
+    coordenadas_texto: "10.6678° N, 63.2585° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Puerta de entrada a la Península de Paria en el estado Sucre, reconocida por su tradición cultural, ruta del cacao, pueblos costeros como Río Caribe y playas del Caribe oriental.",
+      enfoque_viajero:
+        "Viajeros de playa, cultura oriental, gastronomía del cacao y rutas tranquilas fuera del circuito masivo",
+      servicios_confirmados: [
+        "Acceso a pueblos y playas de Paria",
+        "Tradición cultural y ruta del cacao",
+        "Conexión carretera desde Cumaná o Maturín",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Carúpano y corredor hacia Río Caribe, estado Sucre",
+      como_llegar:
+        "Se llega por carretera siguiendo la Troncal 9 desde Cumaná o conectando hacia el norte desde el estado Monagas.",
+      notas_operativas:
+        "Planificar los desplazamientos con luz diurna, llevar protección solar e hidratación y confirmar con antelación disponibilidad de posadas en temporada alta.",
+      zona: {
+        destino: "Carúpano / Paria",
+        sector: "Oriente de Sucre",
+        resumen_entorno:
+          "Combina historia local, bahías tranquilas, haciendas cacaoteras y un ritmo pausado frente al mar.",
+      },
+      sitio_cercano: {
+        nombre: "Río Caribe y Cumaná",
+        relacion:
+          "Permiten articular una ruta costera y cultural completa por el estado Sucre.",
+      },
+      reportaje_relacionado: {
+        titulo: "Cumaná en Sucre: historia, cómo llegar y guía práctica",
+        slug_o_url: "/guia/cumana-sucre-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Cumaná en Sucre: historia, cómo llegar y guía práctica",
+          url: "/guia/cumana-sucre-guia-de-viaje",
+        },
+        {
+          titulo: "Caripe y Cueva del Guácharo en Monagas: guía de viaje",
+          url: "/guia/caripe-cueva-del-guacharo-monagas",
+        },
+      ],
+      destino_slug: "mochima",
+    },
+  },
+
+  // Ficha 73
+  {
+    id: "guia-seed-073",
+    slug: "isla-de-coche-nueva-esparta-guia",
+    titulo: "Isla de Coche en Nueva Esparta: Cómo Llegar y Playas",
+    categoria: "Destino insular y playas",
+    destino: "Isla de Coche",
+    ciudad: "San Pedro de Coche",
+    sector: "Playa La Punta / Isla de Coche",
+    estado: "Nueva Esparta",
+    latitud: 10.7785,
+    longitud: -63.9412,
+    coordenadas_texto: "10.7785° N, 63.9412° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Isla vecina de Margarita en el estado Nueva Esparta, valorada por sus playas amplias de aguas tranquilas, viento constante para deportes náuticos y ambiente mucho más sosegado.",
+      enfoque_viajero:
+        "Parejas, familias, viajeros que buscan calma frente al mar y aficionados al kitesurf o windsurf",
+      servicios_confirmados: [
+        "Playas de aguas tranquilas y arena clara",
+        "Ambiente insular relajado",
+        "Excursiones de día o estadía en hoteles de playa",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Isla de Coche, municipio Villalba, estado Nueva Esparta",
+      como_llegar:
+        "Se accede por vía marítima en lancha o ferry desde el sur de la Isla de Margarita (El Yaque / Punta de Piedras) según horarios vigentes.",
+      notas_operativas:
+        "Llevar protector solar, gorra, hidratación y confirmar horarios de retorno de la embarcación si visitas en modalidad full day.",
+      zona: {
+        destino: "Isla de Coche",
+        sector: "Nueva Esparta",
+        resumen_entorno:
+          "Ideal como escapada complementaria desde Margarita para disfrutar de un día de playa calmada y atardeceres despejados.",
+      },
+      sitio_cercano: {
+        nombre: "Isla de Margarita",
+        relacion:
+          "Funciona como base principal de llegada aérea y punto de embarque hacia Coche.",
+      },
+      reportaje_relacionado: {
+        titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+        slug_o_url: "/guia/isla-de-margarita-nueva-esparta-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+          url: "/guia/isla-de-margarita-nueva-esparta-guia",
+        },
+        {
+          titulo: "Los Roques en Venezuela: cómo llegar, consejos y guía",
+          url: "/guia/archipielago-los-roques-guia-de-viaje",
+        },
+      ],
+      destino_slug: "isla-de-margarita",
+    },
+  },
+
+  // Ficha 74
+  {
+    id: "guia-seed-074",
+    slug: "acarigua-araure-portuguesa-guia",
+    titulo: "Acarigua y Araure en Portuguesa: Guía de Ruta y Viaje",
+    categoria: "Guía de ciudad y paso de ruta",
+    destino: "Acarigua / Araure",
+    ciudad: "Acarigua / Araure",
+    sector: "Área Metropolitana Acarigua — Araure",
+    estado: "Portuguesa",
+    latitud: 9.5545,
+    longitud: -69.1956,
+    coordenadas_texto: "9.5545° N, 69.1956° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Conurbación agrícola y comercial del norte de Portuguesa, punto estratégico en la ruta carretera que enlaza Barquisimeto (Lara) con Cojedes, Guanare y Barinas.",
+      enfoque_viajero:
+        "Viajeros de negocios agroindustriales, conexiones por carretera y paradas de descanso",
+      servicios_confirmados: [
+        "Servicios urbanos, banca y comercio",
+        "Enlace vial entre Lara y los llanos occidentales",
+        "Oferta gastronómica y hotelera de ciudad",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Acarigua — Araure, estado Portuguesa",
+      como_llegar:
+        "Conectada directamente con Barquisimeto por la Autopista José Antonio Páez / vías regionales hacia el sur, y con San Carlos y Guanare por la Troncal 5.",
+      notas_operativas:
+        "El clima es cálido; lleva ropa fresca e hidratación y planifica paradas de combustible o descanso antes de continuar por la autopista.",
+      zona: {
+        destino: "Acarigua / Araure",
+        sector: "Norte de Portuguesa",
+        resumen_entorno:
+          "Funciona como nodo de servicios y paso fluido entre el centroccidente y la región llanera.",
+      },
+      sitio_cercano: {
+        nombre: "Barquisimeto y Guanare",
+        relacion:
+          "Dos polos cercanos que conectan la actividad urbana de Lara con los llanos de Portuguesa.",
+      },
+      reportaje_relacionado: {
+        titulo: "Guanare en Portuguesa: cómo llegar, clima y guía práctica",
+        slug_o_url: "/guia/guanare-portuguesa-guia-de-viaje",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Guanare en Portuguesa: cómo llegar, clima y guía práctica",
+          url: "/guia/guanare-portuguesa-guia-de-viaje",
+        },
+        {
+          titulo: "San Carlos en Cojedes: guía de ruta y viaje",
+          url: "/guia/san-carlos-cojedes-guia-de-ruta",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 75
+  {
+    id: "guia-seed-075",
+    slug: "valera-trujillo-guia-de-ruta",
+    titulo: "Valera en Trujillo: Guía de Ruta hacia los Andes",
+    categoria: "Guía de ciudad y tránsito andino",
+    destino: "Valera",
+    ciudad: "Valera",
+    sector: "Valle del Motatán / Trujillo",
+    estado: "Trujillo",
+    latitud: 9.3178,
+    longitud: -70.6036,
+    coordenadas_texto: "9.3178° N, 70.6036° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Principal centro comercial del estado Trujillo, ubicado como bisagra vial entre Lara (vía Carora), Zulia y las rutas de ascenso hacia la ciudad de Trujillo, Boconó y Mérida.",
+      enfoque_viajero:
+        "Viajeros por carretera hacia los Andes, comercio regional y estadías prácticas de paso",
+      servicios_confirmados: [
+        "Nodo vial entre Lara, Zulia y Mérida",
+        "Servicios urbanos y comerciales completos",
+        "Acceso rápido hacia pueblos de montaña trujillanos",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Valera, estado Trujillo",
+      como_llegar:
+        "Se accede desde Barquisimeto / Carora por la ruta hacia occidente o desde la carretera Panamericana en el sur del Lago.",
+      notas_operativas:
+        "Buen punto para descansar o abastecerse antes de subir hacia zonas de mayor altitud en Trujillo o Mérida.",
+      zona: {
+        destino: "Valera",
+        sector: "Trujillo",
+        resumen_entorno:
+          "Reúne actividad comercial activa en el valle y sirve de puerta de entrada hacia atractivos históricos y de montaña cercanos.",
+      },
+      sitio_cercano: {
+        nombre: "Trujillo y Monumento a la Virgen de la Paz",
+        relacion:
+          "A corta distancia en ascenso, ofrecen vistas panorámicas y clima más fresco.",
+      },
+      reportaje_relacionado: {
+        titulo: "Trujillo y Monumento a la Paz: cómo llegar y guía",
+        slug_o_url: "/guia/trujillo-monumento-a-la-paz-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Trujillo y Monumento a la Paz: cómo llegar y guía",
+          url: "/guia/trujillo-monumento-a-la-paz-guia",
+        },
+        {
+          titulo: "Boconó en Trujillo: clima, cómo llegar y guía de montaña",
+          url: "/guia/bocono-trujillo-guia-de-montana",
+        },
+      ],
+      destino_slug: "",
+    },
+  },
+
+  // Ficha 76
+  {
+    id: "guia-seed-076",
+    slug: "adicora-peninsula-de-paraguana-falcon",
+    titulo: "Adícora en Paraguaná, Falcón: Playas, Cómo Llegar y Guía",
+    categoria: "Destino costero y deportes acuáticos",
+    destino: "Adícora / Paraguaná",
+    ciudad: "Adícora",
+    sector: "Costa oriental de la Península de Paraguaná",
+    estado: "Falcón",
+    latitud: 11.9417,
+    longitud: -69.8053,
+    coordenadas_texto: "11.9417° N, 69.8053° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Pueblo costero en la Península de Paraguaná, reconocido por sus playas amplias, brisa constante y ambiente relajado para quienes disfrutan del kitesurf, windsurf y descanso frente al mar.",
+      enfoque_viajero:
+        "Aficionados a deportes de viento, familias, parejas y escapadas de playa en Falcón",
+      servicios_confirmados: [
+        "Playas amplias con viento constante",
+        "Ambiente costero relajado",
+        "Posadas y gastronomía local frente al mar",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Adícora, municipio Falcón, Península de Paraguaná, estado Falcón",
+      como_llegar:
+        "Se accede por carretera desde Coro cruzando el istmo de los Médanos de Coro hacia el noreste de la Península de Paraguaná.",
+      notas_operativas:
+        "Llevar protección solar alta, gorra o sombrero, gafas de sol e hidratación constante por la combinación de sol y viento.",
+      zona: {
+        destino: "Adícora / Paraguaná",
+        sector: "Costa oriental de Paraguaná",
+        resumen_entorno:
+          "Pueblo tranquilo de casas costeras y bahías abiertas que suele ser base preferida para escapadas de fin de semana en el norte falconiano.",
+      },
+      sitio_cercano: {
+        nombre: "Punto Fijo y Parque Nacional Médanos de Coro",
+        relacion:
+          "Permiten completar el recorrido por la península combinando comercio, paisaje de dunas y playa.",
+      },
+      reportaje_relacionado: {
+        titulo: "Punto Fijo y Península de Paraguaná en Falcón: guía",
+        slug_o_url: "/guia/punto-fijo-peninsula-de-paraguana-falcon",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Punto Fijo y Península de Paraguaná en Falcón: guía",
+          url: "/guia/punto-fijo-peninsula-de-paraguana-falcon",
+        },
+        {
+          titulo: "Médanos de Coro en Falcón: cómo llegar y mejores horarios",
+          url: "/guia/medanos-de-coro-falcon-guia",
+        },
+      ],
+      destino_slug: "punto-fijo",
+    },
+  },
+
+  // Ficha 77
+  {
+    id: "guia-seed-077",
+    slug: "santa-ana-de-coro-casco-historico-falcon",
+    titulo: "Santa Ana de Coro en Falcón: Casco Histórico y Guía",
+    categoria: "Destino histórico y cultural",
+    destino: "Santa Ana de Coro",
+    ciudad: "Coro",
+    sector: "Zona Colonial / Santa Ana de Coro",
+    estado: "Falcón",
+    latitud: 11.4045,
+    longitud: -69.6734,
+    coordenadas_texto: "11.4045° N, 69.6734° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Falcón y ciudad patrimonial reconocida por su arquitectura colonial de tierra cruda, calles empedradas, iglesias antiguas y cercanía inmediata con los Médanos de Coro.",
+      enfoque_viajero:
+        "Amantes de la historia, fotografía arquitectónica, cultura y rutas por el occidente falconiano",
+      servicios_confirmados: [
+        "Casco histórico de arquitectura colonial",
+        "Plazas, iglesias y casonas patrimoniales",
+        "Acceso inmediato a los Médanos de Coro",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Casco histórico de Santa Ana de Coro, municipio Miranda, estado Falcón",
+      como_llegar:
+        "Se conecta por carretera desde Lara/Zulia hacia el norte falconiano y sirve como puerta de entrada terrestre hacia la Península de Paraguaná.",
+      notas_operativas:
+        "Recorrer el centro colonial en la mañana o al caer la tarde para evitar las horas de mayor calor; llevar calzado cómodo e hidratación.",
+      zona: {
+        destino: "Santa Ana de Coro",
+        sector: "Casco Histórico",
+        resumen_entorno:
+          "Reúne patrimonio arquitectónico único junto con acceso rápido a dunas y rutas costeras de Falcón.",
+      },
+      sitio_cercano: {
+        nombre: "Parque Nacional Médanos de Coro",
+        relacion:
+          "A pocos minutos del casco urbano, permite unir historia colonial y paisaje desértico en un mismo día.",
+      },
+      reportaje_relacionado: {
+        titulo: "Médanos de Coro en Falcón: cómo llegar y mejores horarios",
+        slug_o_url: "/guia/medanos-de-coro-falcon-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Médanos de Coro en Falcón: cómo llegar y mejores horarios",
+          url: "/guia/medanos-de-coro-falcon-guia",
+        },
+        {
+          titulo: "Adícora en Paraguaná, Falcón: playas, cómo llegar y guía",
+          url: "/guia/adicora-peninsula-de-paraguana-falcon",
+        },
+      ],
+      destino_slug: "medanos-de-coro",
+    },
+  },
+
+  // Ficha 78
+  {
+    id: "guia-seed-078",
+    slug: "el-valle-del-espiritu-santo-pampatar-margarita",
+    titulo: "El Valle del Espíritu Santo y Pampatar en Margarita",
+    categoria: "Destino cultural y costero",
+    destino: "Isla de Margarita",
+    ciudad: "Pampatar / El Valle",
+    sector: "Municipio García y Maneiro — Margarita",
+    estado: "Nueva Esparta",
+    latitud: 10.9852,
+    longitud: -63.8458,
+    coordenadas_texto: "10.9852° N, 63.8458° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Corredor cultural, religioso y gastronómico de la Isla de Margarita que une la devoción en El Valle del Espíritu Santo con la bahía, historia y restaurantes de Pampatar.",
+      enfoque_viajero:
+        "Familias, viajeros culturales, gastronomía isleña y estadías en el este de Margarita",
+      servicios_confirmados: [
+        "Patrimonio religioso y cultural de la isla",
+        "Oferta gastronómica destacada en Pampatar",
+        "Acceso cercano a playas y zonas comerciales",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "El Valle del Espíritu Santo y Pampatar, Isla de Margarita, estado Nueva Esparta",
+      como_llegar:
+        "Fácil acceso vehicular desde Porlamar o el aeropuerto insular siguiendo las vías principales hacia el este de la isla.",
+      notas_operativas:
+        "En septiembre o fechas festivas suele haber mayor afluencia en El Valle; planificar horarios con antelación y llevar hidratación.",
+      zona: {
+        destino: "Isla de Margarita",
+        sector: "El Valle / Pampatar",
+        resumen_entorno:
+          "Combina tradición insular, tranquilidad de bahía y algunos de los corredores gastronómicos más activos de Nueva Esparta.",
+      },
+      sitio_cercano: {
+        nombre: "Porlamar y playas del este de Margarita",
+        relacion:
+          "Permiten completar el día entre compras, paseos y mar.",
+      },
+      reportaje_relacionado: {
+        titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+        slug_o_url: "/guia/isla-de-margarita-nueva-esparta-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Isla de Margarita en Nueva Esparta: guía de playa y viaje",
+          url: "/guia/isla-de-margarita-nueva-esparta-guia",
+        },
+        {
+          titulo: "Isla de Coche en Nueva Esparta: cómo llegar y playas",
+          url: "/guia/isla-de-coche-nueva-esparta-guia",
+        },
+      ],
+      destino_slug: "isla-de-margarita",
+    },
+  },
+
+  // Ficha 79
+  {
+    id: "guia-seed-079",
+    slug: "barcelona-anzoategui-guia-de-viaje",
+    titulo: "Barcelona en Anzoátegui: Historia, Aeropuerto y Guía",
+    categoria: "Guía de ciudad y destino histórico",
+    destino: "Barcelona / Puerto La Cruz",
+    ciudad: "Barcelona",
+    sector: "Casco Histórico / Conurbación Anzoátegui",
+    estado: "Anzoátegui",
+    latitud: 10.1362,
+    longitud: -64.6862,
+    coordenadas_texto: "10.1362° N, 64.6862° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Capital del estado Anzoátegui e integrante del área metropolitana junto a Lechería y Puerto La Cruz, con patrimonio histórico colonial y el principal aeropuerto de la zona.",
+      enfoque_viajero:
+        "Viajeros de negocios, tránsito aéreo oriental y visitantes interesados en historia local",
+      servicios_confirmados: [
+        "Aeropuerto General José Antonio Anzoátegui",
+        "Casco histórico colonial",
+        "Conexión directa con Lechería y Puerto La Cruz",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia:
+        "Barcelona, municipio Simón Bolívar, estado Anzoátegui",
+      como_llegar:
+        "Conectada por carretera con el centro y oriente del país y por vía aérea a través del aeropuerto regional de Barcelona.",
+      notas_operativas:
+        "Prever tiempos de traslado entre Barcelona, Lechería y Puerto La Cruz según horas pico urbanas; llevar ropa fresca por el clima costero.",
+      zona: {
+        destino: "Barcelona / Puerto La Cruz",
+        sector: "Área Metropolitana de Anzoátegui",
+        resumen_entorno:
+          "Funciona como nodo histórico y aéreo del oriente anzoatiguense, a corta distancia de las marinas y playas de Lechería y Puerto La Cruz.",
+      },
+      sitio_cercano: {
+        nombre: "Puerto La Cruz y Lechería",
+        relacion:
+          "Complementan la estadía con zonas de playa, paseos marítimos y gastronomía.",
+      },
+      reportaje_relacionado: {
+        titulo: "Puerto La Cruz y Lechería en Anzoátegui: guía de viaje",
+        slug_o_url: "/guia/puerto-la-cruz-lecheria-anzoategui-guia",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Puerto La Cruz y Lechería en Anzoátegui: guía de viaje",
+          url: "/guia/puerto-la-cruz-lecheria-anzoategui-guia",
+        },
+        {
+          titulo: "Parque Nacional Mochima: cómo llegar y guía de playas",
+          url: "/guia/parque-nacional-mochima-sucre-anzoategui",
+        },
+      ],
+      destino_slug: "puerto-la-cruz",
+    },
+  },
+
+  // Ficha 80
+  {
+    id: "guia-seed-080",
+    slug: "jaji-merida-pueblo-colonial-guia",
+    titulo: "Jají en Mérida: Pueblo Colonial, Cómo Llegar y Guía",
+    categoria: "Destino de montaña y pueblo colonial",
+    destino: "Jají / Mérida",
+    ciudad: "Jají",
+    sector: "Municipio Campo Elías / Ruta colonial de Mérida",
+    estado: "Mérida",
+    latitud: 8.5678,
+    longitud: -71.3456,
+    coordenadas_texto: "8.5678° N, 71.3456° O",
+    status: "borrador",
+    updated_at: "2026-12-16T00:00:00Z",
+    datos_guia: {
+      extracto_corto:
+        "Pintoresco pueblo colonial de montaña cercano a la ciudad de Mérida, valorado por su arquitectura tradicional, clima fresco, plaza central y entorno rural verde.",
+      enfoque_viajero:
+        "Parejas, familias, fotografía de pueblos coloniales y paseos de medio día desde Mérida",
+      servicios_confirmados: [
+        "Arquitectura colonial restaurada",
+        "Clima fresco de montaña",
+        "Cercanía a la ciudad de Mérida",
+      ],
+      contacto_directo: {
+        whatsapp: "",
+        telefono: "",
+        correo: "",
+        web: "",
+        instagram: "",
+      },
+      direccion_referencia: "Jají, municipio Campo Elías, estado Mérida",
+      como_llegar:
+        "Se accede por carretera de montaña saliendo desde el oeste de la ciudad de Mérida en dirección hacia Campo Elías y la ruta de Jají.",
+      notas_operativas:
+        "Llevar abrigo ligero para la neblina de la tarde, calzado cómodo para caminar y conducir con precaución en curvas de montaña.",
+      zona: {
+        destino: "Jají / Mérida",
+        sector: "Cordillera de Mérida",
+        resumen_entorno:
+          "Escapada tranquila de aire fresco y paisaje serrano, ideal para combinar con otras paradas andinas de la zona.",
+      },
+      sitio_cercano: {
+        nombre: "Ciudad de Mérida y Páramo de Mucubají",
+        relacion:
+          "Permiten armar un itinerario completo de pueblos coloniales y alta montaña en Mérida.",
+      },
+      reportaje_relacionado: {
+        titulo: "Páramo de Mucubají y Santo Domingo en Mérida: guía",
+        slug_o_url: "/guia/paramo-de-mucubaji-santo-domingo-merida",
+      },
+      enlaces_sugeridos: [
+        {
+          titulo: "Mérida y Sierra Nevada: cómo llegar, clima y guía",
+          url: "/guia/merida-sierra-nevada-guia-de-viaje",
+        },
+        {
+          titulo: "Páramo de Mucubají y Santo Domingo en Mérida: guía",
+          url: "/guia/paramo-de-mucubaji-santo-domingo-merida",
+        },
+      ],
+      destino_slug: "merida",
+    },
+  },
 ];
