@@ -2,6 +2,119 @@ const SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const BASE_URL = "https://hotelesdevenezuela.com";
 
+// 107 rutas semilla de guías informativas (/guia/:slug) sincronizadas con src/data/guiasSeed.ts (Lotes 1 a 5).
+// Se fusionan con las expediciones publicadas en Supabase (`expedition_guides`) sin duplicados mediante `urlMap`.
+const SEED_GUIA_LASTMOD = "2026-12-16";
+const SEED_GUIA_SLUGS = [
+  "hotel-jirahara-barquisimeto",
+  "parque-zoologico-botanico-bararida-barquisimeto",
+  "las-lomas-de-cubiro-lara",
+  "aparto-posada-del-mar-tucacas-morrocoy",
+  "barquisimeto-nueva-segovia",
+  "monumento-nacional-flor-de-venezuela-barquisimeto",
+  "posada-alto-viento-cubiro-lara",
+  "cubiro-ruta-y-consejos",
+  "posada-perla-negra-tucacas-morrocoy",
+  "tucacas-morrocoy-guia-viajero",
+  "hotel-tiffany-barquisimeto",
+  "the-place-hotel-barquisimeto",
+  "bosque-macuto-barquisimeto",
+  "parque-acuatico-mundo-de-los-ninos-barquisimeto",
+  "barquisimeto-parques-y-rutas",
+  "posada-margot-tucacas-morrocoy",
+  "sun-gold-restaurant-posada-tucacas-morrocoy",
+  "restaurante-oleaje-tucacas-morrocoy",
+  "monumento-manto-de-maria-barquisimeto",
+  "ruta-barquisimeto-tucacas-morrocoy",
+  "sanare-parque-nacional-yacambu-lara",
+  "quibor-lara-guia-de-ruta",
+  "chichiriviche-corredor-costero-falcon",
+  "como-elegir-hotel-en-barquisimeto-por-zona",
+  "escapadas-de-fin-de-semana-desde-barquisimeto",
+  "cabudare-lara-guia-urbana",
+  "parque-nacional-terepaima-lara",
+  "el-tocuyo-lara-guia-historica",
+  "carora-lara-zona-colonial",
+  "cayos-de-morrocoy-planificacion-falcon",
+  "hotel-tamanaco-caracas",
+  "lidotel-caracas",
+  "hotel-humboldt-caracas-avila",
+  "caracas-zonas-y-consejos",
+  "marriott-maracay-golf-resort",
+  "choroni-puerto-colombia-aragua",
+  "bahia-de-cata-aragua",
+  "colonia-tovar-aragua-guia-de-montana",
+  "valencia-carabobo-guia-de-zonas",
+  "medanos-de-coro-falcon-guia",
+  "merida-sierra-nevada-guia-de-viaje",
+  "isla-de-margarita-nueva-esparta-guia",
+  "maracaibo-zulia-guia-de-viaje",
+  "puerto-la-cruz-lecheria-anzoategui-guia",
+  "canaima-parque-nacional-bolivar-guia",
+  "archipielago-los-roques-guia-de-viaje",
+  "parque-nacional-mochima-sucre-anzoategui",
+  "caripe-cueva-del-guacharo-monagas",
+  "punto-fijo-peninsula-de-paraguana-falcon",
+  "la-guaira-litoral-central-guia",
+  "apure-llanos-venezolanos-guia",
+  "gran-sabana-bolivar-guia-de-ruta",
+  "puerto-cabello-carabobo-guia",
+  "cumana-sucre-guia-de-viaje",
+  "trujillo-monumento-a-la-paz-guia",
+  "san-cristobal-tachira-guia-de-viaje",
+  "barinas-piedemonte-y-llanos-guia",
+  "ciudad-guayana-puerto-ordaz-bolivar-guia",
+  "maturin-monagas-guia-de-viaje",
+  "bocono-trujillo-guia-de-montana",
+  "guanare-portuguesa-guia-de-viaje",
+  "san-felipe-yaracuy-guia-de-viaje",
+  "ciudad-bolivar-orinoco-guia-historica",
+  "guarico-llanos-centrales-guia",
+  "reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+  "tucupita-delta-del-orinoco-guia",
+  "puerto-ayacucho-amazonas-guia-de-viaje",
+  "higuerote-barlovento-miranda-guia",
+  "san-carlos-cojedes-guia-de-ruta",
+  "que-llevar-segun-clima-venezuela-guia",
+  "paramo-de-mucubaji-santo-domingo-merida",
+  "carupano-peninsula-de-paria-sucre",
+  "isla-de-coche-nueva-esparta-guia",
+  "acarigua-araure-portuguesa-guia",
+  "valera-trujillo-guia-de-ruta",
+  "adicora-peninsula-de-paraguana-falcon",
+  "santa-ana-de-coro-casco-historico-falcon",
+  "el-valle-del-espiritu-santo-pampatar-margarita",
+  "barcelona-anzoategui-guia-de-viaje",
+  "jaji-merida-pueblo-colonial-guia",
+  "bailadores-valle-del-mocoties-merida",
+  "galipan-avila-la-guaira-guia",
+  "juan-griego-isla-de-margarita-guia",
+  "tovar-merida-guia-de-viaje",
+  "san-antonio-del-tachira-guia-de-viaje",
+  "rio-caribe-peninsula-de-paria-sucre",
+  "el-morro-lecheria-anzoategui-guia",
+  "cabo-san-roman-paraguana-falcon",
+  "el-junquito-ruta-de-montana-caracas",
+  "san-juan-de-los-morros-guarico-guia",
+  "apartaderos-collado-del-condor-merida",
+  "playa-el-yaque-isla-de-margarita",
+  "mucuchies-merida-guia-de-viaje",
+  "playa-el-agua-isla-de-margarita",
+  "los-teques-altos-mirandinos-guia",
+  "playa-medina-peninsula-de-paria-sucre",
+  "parque-nacional-la-restinga-margarita",
+  "el-vigia-merida-guia-de-ruta",
+  "playa-parguito-isla-de-margarita",
+  "la-azulita-merida-guia-de-montana",
+  "calabozo-guarico-guia-de-viaje",
+  "el-morro-de-puerto-santo-sucre",
+  "peninsula-de-araya-salinas-sucre",
+  "el-hatillo-caracas-miranda-guia",
+  "naiguata-camuri-chico-la-guaira",
+  "upata-bolivar-ruta-gran-sabana",
+  "guia-nacional-destinos-y-rutas-venezuela",
+];
+
 function escapeXml(str) {
   return String(str || "")
     .replace(/&/g, "&amp;")
@@ -365,6 +478,14 @@ export async function buildDynamicSitemapXml(env) {
           today
         )
       );
+    }
+  }
+
+  // Guías informativas semilla (107 rutas de Lotes 1 a 5): `addUrlEntry` evita duplicados
+  // con `guideRows` de Supabase y conserva el `lastmod` más reciente.
+  for (const seedSlug of SEED_GUIA_SLUGS) {
+    if (seedSlug) {
+      addUrlEntry(`/guia/${seedSlug}`, "0.8", "weekly", SEED_GUIA_LASTMOD);
     }
   }
 
