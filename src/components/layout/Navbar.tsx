@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Map, Menu, X, ChevronDown, ChevronRight, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone, Compass, BookOpen
+  Map, Menu, X, ChevronDown, ArrowUpRight, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone, Compass, BookOpen
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
@@ -15,13 +15,53 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileGuidesOpen, setMobileGuidesOpen] = useState(false);
   const [guidesOpen, setGuidesOpen] = useState(false);
+  const [guidesPinned, setGuidesPinned] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [location] = useLocation();
   const guidesMenuRef = useRef<HTMLDivElement>(null);
+  const guidesCloseTimerRef = useRef<number | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
   const [compareCount, setCompareCount] = useState(0);
+
+  const clearGuidesCloseTimer = () => {
+    if (guidesCloseTimerRef.current !== null) {
+      window.clearTimeout(guidesCloseTimerRef.current);
+      guidesCloseTimerRef.current = null;
+    }
+  };
+
+  const openGuidesOnHover = () => {
+    clearGuidesCloseTimer();
+    setGuidesOpen(true);
+  };
+
+  const scheduleGuidesCloseOnLeave = () => {
+    clearGuidesCloseTimer();
+    if (guidesPinned) return;
+    guidesCloseTimerRef.current = window.setTimeout(() => {
+      setGuidesOpen(false);
+      guidesCloseTimerRef.current = null;
+    }, 150);
+  };
+
+  const closeGuidesMenu = () => {
+    clearGuidesCloseTimer();
+    setGuidesPinned(false);
+    setGuidesOpen(false);
+  };
+
+  const toggleGuidesOnClick = () => {
+    clearGuidesCloseTimer();
+    if (guidesOpen && guidesPinned) {
+      setGuidesPinned(false);
+      setGuidesOpen(false);
+      return;
+    }
+    setGuidesOpen(true);
+    setGuidesPinned(true);
+  };
 
   const { user, profile, logout } = useAuth();
 
@@ -122,7 +162,7 @@ export function Navbar() {
   useEffect(() => {
     setMobileOpen(false);
     setMobileGuidesOpen(false);
-    setGuidesOpen(false);
+    closeGuidesMenu();
     setUserMenuOpen(false);
     setLangOpen(false);
   }, [location]);
@@ -130,7 +170,7 @@ export function Navbar() {
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (guidesMenuRef.current && !guidesMenuRef.current.contains(e.target as Node)) {
-        setGuidesOpen(false);
+        closeGuidesMenu();
       }
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
@@ -141,7 +181,7 @@ export function Navbar() {
     }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setGuidesOpen(false);
+        closeGuidesMenu();
         setUserMenuOpen(false);
         setLangOpen(false);
       }
@@ -149,6 +189,7 @@ export function Navbar() {
     document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      clearGuidesCloseTimer();
       document.removeEventListener("mousedown", handleClick);
       document.removeEventListener("keydown", handleKeyDown);
     };
@@ -159,7 +200,7 @@ export function Navbar() {
     : user?.email?.slice(0, 2).toUpperCase() || "U";
 
   return (
-    <header className="sticky top-0 w-full bg-white border-b border-gray-100 shadow-sm print:hidden hdv-print-hide" style={{ zIndex: 9999 }}>
+    <header className="sticky top-0 w-full bg-white border-b border-gray-100 shadow-sm print:hidden hdv-print-hide" style={{ zIndex: 99990 }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[60px] flex items-center justify-between gap-4">
         
         {/* Logotipo Oficial */}
@@ -190,43 +231,45 @@ export function Navbar() {
               {l.href === "/destinos" && (
                 <div
                   ref={guidesMenuRef}
-                  className="relative group"
-                  onMouseEnter={() => setGuidesOpen(true)}
-                  onMouseLeave={() => setGuidesOpen(false)}
+                  className="relative"
+                  onMouseEnter={openGuidesOnHover}
+                  onMouseLeave={scheduleGuidesCloseOnLeave}
                 >
                   <button
                     type="button"
                     aria-expanded={guidesOpen}
                     aria-haspopup="true"
-                    onClick={() => setGuidesOpen((v) => !v)}
-                    className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 ${
-                      isGuidesActive ? "text-brand-magenta font-bold" : ""
+                    onClick={toggleGuidesOnClick}
+                    className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 cursor-pointer ${
+                      isGuidesActive || guidesOpen ? "text-brand-magenta font-bold" : ""
                     }`}
                   >
                     <BookOpen className="w-3.5 h-3.5 shrink-0" />
                     <span>Guías</span>
                     <ChevronDown
                       className={`w-3 h-3 text-gray-400 transition-transform duration-150 ${
-                        guidesOpen ? "rotate-180 text-brand-magenta" : "group-hover:rotate-180 group-hover:text-brand-magenta"
+                        guidesOpen ? "rotate-180 text-brand-magenta" : ""
                       }`}
                     />
                   </button>
 
-                  {/* Desplegable siempre en DOM para rastreo SEO + apertura por hover y clic */}
+                  {/* Desplegable siempre en DOM para rastreo SEO, sin margen vacío (puente interno pt-1) */}
                   <div
-                    className={`absolute left-0 top-full pt-1.5 w-80 transition-all duration-150 ${
+                    onMouseEnter={openGuidesOnHover}
+                    onMouseLeave={scheduleGuidesCloseOnLeave}
+                    className={`absolute left-0 top-full pt-1 w-80 transition-opacity duration-150 ${
                       guidesOpen
-                        ? "opacity-100 visible pointer-events-auto translate-y-0"
-                        : "opacity-0 invisible pointer-events-none translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto group-hover:translate-y-0"
+                        ? "opacity-100 visible pointer-events-auto"
+                        : "opacity-0 invisible pointer-events-none"
                     }`}
-                    style={{ zIndex: 10000 }}
+                    style={{ zIndex: 99999 }}
                   >
-                    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 overflow-hidden">
+                    <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden pointer-events-auto">
                       <div className="p-2 border-b border-slate-100 bg-[#F8FAFC]">
                         <Link
                           href="/guia"
-                          onClick={() => setGuidesOpen(false)}
-                          className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#00C8D4] hover:opacity-95 text-white transition-opacity"
+                          onClick={closeGuidesMenu}
+                          className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#00C8D4] hover:opacity-95 text-white transition-opacity cursor-pointer pointer-events-auto"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Compass className="w-4 h-4 text-white shrink-0" />
@@ -239,7 +282,7 @@ export function Navbar() {
                               </span>
                             </div>
                           </div>
-                          <ChevronRight className="w-4 h-4 text-white shrink-0" />
+                          <ArrowUpRight className="w-4 h-4 text-white shrink-0" />
                         </Link>
                       </div>
 
@@ -248,8 +291,8 @@ export function Navbar() {
                           <Link
                             key={item.href}
                             href={item.href}
-                            onClick={() => setGuidesOpen(false)}
-                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-colors ${
+                            onClick={closeGuidesMenu}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-colors cursor-pointer pointer-events-auto ${
                               location === item.href
                                 ? "bg-pink-50/70 text-brand-magenta"
                                 : "text-slate-700 hover:bg-slate-50 hover:text-brand-magenta"
@@ -263,7 +306,7 @@ export function Navbar() {
                                 {item.subtitle}
                               </span>
                             </div>
-                            <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                            <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           </Link>
                         ))}
                       </div>
@@ -301,19 +344,21 @@ export function Navbar() {
               <ChevronDown className="w-3 h-3 text-gray-400" />
             </button>
             {langOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-36 bg-white rounded-xl shadow-xl py-1 border border-gray-100" style={{ zIndex: 10000 }}>
-                <button
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 bg-pink-50 text-brand-magenta font-bold"
-                  onClick={() => setLangOpen(false)}
-                >
-                  🇻🇪 Español <span className="ml-auto">✓</span>
-                </button>
-                <button
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50"
-                  onClick={() => setLangOpen(false)}
-                >
-                  🇺🇸 English
-                </button>
+              <div className="absolute right-0 top-full pt-1.5 w-36 pointer-events-auto" style={{ zIndex: 99999 }}>
+                <div className="bg-white rounded-xl shadow-xl py-1 border border-gray-100 pointer-events-auto">
+                  <button
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 bg-pink-50 text-brand-magenta font-bold cursor-pointer"
+                    onClick={() => setLangOpen(false)}
+                  >
+                    🇻🇪 Español <span className="ml-auto">✓</span>
+                  </button>
+                  <button
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 cursor-pointer"
+                    onClick={() => setLangOpen(false)}
+                  >
+                    🇺🇸 English
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -348,7 +393,8 @@ export function Navbar() {
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 top-full mt-2 w-52 max-h-[calc(100vh-76px)] max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-2xl shadow-xl py-2" style={{ zIndex: 10000 }}>
+                <div className="absolute right-0 top-full pt-1.5 w-52 pointer-events-auto" style={{ zIndex: 99999 }}>
+                  <div className="max-h-[calc(100vh-76px)] max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-2xl shadow-xl py-2 pointer-events-auto">
                   <div className="px-4 py-2 border-b border-gray-50">
                     <p className="text-xs text-gray-800 truncate font-mono font-bold">{user.email}</p>
                     <p className="text-[10px] text-brand-magenta font-black uppercase tracking-wider mt-0.5">
@@ -399,10 +445,11 @@ export function Navbar() {
                   <div className="border-t border-gray-50 pt-1">
                     <button
                       onClick={logout}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-500 hover:bg-red-50 transition-colors"
+                      className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" /> Cerrar Sesión
                     </button>
+                  </div>
                   </div>
                 </div>
               )}
@@ -478,21 +525,27 @@ export function Navbar() {
                     <div className="px-2 pb-2 pt-1 flex flex-col gap-1 border-t border-slate-100">
                       <Link
                         href="/guia"
-                        onClick={() => setMobileOpen(false)}
+                        onClick={() => {
+                          setMobileGuidesOpen(false);
+                          setMobileOpen(false);
+                        }}
                         className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#00C8D4] text-white text-xs font-bold"
                       >
                         <span className="flex items-center gap-2">
                           <Compass className="w-3.5 h-3.5 text-white shrink-0" />
                           <span>Ver todas las guías</span>
                         </span>
-                        <ChevronRight className="w-3.5 h-3.5 text-white shrink-0" />
+                        <ArrowUpRight className="w-3.5 h-3.5 text-white shrink-0" />
                       </Link>
 
                       {GUIDE_DROPDOWN_ITEMS.map((item) => (
                         <Link
                           key={item.href}
                           href={item.href}
-                          onClick={() => setMobileOpen(false)}
+                          onClick={() => {
+                            setMobileGuidesOpen(false);
+                            setMobileOpen(false);
+                          }}
                           className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
                             location === item.href
                               ? "text-brand-magenta bg-pink-50/50 font-bold"
@@ -500,7 +553,7 @@ export function Navbar() {
                           }`}
                         >
                           <span className="truncate">{item.label}</span>
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                          <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         </Link>
                       ))}
                     </div>
