@@ -67,8 +67,13 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
   const hasCoordinates =
     typeof guia.latitud === "number" &&
     Number.isFinite(guia.latitud) &&
+    guia.latitud >= -90 &&
+    guia.latitud <= 90 &&
     typeof guia.longitud === "number" &&
-    Number.isFinite(guia.longitud);
+    Number.isFinite(guia.longitud) &&
+    guia.longitud >= -180 &&
+    guia.longitud <= 180 &&
+    !(guia.latitud === 0 && guia.longitud === 0);
 
   const coordinatesLabel =
     cleanGuiaText(guia.coordenadas_texto) ||
@@ -80,6 +85,14 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
         `${guia.latitud},${guia.longitud}`
       )}`
+    : null;
+
+  const mapEmbedSrc = hasCoordinates
+    ? `https://maps.google.com/maps?q=${guia.latitud},${guia.longitud}&z=15&output=embed`
+    : null;
+
+  const mapDirectionsHref = hasCoordinates
+    ? `https://www.google.com/maps/dir/?api=1&destination=${guia.latitud},${guia.longitud}`
     : null;
 
   const extractoCorto = cleanGuiaText(datos.extracto_corto);
@@ -106,7 +119,7 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
   const comoLlegar = cleanGuiaText(datos.como_llegar);
   const notasOperativas = normalizeNotasOperativas(datos.notas_operativas);
   const hasAccesoLogistica = Boolean(
-    direccionReferencia || comoLlegar || notasOperativas.length > 0
+    direccionReferencia || comoLlegar || notasOperativas.length > 0 || hasCoordinates
   );
 
   // Bloque 3: Contexto de zona, sitio cercano y reportaje/consejos
@@ -519,31 +532,71 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {direccionReferencia && (
-                <div className="rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4 sm:p-5 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0f172a]">
-                    <MapPin className="w-3.5 h-3.5 text-[#FF0096] shrink-0" />
-                    <span>Dirección de referencia</span>
+            {(direccionReferencia || comoLlegar) && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {direccionReferencia && (
+                  <div
+                    className={`rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4 sm:p-5 space-y-1.5 ${
+                      !comoLlegar ? "md:col-span-2" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0f172a]">
+                      <MapPin className="w-3.5 h-3.5 text-[#FF0096] shrink-0" />
+                      <span>Dirección de referencia</span>
+                    </div>
+                    <p className="text-sm text-slate-600 leading-relaxed">{direccionReferencia}</p>
                   </div>
-                  <p className="text-sm text-slate-600 leading-relaxed">{direccionReferencia}</p>
-                </div>
-              )}
+                )}
 
-              {comoLlegar && (
-                <div
-                  className={`rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4 sm:p-5 space-y-1.5 ${
-                    !direccionReferencia ? "md:col-span-2" : ""
-                  }`}
-                >
-                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0f172a]">
-                    <Navigation className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
-                    <span>Cómo llegar</span>
+                {comoLlegar && (
+                  <div
+                    className={`rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4 sm:p-5 space-y-1.5 ${
+                      !direccionReferencia ? "md:col-span-2" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0f172a]">
+                      <Navigation className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
+                      <span>Cómo llegar</span>
+                    </div>
+                    <p className="text-sm text-slate-600 leading-relaxed">{comoLlegar}</p>
                   </div>
-                  <p className="text-sm text-slate-600 leading-relaxed">{comoLlegar}</p>
+                )}
+              </div>
+            )}
+
+            {/* Mapa de ubicación de referencia (patrón reutilizado de EstablecimientoDetalle) */}
+            {hasCoordinates && mapEmbedSrc && mapDirectionsHref && (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0f172a]">
+                    <MapPin className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
+                    <span>Mapa de ubicación en la zona</span>
+                  </div>
+                  <a
+                    href={mapDirectionsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-colors"
+                  >
+                    <Navigation className="w-3.5 h-3.5 text-[#00C8D4]" />
+                    <span>¿Cómo llegar? (Ruta GPS)</span>
+                    <ExternalLink className="w-3 h-3 text-slate-400" />
+                  </a>
                 </div>
-              )}
-            </div>
+                <div className="rounded-2xl overflow-hidden border border-slate-200 h-60 sm:h-72 shadow-xs relative bg-slate-100">
+                  <iframe
+                    title={`Ubicación de ${titulo}`}
+                    width="100%"
+                    height="100%"
+                    style={{ border: 0 }}
+                    loading="lazy"
+                    allowFullScreen
+                    referrerPolicy="no-referrer-when-downgrade"
+                    src={mapEmbedSrc}
+                  />
+                </div>
+              </div>
+            )}
 
             {notasOperativas.length > 0 && (
               <div className="rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4 sm:p-5 space-y-2.5">
