@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Map, Menu, X, ChevronDown, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone
+  Map, Menu, X, ChevronDown, ChevronRight, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone, Compass, BookOpen
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
@@ -13,9 +13,12 @@ import { OFFICIAL_WHATSAPP_URL, OFFICIAL_WHATSAPP_DISPLAY } from "@/config/whats
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileGuidesOpen, setMobileGuidesOpen] = useState(false);
+  const [guidesOpen, setGuidesOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [location] = useLocation();
+  const guidesMenuRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
   const [compareCount, setCompareCount] = useState(0);
@@ -69,6 +72,41 @@ export function Navbar() {
     { href: "/comparar", label: compareCount > 0 ? `Comparar (${compareCount})` : "Comparar", settingKey: "MENU_SHOW_COMPARAR" }
   ];
 
+  const GUIDE_DROPDOWN_ITEMS = [
+    {
+      href: "/guia/guia-nacional-destinos-y-rutas-venezuela",
+      label: "Guía Nacional de Destinos y Rutas",
+      subtitle: "Hub editorial por regiones de Venezuela",
+    },
+    {
+      href: "/guia/tucacas-morrocoy-guia-viajero",
+      label: "Tucacas y Morrocoy",
+      subtitle: "Cayos, playas y acceso en Falcón",
+    },
+    {
+      href: "/guia/isla-de-margarita-nueva-esparta-guia",
+      label: "Isla de Margarita",
+      subtitle: "Playas, zonas y tips en Nueva Esparta",
+    },
+    {
+      href: "/guia/merida-sierra-nevada-guia-de-viaje",
+      label: "Mérida y Sierra Nevada",
+      subtitle: "Montaña, páramo y rutas andinas",
+    },
+    {
+      href: "/guia/canaima-parque-nacional-bolivar-guia",
+      label: "Parque Nacional Canaima",
+      subtitle: "Salto Ángel, logística y acceso",
+    },
+    {
+      href: "/guia/reservar-directo-sin-intermediarios-hoteles-de-venezuela",
+      label: "Reservar sin intermediarios",
+      subtitle: "Guía práctica de trato directo · 0% comisiones",
+    },
+  ];
+
+  const isGuidesActive = location === "/guia" || location.startsWith("/guia/");
+
   const visibleLinks = NAV_LINKS.filter(link => {
     if (!link.settingKey) return true;
     const config = settings.find(s => {
@@ -83,12 +121,17 @@ export function Navbar() {
 
   useEffect(() => {
     setMobileOpen(false);
+    setMobileGuidesOpen(false);
+    setGuidesOpen(false);
     setUserMenuOpen(false);
     setLangOpen(false);
   }, [location]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
+      if (guidesMenuRef.current && !guidesMenuRef.current.contains(e.target as Node)) {
+        setGuidesOpen(false);
+      }
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
       }
@@ -96,8 +139,19 @@ export function Navbar() {
         setLangOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setGuidesOpen(false);
+        setUserMenuOpen(false);
+        setLangOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   const userInitials = profile?.name
@@ -122,16 +176,102 @@ export function Navbar() {
         {/* Navegación para Escritorio */}
         <nav className="hidden xl:flex items-center gap-0.5 2xl:gap-1 text-xs font-semibold text-gray-600">
           {visibleLinks.filter(l => l.href !== "/comparar").map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 ${
-                location === l.href ? "text-brand-magenta font-bold" : ""
-              }`}
-            >
-              {l.icon}
-              {l.label}
-            </Link>
+            <div key={l.href} className="contents">
+              <Link
+                href={l.href}
+                className={`px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 ${
+                  location === l.href ? "text-brand-magenta font-bold" : ""
+                }`}
+              >
+                {l.icon}
+                {l.label}
+              </Link>
+
+              {l.href === "/destinos" && (
+                <div
+                  ref={guidesMenuRef}
+                  className="relative group"
+                  onMouseEnter={() => setGuidesOpen(true)}
+                  onMouseLeave={() => setGuidesOpen(false)}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={guidesOpen}
+                    aria-haspopup="true"
+                    onClick={() => setGuidesOpen((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 ${
+                      isGuidesActive ? "text-brand-magenta font-bold" : ""
+                    }`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                    <span>Guías</span>
+                    <ChevronDown
+                      className={`w-3 h-3 text-gray-400 transition-transform duration-150 ${
+                        guidesOpen ? "rotate-180 text-brand-magenta" : "group-hover:rotate-180 group-hover:text-brand-magenta"
+                      }`}
+                    />
+                  </button>
+
+                  {/* Desplegable siempre en DOM para rastreo SEO + apertura por hover y clic */}
+                  <div
+                    className={`absolute left-0 top-full pt-1.5 w-80 transition-all duration-150 ${
+                      guidesOpen
+                        ? "opacity-100 visible pointer-events-auto translate-y-0"
+                        : "opacity-0 invisible pointer-events-none translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto group-hover:translate-y-0"
+                    }`}
+                    style={{ zIndex: 10000 }}
+                  >
+                    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/80 overflow-hidden">
+                      <div className="p-2 border-b border-slate-100 bg-[#F8FAFC]">
+                        <Link
+                          href="/guia"
+                          onClick={() => setGuidesOpen(false)}
+                          className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#00C8D4] hover:opacity-95 text-white transition-opacity"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Compass className="w-4 h-4 text-white shrink-0" />
+                            <div className="min-w-0">
+                              <span className="block text-xs font-extrabold leading-tight">
+                                Ver todas las guías
+                              </span>
+                              <span className="block text-[10px] text-white/90 font-medium truncate">
+                                Guías de destinos, playas, montañas y rutas
+                              </span>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-white shrink-0" />
+                        </Link>
+                      </div>
+
+                      <div className="p-2 space-y-0.5">
+                        {GUIDE_DROPDOWN_ITEMS.map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setGuidesOpen(false)}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-colors ${
+                              location === item.href
+                                ? "bg-pink-50/70 text-brand-magenta"
+                                : "text-slate-700 hover:bg-slate-50 hover:text-brand-magenta"
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <span className="block text-xs font-bold leading-snug truncate">
+                                {item.label}
+                              </span>
+                              <span className="block text-[10px] text-slate-400 font-medium truncate">
+                                {item.subtitle}
+                              </span>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           ))}
         </nav>
 
@@ -298,18 +438,76 @@ export function Navbar() {
       {mobileOpen && (
         <div className="xl:hidden bg-white border-t border-gray-100 px-4 py-3 pb-6 flex flex-col gap-1 shadow-lg max-h-[calc(100vh-60px)] max-h-[calc(100dvh-60px)] overflow-y-auto overscroll-contain hdv-owner-sidebar-scroll animate-in fade-in slide-in-from-top-2 duration-150">
           {visibleLinks.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                location === l.href 
-                  ? "text-brand-magenta bg-pink-50/30" 
-                  : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-              }`}
-            >
-              {l.icon}
-              {l.label}
-            </Link>
+            <div key={l.href} className="contents">
+              <Link
+                href={l.href}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                  location === l.href 
+                    ? "text-brand-magenta bg-pink-50/30" 
+                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                }`}
+              >
+                {l.icon}
+                {l.label}
+              </Link>
+
+              {l.href === "/destinos" && (
+                <div className="rounded-xl border border-slate-100 bg-slate-50/50">
+                  <button
+                    type="button"
+                    aria-expanded={mobileGuidesOpen}
+                    onClick={() => setMobileGuidesOpen((v) => !v)}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                      isGuidesActive
+                        ? "text-brand-magenta bg-pink-50/30"
+                        : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <BookOpen className="w-4 h-4 text-[#00C8D4]" />
+                      <span>Guías</span>
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-150 ${
+                        mobileGuidesOpen ? "rotate-180 text-brand-magenta" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {mobileGuidesOpen && (
+                    <div className="px-2 pb-2 pt-1 flex flex-col gap-1 border-t border-slate-100">
+                      <Link
+                        href="/guia"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#00C8D4] text-white text-xs font-bold"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Compass className="w-3.5 h-3.5 text-white shrink-0" />
+                          <span>Ver todas las guías</span>
+                        </span>
+                        <ChevronRight className="w-3.5 h-3.5 text-white shrink-0" />
+                      </Link>
+
+                      {GUIDE_DROPDOWN_ITEMS.map((item) => (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMobileOpen(false)}
+                          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
+                            location === item.href
+                              ? "text-brand-magenta bg-pink-50/50 font-bold"
+                              : "text-slate-600 hover:bg-white hover:text-brand-magenta"
+                          }`}
+                        >
+                          <span className="truncate">{item.label}</span>
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           ))}
           
           <Link
