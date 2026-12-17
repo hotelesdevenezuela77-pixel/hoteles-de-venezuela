@@ -271,41 +271,44 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
 
         {/* KPIs de Estado Forense en Modo Claro */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
-          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5 min-w-0 overflow-hidden">
             <div className="w-10 h-10 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 shadow-xs">
               <Globe className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1 overflow-hidden">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
                 Dominio Propio & Matriz
               </span>
-              <span className="text-sm font-black text-[#0f172a] block mt-0.5 truncate">
+              <span
+                className="text-xs sm:text-sm font-black text-[#0f172a] block mt-0.5 leading-tight break-all"
+                title={effectiveDomain}
+              >
                 {effectiveDomain}
               </span>
-              <span className="text-[11px] text-emerald-700 font-bold">
+              <span className="text-[11px] text-emerald-700 font-bold block mt-1 leading-snug break-words">
                 ● SSL + Edge Forense Activo
               </span>
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5 min-w-0 overflow-hidden">
             <div className="w-10 h-10 rounded-xl bg-[#9B00CC] text-white flex items-center justify-center shrink-0 shadow-xs">
               <MapPin className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1 overflow-hidden">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
                 Última Ubicación / IP Verificada
               </span>
-              <span className="text-sm font-black text-[#0f172a] block mt-0.5">
+              <span className="text-sm font-black text-[#0f172a] block mt-0.5 leading-tight break-words">
                 {lastVerifiedLocation}
               </span>
-              <span className="text-[11px] text-slate-500 font-mono font-semibold">
+              <span className="text-[11px] text-slate-500 font-mono font-semibold block mt-1 break-all">
                 {lastVerifiedIp}
               </span>
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5 min-w-0 overflow-hidden">
             <div
               className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs ${
                 control?.security_lock ? "bg-[#FF0096]" : "bg-emerald-600"
@@ -313,24 +316,24 @@ export const SecurityAuditDashboard: React.FC<SecurityAuditDashboardProps> = ({
             >
               {control?.security_lock ? <Lock className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
             </div>
-            <div>
+            <div className="min-w-0 flex-1 overflow-hidden">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
                 Edición Bancos & Contactos
               </span>
-              <span className="text-sm font-black text-[#0f172a] block mt-0.5">
+              <span className="text-sm font-black text-[#0f172a] block mt-0.5 leading-tight break-words">
                 {control?.security_lock ? "Bloqueo Quirúrgico Activo" : "Operación Normal Verificada"}
               </span>
-              <span className="text-[11px] text-slate-600 font-semibold">
+              <span className="text-[11px] text-slate-600 font-semibold block mt-1 leading-snug break-words">
                 Reservas públicas 100% activas
               </span>
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5">
+          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-start gap-3.5 min-w-0 overflow-hidden">
             <div className="w-10 h-10 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0 shadow-xs">
               <Activity className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1 overflow-hidden">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">
                 Eventos Forenses Registrados
               </span>
