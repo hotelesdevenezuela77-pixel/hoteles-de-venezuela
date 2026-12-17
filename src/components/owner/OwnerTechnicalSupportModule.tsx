@@ -1,5 +1,10 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import {
+  isTableUnavailable,
+  markTableUnavailableIfMissing,
+  resolvePersistableEstablishmentId,
+} from "@/lib/ownerPersistence";
 import { 
   LifeBuoy, 
   Wrench, 
@@ -71,11 +76,17 @@ const PRIORITY_OPTIONS = [
 interface OwnerTechnicalSupportModuleProps {
   establishmentId: number;
   establishmentName: string;
+  establishmentSlug?: string;
 }
 
-export function OwnerTechnicalSupportModule({ establishmentId, establishmentName }: OwnerTechnicalSupportModuleProps) {
+export function OwnerTechnicalSupportModule({
+  establishmentId,
+  establishmentName,
+  establishmentSlug,
+}: OwnerTechnicalSupportModuleProps) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const resolvedEstIdRef = useRef<number | null>(null);
   const [viewMode, setViewMode] = useState<"kanban" | "calendar" | "list">("kanban");
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
   const [searchQuery, setSearchQuery] = useState("");
@@ -112,58 +123,99 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
   };
 
   useEffect(() => {
-    fetchTickets();
-  }, [establishmentId]);
+    void fetchTickets();
+  }, [establishmentId, establishmentSlug, establishmentName]);
+
+  const readLocalTickets = (): SupportTicket[] => {
+    const saved = localStorage.getItem(localKey);
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed)
+        ? parsed.filter((t: any) => !String(t?.id || "").startsWith("tk-demo-"))
+        : [];
+    } catch {
+      return [];
+    }
+  };
 
   const fetchTickets = async () => {
     setLoading(true);
     try {
-      // 1. Try DB fetch
-      const { data, error } = await supabase
-        .from("support_tickets")
-        .select("*")
-        .eq("establishment_id", establishmentId)
-        .order("created_at", { ascending: false });
+      const realEstId = await resolvePersistableEstablishmentId({
+        establishmentId,
+        establishmentSlug,
+        establishmentName,
+      });
+      resolvedEstIdRef.current = realEstId;
 
-      if (!error && data && data.length > 0) {
-        setTickets(data as SupportTicket[]);
-        setLoading(false);
-        return;
+      if (realEstId && !isTableUnavailable("support_tickets")) {
+        const { data, error } = await supabase
+          .from("support_tickets")
+          .select("*")
+          .eq("establishment_id", realEstId)
+          .order("created_at", { ascending: false });
+
+        if (!error && Array.isArray(data)) {
+          const remoteList = (data as SupportTicket[]).filter(
+            (t) => !String(t?.id || "").startsWith("tk-demo-")
+          );
+          setTickets(remoteList);
+          localStorage.setItem(localKey, JSON.stringify(remoteList));
+          setLoading(false);
+          return;
+        }
+        markTableUnavailableIfMissing("support_tickets", error);
       }
     } catch (err) {
       console.warn("DB Support tickets fetch error, using local storage fallback", err);
     }
 
-    // 2. Fallback to localStorage (filter out any old demo tickets)
-    const saved = localStorage.getItem(localKey);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved).filter((t: any) => !t.id?.startsWith("tk-demo-"));
-        setTickets(parsed);
-        localStorage.setItem(localKey, JSON.stringify(parsed));
-        setLoading(false);
-        return;
-      } catch (e) {}
-    }
-
-    // 3. Initial state is empty for new establishments
-    const initialDemos: SupportTicket[] = [];
-
-    setTickets(initialDemos);
-    localStorage.setItem(localKey, JSON.stringify(initialDemos));
+    // 2. Fallback seguro a localStorage (sin datos demo)
+    const localList = readLocalTickets();
+    setTickets(localList);
+    localStorage.setItem(localKey, JSON.stringify(localList));
     setLoading(false);
   };
 
-  const saveTicketsState = (updatedList: SupportTicket[]) => {
+  const persistTicketToSupabase = async (ticketToSync: SupportTicket) => {
+    try {
+      const realEstId =
+        resolvedEstIdRef.current ??
+        (await resolvePersistableEstablishmentId({
+          establishmentId,
+          establishmentSlug,
+          establishmentName,
+        }));
+      resolvedEstIdRef.current = realEstId;
+
+      if (!realEstId || isTableUnavailable("support_tickets")) return;
+
+      const payload = {
+        ...ticketToSync,
+        establishment_id: realEstId,
+        resolved_at: ticketToSync.resolved_at || null,
+      };
+
+      const { error } = await supabase
+        .from("support_tickets")
+        .upsert(payload, { onConflict: "id" });
+
+      if (error) {
+        markTableUnavailableIfMissing("support_tickets", error);
+      }
+    } catch {
+      // Mantiene respaldo local
+    }
+  };
+
+  const saveTicketsState = (updatedList: SupportTicket[], changedTicket?: SupportTicket) => {
     setTickets(updatedList);
     localStorage.setItem(localKey, JSON.stringify(updatedList));
 
-    // Async sync to Supabase if table exists
-    (async () => {
-      try {
-        await supabase.from("support_tickets").upsert(updatedList);
-      } catch (e) {}
-    })();
+    if (changedTicket) {
+      void persistTicketToSupabase(changedTicket);
+    }
   };
 
   // Open modal for New Ticket
@@ -207,10 +259,11 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
 
     if (selectedTicket) {
       // Update
+      let changedTicket: SupportTicket | undefined;
       const updated = tickets.map(t => {
         if (t.id === selectedTicket.id) {
           const isResolving = formStatus === "solucionado" && t.status !== "solucionado";
-          return {
+          changedTicket = {
             ...t,
             code: formCode || t.code,
             subject: formSubject,
@@ -225,16 +278,17 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
             resolution_notes: formResolutionNotes,
             resolved_at: isResolving ? new Date().toISOString() : t.resolved_at
           };
+          return changedTicket;
         }
         return t;
       });
-      saveTicketsState(updated);
+      saveTicketsState(updated, changedTicket);
     } else {
       // Create
       const newTicket: SupportTicket = {
         id: `tk-${Date.now()}`,
         code: formCode || generateCode(),
-        establishment_id: establishmentId,
+        establishment_id: resolvedEstIdRef.current ?? establishmentId,
         establishment_name: establishmentName,
         client_name: formClientName,
         client_email: formClientEmail,
@@ -249,17 +303,39 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
         resolution_notes: formResolutionNotes,
         resolved_at: formStatus === "solucionado" ? new Date().toISOString() : undefined
       };
-      saveTicketsState([newTicket, ...tickets]);
+      saveTicketsState([newTicket, ...tickets], newTicket);
     }
 
     setModalOpen(false);
   };
 
   // Delete ticket
-  const handleDeleteTicket = (id: string) => {
+  const handleDeleteTicket = async (id: string) => {
     if (confirm("¿Estás seguro de eliminar este ticket de soporte técnico?")) {
       const updated = tickets.filter(t => t.id !== id);
       saveTicketsState(updated);
+
+      try {
+        const realEstId =
+          resolvedEstIdRef.current ??
+          (await resolvePersistableEstablishmentId({
+            establishmentId,
+            establishmentSlug,
+            establishmentName,
+          }));
+        if (realEstId && !isTableUnavailable("support_tickets")) {
+          const { error } = await supabase
+            .from("support_tickets")
+            .delete()
+            .eq("id", id)
+            .eq("establishment_id", realEstId);
+          if (error) {
+            markTableUnavailableIfMissing("support_tickets", error);
+          }
+        }
+      } catch {
+        // Mantiene borrado local
+      }
     }
   };
 
@@ -271,18 +347,20 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
       return;
     }
 
+    let changedTicket: SupportTicket | undefined;
     const updated = tickets.map(t => {
       if (t.id === draggedTicket.id) {
-        return {
+        changedTicket = {
           ...t,
           status: targetStatus,
           resolved_at: targetStatus === "solucionado" ? new Date().toISOString() : t.resolved_at
         };
+        return changedTicket;
       }
       return t;
     });
 
-    saveTicketsState(updated);
+    saveTicketsState(updated, changedTicket);
     setDraggedTicket(null);
   };
 
@@ -294,17 +372,19 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
       return;
     }
 
+    let changedTicket: SupportTicket | undefined;
     const updated = tickets.map(t => {
       if (t.id === draggedTicket.id) {
-        return {
+        changedTicket = {
           ...t,
           scheduled_date: targetDateStr
         };
+        return changedTicket;
       }
       return t;
     });
 
-    saveTicketsState(updated);
+    saveTicketsState(updated, changedTicket);
     setDraggedTicket(null);
   };
 
@@ -540,8 +620,15 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                     onEdit={() => handleOpenEditModal(ticket)}
                     onDelete={() => handleDeleteTicket(ticket.id)}
                     onQuickResolve={() => {
-                      const updated = tickets.map(t => t.id === ticket.id ? { ...t, status: "solucionado" as const, resolved_at: new Date().toISOString() } : t);
-                      saveTicketsState(updated);
+                      let changedTicket: SupportTicket | undefined;
+                      const updated = tickets.map(t => {
+                        if (t.id === ticket.id) {
+                          changedTicket = { ...t, status: "solucionado" as const, resolved_at: new Date().toISOString() };
+                          return changedTicket;
+                        }
+                        return t;
+                      });
+                      saveTicketsState(updated, changedTicket);
                     }}
                   />
                 ))
@@ -582,8 +669,15 @@ export function OwnerTechnicalSupportModule({ establishmentId, establishmentName
                     onEdit={() => handleOpenEditModal(ticket)}
                     onDelete={() => handleDeleteTicket(ticket.id)}
                     onQuickReopen={() => {
-                      const updated = tickets.map(t => t.id === ticket.id ? { ...t, status: "en_proceso" as const } : t);
-                      saveTicketsState(updated);
+                      let changedTicket: SupportTicket | undefined;
+                      const updated = tickets.map(t => {
+                        if (t.id === ticket.id) {
+                          changedTicket = { ...t, status: "en_proceso" as const };
+                          return changedTicket;
+                        }
+                        return t;
+                      });
+                      saveTicketsState(updated, changedTicket);
                     }}
                   />
                 ))

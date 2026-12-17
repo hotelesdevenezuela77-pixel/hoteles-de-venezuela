@@ -5037,6 +5037,7 @@ export function OwnerDashboard() {
             key={`agenda-${activeEstablishment.id}`}
             establishmentId={activeEstablishment.id}
             establishmentName={activeEstablishment?.name || "Mi Establecimiento"}
+            establishmentSlug={activeEstablishment?.slug || ""}
           />
         )}
 
@@ -5057,6 +5058,7 @@ export function OwnerDashboard() {
             key={`soporte-${activeEstablishment.id}`}
             establishmentId={activeEstablishment.id}
             establishmentName={activeEstablishment?.name || "Mi Establecimiento"}
+            establishmentSlug={activeEstablishment?.slug || ""}
           />
         )}
 
@@ -5114,7 +5116,32 @@ export function OwnerDashboard() {
 
         {/* CLUB POS TAB */}
         {activeTab === "pos" && (
-          <POSModule customConfig={currentTenantConfig || undefined} />
+          <POSModule
+            key={`pos-${activeEstablishment.id}`}
+            customConfig={
+              scopedTenantConfig || {
+                establishment_id: activeEstablishment.id,
+                slug: activeEstablishment?.slug || "",
+                name: activeEstablishment?.name || "Mi Establecimiento",
+                template: "A",
+                domain: activeEstablishment?.website?.replace(/^https?:\/\//, "").split("/")[0] || "",
+                branding: {
+                  primary_color: "#FF0096",
+                  secondary_color: "#9B00CC",
+                  accent_color: "#00C8D4",
+                  font_title: "Playfair Display",
+                  font_body: "Montserrat",
+                },
+                modules: { reservas: true, pos: true, tareas: true, cms: true, analiticas: true },
+                contact: {
+                  phone: activeEstablishment?.phone || "",
+                  email: "",
+                  whatsapp: activeEstablishment?.whatsapp || activeEstablishment?.phone || "",
+                  instagram: "",
+                },
+              }
+            }
+          />
         )}
 
         {/* GESTIÓN DE TAREAS TAB */}
@@ -6357,7 +6384,7 @@ export function OwnerDashboard() {
                 </span>
                 <h4 className="text-2xl font-black font-serif">Membresía Anual · Trato Directo Sin Intermediarios</h4>
                 <p className="text-xs text-gray-300 leading-relaxed max-w-xl">
-                  Su establecimiento conserva el 100% de cada reserva confirmada con 0% comisiones por intermediación. Planes anuales oficiales disponibles: Esencial ($180/año), Pro ($390/año) y Elite ($790/año).
+                  Su establecimiento conserva el 100% de cada reserva confirmada con 0% comisiones por intermediación. Planes anuales oficiales disponibles: Esencial ($180/año), Hoteles 3 y 4★ ($365/año), Pro ($390/año) y Elite ($790/año).
                 </p>
                 <div className="flex flex-wrap gap-4 text-xs font-bold text-gray-300">
                   <p><span className="text-brand-magenta font-black">Tarifa Anual:</span> {activePlanSummary.price}</p>
@@ -6465,6 +6492,22 @@ export function OwnerDashboard() {
                   </table>
                 </div>
               </div>
+            </div>
+
+            {/* Flujo de Caja Interno persistido en Supabase (public.hotel_finance_transactions) */}
+            <div className="space-y-4">
+              <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider font-serif">
+                Control de Caja Interno (Ingresos y Egresos del Establecimiento)
+              </h4>
+              <FinanceModule
+                key={`finance-${activeEstablishment.id}`}
+                establishmentId={activeEstablishment.id}
+                establishmentSlug={activeEstablishment?.slug || ""}
+                establishmentName={activeEstablishment?.name || "Mi Establecimiento"}
+                primaryColor="#FF0096"
+                secondaryColor="#9B00CC"
+                accentColor="#00C8D4"
+              />
             </div>
 
           </div>

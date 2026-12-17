@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth";
 import { isStrictAdminUser } from "@/config/adminAccess";
+import { isTableUnavailable, markTableUnavailableIfMissing } from "@/lib/ownerPersistence";
 import type { SupportTicket } from "@/components/owner/OwnerTechnicalSupportModule";
 import {
   AlertTriangle,
@@ -187,18 +188,25 @@ export function AdminSoporte() {
     let remoteTickets: SupportTicket[] = [];
 
     try {
-      const { data, error } = await supabase
-        .from("support_tickets")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(300);
-
-      if (error) {
+      if (isTableUnavailable("support_tickets")) {
         setSyncWarning(
-          "Mostrando tickets locales mientras se valida la tabla support_tickets en Supabase."
+          "Mostrando tickets locales mientras se aplica la migración de support_tickets en Supabase."
         );
-      } else if (Array.isArray(data)) {
-        remoteTickets = data as SupportTicket[];
+      } else {
+        const { data, error } = await supabase
+          .from("support_tickets")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(300);
+
+        if (error) {
+          markTableUnavailableIfMissing("support_tickets", error);
+          setSyncWarning(
+            "Mostrando tickets locales mientras se valida la tabla support_tickets en Supabase."
+          );
+        } else if (Array.isArray(data)) {
+          remoteTickets = data as SupportTicket[];
+        }
       }
     } catch {
       setSyncWarning("Mostrando respaldo local de tickets de soporte.");
@@ -350,7 +358,25 @@ export function AdminSoporte() {
     syncTicketToLocalStorage(nextTicket);
 
     try {
-      await supabase.from("support_tickets").upsert(nextTicket, { onConflict: "id" });
+      if (!isTableUnavailable("support_tickets")) {
+        const safeEstId =
+          Number(nextTicket.establishment_id) > 0 && Number(nextTicket.establishment_id) < 900000
+            ? Number(nextTicket.establishment_id)
+            : null;
+        const { error } = await supabase
+          .from("support_tickets")
+          .upsert(
+            {
+              ...nextTicket,
+              establishment_id: safeEstId,
+              resolved_at: nextTicket.resolved_at || null,
+            },
+            { onConflict: "id" }
+          );
+        if (error) {
+          markTableUnavailableIfMissing("support_tickets", error);
+        }
+      }
     } catch {
       // Mantiene respaldo local
     } finally {
@@ -375,10 +401,15 @@ export function AdminSoporte() {
     setTickets((prev) => prev.map((t) => (t.id === ticket.id ? updated : t)));
     syncTicketToLocalStorage(updated);
     try {
-      await supabase
-        .from("support_tickets")
-        .update({ status: newStatus, resolved_at: updated.resolved_at || null })
-        .eq("id", ticket.id);
+      if (!isTableUnavailable("support_tickets")) {
+        const { error } = await supabase
+          .from("support_tickets")
+          .update({ status: newStatus, resolved_at: updated.resolved_at || null })
+          .eq("id", ticket.id);
+        if (error) {
+          markTableUnavailableIfMissing("support_tickets", error);
+        }
+      }
     } catch {
       // fallback local
     }
@@ -389,7 +420,12 @@ export function AdminSoporte() {
     setTickets((prev) => prev.filter((t) => t.id !== ticket.id));
     removeTicketFromLocalStorage(ticket);
     try {
-      await supabase.from("support_tickets").delete().eq("id", ticket.id);
+      if (!isTableUnavailable("support_tickets")) {
+        const { error } = await supabase.from("support_tickets").delete().eq("id", ticket.id);
+        if (error) {
+          markTableUnavailableIfMissing("support_tickets", error);
+        }
+      }
     } catch {
       // fallback local
     }

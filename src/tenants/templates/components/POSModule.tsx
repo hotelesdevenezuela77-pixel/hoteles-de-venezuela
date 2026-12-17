@@ -1,6 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useTenant } from "../../tenantContext";
 import { createTenantClient } from "../../lib/supabaseTenant";
+import {
+  createClientUuid,
+  isTableUnavailable,
+  markTableUnavailableIfMissing,
+  resolvePersistableEstablishmentId,
+} from "@/lib/ownerPersistence";
 import { 
   Coffee, Utensils, Compass, Sparkles, Plus, Minus, 
   ShoppingCart, Receipt, CheckCircle, AlertTriangle, Loader2 
@@ -55,13 +61,53 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
   const [success, setSuccess] = useState(false);
   const [recentCharges, setRecentCharges] = useState<any[]>([]);
   const [loadingCharges, setLoadingCharges] = useState(true);
+  const resolvedEstIdRef = useRef<number | null>(null);
 
-  const tenantClient = createTenantClient(config.establishment_id);
+  const localKey = `hdv_pos_charges_${config.establishment_id}`;
+
+  const readLocalCharges = (targetEstId: number) => {
+    try {
+      const scoped = JSON.parse(localStorage.getItem(localKey) || "[]");
+      const legacy = JSON.parse(localStorage.getItem("hdv_mock_pos_charges") || "[]").filter(
+        (c: any) =>
+          Number(c.establishment_id) === Number(config.establishment_id) ||
+          Number(c.establishment_id) === Number(targetEstId)
+      );
+      const mergedMap = new Map<string, any>();
+      for (const item of [...(Array.isArray(scoped) ? scoped : []), ...(Array.isArray(legacy) ? legacy : [])]) {
+        const key = String(item?.id ?? `${item?.created_at}-${item?.room_number}`);
+        if (!mergedMap.has(key)) {
+          mergedMap.set(key, {
+            ...item,
+            total_amount: Number(item?.total_amount || 0),
+          });
+        }
+      }
+      return Array.from(mergedMap.values())
+        .sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
+        .slice(0, 5);
+    } catch {
+      return [];
+    }
+  };
 
   // Cargar cargos recientes del POS
   const loadRecentCharges = async () => {
     try {
       setLoadingCharges(true);
+      const realEstId = await resolvePersistableEstablishmentId({
+        establishmentId: Number(config.establishment_id),
+        establishmentSlug: config.slug,
+        establishmentName: config.name,
+      });
+      resolvedEstIdRef.current = realEstId;
+
+      if (!realEstId || isTableUnavailable("pos_charges")) {
+        setRecentCharges(readLocalCharges(Number(config.establishment_id)));
+        return;
+      }
+
+      const tenantClient = createTenantClient(realEstId);
       const { data, error } = await tenantClient
         .from("pos_charges")
         .select("*")
@@ -69,31 +115,26 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
         .limit(5);
 
       if (error || !data) {
-        // Fallback a localStorage si la tabla no existe en el Core
-        const localKey = "hdv_mock_pos_charges";
-        const local = JSON.parse(localStorage.getItem(localKey) || "[]")
-          .filter((c: any) => c.establishment_id === config.establishment_id)
-          .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-          .slice(0, 5);
-        setRecentCharges(local);
+        markTableUnavailableIfMissing("pos_charges", error);
+        setRecentCharges(readLocalCharges(realEstId));
       } else {
-        setRecentCharges(data);
+        const normalized = data.map((row: any) => ({
+          ...row,
+          total_amount: Number(row.total_amount || 0),
+        }));
+        setRecentCharges(normalized);
+        localStorage.setItem(localKey, JSON.stringify(normalized));
       }
-    } catch (e) {
-      // Fallback
-      const localKey = "hdv_mock_pos_charges";
-      const local = JSON.parse(localStorage.getItem(localKey) || "[]")
-        .filter((c: any) => c.establishment_id === config.establishment_id)
-        .slice(0, 5);
-      setRecentCharges(local);
+    } catch {
+      setRecentCharges(readLocalCharges(Number(config.establishment_id)));
     } finally {
       setLoadingCharges(false);
     }
   };
 
   useEffect(() => {
-    loadRecentCharges();
-  }, [config.establishment_id]);
+    void loadRecentCharges();
+  }, [config.establishment_id, config.slug, config.name]);
 
   const addToCart = (item: POSItem) => {
     setCart((prev) => {
@@ -131,35 +172,52 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
     setIsSubmitting(true);
 
     const chargeDetails = cart.map((i) => `${i.item.name} (x${i.quantity})`).join(", ");
+    const chargeId = createClientUuid();
+    const nowIso = new Date().toISOString();
 
     try {
-      // Registrar en Supabase Core mediante nuestro wrapper seguro
-      const { error } = await tenantClient.from("pos_charges").insert({
-        room_number: roomNumber,
-        guest_name: guestName,
-        details: chargeDetails,
-        total_amount: totalCartPrice,
-        status: "charged_to_room",
-        items_json: JSON.stringify(cart)
-      });
+      const realEstId =
+        resolvedEstIdRef.current ??
+        (await resolvePersistableEstablishmentId({
+          establishmentId: Number(config.establishment_id),
+          establishmentSlug: config.slug,
+          establishmentName: config.name,
+        }));
+      resolvedEstIdRef.current = realEstId;
 
-      if (error) {
-        console.warn("La tabla de base de datos 'pos_charges' falló, simulando localmente:", error);
-        // Fallback localstorage
-        const localKey = "hdv_mock_pos_charges";
-        const current = JSON.parse(localStorage.getItem(localKey) || "[]");
-        current.push({
-          id: Math.floor(Math.random() * 1000000),
-          establishment_id: config.establishment_id,
-          room_number: roomNumber,
-          guest_name: guestName,
-          details: chargeDetails,
-          total_amount: totalCartPrice,
-          status: "charged_to_room",
-          created_at: new Date().toISOString()
-        });
-        localStorage.setItem(localKey, JSON.stringify(current));
+      const chargePayload = {
+        id: chargeId,
+        room_number: roomNumber.trim(),
+        guest_name: guestName.trim(),
+        details: chargeDetails,
+        total_amount: Number(totalCartPrice.toFixed(2)),
+        currency: "USD",
+        status: "charged_to_room",
+        items_json: cart,
+      };
+
+      let savedRemotely = false;
+      if (realEstId && !isTableUnavailable("pos_charges")) {
+        const tenantClient = createTenantClient(realEstId);
+        const { error } = await tenantClient.from("pos_charges").insert(chargePayload);
+        if (error) {
+          markTableUnavailableIfMissing("pos_charges", error);
+          console.warn("[Club POS] Respaldo local activado mientras se sincroniza 'pos_charges':", error);
+        } else {
+          savedRemotely = true;
+        }
       }
+
+      const nextRecord = {
+        ...chargePayload,
+        establishment_id: realEstId ?? config.establishment_id,
+        created_at: nowIso,
+      };
+
+      const existingScoped = readLocalCharges(realEstId ?? Number(config.establishment_id));
+      const nextList = [nextRecord, ...existingScoped.filter((c: any) => String(c.id) !== chargeId)].slice(0, 20);
+      localStorage.setItem(localKey, JSON.stringify(nextList));
+      setRecentCharges(nextList.slice(0, 5));
 
       setSuccess(true);
       setCart([]);
@@ -167,7 +225,9 @@ export function POSModule({ customConfig }: { customConfig?: any }) {
       setGuestName("");
       setTimeout(() => {
         setSuccess(false);
-        loadRecentCharges();
+        if (savedRemotely) {
+          void loadRecentCharges();
+        }
       }, 3000);
 
     } catch (err) {

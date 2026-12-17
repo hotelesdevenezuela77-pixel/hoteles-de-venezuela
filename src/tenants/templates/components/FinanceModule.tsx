@@ -1,7 +1,14 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "../../../lib/supabase";
-import { 
-  TrendingUp, TrendingDown, DollarSign, Plus, Trash2, 
+import {
+  createClientUuid,
+  isTableUnavailable,
+  isValidUuid,
+  markTableUnavailableIfMissing,
+  resolvePersistableEstablishmentId,
+} from "@/lib/ownerPersistence";
+import {
+  TrendingUp, TrendingDown, DollarSign, Plus, Trash2,
   Loader2, ArrowUpRight, ArrowDownRight, Tag, Calendar
 } from "lucide-react";
 
@@ -17,15 +24,25 @@ interface Transaction {
 
 interface FinanceModuleProps {
   establishmentId: number;
+  establishmentSlug?: string;
+  establishmentName?: string;
   primaryColor: string;
   secondaryColor: string;
   accentColor: string;
 }
 
-export function FinanceModule({ establishmentId, primaryColor, secondaryColor, accentColor }: FinanceModuleProps) {
+export function FinanceModule({
+  establishmentId,
+  establishmentSlug,
+  establishmentName,
+  primaryColor,
+  secondaryColor,
+  accentColor,
+}: FinanceModuleProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-  
+  const resolvedEstIdRef = useRef<number | null>(null);
+
   // Estado para nueva transacción
   const [showAddForm, setShowAddForm] = useState(false);
   const [type, setType] = useState<"income" | "expense">("expense");
@@ -36,56 +53,85 @@ export function FinanceModule({ establishmentId, primaryColor, secondaryColor, a
 
   const localKey = `hdv_finances_${establishmentId}`;
 
+  const readLocalTransactions = (): Transaction[] => {
+    const localData = localStorage.getItem(localKey);
+    if (!localData) return [];
+    try {
+      const parsed = JSON.parse(localData);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((t: any) => !["f1", "f2", "f3", "f4"].includes(String(t?.id)))
+        .map((t: any) => ({
+          ...t,
+          amount: Number(t?.amount || 0),
+        }));
+    } catch {
+      return [];
+    }
+  };
+
   // Cargar transacciones financieras (Supabase + Fallback LocalStorage)
   const loadTransactions = async () => {
     try {
       setLoading(true);
-      
+      const realEstId = await resolvePersistableEstablishmentId({
+        establishmentId,
+        establishmentSlug,
+        establishmentName,
+      });
+      resolvedEstIdRef.current = realEstId;
+
+      if (!realEstId || isTableUnavailable("hotel_finance_transactions")) {
+        setTransactions(readLocalTransactions());
+        return;
+      }
+
       const { data, error } = await supabase
         .from("hotel_finance_transactions")
         .select("*")
-        .eq("establishment_id", establishmentId)
+        .eq("establishment_id", realEstId)
         .order("created_at", { ascending: false });
 
-      if (error || !data) throw new Error("Tabla no disponible");
-      
-      setTransactions(data);
-      localStorage.setItem(localKey, JSON.stringify(data));
-    } catch (e) {
-      console.warn("[PMS Finanzas] Falló consulta remota, cargando de almacenamiento local seguro.");
-      const localData = localStorage.getItem(localKey);
-      if (localData) {
-        try {
-          const parsed = JSON.parse(localData);
-          const withoutMocks = Array.isArray(parsed)
-            ? parsed.filter((t: any) => !["f1", "f2", "f3", "f4"].includes(String(t?.id)))
-            : [];
-          setTransactions(withoutMocks);
-        } catch {
-          setTransactions([]);
-        }
-      } else {
-        setTransactions([]);
+      if (error || !data) {
+        markTableUnavailableIfMissing("hotel_finance_transactions", error);
+        setTransactions(readLocalTransactions());
+        return;
       }
+
+      const normalized: Transaction[] = data.map((row: any) => ({
+        id: String(row.id),
+        establishment_id: Number(row.establishment_id || realEstId),
+        type: row.type === "income" ? "income" : "expense",
+        amount: Number(row.amount || 0),
+        category: String(row.category || "Otros"),
+        description: String(row.description || ""),
+        created_at: row.created_at || new Date().toISOString(),
+      }));
+
+      setTransactions(normalized);
+      localStorage.setItem(localKey, JSON.stringify(normalized));
+    } catch {
+      console.warn("[PMS Finanzas] Falló consulta remota, cargando de almacenamiento local seguro.");
+      setTransactions(readLocalTransactions());
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadTransactions();
-  }, [establishmentId]);
+    void loadTransactions();
+  }, [establishmentId, establishmentSlug, establishmentName]);
 
   // Totales calculados en tiempo real
   const summary = useMemo(() => {
     let income = 0;
     let expense = 0;
-    
+
     transactions.forEach(t => {
       if (t.type === "income") income += t.amount;
       else expense += t.amount;
     });
-    
+
     return {
       income,
       expense,
@@ -99,20 +145,39 @@ export function FinanceModule({ establishmentId, primaryColor, secondaryColor, a
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) return;
 
     setIsSubmitting(true);
+    const realEstId =
+      resolvedEstIdRef.current ??
+      (await resolvePersistableEstablishmentId({
+        establishmentId,
+        establishmentSlug,
+        establishmentName,
+      }));
+    resolvedEstIdRef.current = realEstId;
+
     const newTx: Transaction = {
-      id: crypto.randomUUID(),
-      establishment_id: establishmentId,
+      id: createClientUuid(),
+      establishment_id: realEstId ?? establishmentId,
       type,
-      amount: Number(amount),
+      amount: Number(Number(amount).toFixed(2)),
       category,
-      description: description || `Transacción de ${category}`,
+      description: description.trim() || `Transacción de ${category}`,
       created_at: new Date().toISOString()
     };
 
     try {
-      const { error } = await supabase.from("hotel_finance_transactions").insert([newTx]);
-      if (error) throw error;
-      
+      if (realEstId && !isTableUnavailable("hotel_finance_transactions")) {
+        const { error } = await supabase.from("hotel_finance_transactions").insert([
+          {
+            ...newTx,
+            currency: "USD",
+          },
+        ]);
+        if (error) {
+          markTableUnavailableIfMissing("hotel_finance_transactions", error);
+          console.warn("[PMS Finanzas] Guardando transacción en respaldo local:", error);
+        }
+      }
+
       const updated = [newTx, ...transactions];
       setTransactions(updated);
       localStorage.setItem(localKey, JSON.stringify(updated));
@@ -137,19 +202,31 @@ export function FinanceModule({ establishmentId, primaryColor, secondaryColor, a
     localStorage.setItem(localKey, JSON.stringify(updated));
 
     try {
-      await supabase
-        .from("hotel_finance_transactions")
-        .delete()
-        .eq("id", id)
-        .eq("establishment_id", establishmentId);
-    } catch (err) {
+      const realEstId =
+        resolvedEstIdRef.current ??
+        (await resolvePersistableEstablishmentId({
+          establishmentId,
+          establishmentSlug,
+          establishmentName,
+        }));
+      if (realEstId && !isTableUnavailable("hotel_finance_transactions") && isValidUuid(id)) {
+        const { error } = await supabase
+          .from("hotel_finance_transactions")
+          .delete()
+          .eq("id", id)
+          .eq("establishment_id", realEstId);
+        if (error) {
+          markTableUnavailableIfMissing("hotel_finance_transactions", error);
+        }
+      }
+    } catch {
       console.warn("[PMS Finanzas] Falló borrado remoto de transacción.");
     }
   };
 
   return (
     <div className="bg-[#121620] border border-white/5 rounded-3xl p-6 shadow-xl space-y-6">
-      
+
       {/* Header del Módulo */}
       <div className="flex items-center justify-between border-b border-white/5 pb-4">
         <div className="flex items-center gap-3">
@@ -220,7 +297,7 @@ export function FinanceModule({ establishmentId, primaryColor, secondaryColor, a
                 <option value="income" className="bg-[#121620]">Ingreso (Entrada)</option>
               </select>
             </div>
-            
+
             <div>
               <label className="block text-[9px] uppercase font-bold text-gray-500 tracking-wider mb-1.5">Monto ($ USD)</label>
               <input
@@ -327,15 +404,13 @@ export function FinanceModule({ establishmentId, primaryColor, secondaryColor, a
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-center">
-                    <span className={`px-2 py-0.5 rounded-full font-black text-[9px] uppercase tracking-wider ${
-                      t.type === "income" ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400"
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded-full font-black text-[9px] uppercase tracking-wider ${t.type === "income" ? "bg-emerald-500/10 text-emerald-400" : "bg-rose-500/10 text-rose-400"
+                      }`}>
                       {t.type === "income" ? "Ingreso" : "Egreso"}
                     </span>
                   </td>
-                  <td className={`py-3.5 px-4 text-right font-mono font-bold text-xs ${
-                    t.type === "income" ? "text-emerald-400" : "text-rose-400"
-                  }`}>
+                  <td className={`py-3.5 px-4 text-right font-mono font-bold text-xs ${t.type === "income" ? "text-emerald-400" : "text-rose-400"
+                    }`}>
                     {t.type === "income" ? "+" : "-"}${t.amount.toFixed(2)}
                   </td>
                   <td className="py-3.5 px-4 text-right">

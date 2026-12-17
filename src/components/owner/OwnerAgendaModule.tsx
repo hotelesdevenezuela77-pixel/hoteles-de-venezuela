@@ -1,5 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import {
+  createClientUuid,
+  isTableUnavailable,
+  isValidUuid,
+  markTableUnavailableIfMissing,
+  resolvePersistableEstablishmentId,
+} from "@/lib/ownerPersistence";
 import { 
   Calendar as CalendarIcon, 
   Clock, 
@@ -57,14 +64,16 @@ const COLORS_PALETTE = [
 interface OwnerAgendaModuleProps {
   establishmentId: number;
   establishmentName: string;
+  establishmentSlug?: string;
 }
 
-export function OwnerAgendaModule({ establishmentId, establishmentName }: OwnerAgendaModuleProps) {
+export function OwnerAgendaModule({ establishmentId, establishmentName, establishmentSlug }: OwnerAgendaModuleProps) {
   // Estados principales de la agenda del cliente
   const [events, setEvents] = useState<OwnerAgendaEvent[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [viewMode, setViewMode] = useState<"month" | "week" | "day">("month");
   const [currentDate, setCurrentDate] = useState<Date>(new Date());
+  const resolvedEstIdRef = useRef<number | null>(null);
   
   // Sincronización Google Calendar
   const [googleConnected, setGoogleConnected] = useState<boolean>(() => {
@@ -91,36 +100,57 @@ export function OwnerAgendaModule({ establishmentId, establishmentName }: OwnerA
 
   // Cargar eventos aislados por cliente/establecimiento
   useEffect(() => {
-    fetchEvents();
-  }, [establishmentId]);
+    setGoogleConnected(localStorage.getItem(`hdv_google_cal_owner_${establishmentId}`) === "true");
+    void fetchEvents();
+  }, [establishmentId, establishmentSlug, establishmentName]);
+
+  const getRealEstablishmentId = async (): Promise<number | null> => {
+    const resolved = await resolvePersistableEstablishmentId({
+      establishmentId,
+      establishmentSlug,
+      establishmentName,
+    });
+    resolvedEstIdRef.current = resolved;
+    return resolved;
+  };
 
   const fetchEvents = async () => {
     setLoading(true);
     try {
-      // 1. Consultar eventos en Supabase con aislamiento por establishment_id
+      const realEstId = await getRealEstablishmentId();
+
+      // Si es un Pre-Registro sin fila real en public.establishments o la tabla no está lista, usar respaldo local sin disparar 404/FK
+      if (!realEstId || isTableUnavailable("establishment_calendar_events")) {
+        loadLocalStorageEvents();
+        return;
+      }
+
+      // 1. Consultar eventos en Supabase con aislamiento por establishment_id real
       const { data, error } = await supabase
         .from("establishment_calendar_events")
         .select("*")
-        .eq("establishment_id", establishmentId)
+        .eq("establishment_id", realEstId)
         .order("start_date", { ascending: true });
 
-      if (!error && data) {
-        const mapped: OwnerAgendaEvent[] = data.map((d: any) => ({
-          id: d.id.toString(),
-          establishment_id: d.establishment_id,
-          title: d.title,
-          description: d.description || "",
-          start_date: d.start_date,
-          end_date: d.end_date,
-          event_type: d.event_type || "tarea",
-          status: d.status || "pendiente",
-          color: d.color || "#00C8D4"
-        }));
-        setEvents(mapped);
-        localStorage.setItem(localKey, JSON.stringify(mapped));
-      } else {
+      if (error) {
+        markTableUnavailableIfMissing("establishment_calendar_events", error);
         loadLocalStorageEvents();
+        return;
       }
+
+      const mapped: OwnerAgendaEvent[] = (data || []).map((d: any) => ({
+        id: String(d.id),
+        establishment_id: Number(d.establishment_id || realEstId),
+        title: String(d.title || ""),
+        description: d.description || "",
+        start_date: d.start_date,
+        end_date: d.end_date,
+        event_type: d.event_type || "tarea",
+        status: d.status || "pendiente",
+        color: d.color || "#00C8D4"
+      }));
+      setEvents(mapped);
+      localStorage.setItem(localKey, JSON.stringify(mapped));
     } catch (err) {
       console.warn("[Agenda Cliente] Error leyendo Supabase, cargando almacenamiento local seguro:", err);
       loadLocalStorageEvents();
@@ -196,9 +226,12 @@ export function OwnerAgendaModule({ establishmentId, establishmentName }: OwnerA
     const startISO = new Date(formStart).toISOString();
     const endISO = new Date(formEnd).toISOString();
 
+    const realEstId = resolvedEstIdRef.current ?? (await getRealEstablishmentId());
+    const targetEstId = realEstId ?? establishmentId;
+
     const eventData = {
-      establishment_id: establishmentId,
-      title: formTitle,
+      establishment_id: targetEstId,
+      title: formTitle.trim(),
       description: formDescription,
       start_date: startISO,
       end_date: endISO,
@@ -210,34 +243,47 @@ export function OwnerAgendaModule({ establishmentId, establishmentName }: OwnerA
     try {
       if (selectedEvent) {
         // EDITAR EVENTO
-        await supabase
-          .from("establishment_calendar_events")
-          .update(eventData)
-          .eq("id", selectedEvent.id);
+        if (realEstId && !isTableUnavailable("establishment_calendar_events") && isValidUuid(selectedEvent.id)) {
+          const { error } = await supabase
+            .from("establishment_calendar_events")
+            .update(eventData)
+            .eq("id", selectedEvent.id)
+            .eq("establishment_id", realEstId);
+          if (error) {
+            markTableUnavailableIfMissing("establishment_calendar_events", error);
+          }
+        }
 
-        const updated = events.map(ev => 
+        const updated = events.map(ev =>
           ev.id === selectedEvent.id ? { ...ev, ...eventData } : ev
         );
         saveEventsList(updated);
       } else {
         // CREAR NUEVO EVENTO
-        const tempId = Date.now().toString();
-        
-        const { data } = await supabase
-          .from("establishment_calendar_events")
-          .insert([eventData])
-          .select();
+        const generatedId = createClientUuid();
+        let savedId = generatedId;
 
-        const newId = data && data[0] ? data[0].id.toString() : tempId;
-        const newEv: OwnerAgendaEvent = { id: newId, ...eventData };
+        if (realEstId && !isTableUnavailable("establishment_calendar_events")) {
+          const { data, error } = await supabase
+            .from("establishment_calendar_events")
+            .insert([{ id: generatedId, ...eventData }])
+            .select();
 
+          if (error) {
+            markTableUnavailableIfMissing("establishment_calendar_events", error);
+          } else if (data && data[0]?.id) {
+            savedId = String(data[0].id);
+          }
+        }
+
+        const newEv: OwnerAgendaEvent = { id: savedId, ...eventData };
         saveEventsList([...events, newEv]);
       }
     } catch (err) {
       console.warn("Error guardando evento:", err);
       if (!selectedEvent) {
-        const tempId = Date.now().toString();
-        saveEventsList([...events, { id: tempId, ...eventData }]);
+        const fallbackId = createClientUuid();
+        saveEventsList([...events, { id: fallbackId, ...eventData }]);
       }
     }
 
@@ -249,7 +295,17 @@ export function OwnerAgendaModule({ establishmentId, establishmentName }: OwnerA
     if (!confirm("¿Deseas eliminar este evento de tu agenda?")) return;
 
     try {
-      await supabase.from("establishment_calendar_events").delete().eq("id", id);
+      const realEstId = resolvedEstIdRef.current ?? (await getRealEstablishmentId());
+      if (realEstId && !isTableUnavailable("establishment_calendar_events") && isValidUuid(id)) {
+        const { error } = await supabase
+          .from("establishment_calendar_events")
+          .delete()
+          .eq("id", id)
+          .eq("establishment_id", realEstId);
+        if (error) {
+          markTableUnavailableIfMissing("establishment_calendar_events", error);
+        }
+      }
     } catch (err) {
       console.warn("Delete DB error:", err);
     }
@@ -288,13 +344,20 @@ export function OwnerAgendaModule({ establishmentId, establishmentName }: OwnerA
     };
 
     try {
-      await supabase
-        .from("establishment_calendar_events")
-        .update({
-          start_date: updatedEvent.start_date,
-          end_date: updatedEvent.end_date
-        })
-        .eq("id", draggedEvent.id);
+      const realEstId = resolvedEstIdRef.current ?? (await getRealEstablishmentId());
+      if (realEstId && !isTableUnavailable("establishment_calendar_events") && isValidUuid(draggedEvent.id)) {
+        const { error } = await supabase
+          .from("establishment_calendar_events")
+          .update({
+            start_date: updatedEvent.start_date,
+            end_date: updatedEvent.end_date
+          })
+          .eq("id", draggedEvent.id)
+          .eq("establishment_id", realEstId);
+        if (error) {
+          markTableUnavailableIfMissing("establishment_calendar_events", error);
+        }
+      }
     } catch (err) {
       console.warn("Error reasignando fecha drag-drop:", err);
     }

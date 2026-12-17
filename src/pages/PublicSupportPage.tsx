@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { supabase } from "../lib/supabase";
+import { isTableUnavailable, markTableUnavailableIfMissing } from "../lib/ownerPersistence";
 import { 
   LifeBuoy, 
   Wrench, 
@@ -125,8 +126,18 @@ export function PublicSupportPage() {
     };
 
     try {
-      // 1. Try DB Save to support_tickets
-      await supabase.from("support_tickets").insert([newTicket]);
+      // 1. Try DB Save to support_tickets (establishment_id = null para tickets públicos generales)
+      if (!isTableUnavailable("support_tickets")) {
+        const { error } = await supabase.from("support_tickets").insert([
+          {
+            ...newTicket,
+            establishment_id: null,
+          },
+        ]);
+        if (error) {
+          markTableUnavailableIfMissing("support_tickets", error);
+        }
+      }
     } catch (err) {
       console.warn("DB insert fallback to local storage:", err);
     }
@@ -158,18 +169,23 @@ export function PublicSupportPage() {
 
     // 1. Check Supabase DB
     try {
-      const { data, error } = await supabase
-        .from("support_tickets")
-        .select("*")
-        .or(`code.ilike.%${query}%,client_email.ilike.%${query}%`)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      if (!isTableUnavailable("support_tickets")) {
+        const { data, error } = await supabase
+          .from("support_tickets")
+          .select("*")
+          .or(`code.ilike.%${query}%,client_email.ilike.%${query}%`)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
 
-      if (!error && data) {
-        setLookupResult(data as SupportTicket);
-        setIsSearching(false);
-        return;
+        if (!error && data) {
+          setLookupResult(data as SupportTicket);
+          setIsSearching(false);
+          return;
+        }
+        if (error) {
+          markTableUnavailableIfMissing("support_tickets", error);
+        }
       }
     } catch (err) {
       console.warn("Supabase lookup error:", err);
