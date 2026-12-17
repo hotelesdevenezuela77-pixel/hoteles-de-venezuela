@@ -23,6 +23,7 @@ import {
   Users,
 } from "lucide-react";
 import { SeoHead } from "@/components/seo/SeoHead";
+import { LocationMapBlock, parseValidCoordinates } from "@/components/shared/LocationMapBlock";
 import {
   buildInstagramHref,
   buildWhatsAppHref,
@@ -64,35 +65,19 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
     return parts;
   }, [destino, ciudad, sector, estado]);
 
-  const hasCoordinates =
-    typeof guia.latitud === "number" &&
-    Number.isFinite(guia.latitud) &&
-    guia.latitud >= -90 &&
-    guia.latitud <= 90 &&
-    typeof guia.longitud === "number" &&
-    Number.isFinite(guia.longitud) &&
-    guia.longitud >= -180 &&
-    guia.longitud <= 180 &&
-    !(guia.latitud === 0 && guia.longitud === 0);
+  const validCoords = parseValidCoordinates(guia.latitud, guia.longitud);
+  const hasCoordinates = Boolean(validCoords);
 
   const coordinatesLabel =
     cleanGuiaText(guia.coordenadas_texto) ||
-    (hasCoordinates
-      ? `${guia.latitud!.toFixed(4)}, ${guia.longitud!.toFixed(4)}`
+    (validCoords
+      ? `${validCoords.lat.toFixed(4)}, ${validCoords.lng.toFixed(4)}`
       : null);
 
-  const mapsHref = hasCoordinates
+  const mapsHref = validCoords
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-        `${guia.latitud},${guia.longitud}`
+        `${validCoords.lat},${validCoords.lng}`
       )}`
-    : null;
-
-  const mapEmbedSrc = hasCoordinates
-    ? `https://maps.google.com/maps?q=${guia.latitud},${guia.longitud}&z=15&output=embed`
-    : null;
-
-  const mapDirectionsHref = hasCoordinates
-    ? `https://www.google.com/maps/dir/?api=1&destination=${guia.latitud},${guia.longitud}`
     : null;
 
   const extractoCorto = cleanGuiaText(datos.extracto_corto);
@@ -564,39 +549,12 @@ export function GuiaEntityTemplate({ guia }: GuiaEntityTemplateProps) {
               </div>
             )}
 
-            {/* Mapa de ubicación de referencia (patrón reutilizado de EstablecimientoDetalle) */}
-            {hasCoordinates && mapEmbedSrc && mapDirectionsHref && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0f172a]">
-                    <MapPin className="w-3.5 h-3.5 text-[#00C8D4] shrink-0" />
-                    <span>Mapa de ubicación en la zona</span>
-                  </div>
-                  <a
-                    href={mapDirectionsHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-colors"
-                  >
-                    <Navigation className="w-3.5 h-3.5 text-[#00C8D4]" />
-                    <span>¿Cómo llegar? (Ruta GPS)</span>
-                    <ExternalLink className="w-3 h-3 text-slate-400" />
-                  </a>
-                </div>
-                <div className="rounded-2xl overflow-hidden border border-slate-200 h-60 sm:h-72 shadow-xs relative bg-slate-100">
-                  <iframe
-                    title={`Ubicación de ${titulo}`}
-                    width="100%"
-                    height="100%"
-                    style={{ border: 0 }}
-                    loading="lazy"
-                    allowFullScreen
-                    referrerPolicy="no-referrer-when-downgrade"
-                    src={mapEmbedSrc}
-                  />
-                </div>
-              </div>
-            )}
+            {/* Mapa de ubicación de referencia compartido */}
+            <LocationMapBlock
+              title={titulo}
+              latitud={guia.latitud}
+              longitud={guia.longitud}
+            />
 
             {notasOperativas.length > 0 && (
               <div className="rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4 sm:p-5 space-y-2.5">

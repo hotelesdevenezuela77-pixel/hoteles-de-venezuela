@@ -36,6 +36,7 @@ import {
   isRestrictedSandboxOwnerEmail
 } from "../lib/ownerAccessPolicy";
 import { SeoHead } from "@/components/seo/SeoHead";
+import { LocationMapBlock, parseValidCoordinates } from "@/components/shared/LocationMapBlock";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 import { EstablishmentV15DetailSections } from "@/components/establishment/EstablishmentV15DetailSections";
 import { DirectWhatsAppReservationSection } from "@/components/establishment/DirectWhatsAppReservationSection";
@@ -727,8 +728,16 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             features: dbData.features,
             has_reservations_enabled: dbData.has_reservations_enabled || false,
             images: allImages,
-            latitude: dbData.latitude,
-            longitude: dbData.longitude,
+            latitude:
+              parseValidCoordinates(
+                dbData.latitude ?? (dbData as any).latitud ?? validatedReceipt?.latitude,
+                dbData.longitude ?? (dbData as any).longitud ?? validatedReceipt?.longitude
+              )?.lat ?? undefined,
+            longitude:
+              parseValidCoordinates(
+                dbData.latitude ?? (dbData as any).latitud ?? validatedReceipt?.latitude,
+                dbData.longitude ?? (dbData as any).longitud ?? validatedReceipt?.longitude
+              )?.lng ?? undefined,
             hours: dbData.hours,
             whatsapp: validatedReceipt?.whatsappNumber || tenantContact?.whatsapp || dbData.whatsapp,
             status: dbData.status || "approved",
@@ -2670,20 +2679,14 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 )}
               </div>
 
-              {/* Google Map Embed */}
-              {establishment.latitude && establishment.longitude && (
-                <div className="rounded-2xl overflow-hidden border border-slate-200 h-40 shadow-xs relative mt-4">
-                  <iframe
-                    title="Ubicación del establecimiento"
-                    width="100%"
-                    height="100%"
-                    style={{ border: 0 }}
-                    loading="lazy"
-                    allowFullScreen
-                    src={`https://maps.google.com/maps?q=${establishment.latitude},${establishment.longitude}&z=15&output=embed`}
-                  ></iframe>
-                </div>
-              )}
+              {/* Mapa de ubicación en la zona (mismo bloque compartido con /guia/:slug) */}
+              <LocationMapBlock
+                title={establishment.name}
+                latitud={establishment.latitude}
+                longitud={establishment.longitude}
+                heightClassName="h-52 sm:h-56"
+                className="mt-4 pt-4 border-t border-slate-100"
+              />
 
               {/* Action Buttons */}
               <div className="space-y-3 pt-4 border-t border-slate-100 mt-4">
@@ -2711,20 +2714,6 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     <Bed className="w-4 h-4 text-white" />
                     <span>Ver Hospedajes Cercanos (0% Comisión)</span>
                   </button>
-                )}
-
-                {establishment.latitude && establishment.longitude && (
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${establishment.latitude},${establishment.longitude}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block"
-                  >
-                    <button className="w-full bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer">
-                      <Navigation className="w-4 h-4 text-[#00C8D4]" />
-                      ¿Cómo llegar? (Ruta GPS)
-                    </button>
-                  </a>
                 )}
               </div>
             </div>
