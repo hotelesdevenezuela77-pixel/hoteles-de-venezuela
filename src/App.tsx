@@ -9,6 +9,11 @@ import { Home } from "./pages/Home";
 import { TENANTS_REGISTRY } from "./tenants/tenantContext";
 import { AdminLayout } from "./components/admin/AdminLayout";
 import { isStrictAdminUser } from "./config/adminAccess";
+import {
+  attemptChunkRecoveryOnce,
+  forceCleanReload,
+  isDynamicModuleError,
+} from "./lib/chunkRecovery";
 
 // Error Boundary para capturar fallos de carga de chunks y JS desactualizado en cliente
 interface ErrorBoundaryState {
@@ -30,29 +35,14 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("AppErrorBoundary capturó un error:", error, errorInfo);
     this.setState({ errorInfo });
-    const msg = String(error?.message || "");
-    // Si el error es por actualización de chunks de Vite tras despliegue, auto-recargar de forma transparente una vez con cache-buster
-    if (
-      msg.includes("Failed to fetch dynamically imported module") ||
-      msg.includes("Importing a module script failed") ||
-      msg.includes("error loading dynamically imported module") ||
-      msg.includes("Loading chunk") ||
-      msg.includes("is not valid JSON")
-    ) {
-      const reloadKey = "hdv_chunk_autofix_reload";
-      const hasReloaded = typeof window !== "undefined" && sessionStorage.getItem(reloadKey);
-      if (!hasReloaded && typeof window !== "undefined") {
-        sessionStorage.setItem(reloadKey, "true");
-        window.location.href = window.location.origin + window.location.pathname + "?_nocache=" + Date.now();
-      }
+    // Si el error proviene de chunks desactualizados tras despliegue, intentar recuperación única con enfriamiento (anti-bucle)
+    if (isDynamicModuleError(error)) {
+      void attemptChunkRecoveryOnce("error-boundary");
     }
   }
 
   handleReload = () => {
-    if (typeof window !== "undefined") {
-      sessionStorage.clear();
-      window.location.href = window.location.origin + window.location.pathname + "?_nocache=" + Date.now();
-    }
+    void forceCleanReload();
   };
 
   handleExitImpersonation = () => {
@@ -60,9 +50,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
       localStorage.removeItem("hdv_impersonate_owner_user_id");
       localStorage.removeItem("hdv_impersonate_owner_user_name");
       localStorage.removeItem("hdv_impersonate_establishment_id");
-      sessionStorage.clear();
-      window.location.href = window.location.origin + "/admin/asistencia?_t=" + Date.now();
     }
+    void forceCleanReload("/admin/asistencia");
   };
 
   handleResetAll = () => {
@@ -70,9 +59,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
       localStorage.removeItem("hdv_impersonate_owner_user_id");
       localStorage.removeItem("hdv_impersonate_owner_user_name");
       localStorage.removeItem("hdv_impersonate_establishment_id");
-      sessionStorage.clear();
-      window.location.href = window.location.origin + "/?_t=" + Date.now();
     }
+    void forceCleanReload("/");
   };
 
   render() {
@@ -81,9 +69,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
         localStorage.getItem("hdv_impersonate_owner_user_id") ||
         localStorage.getItem("hdv_impersonate_establishment_id")
       );
-      const isChunkError = this.state.error?.message?.includes("dynamically imported module") ||
-        this.state.error?.message?.includes("Importing a module") ||
-        this.state.error?.message?.includes("Loading chunk");
+      const isChunkError = isDynamicModuleError(this.state.error);
 
       return (
         <div style={{ minHeight: "80vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "2.5rem 1.5rem", textAlign: "center", fontFamily: "Montserrat, system-ui, -apple-system, sans-serif", backgroundColor: "#f8fafc" }}>
@@ -112,7 +98,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
               onClick={this.handleReload}
               style={{ padding: "12px 24px", borderRadius: "14px", background: "linear-gradient(135deg, #00C8D4 0%, #0284c7 100%)", color: "#ffffff", fontWeight: "800", fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.05em", border: "none", cursor: "pointer", boxShadow: "0 10px 20px -5px rgba(0, 200, 212, 0.4)" }}
             >
-              🔄 Reintentar y Cargar
+              Reintentar y Cargar
             </button>
 
             {isImpersonating && (
@@ -120,7 +106,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
                 onClick={this.handleExitImpersonation}
                 style={{ padding: "12px 24px", borderRadius: "14px", background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)", color: "#ffffff", fontWeight: "800", fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.05em", border: "none", cursor: "pointer", boxShadow: "0 10px 20px -5px rgba(255, 0, 150, 0.35)" }}
               >
-                🛡️ Salir de Asistencia y Volver al Panel Admin
+                Salir de Asistencia y Volver al Panel Admin
               </button>
             )}
 
@@ -128,7 +114,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
               onClick={this.handleResetAll}
               style={{ padding: "12px 20px", borderRadius: "14px", backgroundColor: "#ffffff", border: "1px solid #cbd5e1", color: "#475569", fontWeight: "700", fontSize: "0.8rem", textTransform: "uppercase", letterSpacing: "0.05em", cursor: "pointer" }}
             >
-              🧹 Limpiar Caché y Volver al Inicio
+              Limpiar Caché y Volver al Inicio
             </button>
           </div>
 
@@ -152,47 +138,60 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   }
 }
 
-// Helper robusto para importaciones dinámicas nombradas con reintento automático e invalidador de caché
+// Helper robusto para importaciones dinámicas nombradas con reintento breve y recuperación única anti-bucle
 function lazyNamed<T extends Record<string, any>>(
   importFn: () => Promise<T>,
   exportName: keyof T
 ) {
   return lazy(async () => {
-    try {
+    const loadModule = async () => {
       const module = await importFn();
       if (!module || !module[exportName]) {
         throw new Error(`Modulo ${String(exportName)} no encontrado`);
       }
       return { default: module[exportName] };
-    } catch (error) {
-      console.error(`Error al cargar módulo dinámico ${String(exportName)}:`, error);
-      const key = `hdv_chunk_reload_${String(exportName)}`;
-      const alreadyReloaded = typeof window !== "undefined" && sessionStorage.getItem(key);
-      
-      if (typeof window !== "undefined" && !alreadyReloaded) {
-        sessionStorage.setItem(key, "true");
-        window.location.href = window.location.origin + window.location.pathname + "?_nocache=" + Date.now();
-        return new Promise<never>(() => {});
+    };
+
+    try {
+      return await loadModule();
+    } catch (firstError) {
+      // Reintento único rápido en memoria ante microcorte de red antes de recargar página
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        return await loadModule();
+      } catch (error) {
+        console.error(`Error al cargar módulo dinámico ${String(exportName)}:`, error || firstError);
+        if (isDynamicModuleError(error)) {
+          const recovering = await attemptChunkRecoveryOnce(`lazyNamed:${String(exportName)}`);
+          if (recovering) {
+            return new Promise<never>(() => {});
+          }
+        }
+        throw error;
       }
-      
-      throw error;
     }
   });
 }
 
-// Wrapper para lazy import con autorecuperación en caso de nuevo despliegue
+// Wrapper para lazy import con autorecuperación unificada en caso de nuevo despliegue
 function lazyWithRetry(importFn: () => Promise<any>) {
   return lazy(async () => {
     try {
       return await importFn();
-    } catch (error) {
-      console.error("Error al cargar chunk dinámico:", error);
-      if (typeof window !== "undefined" && !sessionStorage.getItem("hdv_chunk_retry")) {
-        sessionStorage.setItem("hdv_chunk_retry", "true");
-        window.location.href = window.location.origin + window.location.pathname + "?_nocache=" + Date.now();
-        return new Promise<never>(() => {});
+    } catch (firstError) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        return await importFn();
+      } catch (error) {
+        console.error("Error al cargar chunk dinámico:", error || firstError);
+        if (isDynamicModuleError(error)) {
+          const recovering = await attemptChunkRecoveryOnce("lazyWithRetry");
+          if (recovering) {
+            return new Promise<never>(() => {});
+          }
+        }
+        throw error;
       }
-      throw error;
     }
   });
 }
