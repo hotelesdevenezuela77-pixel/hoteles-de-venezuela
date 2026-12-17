@@ -34,11 +34,11 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
         "Planta eléctrica de respaldo",
       ],
       contacto_directo: {
-        telefono: "+58 251-254-0411",
-        whatsapp: "+58 414-506-9774",
-        correo: "reservas@hoteljirahara.com",
-        web: "https://hotelesdevenezuela.com/establecimientos?destination=barquisimeto",
-        instagram: "@hoteljirahara",
+        whatsapp: "+58 414-5039208",
+        telefono: "+58 (251) 710-6110",
+        correo: "reservas@jiraharahotel.com.ve",
+        web: "https://jiraharahotel.com.ve",
+        instagram: "@jiraharahotel",
       },
       direccion_referencia:
         "Carrera 5 con Calle 6, Urbanización Nueva Segovia, Este de Barquisimeto, Estado Lara (a pocos minutos de la Av. Lara y la Av. Venezuela).",
