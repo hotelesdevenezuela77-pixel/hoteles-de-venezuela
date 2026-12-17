@@ -36,6 +36,7 @@ import { OwnerAgendaModule } from "@/components/owner/OwnerAgendaModule";
 import { OwnerTechnicalSupportModule } from "@/components/owner/OwnerTechnicalSupportModule";
 import { OwnerWhatsAppCRMModule } from "@/components/owner/OwnerWhatsAppCRMModule";
 import { fetchConsolidatedLeadsForEstablishments } from "@/lib/capturedLeadsStore";
+import { resolveRealEstablishmentForLead } from "../components/layout/TrackedWhatsAppButton";
 import { OwnerOverviewRedesign } from "@/components/owner/OwnerOverviewRedesign";
 import { AddEstablishmentWizardModal } from "@/components/owner/AddEstablishmentWizardModal";
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
@@ -707,57 +708,18 @@ export function OwnerDashboard() {
       console.error("[Tenant Sync] Error parsing localStorage:", localErr);
     }
 
-    // 1b. Intentar consultar la base de datos Supabase (tabla tenant_configurations)
+    // 2. Consultar la base de datos Supabase (tabla establishments y facility_photos; sin tabla inexistente tenant_configurations)
     try {
-      const { data: tenantRows, error: tenantErr } = await supabase
-        .from("tenant_configurations")
-        .select("*")
-        .or(`establishment_id.eq.${est.id},slug.eq.${est.slug}`);
-
-      if (!tenantErr && tenantRows && tenantRows.length > 0) {
-        const row = tenantRows[0];
-        const parsedModules = typeof row.modules === "string" ? JSON.parse(row.modules) : (row.modules || {});
-        const parsedBranding = typeof row.branding === "string" ? JSON.parse(row.branding) : (row.branding || {});
-        const parsedContact = typeof row.contact === "string" ? JSON.parse(row.contact) : (row.contact || {});
-        const matchingStatic = TENANTS_REGISTRY[row.slug] || TENANTS_REGISTRY[est.slug];
-
-        const dbTenantConfig: TenantConfig = {
-          establishment_id: Number(row.establishment_id || est.id),
-          slug: row.slug || est.slug,
-          name: row.name || matchingStatic?.name || est.name,
-          template: row.template || matchingStatic?.template || "A",
-          domain: row.domain || matchingStatic?.domain || `${est.slug}.com`,
-          branding: {
-            primary_color: parsedBranding.primary_color || matchingStatic?.branding?.primary_color || "#00C8D4",
-            secondary_color: parsedBranding.secondary_color || matchingStatic?.branding?.secondary_color || "#9B00CC",
-            accent_color: parsedBranding.accent_color || matchingStatic?.branding?.accent_color || "#FF0096",
-            font_title: parsedBranding.font_title || matchingStatic?.branding?.font_title || "Playfair Display",
-            font_body: parsedBranding.font_body || matchingStatic?.branding?.font_body || "Montserrat",
-            logo_url: parsedBranding.logo_url || matchingStatic?.branding?.logo_url || "https://r2.hotelesdevenezuela.com/default/logo.png",
-            banner_url: parsedBranding.banner_url || matchingStatic?.branding?.banner_url || "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&auto=format&fit=crop"
-          },
-          modules: {
-            ...(matchingStatic?.modules || {}),
-            ...parsedModules
-          },
-          contact: {
-            ...(matchingStatic?.contact || {}),
-            ...parsedContact
-          }
-        };
-        setCurrentTenantConfig(dbTenantConfig);
-        return;
-      }
-    } catch (tDbErr) {
-      console.warn("[Tenant Sync] Error fetching tenant_configurations from DB:", tDbErr);
-    }
-
-    // 2. Intentar consultar la base de datos Supabase (tabla establishments y facility_photos)
-    try {
+      const safeEstId = Number(est.id) > 0 && Number(est.id) < 900000 ? Number(est.id) : 0;
+      const filterExpr = est.slug
+        ? safeEstId > 0
+          ? `id.eq.${safeEstId},slug.eq.${est.slug}`
+          : `slug.eq.${est.slug}`
+        : `id.eq.${safeEstId}`;
       const { data, error } = await supabase
         .from("establishments")
         .select("id, slug, name, website, phone, whatsapp, email, instagram, facility_photos, establishment_images(image_url, is_primary)")
-        .or(`id.eq.${est.id},slug.eq.${est.slug}`);
+        .or(filterExpr);
 
       if (!error && data && data.length > 0) {
         const estData = data[0];
@@ -2029,17 +1991,45 @@ export function OwnerDashboard() {
 
       const estIds = mappedEsts.map(e => e.id);
 
+      // Resolver IDs reales en public.establishments para cualquier propiedad con ID sintético de Pre-Registro (>= 900000)
+      const dbIdToTargetId = new Map<number, number>();
+      const queryEstIdSet = new Set<number>();
+      for (const est of mappedEsts) {
+        const origId = Number(est.id);
+        if (Number.isFinite(origId) && origId > 0) {
+          queryEstIdSet.add(origId);
+          dbIdToTargetId.set(origId, origId);
+        }
+        if (origId >= 900000 && (est.slug || est.name)) {
+          const resolved = await resolveRealEstablishmentForLead({
+            establishmentId: origId,
+            establishmentSlug: est.slug,
+            establishmentName: est.name
+          });
+          if (resolved.id && resolved.id > 0 && resolved.id < 900000) {
+            queryEstIdSet.add(resolved.id);
+            dbIdToTargetId.set(resolved.id, origId);
+          }
+        }
+      }
+      const queryEstIds = Array.from(queryEstIdSet);
+      const mapDbEstIdToTargetId = (rawId: any): number => {
+        const n = Number(rawId);
+        return dbIdToTargetId.get(n) ?? n;
+      };
+
       // 2. Fetch reservations for these establishments
       const { data: resData } = await supabase
         .from("reservations")
         .select("*")
-        .in("establishment_id", estIds)
+        .in("establishment_id", queryEstIds)
         .order("created_at", { ascending: false });
 
       const storedSources = getStoredReservationSources();
 
       const mappedRes: Reservation[] = (resData || []).map((r: any) => {
-        const est = mappedEsts.find(e => e.id === r.establishment_id);
+        const targetEstId = mapDbEstIdToTargetId(r.establishment_id);
+        const est = mappedEsts.find(e => Number(e.id) === Number(targetEstId));
         const codeKey = r.confirmation_code ? String(r.confirmation_code) : "";
         const resolvedSource =
           r.source ||
@@ -2048,7 +2038,7 @@ export function OwnerDashboard() {
           "web";
         return {
           id: r.id,
-          establishment_id: r.establishment_id,
+          establishment_id: targetEstId,
           establishment_name: est?.name || "Establecimiento",
           guest_name: r.guest_name,
           guest_email: r.guest_email || "",
@@ -2134,8 +2124,8 @@ export function OwnerDashboard() {
 
       // 4. Fetch Stats (analytics events)
       const [viewsCount, clicksCount] = await Promise.all([
-        supabase.from("analytics_events").select("id", { count: "exact", head: true }).eq("event_type", "profile_view").in("establishment_id", estIds),
-        supabase.from("analytics_events").select("id", { count: "exact", head: true }).eq("event_type", "whatsapp_click").in("establishment_id", estIds)
+        supabase.from("analytics_events").select("id", { count: "exact", head: true }).eq("event_type", "profile_view").in("establishment_id", queryEstIds),
+        supabase.from("analytics_events").select("id", { count: "exact", head: true }).eq("event_type", "whatsapp_click").in("establishment_id", queryEstIds)
       ]);
 
       setStats({
@@ -2151,35 +2141,79 @@ export function OwnerDashboard() {
           *,
           establishments (name)
         `)
-        .in("establishment_id", estIds)
+        .in("establishment_id", queryEstIds)
         .order("created_at", { ascending: false });
+
+      const mappedDbDiscounts = (discountData || []).map((d: any) => {
+        const targetEstId = mapDbEstIdToTargetId(d.establishment_id);
+        const est = mappedEsts.find(e => Number(e.id) === Number(targetEstId));
+        return {
+          ...d,
+          establishment_id: targetEstId,
+          establishments: d.establishments || { name: est?.name || "Establecimiento" }
+        };
+      });
 
       // Merge with localStorage mock discount codes
       const localDiscountsKey = "hdv_mock_discount_codes";
       const localDiscounts = JSON.parse(localStorage.getItem(localDiscountsKey) || "[]")
-        .filter((d: any) => estIds.includes(d.establishment_id));
+        .filter((d: any) => queryEstIds.includes(Number(d.establishment_id)) || estIds.includes(Number(d.establishment_id)));
 
       const mappedLocalDiscounts = localDiscounts.map((d: any) => {
-        const est = mappedEsts.find(e => e.id === d.establishment_id);
+        const targetEstId = mapDbEstIdToTargetId(d.establishment_id);
+        const est = mappedEsts.find(e => Number(e.id) === Number(targetEstId));
         return {
           ...d,
+          establishment_id: targetEstId,
           establishments: { name: est?.name || "Establecimiento" }
         };
       });
 
-      const combinedDiscounts = [...(discountData || []), ...mappedLocalDiscounts];
+      const combinedDiscounts = [...mappedDbDiscounts, ...mappedLocalDiscounts];
       setDiscountCodes(combinedDiscounts);
+
+      // 5b. Fetch real guest reviews from public.reviews
+      try {
+        const { data: reviewsData } = await supabase
+          .from("reviews")
+          .select("*")
+          .in("establishment_id", queryEstIds)
+          .order("created_at", { ascending: false });
+
+        const mappedReviews = (reviewsData || []).map((rev: any) => ({
+          id: rev.id,
+          establishment_id: mapDbEstIdToTargetId(rev.establishment_id),
+          guest_name:
+            rev.guest_name ||
+            rev.author_name ||
+            rev.user_name ||
+            rev.visitor_name ||
+            "Huésped Verificado",
+          rating: Number(rev.rating || 5),
+          comment: rev.comment || rev.content || rev.review_text || "",
+          date: rev.created_at || rev.date || new Date().toISOString(),
+          reply: rev.reply || rev.owner_reply || null
+        }));
+        setReviews(mappedReviews);
+      } catch (revErr) {
+        console.warn("Error fetching reviews:", revErr);
+        setReviews([]);
+      }
 
       // 6. Fetch invoices
       const { data: invData } = await supabase
         .from("membership_payments")
         .select("*")
-        .in("establishment_id", estIds)
+        .in("establishment_id", queryEstIds)
         .order("payment_date", { ascending: false });
 
-      setInvoices(invData || []);
+      const mappedInvoices = (invData || []).map((inv: any) => ({
+        ...inv,
+        establishment_id: mapDbEstIdToTargetId(inv.establishment_id)
+      }));
+      setInvoices(mappedInvoices);
 
-      // 7. Calculate liquidations report based strictly on real confirmed reservations
+      // 7. Liquidations report aligned strictly to 0% commissions model (100% net for establishment)
       const confirmedRevenue = combinedRes
         .filter(r => r.status === "confirmed")
         .reduce((sum, r) => sum + r.total_price, 0);
@@ -2189,9 +2223,9 @@ export function OwnerDashboard() {
           id: 301,
           period: "Periodo Actual",
           gross: confirmedRevenue,
-          commission: confirmedRevenue * 0.1,
-          net: confirmedRevenue * 0.9,
-          account: "Cuenta Registrada",
+          commission: 0,
+          net: confirmedRevenue,
+          account: "Cobro Directo al Establecimiento",
           date: new Date().toISOString().split("T")[0],
           status: "liquidated"
         }
@@ -2230,10 +2264,21 @@ export function OwnerDashboard() {
     latestRoomsFetchEstIdRef.current = Number(estId);
     try {
       setLoadingRooms(true);
+      const estObj = establishments.find(e => Number(e.id) === Number(estId));
+      const resolvedEst =
+        Number(estId) >= 900000
+          ? await resolveRealEstablishmentForLead({
+              establishmentId: Number(estId),
+              establishmentSlug: estObj?.slug,
+              establishmentName: estObj?.name
+            })
+          : { id: Number(estId), name: estObj?.name || "", slug: estObj?.slug || "" };
+      const dbEstId = resolvedEst.id && resolvedEst.id > 0 ? resolvedEst.id : Number(estId);
+
       const { data, error } = await supabase
         .from("rooms")
         .select("*")
-        .eq("establishment_id", estId);
+        .eq("establishment_id", dbEstId);
 
       if (latestRoomsFetchEstIdRef.current !== Number(estId)) {
         return;
@@ -2264,7 +2309,7 @@ export function OwnerDashboard() {
         console.warn("Error leyendo fotos de localStorage:", e);
       }
 
-      // Combine with local rooms in localStorage (filtrando cualquier plantilla antigua id 101, 102, 103 no real)
+      // Combine with local rooms in localStorage (filtrando plantillas antiguas y evitando duplicados con DB)
       const localRoomsKey = "hdv_custom_rooms";
       const defaultMockRoomNames = new Set([
         "apartamento suite vista al mar",
@@ -2273,10 +2318,23 @@ export function OwnerDashboard() {
         "apartamento duplex familiar",
         "apartamento dúplex familiar"
       ]);
+      const dbRoomIds = new Set(dbRooms.map((r: any) => Number(r.id)));
+      const dbRoomNameKeys = new Set(
+        dbRooms.map((r: any) => `${String(r.name || "").trim().toLowerCase()}|${String(r.room_number || "").trim().toLowerCase()}`)
+      );
       const localRooms = JSON.parse(localStorage.getItem(localRoomsKey) || "[]").filter(
-        (r: any) =>
-          Number(r.establishment_id) === Number(estId) &&
-          !defaultMockRoomNames.has(String(r.name || "").trim().toLowerCase())
+        (r: any) => {
+          const matchesEst =
+            Number(r.establishment_id) === Number(estId) ||
+            Number(r.establishment_id) === Number(dbEstId);
+          if (!matchesEst) return false;
+          const lowerName = String(r.name || "").trim().toLowerCase();
+          if (defaultMockRoomNames.has(lowerName)) return false;
+          if (dbRoomIds.has(Number(r.id))) return false;
+          const nameKey = `${lowerName}|${String(r.room_number || "").trim().toLowerCase()}`;
+          if (dbRoomNameKeys.has(nameKey)) return false;
+          return true;
+        }
       );
 
       const combined = [...dbRooms, ...localRooms];
@@ -2468,9 +2526,17 @@ export function OwnerDashboard() {
     e.preventDefault();
     if (!selectedCalendarEst) return;
     try {
-      const imgUrl = roomFormData.primary_image;
+      const targetEstObj = establishments.find(est => Number(est.id) === Number(selectedCalendarEst));
+      const resolvedEst = await resolveRealEstablishmentForLead({
+        establishmentId: Number(selectedCalendarEst),
+        establishmentSlug: targetEstObj?.slug,
+        establishmentName: targetEstObj?.name
+      });
+      const dbEstId = resolvedEst.id && resolvedEst.id > 0 ? resolvedEst.id : Number(selectedCalendarEst);
+
+      const imgUrl = roomFormData.primary_image || null;
       const payload = {
-        establishment_id: Number(selectedCalendarEst),
+        establishment_id: dbEstId,
         name: roomFormData.name,
         description: roomFormData.description,
         capacity: Number(roomFormData.capacity),
@@ -2480,32 +2546,36 @@ export function OwnerDashboard() {
         is_active: roomFormData.is_active,
         room_number: roomFormData.room_number,
         primary_image: imgUrl,
-        image_url: imgUrl,
+        cover_image: imgUrl,
         photos: imgUrl ? [imgUrl] : []
       };
 
+      let savedInSupabase = false;
       let insertedRoom = null;
       try {
         const { data, error } = await supabase.from("rooms").insert([payload]).select();
         if (!error && data && data.length > 0) {
           insertedRoom = data[0];
+          savedInSupabase = true;
+        } else if (error) {
+          console.warn("Supabase room insert failed, saving local fallback:", error.message || error);
         }
       } catch (err) {
         console.warn("Supabase room insert error, saving to local custom rooms:", err);
       }
 
-      if (!insertedRoom) {
+      // Solo guardar en hdv_custom_rooms si falló Supabase (evita duplicados cuando DB sí guardó)
+      if (!savedInSupabase) {
         insertedRoom = {
           id: Date.now(),
           ...payload,
+          establishment_id: Number(selectedCalendarEst),
           is_example: false
         };
+        const localRoomsKey = "hdv_custom_rooms";
+        const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
+        localStorage.setItem(localRoomsKey, JSON.stringify([insertedRoom, ...existing]));
       }
-
-      // Persist locally so it never disappears on area/tab change
-      const localRoomsKey = "hdv_custom_rooms";
-      const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
-      localStorage.setItem(localRoomsKey, JSON.stringify([insertedRoom, ...existing]));
 
       setNewRoomModalOpen(false);
       setRoomFormData({
@@ -2539,7 +2609,7 @@ export function OwnerDashboard() {
       amenities: room.amenities || "",
       is_active: room.is_active ?? true,
       room_number: room.room_number || "",
-      primary_image: room.primary_image || room.image_url || (room.photos && room.photos[0]) || ""
+      primary_image: room.primary_image || room.cover_image || (room.photos && room.photos[0]) || ""
     });
     setEditingRoomModalOpen(true);
   };
@@ -2568,28 +2638,41 @@ export function OwnerDashboard() {
       is_active: roomFormData.is_active,
       room_number: roomFormData.room_number,
       primary_image: finalPhotos[0] || imgUrl || null,
-      image_url: finalPhotos[0] || imgUrl || null,
+      cover_image: finalPhotos[0] || imgUrl || null,
       photos: finalPhotos
     };
 
+    let updatedInSupabase = false;
     try {
-      await supabase.from("rooms").update(payload).eq("id", editingRoomId);
+      const { error } = await supabase.from("rooms").update(payload).eq("id", editingRoomId);
+      if (!error) {
+        updatedInSupabase = true;
+      } else {
+        console.warn("Error editando unidad en Supabase:", error.message || error);
+      }
     } catch (err) {
       console.warn("Error editando unidad en Supabase:", err);
     }
 
-    // Persist edits locally
+    // Evitar duplicados en hdv_custom_rooms si la actualización en Supabase tuvo éxito
     const localRoomsKey = "hdv_custom_rooms";
     const existing = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
     const idx = existing.findIndex((r: any) => Number(r.id) === Number(editingRoomId));
-    let updated;
-    if (idx !== -1) {
-      existing[idx] = { ...existing[idx], ...payload };
-      updated = existing;
+    if (updatedInSupabase) {
+      if (idx !== -1) {
+        const cleaned = existing.filter((r: any) => Number(r.id) !== Number(editingRoomId));
+        localStorage.setItem(localRoomsKey, JSON.stringify(cleaned));
+      }
     } else {
-      updated = [{ id: editingRoomId, establishment_id: Number(selectedCalendarEst), ...payload }, ...existing];
+      let updated;
+      if (idx !== -1) {
+        existing[idx] = { ...existing[idx], ...payload };
+        updated = existing;
+      } else {
+        updated = [{ id: editingRoomId, establishment_id: Number(selectedCalendarEst), ...payload }, ...existing];
+      }
+      localStorage.setItem(localRoomsKey, JSON.stringify(updated));
     }
-    localStorage.setItem(localRoomsKey, JSON.stringify(updated));
     window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
 
     if (finalPhotos.length > 0) {
@@ -2610,6 +2693,13 @@ export function OwnerDashboard() {
     setIsSyncingPhotos(true);
     try {
       const estId = Number(selectedCalendarEst || 2);
+      const estObj = establishments.find(e => Number(e.id) === estId);
+      const resolvedEst = await resolveRealEstablishmentForLead({
+        establishmentId: estId,
+        establishmentSlug: estObj?.slug,
+        establishmentName: estObj?.name
+      });
+      const dbEstId = resolvedEst.id && resolvedEst.id > 0 ? resolvedEst.id : estId;
       const savedLocalPhotos = JSON.parse(localStorage.getItem("hdv_room_photos") || "{}");
       
       let count = 0;
@@ -2625,7 +2715,7 @@ export function OwnerDashboard() {
             .from("rooms")
             .upsert({
               id: Number(roomId),
-              establishment_id: estId,
+              establishment_id: dbEstId,
               name: room.name || room.nombre,
               description: room.description || room.descripcion,
               capacity: Number(room.capacity || 2),
@@ -3083,10 +3173,17 @@ export function OwnerDashboard() {
       const createdAtIso = new Date().toISOString();
 
       let savedId: number | null = null;
+      const resolvedEstForRes = await resolveRealEstablishmentForLead({
+        establishmentId: estId,
+        establishmentSlug: estObj?.slug,
+        establishmentName: estObj?.name
+      });
+      const dbEstIdForRes =
+        resolvedEstForRes.id && resolvedEstForRes.id > 0 ? resolvedEstForRes.id : estId;
 
       // Intentar guardar en Supabase reservations (sin romper si la columna source no existe)
       const baseInsertPayload: Record<string, any> = {
-        establishment_id: estId,
+        establishment_id: dbEstIdForRes,
         guest_name: guestName,
         guest_email: manualResForm.guestEmail.trim() || null,
         guest_phone: guestPhone,
@@ -3286,11 +3383,22 @@ export function OwnerDashboard() {
     }
     setSavingDiscount(true);
     let dbSuccess = false;
+    const rawDiscountEstId = parseInt(discountFormData.establishment_id);
+    const targetDiscountEst = establishments.find(est => Number(est.id) === rawDiscountEstId);
+    const resolvedDiscountEst = await resolveRealEstablishmentForLead({
+      establishmentId: rawDiscountEstId,
+      establishmentSlug: targetDiscountEst?.slug,
+      establishmentName: targetDiscountEst?.name
+    });
+    const dbDiscountEstId =
+      resolvedDiscountEst.id && resolvedDiscountEst.id > 0
+        ? resolvedDiscountEst.id
+        : rawDiscountEstId;
     try {
       const { error } = await supabase
         .from("discount_codes")
         .insert([{
-          establishment_id: parseInt(discountFormData.establishment_id),
+          establishment_id: dbDiscountEstId,
           code: discountFormData.code.toUpperCase().trim(),
           description: discountFormData.description,
           discount_type: discountFormData.discount_type,
@@ -3913,6 +4021,37 @@ export function OwnerDashboard() {
   });
   const activeReservations = establishmentReservations.filter(r => r.status === "confirmed");
   const monthlyRevenue = activeReservations.reduce((sum, r) => sum + (r.total_price || 0), 0);
+  const establishmentDiscountCodes = (discountCodes || []).filter(
+    (d: any) => !activeEstablishment?.id || Number(d.establishment_id) === Number(activeEstablishment.id)
+  );
+  const establishmentInvoices = (invoices || []).filter(
+    (inv: any) => !activeEstablishment?.id || Number(inv.establishment_id) === Number(activeEstablishment.id)
+  );
+  const establishmentReviews = (reviews || []).filter(
+    (rev: any) => !activeEstablishment?.id || !rev.establishment_id || Number(rev.establishment_id) === Number(activeEstablishment.id)
+  );
+  const establishmentLiquidations = monthlyRevenue > 0
+    ? [
+        {
+          id: activeEstablishment?.id || 301,
+          period: "Periodo Actual",
+          gross: monthlyRevenue,
+          commission: 0,
+          net: monthlyRevenue,
+          account: "Cobro Directo al Establecimiento (0% Comisiones)",
+          date: new Date().toISOString().split("T")[0],
+          status: "liquidated"
+        }
+      ]
+    : [];
+  const activeTierRaw = String(activeEstablishment?.membership_tier || "esencial").toLowerCase();
+  const activePlanSummary = activeTierRaw.includes("elite") || activeTierRaw.includes("prestigio")
+    ? { label: "Plan Elite Anual", price: "$790 USD/Año" }
+    : activeTierRaw.includes("pro") || activeTierRaw.includes("premium")
+    ? { label: "Plan Pro Anual", price: "$390 USD/Año" }
+    : activeTierRaw.includes("fundador")
+    ? { label: "Programa 50 Fundadores", price: "Exonerado · $0 USD" }
+    : { label: "Plan Esencial Anual", price: "$180 USD/Año" };
   const totalRooms = (rooms || []).reduce((sum, r) => sum + (r.quantity || 1), 0);
 
   // Dynamic occupancy count for today (strictly scoped to activeEstablishment)
@@ -6213,14 +6352,16 @@ export function OwnerDashboard() {
             {/* Membership plans details card */}
             <div className="bg-[#0e011f] border border-white/5 rounded-3xl p-6 md:p-8 text-white grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
               <div className="md:col-span-2 space-y-4">
-                <span className="px-3.5 py-1 bg-brand-turquesa text-white rounded-full text-[9px] font-black uppercase tracking-wider">Plan Socio Activo</span>
-                <h4 className="text-2xl font-black font-serif">Suscripción Institucional Premium</h4>
+                <span className="px-3.5 py-1 bg-brand-turquesa text-white rounded-full text-[9px] font-black uppercase tracking-wider">
+                  {activePlanSummary.label} · 0% Comisiones
+                </span>
+                <h4 className="text-2xl font-black font-serif">Membresía Anual · Trato Directo Sin Intermediarios</h4>
                 <p className="text-xs text-gray-300 leading-relaxed max-w-xl">
-                  Su hotel cuenta con reservas en línea habilitadas de forma automática, pasarela de pago internacional sincronizada y posicionamiento destacado en los destinos turísticos.
+                  Su establecimiento conserva el 100% de cada reserva confirmada con 0% comisiones por intermediación. Planes anuales oficiales disponibles: Esencial ($180/año), Pro ($390/año) y Elite ($790/año).
                 </p>
-                <div className="flex gap-4 text-xs font-bold text-gray-300">
-                  <p><span className="text-brand-magenta font-black">Costo:</span> $150.00 USD/Mensual</p>
-                  <p><span className="text-brand-turquesa font-black">Vencimiento:</span> {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 15).toLocaleDateString()}</p>
+                <div className="flex flex-wrap gap-4 text-xs font-bold text-gray-300">
+                  <p><span className="text-brand-magenta font-black">Tarifa Anual:</span> {activePlanSummary.price}</p>
+                  <p><span className="text-brand-turquesa font-black">Comisión por Reserva:</span> 0% (100% para el establecimiento)</p>
                 </div>
               </div>
               <div className="md:col-span-1 p-5 bg-white/5 rounded-2xl border border-white/10 flex flex-col justify-between items-center text-center">
@@ -6247,11 +6388,11 @@ export function OwnerDashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {invoices.length > 0 ? (
-                        invoices.map(inv => (
+                      {establishmentInvoices.length > 0 ? (
+                        establishmentInvoices.map(inv => (
                           <tr key={inv.id} className="hover:bg-gray-50/50">
                             <td className="p-4 pl-6 font-bold text-slate-400">#MEMB-{inv.id}</td>
-                            <td className="p-4 font-semibold text-gray-500">{inv.notes || "Mensualidad de Afiliación Directa"}</td>
+                            <td className="p-4 font-semibold text-gray-500">{inv.notes || "Membresía Anual · Trato Directo"}</td>
                             <td className="p-4 font-black text-slate-500">${inv.amount} USD</td>
                             <td className="p-4 font-semibold text-gray-500">{new Date(inv.payment_date).toLocaleDateString("es-VE")}</td>
                             <td className="p-4 font-mono text-gray-400 uppercase">{inv.payment_reference}</td>
@@ -6269,7 +6410,7 @@ export function OwnerDashboard() {
                       ) : (
                         <tr>
                           <td colSpan={6} className="p-8 text-center text-slate-400 text-xs font-bold">
-                            No hay facturas o recibos de membresía registrados aún.
+                            No hay facturas o recibos de membresía registrados aún para este establecimiento.
                           </td>
                         </tr>
                       )}
@@ -6281,7 +6422,7 @@ export function OwnerDashboard() {
 
             {/* Liquidations Reports list */}
             <div className="space-y-4">
-              <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider font-serif">Reportes de Liquidaciones de Reservas</h4>
+              <h4 className="text-sm font-black text-slate-500 uppercase tracking-wider font-serif">Resumen de Ingresos Directos por Reservas (0% Comisiones)</h4>
               <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
@@ -6289,26 +6430,26 @@ export function OwnerDashboard() {
                       <tr className="bg-gray-50 border-b border-gray-200 text-[10px] uppercase font-bold text-gray-400 tracking-wider">
                         <th className="p-4 pl-6">Periodo</th>
                         <th className="p-4">Total Bruto Recibido</th>
-                        <th className="p-4">Comisión Plataforma (10%)</th>
-                        <th className="p-4">Neto Liquidado</th>
-                        <th className="p-4">Cuenta Destino</th>
-                        <th className="p-4">Fecha Depósito</th>
+                        <th className="p-4">Comisión Plataforma (0%)</th>
+                        <th className="p-4">Neto para el Establecimiento</th>
+                        <th className="p-4">Modalidad de Cobro</th>
+                        <th className="p-4">Fecha Corte</th>
                         <th className="p-4 pr-6">Estado</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                      {liquidations.length > 0 ? (
-                        liquidations.map(liq => (
+                      {establishmentLiquidations.length > 0 ? (
+                        establishmentLiquidations.map(liq => (
                           <tr key={liq.id} className="hover:bg-gray-50/50">
                             <td className="p-4 pl-6 font-bold text-slate-400">{liq.period}</td>
                             <td className="p-4 font-semibold text-slate-400">${liq.gross} USD</td>
-                            <td className="p-4 font-semibold text-red-500">-${liq.commission} USD</td>
+                            <td className="p-4 font-semibold text-emerald-600">$0 USD (0%)</td>
                             <td className="p-4 font-black text-emerald-600">${liq.net} USD</td>
                             <td className="p-4 font-semibold text-gray-500">{liq.account}</td>
                             <td className="p-4 font-semibold text-gray-500">{new Date(liq.date).toLocaleDateString("es-VE")}</td>
                             <td className="p-4 pr-6">
                               <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-white shadow-2xs">
-                                Transferido
+                                100% Directo
                               </span>
                             </td>
                           </tr>
@@ -6316,7 +6457,7 @@ export function OwnerDashboard() {
                       ) : (
                         <tr>
                           <td colSpan={7} className="p-8 text-center text-slate-400 text-xs font-bold">
-                            No hay reportes de liquidación acumulados. Inicia tus ventas para recibir depósitos periódicos.
+                            No hay ingresos confirmados acumulados aún. El 100% de cada reserva directa es para tu establecimiento (0% comisiones).
                           </td>
                         </tr>
                       )}
@@ -6351,7 +6492,7 @@ export function OwnerDashboard() {
                     : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                   }`}
               >
-                Códigos de Descuento
+                Códigos de Descuento ({establishmentDiscountCodes.length})
               </button>
               <button
                 onClick={() => setMarketingSubTab("reviews")}
@@ -6360,7 +6501,7 @@ export function OwnerDashboard() {
                     : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                   }`}
               >
-                Reseñas de Huéspedes ({reviews.length})
+                Reseñas de Huéspedes ({establishmentReviews.length})
               </button>
               <button
                 onClick={() => setMarketingSubTab("channel-manager")}
@@ -6439,10 +6580,10 @@ export function OwnerDashboard() {
                   </button>
                 </div>
 
-                {discountCodes.length === 0 ? (
+                {establishmentDiscountCodes.length === 0 ? (
                   <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
                     <Tag className="w-16 h-16 text-gray-200 mx-auto mb-3" />
-                    <p className="text-xs text-gray-400">Aún no has creado cupones de descuento.</p>
+                    <p className="text-xs text-gray-400">Aún no has creado cupones de descuento para este establecimiento.</p>
                   </div>
                 ) : (
                   <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
@@ -6461,7 +6602,7 @@ export function OwnerDashboard() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {discountCodes.map(code => (
+                          {establishmentDiscountCodes.map(code => (
                             <tr key={code.id} className="hover:bg-gray-50/50">
                               <td className="p-4 pl-6">
                                 <span className="font-mono font-black text-brand-magenta text-sm block uppercase">{code.code}</span>
@@ -6513,8 +6654,14 @@ export function OwnerDashboard() {
             {marketingSubTab === "reviews" && (
               <div className="space-y-6">
                 <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Reseñas de Huéspedes</h3>
+                {establishmentReviews.length === 0 ? (
+                  <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6 shadow-sm">
+                    <Star className="w-16 h-16 text-gray-200 mx-auto mb-3" />
+                    <p className="text-xs text-gray-400">Aún no hay reseñas publicadas para este establecimiento.</p>
+                  </div>
+                ) : (
                 <div className="space-y-4">
-                  {reviews.map(rev => (
+                  {establishmentReviews.map(rev => (
                     <div key={rev.id} className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs text-left space-y-3">
                       <div className="flex justify-between items-center">
                         <div>
@@ -6552,6 +6699,7 @@ export function OwnerDashboard() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             )}
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../../lib/supabase";
+import { resolveRealEstablishmentForLead } from "@/components/layout/TrackedWhatsAppButton";
 import { 
   FileText, Image, Save, Upload, Loader2, 
   CheckCircle, ShieldAlert, Sparkles, RefreshCw, Eye
@@ -221,7 +222,17 @@ export function CMSModule({ config, onConfigChange, primaryColor, secondaryColor
       });
 
       try {
-        const targetEstId = config.establishment_id;
+        const resolvedEst = await resolveRealEstablishmentForLead({
+          establishmentId: config.establishment_id,
+          establishmentSlug: config.slug,
+          establishmentName: config.name
+        });
+        const targetEstId =
+          resolvedEst.id && resolvedEst.id > 0 && resolvedEst.id < 900000
+            ? resolvedEst.id
+            : config.establishment_id && config.establishment_id < 900000
+            ? config.establishment_id
+            : null;
         if (targetEstId) {
           await supabase.from("establishment_images").insert([
             {
