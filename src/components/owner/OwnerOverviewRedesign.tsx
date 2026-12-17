@@ -60,7 +60,7 @@ interface OverviewReservation {
 }
 
 interface OverviewLead {
-  id: number;
+  id: string | number;
   created_at?: string;
 }
 

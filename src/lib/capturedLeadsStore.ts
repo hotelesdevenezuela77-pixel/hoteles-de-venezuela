@@ -4,6 +4,8 @@ export type LeadOriginCategory = "catalogo" | "detalle_ficha" | "chat_general" |
 
 export interface CapturedLeadRecord {
   id: string;
+  dbRowId?: number | null;
+  establishmentId?: number | null;
   name: string;
   phone: string;
   establishmentName: string;
@@ -19,11 +21,39 @@ export interface CapturedLeadRecord {
   timestampMs: number;
   pageUrl: string;
   visitorType: string;
+  message?: string;
+  status?: "nuevo" | "en_gestion" | "reservado" | "descartado";
   sourcesMerged: string[];
+}
+
+export interface OwnerEstablishmentLeadTarget {
+  id: number;
+  slug?: string;
+  name?: string;
+}
+
+export interface OwnerConsolidatedWhatsAppLead {
+  id: string | number;
+  dbRowId?: number | null;
+  establishment_id: number;
+  establishment_slug: string;
+  establishment_name: string;
+  visitor_name: string;
+  visitor_phone: string;
+  message: string;
+  source_page: string;
+  origin_category: LeadOriginCategory;
+  origin_label: string;
+  status: "nuevo" | "en_gestion" | "reservado" | "descartado";
+  created_at: string;
+  ip_address?: string;
+  device_type?: "mobile" | "desktop" | "desconocido";
+  sources_merged: string[];
 }
 
 interface RawCandidateLead {
   id: string;
+  dbRowId?: number | null;
   sourceTable: string;
   name: string;
   phone: string;
@@ -38,6 +68,8 @@ interface RawCandidateLead {
   timestampMs: number;
   pageUrl: string;
   visitorType: string;
+  message?: string;
+  status?: "nuevo" | "en_gestion" | "reservado" | "descartado";
   notes?: string;
 }
 
@@ -122,6 +154,21 @@ function extractSlugFromNotes(notes?: string | null): string {
   return match?.[1]?.trim() || "";
 }
 
+function extractEstIdFromNotes(notes?: string | null): number | null {
+  const match = String(notes || "").match(/EstID:\s*(\d+)/i);
+  if (!match?.[1]) return null;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function normalizeLeadStatus(raw?: string | null): "nuevo" | "en_gestion" | "reservado" | "descartado" {
+  const v = String(raw || "").toLowerCase().trim();
+  if (v === "en_gestion" || v === "en gestion" || v === "contactado") return "en_gestion";
+  if (v === "reservado" || v === "confirmado" || v === "convertido") return "reservado";
+  if (v === "descartado" || v === "cancelado") return "descartado";
+  return "nuevo";
+}
+
 function extractUrlFromNotes(notes?: string | null): string {
   const match = String(notes || "").match(/URL:\s*(https?:\/\/[^\s|]+)/i);
   return match?.[1]?.trim() || "";
@@ -142,15 +189,20 @@ function extractEstablishmentFromInterest(interest?: string | null): { name: str
   const raw = String(interest || "").trim();
   if (!raw) return { name: "", slug: "" };
   const match = raw.match(/^Establecimiento:\s*(.+)$/i);
-  if (!match?.[1]) return { name: "", slug: "" };
-
-  const body = match[1].trim();
-  const slugMatch = body.match(/\(([a-z0-9-]+)\)\s*$/i);
-  if (slugMatch?.[1]) {
-    const cleanName = body.replace(/\(([a-z0-9-]+)\)\s*$/i, "").trim();
-    return { name: cleanName, slug: slugMatch[1].trim() };
+  if (match?.[1]) {
+    const body = match[1].trim();
+    const slugMatch = body.match(/\(([a-z0-9-]+)\)\s*$/i);
+    if (slugMatch?.[1]) {
+      const cleanName = body.replace(/\(([a-z0-9-]+)\)\s*$/i, "").trim();
+      return { name: cleanName, slug: slugMatch[1].trim() };
+    }
+    return { name: body, slug: "" };
   }
-  return { name: body, slug: "" };
+  const urlSlug = extractSlugFromUrl(raw);
+  if (urlSlug) {
+    return { name: "", slug: urlSlug };
+  }
+  return { name: "", slug: "" };
 }
 
 function parseExtraJson(raw: any): Record<string, any> {
@@ -220,13 +272,14 @@ function classifyOriginAndChannel(candidate: {
     };
   }
 
-  // 1. Detección explícita de Chat General (ChatWidget flotante)
+  // 1. Detección explícita de Chat General (solo si NO está asociado a un establecimiento)
   if (
-    evt === "chat_lead" ||
-    src === "chat_widget" ||
-    src === "whatsapp_widget" ||
-    src.includes("widget") ||
-    (!hasEst && !src.includes("establecimiento") && !src.includes("establishment") && !url.includes("/establecimiento/"))
+    !hasEst &&
+    (evt === "chat_lead" ||
+      src === "chat_widget" ||
+      src === "whatsapp_widget" ||
+      src.includes("widget") ||
+      (!src.includes("establecimiento") && !src.includes("establishment") && !url.includes("/establecimiento/")))
   ) {
     const isWebChat = evt === "chat_lead" || src === "chat_widget";
     return {
@@ -234,6 +287,16 @@ function classifyOriginAndChannel(candidate: {
       originCategory: "chat_general",
       originLabel: isWebChat ? "Chat General · Web Chat IA" : "Chat General · WhatsApp",
       channelLabel: isWebChat ? "Web Chat IA" : "WhatsApp Chat General"
+    };
+  }
+
+  // 1b. Chat iniciado dentro de la ficha de un establecimiento concreto
+  if (hasEst && (evt === "chat_lead" || src === "chat_widget" || src === "whatsapp_widget" || src.includes("widget"))) {
+    return {
+      isGeneralChat: false,
+      originCategory: "detalle_ficha",
+      originLabel: "Chat · Ficha del Hotel",
+      channelLabel: "Chat Establecimiento"
     };
   }
 
@@ -351,12 +414,28 @@ function mergeTwoLeads(base: CapturedLeadRecord, incoming: CapturedLeadRecord): 
 
   const bestPageUrl = base.pageUrl || incoming.pageUrl;
   const bestVisitorType = base.visitorType || incoming.visitorType;
+  const bestDbRowId = base.dbRowId ?? incoming.dbRowId ?? null;
+  const bestEstablishmentId =
+    (base.establishmentId && base.establishmentId < 900000 ? base.establishmentId : null) ??
+    (incoming.establishmentId && incoming.establishmentId < 900000 ? incoming.establishmentId : null) ??
+    base.establishmentId ??
+    incoming.establishmentId ??
+    null;
+  const bestMessage =
+    (base.message && base.message.trim().length > 0 ? base.message : "") ||
+    (incoming.message && incoming.message.trim().length > 0 ? incoming.message : "");
+  const bestStatus =
+    base.status && base.status !== "nuevo"
+      ? base.status
+      : incoming.status || base.status || "nuevo";
 
   // Conservar el timestamp más preciso/antiguo del clic
   const useIncomingTs = incoming.timestampMs < base.timestampMs;
 
   return {
     id: base.id,
+    dbRowId: bestDbRowId,
+    establishmentId: isGeneralChat ? null : bestEstablishmentId,
     name: bestName,
     phone: bestPhone,
     establishmentName: isGeneralChat ? "Chat General" : bestEstName || "Establecimiento",
@@ -372,6 +451,8 @@ function mergeTwoLeads(base: CapturedLeadRecord, incoming: CapturedLeadRecord): 
     timestampMs: useIncomingTs ? incoming.timestampMs : base.timestampMs,
     pageUrl: bestPageUrl,
     visitorType: bestVisitorType,
+    message: bestMessage,
+    status: bestStatus,
     sourcesMerged: Array.from(new Set([...base.sourcesMerged, ...incoming.sourcesMerged]))
   };
 }
@@ -392,7 +473,7 @@ function readLocalArray(key: string): any[] {
  * y `analytics_events` (+ respaldos locales), ordenados por fecha descendente.
  */
 export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadRecord[]> {
-  const [waLeadsRes, estWaLeadsRes, leadEventsRes, analyticsEventsRes, estLookupRes] =
+  const [waLeadsRes, estWaLeadsRes, analyticsEventsRes, estLookupRes] =
     await Promise.allSettled([
       supabase.from("whatsapp_leads").select("*").order("created_at", { ascending: false }).limit(500),
       supabase
@@ -400,7 +481,6 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
         .select("*")
         .order("created_at", { ascending: false })
         .limit(500),
-      supabase.from("lead_events").select("*").order("created_at", { ascending: false }).limit(500),
       supabase
         .from("analytics_events")
         .select("*")
@@ -411,12 +491,15 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
     ]);
 
   // Diccionarios de referencia para resolver nombres/slugs reales de establecimientos
-  const estById = new Map<number, { name: string; slug: string }>();
-  const estBySlug = new Map<string, { name: string; slug: string }>();
+  const estById = new Map<number, { id: number; name: string; slug: string }>();
+  const estBySlug = new Map<string, { id: number; name: string; slug: string }>();
   if (estLookupRes.status === "fulfilled" && Array.isArray(estLookupRes.value.data)) {
     for (const row of estLookupRes.value.data as any[]) {
-      if (row?.id) estById.set(Number(row.id), { name: row.name || "", slug: row.slug || "" });
-      if (row?.slug) estBySlug.set(String(row.slug).toLowerCase(), { name: row.name || "", slug: row.slug || "" });
+      if (row?.id) {
+        const entry = { id: Number(row.id), name: row.name || "", slug: row.slug || "" };
+        estById.set(entry.id, entry);
+        if (row?.slug) estBySlug.set(String(row.slug).toLowerCase(), entry);
+      }
     }
   }
 
@@ -443,8 +526,12 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
 
     const fromInterest = extractEstablishmentFromInterest(interest);
     const slugFromNotes = extractSlugFromNotes(row.notes);
-    const resolvedSlug = fromInterest.slug || slugFromNotes;
+    const slugFromCol = String(row.establishment_slug || "").trim();
+    const resolvedSlug = slugFromCol || fromInterest.slug || slugFromNotes;
     const lookup = resolvedSlug ? estBySlug.get(resolvedSlug.toLowerCase()) : undefined;
+    const estIdFromCol = row.establishment_id ? Number(row.establishment_id) : null;
+    const estIdFromNotes = extractEstIdFromNotes(row.notes);
+    const resolvedEstId = estIdFromCol || estIdFromNotes || lookup?.id || null;
     const { iso, ms } = parseTimestampMs(row.created_at ?? row.createdAt);
 
     candidates.push({
@@ -452,6 +539,7 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       sourceTable: "whatsapp_leads",
       name,
       phone,
+      establishmentId: resolvedEstId,
       establishmentName: fromInterest.name || lookup?.name || "",
       establishmentSlug: resolvedSlug || lookup?.slug || "",
       eventType: row.channel === "chat" ? "chat_lead" : "whatsapp_lead",
@@ -464,6 +552,8 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       timestampMs: ms,
       pageUrl: String(row.page_url ?? row.pageUrl ?? "").trim() || extractUrlFromNotes(row.notes),
       visitorType: String(row.lead_type ?? row.leadType ?? "").trim(),
+      message: String(row.message || "").trim(),
+      status: normalizeLeadStatus(row.status),
       notes: row.notes || ""
     });
   }
@@ -483,83 +573,36 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
     const estId = row.establishment_id ? Number(row.establishment_id) : null;
     const lookupById = estId ? estById.get(estId) : undefined;
     const urlSlug = extractSlugFromUrl(row.source_page);
-    const lookupBySlug = urlSlug ? estBySlug.get(urlSlug.toLowerCase()) : undefined;
+    const colSlug = String(row.establishment_slug || "").trim();
+    const lookupBySlug = (colSlug || urlSlug) ? estBySlug.get((colSlug || urlSlug).toLowerCase()) : undefined;
     const { iso, ms } = parseTimestampMs(row.created_at ?? row.createdAt);
 
     candidates.push({
       id: `ewl_${row.id ?? ms}`,
+      dbRowId: typeof row.id === "number" ? row.id : Number.isFinite(Number(row.id)) ? Number(row.id) : null,
       sourceTable: "establishment_whatsapp_leads",
       name: cleanName,
       phone,
-      establishmentId: estId,
+      establishmentId: estId || lookupBySlug?.id || null,
       establishmentName:
         String(row.establishment_name || "").trim() || lookupById?.name || lookupBySlug?.name || "",
-      establishmentSlug: lookupById?.slug || urlSlug || lookupBySlug?.slug || "",
+      establishmentSlug: colSlug || lookupById?.slug || urlSlug || lookupBySlug?.slug || "",
       eventType: "whatsapp_lead",
-      rawSource: urlSlug ? "whatsapp_establecimiento_detalle" : "whatsapp_establecimiento_catalogo",
+      rawSource:
+        String(row.origin_source || "").trim() ||
+        (urlSlug ? "whatsapp_establecimiento_detalle" : "whatsapp_establecimiento_catalogo"),
       ipAddress: "",
       deviceType: "desconocido",
       createdAt: iso,
       timestampMs: ms,
       pageUrl: String(row.source_page || "").trim(),
-      visitorType: "turista"
+      visitorType: "turista",
+      message: String(row.message || "").trim(),
+      status: normalizeLeadStatus(row.status)
     });
   }
 
-  // 3. lead_events (Supabase)
-  const dbLeadEvents =
-    leadEventsRes.status === "fulfilled" && Array.isArray(leadEventsRes.value.data)
-      ? leadEventsRes.value.data
-      : [];
-  for (const row of dbLeadEvents) {
-    if (!row) continue;
-    const evt = String(row.event_type ?? row.eventType ?? "").toLowerCase();
-    if (!["whatsapp_lead", "chat_lead", "whatsapp_click"].includes(evt)) continue;
-
-    const extra = parseExtraJson(row.extra_data ?? row.extraData);
-    const name = String(extra.name || extra.visitor_name || extra.visitorName || "").trim();
-    const phone = String(extra.phone || extra.visitor_phone || extra.visitorPhone || "").trim();
-    if (!name && !phone) continue;
-
-    const pageUrl = String(row.page_url ?? row.pageUrl ?? "").trim();
-    const estId = extra.establishment_id ? Number(extra.establishment_id) : null;
-    const lookupById = estId ? estById.get(estId) : undefined;
-    const slug =
-      String(extra.establishment_slug || "").trim() ||
-      lookupById?.slug ||
-      extractSlugFromUrl(pageUrl);
-    const lookupBySlug = slug ? estBySlug.get(slug.toLowerCase()) : undefined;
-    const estName =
-      String(extra.establishment_name || "").trim() || lookupById?.name || lookupBySlug?.name || "";
-    const ipCandidate = String(row.ip_address || row.ip_hash || extra.ip_address || extra.ip || "").trim();
-    const { iso, ms } = parseTimestampMs(extra.capturedAt || row.created_at || row.createdAt);
-
-    candidates.push({
-      id: `le_${row.id ?? ms}`,
-      sourceTable: "lead_events",
-      name,
-      phone,
-      establishmentId: estId,
-      establishmentName: estName,
-      establishmentSlug: slug,
-      eventType: evt,
-      rawSource: String(
-        extra.origen_clic ||
-          extra.origin_click ||
-          extra.button_location ||
-          extra.source ||
-          (evt === "chat_lead" ? "chat_widget" : "")
-      ).trim(),
-      ipAddress: isRealIp(ipCandidate) ? ipCandidate : "",
-      deviceType: normalizeDeviceType(row.device_type ?? extra.device_type, row.browser),
-      createdAt: iso,
-      timestampMs: ms,
-      pageUrl: pageUrl || String(extra.page_url || "").trim(),
-      visitorType: String(extra.tipo_visitante || extra.tipo || extra.leadType || extra.lead_type || "").trim()
-    });
-  }
-
-  // 4. analytics_events (Supabase + local fallback `hdv_mock_lead_events`)
+  // 3. analytics_events (Supabase + local fallback `hdv_mock_lead_events`)
   const dbAnalyticsEvents =
     analyticsEventsRes.status === "fulfilled" && Array.isArray(analyticsEventsRes.value.data)
       ? analyticsEventsRes.value.data
@@ -633,6 +676,8 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
 
     return {
       id: c.id,
+      dbRowId: c.dbRowId ?? null,
+      establishmentId: classification.isGeneralChat || isB2B ? null : c.establishmentId ?? null,
       name: c.name || "—",
       phone: c.phone || "—",
       establishmentName: classification.isGeneralChat
@@ -652,6 +697,8 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
       timestampMs: c.timestampMs,
       pageUrl: c.pageUrl,
       visitorType: c.visitorType || (isB2B ? "propietario" : ""),
+      message: c.message || "",
+      status: c.status || "nuevo",
       sourcesMerged: [c.sourceTable]
     };
   });
@@ -673,6 +720,229 @@ export async function fetchConsolidatedCapturedLeads(): Promise<CapturedLeadReco
   // Orden final garantizado por fecha descendente
   consolidated.sort((a, b) => b.timestampMs - a.timestampMs);
   return consolidated;
+}
+
+function normalizeSlugKey(slug?: string | null): string {
+  return String(slug || "")
+    .trim()
+    .replace(/^\/+|\/+$/g, "")
+    .toLowerCase();
+}
+
+function readStoredLeadStatuses(key: string): Record<string, "nuevo" | "en_gestion" | "reservado" | "descartado"> {
+  if (typeof window === "undefined") return {};
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function persistOwnerLeadStatusOverride(
+  establishmentId: number,
+  establishmentSlug: string | undefined,
+  leadId: string | number,
+  status: "nuevo" | "en_gestion" | "reservado" | "descartado"
+): void {
+  if (typeof window === "undefined") return;
+  const keys = [`hdv_owner_wa_lead_statuses_${establishmentId}`];
+  const cleanSlug = normalizeSlugKey(establishmentSlug);
+  if (cleanSlug) keys.push(`hdv_owner_wa_lead_statuses_slug_${cleanSlug}`);
+  for (const key of keys) {
+    try {
+      const current = readStoredLeadStatuses(key);
+      current[String(leadId)] = status;
+      localStorage.setItem(key, JSON.stringify(current));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Carga y consolida los leads de WhatsApp / Catálogo / Detalle / Chat estrictamente
+ * filtrados a los establecimientos indicados (usado en /mis-negocios y CRM Leads WhatsApp,
+ * incluyendo Modo Asistencia y establecimientos con ID sintético de Pre-Registro >= 900000).
+ */
+export async function fetchConsolidatedLeadsForEstablishments(
+  targets: OwnerEstablishmentLeadTarget[]
+): Promise<OwnerConsolidatedWhatsAppLead[]> {
+  if (!Array.isArray(targets) || targets.length === 0) return [];
+
+  const [allConsolidated, dbEstRes] = await Promise.all([
+    fetchConsolidatedCapturedLeads(),
+    supabase.from("establishments").select("id, slug, name")
+  ]);
+
+  const dbEstList = Array.isArray(dbEstRes.data) ? (dbEstRes.data as any[]) : [];
+
+  // Enriquecer cada target con todos sus identificadores posibles (ID del dashboard, ID real en DB, slug y nombre normalizado)
+  const enrichedTargets = targets.map((t) => {
+    const targetSlug = normalizeSlugKey(t.slug);
+    const targetNameNorm = normalizeText(t.name || "");
+    const numericIds = new Set<number>();
+    if (typeof t.id === "number" && Number.isFinite(t.id) && t.id > 0) {
+      numericIds.add(Number(t.id));
+    }
+
+    for (const dbRow of dbEstList) {
+      const dbId = Number(dbRow?.id || 0);
+      const dbSlug = normalizeSlugKey(dbRow?.slug);
+      const dbNameNorm = normalizeText(dbRow?.name || "");
+      if (
+        (targetSlug && dbSlug && dbSlug === targetSlug) ||
+        (dbId > 0 && numericIds.has(dbId)) ||
+        (targetNameNorm.length >= 4 && dbNameNorm && dbNameNorm === targetNameNorm)
+      ) {
+        if (dbId > 0) numericIds.add(dbId);
+      }
+    }
+
+    return {
+      target: t,
+      numericIds,
+      slug: targetSlug,
+      nameNorm: targetNameNorm
+    };
+  });
+
+  const matchTarget = (lead: {
+    establishmentId?: number | null;
+    establishmentSlug?: string;
+    establishmentName?: string;
+  }) => {
+    const leadSlug = normalizeSlugKey(lead.establishmentSlug);
+    const leadId = lead.establishmentId ? Number(lead.establishmentId) : null;
+    const leadNameNorm = normalizeText(lead.establishmentName || "");
+
+    // 1. Coincidencia exacta por slug (prioritaria para Pre-Registro / Catálogo / Ficha)
+    if (leadSlug) {
+      const bySlug = enrichedTargets.find((et) => et.slug && et.slug === leadSlug);
+      if (bySlug) return bySlug;
+    }
+
+    // 2. Coincidencia exacta por establishment_id (real de DB o ID del target)
+    if (leadId && Number.isFinite(leadId)) {
+      const byId = enrichedTargets.find((et) => et.numericIds.has(leadId));
+      if (byId) return byId;
+    }
+
+    // 3. Coincidencia exacta por nombre comercial normalizado (solo nombres específicos >= 4 caracteres)
+    if (
+      leadNameNorm.length >= 4 &&
+      leadNameNorm !== "establecimiento" &&
+      leadNameNorm !== "chat general" &&
+      leadNameNorm !== "planes b2b / empresas"
+    ) {
+      const byName = enrichedTargets.find(
+        (et) => et.nameNorm.length >= 4 && et.nameNorm === leadNameNorm
+      );
+      if (byName) return byName;
+    }
+
+    return null;
+  };
+
+  const results: OwnerConsolidatedWhatsAppLead[] = [];
+
+  for (const lead of allConsolidated) {
+    if (lead.isGeneralChat || lead.originCategory === "b2b_comercial") continue;
+    const matched = matchTarget({
+      establishmentId: lead.establishmentId,
+      establishmentSlug: lead.establishmentSlug,
+      establishmentName: lead.establishmentName
+    });
+    if (!matched) continue;
+
+    const statusOverridesById = readStoredLeadStatuses(
+      `hdv_owner_wa_lead_statuses_${matched.target.id}`
+    );
+    const statusOverridesBySlug = matched.slug
+      ? readStoredLeadStatuses(`hdv_owner_wa_lead_statuses_slug_${matched.slug}`)
+      : {};
+    const effectiveId = lead.dbRowId ?? lead.id;
+    const persistedStatus =
+      statusOverridesById[String(effectiveId)] ||
+      statusOverridesById[String(lead.id)] ||
+      statusOverridesBySlug[String(effectiveId)] ||
+      statusOverridesBySlug[String(lead.id)];
+
+    results.push({
+      id: effectiveId,
+      dbRowId: lead.dbRowId ?? null,
+      establishment_id: matched.target.id,
+      establishment_slug: matched.slug || lead.establishmentSlug || "",
+      establishment_name: matched.target.name || lead.establishmentName || "Establecimiento",
+      visitor_name: lead.name && lead.name !== "—" ? lead.name : "Cliente Interesado",
+      visitor_phone: lead.phone && lead.phone !== "—" ? lead.phone : "",
+      message: lead.message || "",
+      source_page: lead.pageUrl || lead.originLabel || "",
+      origin_category: lead.originCategory,
+      origin_label: lead.originLabel || "Catálogo",
+      status: persistedStatus || lead.status || "nuevo",
+      created_at: lead.createdAt,
+      ip_address: lead.ipAddress,
+      device_type: lead.deviceType,
+      sources_merged: lead.sourcesMerged
+    });
+  }
+
+  // Fusionar leads locales manuales / fallback guardados en localStorage para cada target
+  for (const et of enrichedTargets) {
+    const localKeys = Array.from(
+      new Set([
+        `hdv_owner_wa_leads_${et.target.id}`,
+        ...Array.from(et.numericIds).map((id) => `hdv_owner_wa_leads_${id}`)
+      ])
+    );
+
+    for (const localKey of localKeys) {
+      const localList = readLocalArray(localKey).filter(
+        (l: any) => l && !String(l.id || "").startsWith("demo-")
+      );
+      for (const loc of localList) {
+        const locName = String(loc.visitor_name || "").trim();
+        const locPhone = String(loc.visitor_phone || "").trim();
+        if (!locName && !locPhone) continue;
+        const locTs = parseTimestampMs(loc.created_at).ms;
+        const alreadyExists = results.some((existing) => {
+          if (String(existing.id) === String(loc.id)) return true;
+          if (existing.establishment_id !== et.target.id) return false;
+          const existingTs = parseTimestampMs(existing.created_at).ms;
+          return (
+            Math.abs(existingTs - locTs) <= 90_000 &&
+            (phonesMatch(existing.visitor_phone, locPhone) ||
+              (normalizeText(existing.visitor_name) === normalizeText(locName) && locName.length > 0))
+          );
+        });
+        if (!alreadyExists) {
+          const isManual =
+            String(loc.id || "").startsWith("manual-") ||
+            String(loc.source_page || "").toLowerCase().includes("manual");
+          results.push({
+            id: loc.id,
+            dbRowId: typeof loc.id === "number" ? loc.id : null,
+            establishment_id: et.target.id,
+            establishment_slug: et.slug || String(loc.establishment_slug || ""),
+            establishment_name: et.target.name || loc.establishment_name || "Establecimiento",
+            visitor_name: locName || "Cliente Interesado",
+            visitor_phone: locPhone,
+            message: String(loc.message || ""),
+            source_page: String(loc.source_page || ""),
+            origin_category: isManual ? "detalle_ficha" : "catalogo",
+            origin_label: isManual ? "Registro Manual" : String(loc.origin_label || "Catálogo"),
+            status: normalizeLeadStatus(loc.status),
+            created_at: parseTimestampMs(loc.created_at).iso,
+            sources_merged: ["local_owner_crm"]
+          });
+        }
+      }
+    }
+  }
+
+  results.sort((a, b) => parseTimestampMs(b.created_at).ms - parseTimestampMs(a.created_at).ms);
+  return results;
 }
 
 function escapeCsvCell(value: string): string {

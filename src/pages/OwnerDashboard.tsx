@@ -35,6 +35,7 @@ import { AnalyticsModule } from "../tenants/templates/components/AnalyticsModule
 import { OwnerAgendaModule } from "@/components/owner/OwnerAgendaModule";
 import { OwnerTechnicalSupportModule } from "@/components/owner/OwnerTechnicalSupportModule";
 import { OwnerWhatsAppCRMModule } from "@/components/owner/OwnerWhatsAppCRMModule";
+import { fetchConsolidatedLeadsForEstablishments } from "@/lib/capturedLeadsStore";
 import { OwnerOverviewRedesign } from "@/components/owner/OwnerOverviewRedesign";
 import { AddEstablishmentWizardModal } from "@/components/owner/AddEstablishmentWizardModal";
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
@@ -301,12 +302,14 @@ function calculateNightsBetween(startStr: string, endStr: string): number {
 }
 
 interface WhatsAppLead {
-  id: number;
+  id: string | number;
   establishment_id?: number;
+  establishment_slug?: string;
   establishment_name: string;
   visitor_name: string;
   visitor_phone: string;
   message: string;
+  origin_label?: string;
   created_at: string;
 }
 
@@ -2107,25 +2110,26 @@ export function OwnerDashboard() {
       });
       setReservations(combinedRes);
 
-      // 3. Fetch WhatsApp leads
-      const { data: leadData } = await supabase
-        .from("establishment_whatsapp_leads")
-        .select("*")
-        .in("establishment_id", estIds)
-        .order("created_at", { ascending: false });
+      // 3. Fetch WhatsApp leads (consolidados desde Catálogo, Detalle de Ficha, Chat y CRM Directo)
+      const consolidatedLeads = await fetchConsolidatedLeadsForEstablishments(
+        mappedEsts.map(e => ({
+          id: e.id,
+          slug: e.slug,
+          name: e.name
+        }))
+      );
 
-      const mappedLeads: WhatsAppLead[] = (leadData || []).map((l: any) => {
-        const est = mappedEsts.find(e => e.id === l.establishment_id);
-        return {
-          id: l.id,
-          establishment_id: l.establishment_id,
-          establishment_name: est?.name || l.establishment_name || "Establecimiento",
-          visitor_name: l.visitor_name,
-          visitor_phone: l.visitor_phone,
-          message: l.message || "",
-          created_at: l.created_at
-        };
-      });
+      const mappedLeads: WhatsAppLead[] = consolidatedLeads.map((l) => ({
+        id: l.id,
+        establishment_id: l.establishment_id,
+        establishment_slug: l.establishment_slug,
+        establishment_name: l.establishment_name || "Establecimiento",
+        visitor_name: l.visitor_name,
+        visitor_phone: l.visitor_phone,
+        message: l.message || "",
+        origin_label: l.origin_label,
+        created_at: l.created_at
+      }));
       setLeads(mappedLeads);
 
       // 4. Fetch Stats (analytics events)
@@ -3897,9 +3901,16 @@ export function OwnerDashboard() {
   const establishmentReservations = (reservations || []).filter(
     r => !activeEstablishment?.id || Number(r.establishment_id) === Number(activeEstablishment.id)
   );
-  const establishmentLeads = (leads || []).filter(
-    l => !activeEstablishment?.id || !l.establishment_id || Number(l.establishment_id) === Number(activeEstablishment.id)
-  );
+  const establishmentLeads = (leads || []).filter((l) => {
+    if (!activeEstablishment?.id && !activeEstablishment?.slug) return true;
+    const sameId =
+      Boolean(l.establishment_id) &&
+      Number(l.establishment_id) === Number(activeEstablishment.id);
+    const sameSlug =
+      Boolean(l.establishment_slug && activeEstablishment?.slug) &&
+      l.establishment_slug!.toLowerCase().trim() === activeEstablishment.slug.toLowerCase().trim();
+    return sameId || sameSlug || (!l.establishment_id && !l.establishment_slug);
+  });
   const activeReservations = establishmentReservations.filter(r => r.status === "confirmed");
   const monthlyRevenue = activeReservations.reduce((sum, r) => sum + (r.total_price || 0), 0);
   const totalRooms = (rooms || []).reduce((sum, r) => sum + (r.quantity || 1), 0);
@@ -4893,8 +4904,9 @@ export function OwnerDashboard() {
         {/* CRM LEADS WHATSAPP TAB */}
         {activeTab === "crm_whatsapp" && (
           <OwnerWhatsAppCRMModule
-            key={`crm-${activeEstablishment.id}`}
+            key={`crm-${activeEstablishment.id}-${activeEstablishment.slug || ""}`}
             establishmentId={activeEstablishment.id}
+            establishmentSlug={activeEstablishment?.slug || ""}
             establishmentName={activeEstablishment?.name || "Tu Establecimiento"}
             whatsappNumber={activeEstablishment?.whatsapp || activeEstablishment?.phone || ""}
           />
@@ -6330,7 +6342,7 @@ export function OwnerDashboard() {
                     : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                   }`}
               >
-                CRM Leads de WhatsApp ({leads.length})
+                CRM Leads de WhatsApp ({establishmentLeads.length})
               </button>
               <button
                 onClick={() => setMarketingSubTab("descuentos")}
@@ -6366,14 +6378,14 @@ export function OwnerDashboard() {
               <div className="space-y-6">
                 <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Bandeja CRM de Mensajes Recibidos</h3>
 
-                {leads.length === 0 ? (
+                {establishmentLeads.length === 0 ? (
                   <div className="text-center py-20 bg-white border border-gray-200 rounded-3xl p-6">
                     <MessageSquare className="w-16 h-16 text-gray-200 mx-auto mb-3" />
                     <p className="text-xs text-gray-400">Aún no posees solicitudes directas registradas.</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {leads.map(lead => (
+                    {establishmentLeads.map(lead => (
                       <div key={lead.id} className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <div>
                           <div className="flex items-center gap-2 mb-1">

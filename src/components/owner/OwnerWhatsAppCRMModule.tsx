@@ -1,5 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import {
+  fetchConsolidatedLeadsForEstablishments,
+  persistOwnerLeadStatusOverride
+} from "@/lib/capturedLeadsStore";
+import { resolveRealEstablishmentForLead } from "@/components/layout/TrackedWhatsAppButton";
 import { 
   MessageSquare, Phone, User, Calendar, Search, Filter, 
   ExternalLink, CheckCircle2, Clock, ShieldCheck, Download, 
@@ -8,24 +13,29 @@ import {
 
 export interface WhatsAppLeadItem {
   id: string | number;
+  dbRowId?: number | null;
   establishment_id: number;
+  establishment_slug?: string;
   establishment_name?: string;
   visitor_name: string;
   visitor_phone: string;
   message?: string;
   source_page?: string;
+  origin_label?: string;
   status?: "nuevo" | "en_gestion" | "reservado" | "descartado";
   created_at: string;
 }
 
 interface OwnerWhatsAppCRMModuleProps {
   establishmentId: number;
+  establishmentSlug?: string;
   establishmentName?: string;
   whatsappNumber?: string;
 }
 
 export function OwnerWhatsAppCRMModule({
   establishmentId,
+  establishmentSlug = "",
   establishmentName = "Tu Establecimiento",
   whatsappNumber = ""
 }: OwnerWhatsAppCRMModuleProps) {
@@ -43,62 +53,41 @@ export function OwnerWhatsAppCRMModule({
   const [newLeadMsg, setNewLeadMsg] = useState("");
   const [savingLead, setSavingLead] = useState(false);
 
-  // Cargar leads desde Supabase con fallback a localStorage
+  // Cargar leads consolidados (Catálogo, Detalle de Ficha, Chat y registros manuales) desde la misma fuente unificada que /admin/leads-capturados
   const loadLeads = async () => {
     try {
       setLoading(true);
-      const localKey = `hdv_owner_wa_leads_${establishmentId}`;
-
-      // 1. Fetch de Supabase
-      const { data, error } = await supabase
-        .from("establishment_whatsapp_leads")
-        .select("*")
-        .eq("establishment_id", establishmentId)
-        .order("created_at", { ascending: false });
-
-      let fetchedLeads: WhatsAppLeadItem[] = [];
-
-      if (!error && data && data.length > 0) {
-        fetchedLeads = data.map((item: any) => ({
-          id: item.id,
-          establishment_id: item.establishment_id,
-          establishment_name: item.establishment_name || establishmentName,
-          visitor_name: item.visitor_name || "Cliente Interesado",
-          visitor_phone: item.visitor_phone || "",
-          message: item.message || "",
-          source_page: item.source_page || "",
-          status: item.status || "nuevo",
-          created_at: item.created_at || new Date().toISOString()
-        }));
-      }
-
-      // 2. Fusionar con leads locales reales (excluyendo cualquier demo-1 o demo-2 antiguo)
-      const rawLocal = localStorage.getItem(localKey);
-      let localLeads: WhatsAppLeadItem[] = [];
-      if (rawLocal) {
-        try {
-          const parsed = JSON.parse(rawLocal);
-          localLeads = Array.isArray(parsed)
-            ? parsed.filter((l: any) => !String(l?.id || "").startsWith("demo-"))
-            : [];
-        } catch (e) {
-          console.warn("Error leyendo leads locales de WhatsApp:", e);
+      const consolidated = await fetchConsolidatedLeadsForEstablishments([
+        {
+          id: establishmentId,
+          slug: establishmentSlug,
+          name: establishmentName
         }
-      }
+      ]);
 
-      // Combinar sin duplicar
-      const combined = [...fetchedLeads];
-      localLeads.forEach(loc => {
-        if (!combined.some(c => String(c.id) === String(loc.id))) {
-          combined.push(loc);
+      const mapped: WhatsAppLeadItem[] = consolidated.map((item) => ({
+        id: item.id,
+        dbRowId: item.dbRowId ?? null,
+        establishment_id: item.establishment_id,
+        establishment_slug: item.establishment_slug,
+        establishment_name: item.establishment_name || establishmentName,
+        visitor_name: item.visitor_name || "Cliente Interesado",
+        visitor_phone: item.visitor_phone || "",
+        message: item.message || "",
+        source_page: item.source_page || item.origin_label || "",
+        origin_label: item.origin_label || "Catálogo",
+        status: item.status || "nuevo",
+        created_at: item.created_at || new Date().toISOString()
+      }));
+
+      setLeads(mapped);
+      setSelectedLead((prev) => {
+        if (prev) {
+          const refreshed = mapped.find((m) => String(m.id) === String(prev.id));
+          if (refreshed) return refreshed;
         }
+        return mapped.length > 0 ? mapped[0] : null;
       });
-
-      combined.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-      setLeads(combined);
-      if (combined.length > 0 && !selectedLead) {
-        setSelectedLead(combined[0]);
-      }
     } catch (err) {
       console.error("Error al cargar leads de WhatsApp:", err);
     } finally {
@@ -108,27 +97,46 @@ export function OwnerWhatsAppCRMModule({
 
   useEffect(() => {
     loadLeads();
-  }, [establishmentId]);
+  }, [establishmentId, establishmentSlug, establishmentName]);
 
   // Actualizar estado de un lead
   const handleUpdateStatus = async (leadId: string | number, newStatus: "nuevo" | "en_gestion" | "reservado" | "descartado") => {
-    const updated = leads.map(l => l.id === leadId ? { ...l, status: newStatus } : l);
+    const targetLead = leads.find(l => String(l.id) === String(leadId));
+    const updated = leads.map(l => String(l.id) === String(leadId) ? { ...l, status: newStatus } : l);
     setLeads(updated);
-    if (selectedLead && selectedLead.id === leadId) {
+    if (selectedLead && String(selectedLead.id) === String(leadId)) {
       setSelectedLead({ ...selectedLead, status: newStatus });
     }
 
-    // Persistir en local
+    // Persistir override local para que sobreviva recargas incluso si el lead provino de whatsapp_leads/analytics_events
+    persistOwnerLeadStatusOverride(establishmentId, establishmentSlug, leadId, newStatus);
     const localKey = `hdv_owner_wa_leads_${establishmentId}`;
-    localStorage.setItem(localKey, JSON.stringify(updated));
+    try {
+      const existingRaw = localStorage.getItem(localKey);
+      if (existingRaw) {
+        const parsed = JSON.parse(existingRaw);
+        if (Array.isArray(parsed)) {
+          const updatedLocal = parsed.map((item: any) =>
+            String(item?.id) === String(leadId) ? { ...item, status: newStatus } : item
+          );
+          localStorage.setItem(localKey, JSON.stringify(updatedLocal));
+        }
+      }
+    } catch {}
 
-    // Intentar actualizar en Supabase si no es demo
-    if (typeof leadId === "number") {
+    // Actualizar en Supabase si corresponde a una fila de establishment_whatsapp_leads
+    const numericDbId =
+      typeof targetLead?.dbRowId === "number"
+        ? targetLead.dbRowId
+        : typeof leadId === "number"
+        ? leadId
+        : null;
+    if (numericDbId !== null) {
       try {
         await supabase
           .from("establishment_whatsapp_leads")
           .update({ status: newStatus })
-          .eq("id", leadId);
+          .eq("id", numericDbId);
       } catch (e) {
         console.warn("No se pudo actualizar el estado en Supabase:", e);
       }
@@ -144,21 +152,30 @@ export function OwnerWhatsAppCRMModule({
     const newLead: WhatsAppLeadItem = {
       id: `manual-${Date.now()}`,
       establishment_id: establishmentId,
+      establishment_slug: establishmentSlug,
       establishment_name: establishmentName,
       visitor_name: newLeadName.trim(),
       visitor_phone: newLeadPhone.trim(),
       message: newLeadMsg.trim() || "Contacto registrado manualmente por el propietario.",
       source_page: "Panel Administrativo / Registro Manual",
+      origin_label: "Registro Manual",
       status: "nuevo",
       created_at: new Date().toISOString()
     };
 
     try {
-      // Intentar guardar en Supabase
+      const resolvedEst = await resolveRealEstablishmentForLead({
+        establishmentId,
+        establishmentSlug,
+        establishmentName
+      });
+      const dbEstId = resolvedEst.id ?? establishmentId;
+
+      // Intentar guardar en Supabase con el ID real del establecimiento
       const { data, error } = await supabase
         .from("establishment_whatsapp_leads")
         .insert([{
-          establishment_id: establishmentId,
+          establishment_id: dbEstId,
           establishment_name: establishmentName,
           visitor_name: newLead.visitor_name,
           visitor_phone: newLead.visitor_phone,
@@ -169,6 +186,7 @@ export function OwnerWhatsAppCRMModule({
 
       if (!error && data && data.length > 0) {
         newLead.id = data[0].id;
+        newLead.dbRowId = data[0].id;
       }
     } catch (err) {
       console.warn("Guardado manual en Supabase falló, guardando en local:", err);
@@ -178,7 +196,13 @@ export function OwnerWhatsAppCRMModule({
     setLeads(updated);
     setSelectedLead(newLead);
     const localKey = `hdv_owner_wa_leads_${establishmentId}`;
-    localStorage.setItem(localKey, JSON.stringify(updated));
+    try {
+      const existingLocal = JSON.parse(localStorage.getItem(localKey) || "[]");
+      const list = Array.isArray(existingLocal) ? existingLocal : [];
+      localStorage.setItem(localKey, JSON.stringify([newLead, ...list.filter((x: any) => String(x?.id) !== String(newLead.id))]));
+    } catch {
+      localStorage.setItem(localKey, JSON.stringify([newLead]));
+    }
 
     setNewLeadName("");
     setNewLeadPhone("");
@@ -419,11 +443,16 @@ export function OwnerWhatsAppCRMModule({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex items-center gap-2 mb-2 flex-wrap">
                       <span className="text-[11px] text-slate-500 font-mono font-bold flex items-center gap-1">
                         <Phone className="w-3 h-3 text-slate-400" />
                         {lead.visitor_phone || "Sin teléfono"}
                       </span>
+                      {lead.origin_label && (
+                        <span className="px-2 py-0.5 rounded bg-[#00C8D4]/15 text-[#007d85] border border-[#00C8D4]/30 text-[8px] font-black uppercase tracking-wider">
+                          {lead.origin_label}
+                        </span>
+                      )}
                       <span className={`ml-auto px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider ${statusBg}`}>
                         {statusLabel}
                       </span>
@@ -513,9 +542,11 @@ export function OwnerWhatsAppCRMModule({
                   </div>
 
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <span className="text-[9px] font-black uppercase text-slate-400 block mb-0.5">Página de Origen</span>
-                    <span className="font-bold text-slate-700 truncate block" title={selectedLead.source_page}>
-                      {selectedLead.source_page || "Ficha del Hotel (Directo)"}
+                    <span className="text-[9px] font-black uppercase text-slate-400 block mb-0.5">Origen / Página</span>
+                    <span className="font-bold text-slate-700 truncate block" title={selectedLead.source_page || selectedLead.origin_label}>
+                      {selectedLead.origin_label
+                        ? `${selectedLead.origin_label}${selectedLead.source_page && selectedLead.source_page !== selectedLead.origin_label ? ` · ${selectedLead.source_page}` : ""}`
+                        : selectedLead.source_page || "Ficha del Hotel (Directo)"}
                     </span>
                   </div>
                 </div>

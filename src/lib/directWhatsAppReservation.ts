@@ -13,6 +13,7 @@
  */
 
 import { supabase } from "./supabase";
+import { resolveRealEstablishmentForLead } from "../components/layout/TrackedWhatsAppButton";
 
 export type DirectOrderStatus = "solicitud_recibida" | "en_gestion" | "confirmada_oficial" | "cancelada";
 
@@ -526,9 +527,15 @@ export async function syncDirectOrderToOwnerModuleAsRequest(
     } catch {}
 
     try {
+      const resolvedEst = await resolveRealEstablishmentForLead({
+        establishmentId: estIdNum,
+        establishmentSlug: order.establishmentSlug,
+        establishmentName: order.establishmentName
+      });
+      const dbEstId = resolvedEst.id ?? estIdNum;
       await supabase.from("establishment_whatsapp_leads").insert([
         {
-          establishment_id: estIdNum,
+          establishment_id: dbEstId,
           establishment_name: order.establishmentName,
           visitor_name: `${guestDisplayName} [${order.reservationCode}]`,
           visitor_phone: guestDisplayPhone,

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { X, Send, Phone, User, ChevronDown, MessageCircle, Compass, Building2, Bot } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { resolveRealEstablishmentForLead } from "./TrackedWhatsAppButton";
 import {
   filterPublicEstablishmentsByPreRegistration,
   syncSalesStateFromSupabase,
@@ -237,7 +238,30 @@ async function getClientIp(): Promise<string> {
 }
 
 /* ── track ───────────────────────────────────────────────── */
+function extractCurrentEstablishmentSlug(): string {
+  if (typeof window === "undefined") return "";
+  const match = window.location.pathname.match(/^\/establecimiento\/([^/?#]+)/i);
+  if (!match?.[1]) return "";
+  try {
+    return decodeURIComponent(match[1]).trim();
+  } catch {
+    return match[1].trim();
+  }
+}
+
 async function createLead(name: string, phone: string, tipo: "turista" | "propietario", source: string): Promise<number | null> {
+  const activeSlug = extractCurrentEstablishmentSlug();
+  const resolvedEst = activeSlug
+    ? await resolveRealEstablishmentForLead({ establishmentSlug: activeSlug })
+    : { id: null, name: "", slug: "" };
+  const isEstablishmentContext = Boolean(activeSlug);
+  const interestText = isEstablishmentContext
+    ? `Establecimiento: ${resolvedEst.name || activeSlug} (${activeSlug})`
+    : `Widget ${source} · ${window.location.pathname}`;
+  const notesText = isEstablishmentContext
+    ? `Ubicación: ${source} | Slug: ${activeSlug}${resolvedEst.id ? ` | EstID: ${resolvedEst.id}` : ""}`
+    : undefined;
+
   try {
     const { data, error } = await supabase
       .from("whatsapp_leads")
@@ -247,11 +271,27 @@ async function createLead(name: string, phone: string, tipo: "turista" | "propie
         source,
         status: "nuevo",
         lead_type: tipo,
-        interest: `Widget ${source} · ${window.location.pathname}`,
-        channel: source === "whatsapp_widget" ? "whatsapp" : "chat"
+        interest: interestText,
+        channel: source === "whatsapp_widget" ? "whatsapp" : "chat",
+        ...(notesText ? { notes: notesText } : {})
       }])
       .select("id")
       .single();
+
+    // Si el chat se inició desde la ficha de un establecimiento específico, espejar también en establishment_whatsapp_leads
+    if (isEstablishmentContext && resolvedEst.id && resolvedEst.id > 0 && resolvedEst.id < 900000) {
+      supabase
+        .from("establishment_whatsapp_leads")
+        .insert([{
+          establishment_id: resolvedEst.id,
+          establishment_name: resolvedEst.name || activeSlug,
+          visitor_name: name,
+          visitor_phone: phone,
+          message: `Contacto desde ${source === "whatsapp_widget" ? "WhatsApp Widget" : "Web Chat IA"} en la ficha del establecimiento.`,
+          source_page: typeof window !== "undefined" ? window.location.href : ""
+        }])
+        .then(() => {});
+    }
 
     if (error) {
       console.warn("Supabase query failed for inserting whatsapp_lead, using local storage fallback:", error);
@@ -265,8 +305,9 @@ async function createLead(name: string, phone: string, tipo: "turista" | "propie
         source,
         status: "nuevo",
         lead_type: tipo,
-        interest: `Widget ${source} · ${window.location.pathname}`,
+        interest: interestText,
         channel: source === "whatsapp_widget" ? "whatsapp" : "chat",
+        ...(notesText ? { notes: notesText } : {}),
         created_at: new Date().toISOString()
       };
       localStorage.setItem(localLeadsKey, JSON.stringify([...localLeads, newMockLead]));
@@ -285,8 +326,9 @@ async function createLead(name: string, phone: string, tipo: "turista" | "propie
       source,
       status: "nuevo",
       lead_type: tipo,
-      interest: `Widget ${source} · ${window.location.pathname}`,
+      interest: interestText,
       channel: source === "whatsapp_widget" ? "whatsapp" : "chat",
+      ...(notesText ? { notes: notesText } : {}),
       created_at: new Date().toISOString()
     };
     localStorage.setItem(localLeadsKey, JSON.stringify([...localLeads, newMockLead]));

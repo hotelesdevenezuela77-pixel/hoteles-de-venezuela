@@ -236,6 +236,92 @@ export const trackEvent = async (
   }
 };
 
+const REAL_ESTABLISHMENT_CACHE = new Map<
+  string,
+  { id: number | null; name: string; slug: string }
+>();
+
+/**
+ * Resuelve el ID real en `public.establishments` cuando el catálogo o ficha usa
+ * un ID sintético de Pre-Registro (>= 900000) o solo dispone del slug/nombre.
+ * Garantiza que `establishment_whatsapp_leads` y `analytics_events` guarden el FK real.
+ */
+export async function resolveRealEstablishmentForLead(params: {
+  establishmentId?: number | null;
+  establishmentSlug?: string | null;
+  establishmentName?: string | null;
+}): Promise<{ id: number | null; name: string; slug: string }> {
+  const rawId =
+    typeof params.establishmentId === "number" &&
+    Number.isFinite(params.establishmentId) &&
+    params.establishmentId > 0
+      ? params.establishmentId
+      : null;
+  const cleanSlug = (params.establishmentSlug || "").trim().replace(/^\/+|\/+$/g, "");
+  const cleanName = (params.establishmentName || "").trim();
+
+  // Si ya es un ID real de base de datos (< 900000), devolver directo sin consulta extra
+  if (rawId !== null && rawId < 900000) {
+    return { id: rawId, name: cleanName, slug: cleanSlug };
+  }
+
+  const cacheKey = (cleanSlug || cleanName).toLowerCase();
+  if (cacheKey && REAL_ESTABLISHMENT_CACHE.has(cacheKey)) {
+    const cached = REAL_ESTABLISHMENT_CACHE.get(cacheKey)!;
+    return {
+      id: cached.id ?? rawId,
+      name: cleanName || cached.name,
+      slug: cleanSlug || cached.slug
+    };
+  }
+
+  let resolved: { id: number | null; name: string; slug: string } = {
+    id: rawId,
+    name: cleanName,
+    slug: cleanSlug
+  };
+
+  try {
+    if (cleanSlug) {
+      const { data } = await supabase
+        .from("establishments")
+        .select("id, name, slug")
+        .eq("slug", cleanSlug)
+        .maybeSingle();
+      if (data?.id) {
+        resolved = {
+          id: Number(data.id),
+          name: cleanName || String(data.name || ""),
+          slug: cleanSlug || String(data.slug || "")
+        };
+      }
+    }
+
+    if ((!resolved.id || resolved.id >= 900000) && cleanName.length >= 3) {
+      const { data } = await supabase
+        .from("establishments")
+        .select("id, name, slug")
+        .ilike("name", cleanName)
+        .limit(1)
+        .maybeSingle();
+      if (data?.id) {
+        resolved = {
+          id: Number(data.id),
+          name: cleanName || String(data.name || ""),
+          slug: cleanSlug || String(data.slug || "")
+        };
+      }
+    }
+  } catch {
+    // Mantener el fallback seguro si Supabase no responde
+  }
+
+  if (cacheKey) {
+    REAL_ESTABLISHMENT_CACHE.set(cacheKey, resolved);
+  }
+  return resolved;
+}
+
 export interface EstablishmentWhatsAppLeadInput {
   visitorName: string;
   visitorPhone: string;
@@ -265,6 +351,17 @@ export async function recordEstablishmentWhatsAppLead(
   const referrerUrl = typeof document !== "undefined" ? document.referrer || null : null;
 
   const clientIp = await resolveFastClientIp(1500);
+  const resolvedEst = await resolveRealEstablishmentForLead({
+    establishmentId: input.establishmentId,
+    establishmentSlug: resolvedSlug,
+    establishmentName: input.establishmentName
+  });
+  const finalSlug = resolvedSlug || resolvedEst.slug;
+  const finalEstName = (input.establishmentName || resolvedEst.name || "").trim();
+  const realDbEstId =
+    resolvedEst.id !== null && Number.isFinite(resolvedEst.id) && resolvedEst.id > 0 && resolvedEst.id < 900000
+      ? resolvedEst.id
+      : null;
 
   const extraDataObj = {
     name: cleanName,
@@ -273,9 +370,10 @@ export async function recordEstablishmentWhatsAppLead(
     visitor_phone: cleanPhone,
     tipo: "turista",
     leadType: "turista",
-    establishment_id: input.establishmentId || null,
-    establishment_name: input.establishmentName || "",
-    establishment_slug: resolvedSlug,
+    establishment_id: realDbEstId || input.establishmentId || null,
+    original_establishment_id: input.establishmentId || null,
+    establishment_name: finalEstName,
+    establishment_slug: finalSlug,
     whatsapp_number: input.whatsappNumber,
     button_location: resolvedLocation,
     source: resolvedLocation,
@@ -285,23 +383,24 @@ export async function recordEstablishmentWhatsAppLead(
   };
   const extraDataStr = JSON.stringify(extraDataObj);
 
-  const interestLabel = input.establishmentName
-    ? `Establecimiento: ${input.establishmentName}${resolvedSlug ? ` (${resolvedSlug})` : ""}`
-    : `Establecimiento${resolvedSlug ? `: ${resolvedSlug}` : ""}`;
+  const interestLabel = finalEstName
+    ? `Establecimiento: ${finalEstName}${finalSlug ? ` (${finalSlug})` : ""}`
+    : `Establecimiento${finalSlug ? `: ${finalSlug}` : ""}`;
 
   const notesLabel = `IP: ${clientIp} | Dispositivo: ${deviceType} | Ubicación: ${resolvedLocation}${
-    resolvedSlug ? ` | Slug: ${resolvedSlug}` : ""
-  }`;
+    finalSlug ? ` | Slug: ${finalSlug}` : ""
+  }${realDbEstId ? ` | EstID: ${realDbEstId}` : ""}`;
 
   const validNumericEstId =
-    typeof input.establishmentId === "number" &&
+    realDbEstId ??
+    (typeof input.establishmentId === "number" &&
     Number.isFinite(input.establishmentId) &&
     input.establishmentId > 0
       ? input.establishmentId
-      : null;
+      : null);
 
   await Promise.allSettled([
-    // 1. Tabla principal `whatsapp_leads` (alimenta "Registro de WhatsApp Leads" en /admin/analiticas y CRM)
+    // 1. Tabla principal `whatsapp_leads` (alimenta /admin/leads-capturados, /admin/analiticas y CRM Propietarios)
     (async () => {
       const leadRow = {
         name: cleanName,
@@ -326,7 +425,7 @@ export async function recordEstablishmentWhatsAppLead(
       }
     })(),
 
-    // 2. Tabla `analytics_events` (alimenta "Log de Eventos de Captura (Leads Chat)" y contadores de /admin/analiticas)
+    // 2. Tabla `analytics_events` (alimenta métricas de /admin/analiticas y respaldo de CRM Propietarios)
     (async () => {
       const analyticsBase = {
         event_type: "whatsapp_lead",
@@ -368,33 +467,45 @@ export async function recordEstablishmentWhatsAppLead(
       }
     })(),
 
-    // 3. Tabla `lead_events` (espejo de eventos de captura al igual que ChatWidget)
+    // 3. Tabla `establishment_whatsapp_leads` (CRM de Propietarios en /mis-negocios)
     (async () => {
-      await supabase.from("lead_events").insert([
-        {
-          event_type: "whatsapp_lead",
-          page_url: pageUrl,
-          device_type: deviceType,
-          browser,
-          ip_hash: clientIp,
-          extra_data: extraDataStr
-        }
-      ]);
-    })(),
+      const targetIdForInsert = realDbEstId ?? validNumericEstId;
+      if (targetIdForInsert === null) return;
 
-    // 4. Tabla `establishment_whatsapp_leads` (panel de propietarios)
-    (async () => {
-      if (validNumericEstId === null) return;
-      await supabase.from("establishment_whatsapp_leads").insert([
-        {
-          establishment_id: validNumericEstId,
-          establishment_name: input.establishmentName || "",
-          visitor_name: cleanName,
-          visitor_phone: cleanPhone,
-          message: input.message || "",
-          source_page: pageUrl
+      const leadPayload = {
+        establishment_id: targetIdForInsert,
+        establishment_name: finalEstName,
+        visitor_name: cleanName,
+        visitor_phone: cleanPhone,
+        message: input.message || "",
+        source_page: pageUrl
+      };
+
+      const { error } = await supabase
+        .from("establishment_whatsapp_leads")
+        .insert([leadPayload]);
+
+      if (error) {
+        console.warn(
+          "Supabase insert failed for establishment_whatsapp_leads (respaldado en whatsapp_leads/analytics_events):",
+          error.message || error
+        );
+        // Respaldo local por establecimiento (ID original y ID resuelto) para visibilidad inmediata
+        const fallbackItem = {
+          id: `local-ewl-${Date.now()}`,
+          ...leadPayload,
+          establishment_slug: finalSlug,
+          origin_source: resolvedLocation,
+          status: "nuevo",
+          created_at: capturedAt
+        };
+        if (input.establishmentId) {
+          appendLocalStorageFallback(`hdv_owner_wa_leads_${input.establishmentId}`, fallbackItem);
         }
-      ]);
+        if (targetIdForInsert !== input.establishmentId) {
+          appendLocalStorageFallback(`hdv_owner_wa_leads_${targetIdForInsert}`, fallbackItem);
+        }
+      }
     })()
   ]);
 }
