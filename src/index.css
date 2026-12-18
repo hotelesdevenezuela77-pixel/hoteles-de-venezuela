@@ -672,6 +672,20 @@
     border-top: 1px solid #cbd5e1 !important;
   }
 
+  .hdv-legal-print-card table {
+    width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: collapse !important;
+  }
+
+  .hdv-legal-print-card th,
+  .hdv-legal-print-card td {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    font-size: 9.5pt !important;
+    padding: 5px 7px !important;
+  }
+
   .hdv-legal-print-footer p {
     color: #334155 !important;
   }

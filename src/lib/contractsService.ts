@@ -37,6 +37,62 @@ export function canUserEditContracts(
   return isAuthorizedContractEditorEmail(email);
 }
 
+export type SigningEntityKey = "webmasterpro_ve" | "hdv_llc_us";
+
+export interface SigningEntityProfile {
+  key: SigningEntityKey;
+  legalName: string;
+  taxIdLabel: string;
+  taxIdValue: string;
+  jurisdictionCountry: string;
+  address: string;
+  operationalScope: string;
+  governingLawClause: string;
+  counterpartLegalName: string;
+  counterpartRole: string;
+}
+
+export const SIGNING_ENTITY_PROFILES: Record<SigningEntityKey, SigningEntityProfile> = {
+  webmasterpro_ve: {
+    key: "webmasterpro_ve",
+    legalName: "Webmasterpro Entertainment Corporation, C.A.",
+    taxIdLabel: "RIF",
+    taxIdValue: "J-40505778-5",
+    jurisdictionCountry: "República Bolivariana de Venezuela",
+    address: "Barquisimeto, Estado Lara, República Bolivariana de Venezuela",
+    operationalScope:
+      "operación comercial en Venezuela, desarrollo tecnológico, soporte técnico, implementaciones SaaS y gestión administrativa local",
+    governingLawClause:
+      "Las leyes de la República Bolivariana de Venezuela; toda controversia será sometida primero a negociación directa o mediación obligatoria por quince (15) días hábiles y, en defecto de acuerdo, a los tribunales competentes de Barquisimeto, Estado Lara, Venezuela.",
+    counterpartLegalName: "Hoteles de Venezuela LLC (EE. UU.)",
+    counterpartRole:
+      "titular de la marca y del portal internacional hotelesdevenezuela.com como persona jurídica independiente en Estados Unidos de América",
+  },
+  hdv_llc_us: {
+    key: "hdv_llc_us",
+    legalName: "Hoteles de Venezuela LLC",
+    taxIdLabel: "Jurisdicción",
+    taxIdValue: "Kansas LLC (EE. UU.)",
+    jurisdictionCountry: "Estados Unidos de América",
+    address: "408 W Poplar St, Olathe, KS 66061, Estados Unidos de América",
+    operationalScope:
+      "titularidad del portal hotelesdevenezuela.com, licenciamiento digital internacional, visibilidad orgánica y ecosistema SaaS transfronterizo",
+    governingLawClause:
+      "Las leyes del Estado de Kansas, Estados Unidos de América (sin aplicación de normas de conflicto); toda controversia se someterá primero a negociación directa o mediación escrita por quince (15) días hábiles y, en defecto de acuerdo, a los tribunales competentes del Condado de Johnson, Kansas, EE. UU.",
+    counterpartLegalName: "Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5)",
+    counterpartRole:
+      "aliado tecnológico independiente en la República Bolivariana de Venezuela para soporte técnico y servicios locales",
+  },
+};
+
+export function resolveSigningEntityProfile(
+  key?: SigningEntityKey | string | null
+): SigningEntityProfile {
+  return key === "hdv_llc_us"
+    ? SIGNING_ENTITY_PROFILES.hdv_llc_us
+    : SIGNING_ENTITY_PROFILES.webmasterpro_ve;
+}
+
 export interface ContractClause {
   number: string;
   title: string;
@@ -58,6 +114,7 @@ export interface ContractTemplateRecord {
   default_metadata: {
     plan_or_quota?: string;
     capacity_limit?: string;
+    signing_entity?: SigningEntityKey;
   };
   version: number;
   is_active: boolean;
@@ -66,6 +123,7 @@ export interface ContractTemplateRecord {
 }
 
 export interface ContractFormData {
+  signingEntity?: SigningEntityKey;
   establishmentId?: string;
   establishmentName: string;
   rif: string;
@@ -130,8 +188,9 @@ export interface ContractEmailHandoffPayload {
 
 export const CONTRACT_EMAIL_HANDOFF_STORAGE_KEY = "hdv_contract_email_handoff_v1";
 const CONTRACTS_SITE_SETTINGS_KEY = "hdv_contracts_module_state_v1";
-const LOCAL_TEMPLATES_STORAGE_KEY = "hdv_admin_contract_templates_v1";
+const LOCAL_TEMPLATES_STORAGE_KEY = "hdv_admin_contract_templates_v2";
 const LOCAL_CONTRACTS_STORAGE_KEY = "hdv_admin_issued_contracts_v1";
+export const CONTRACT_LEGAL_SCHEMA_VERSION = 2;
 
 export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
   {
@@ -142,48 +201,59 @@ export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
     public_route: "/contrato-alianzas",
     effective_period: "2026–2027",
     summary:
-      "Alianza preferencial para establecimientos seleccionados en el cupo unificado Top 50 Fundadores / Colección Prestigio 2027: 0% comisiones por captación directa y WhatsApp, exoneración de membresía base ($0.00), tope de cortesía de 50 unidades con escalado automático y Valoración de Google verificada exclusivamente por Hoteles de Venezuela.",
+      "Contrato blindado 2026–2027 para establecimientos seleccionados en el cupo Top 50 Fundadores / Colección Prestigio 2027: deslinde societario explícito, 0% comisiones sin intermediación, exoneración base ($0.00), tope de cortesía de 50 unidades con escalado, tope de responsabilidad ($0.00), fuerza mayor, indemnidad de contenido, suspensión y ley aplicable.",
     clauses_json: [
       {
         number: "PRIMERA",
-        title: "Identificación de las Partes",
-        body: "Entre Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5, operación tecnológica en Venezuela) y Hoteles de Venezuela LLC (408 W Poplar St, Olathe, KS 66061, EE. UU.), denominadas conjuntamente HOTELES DE VENEZUELA; y por la otra parte {{RAZON_SOCIAL}}, RIF {{RIF}}, domiciliada en {{CIUDAD}}, representada por {{CONTACTO}} ({{CARGO}}), identificada con Folio de Pre-Registro {{FOLIO}} (en adelante EL ESTABLECIMIENTO ALIADO), se suscribe la presente Alianza Comercial.",
+        title: "Entidad Suscriptora, Deslinde Societario e Identificación de las Partes",
+        body: "El presente Contrato de Alianza Comercial es suscrito por {{ENTIDAD_SUSCRIPTORA}} ({{ENTIDAD_ID}}, con domicilio en {{ENTIDAD_DOMICILIO}}), actuando en calidad de Entidad Suscriptora y Responsable Principal para {{ENTIDAD_ALCANCE}} (en adelante LA ENTIDAD SUSCRIPTORA); y por la otra parte {{RAZON_SOCIAL}}{{RIF_BLOQUE}}{{CIUDAD_BLOQUE}}, actuando {{CONTACTO_BLOQUE}}{{FOLIO_BLOQUE}} (en adelante EL ESTABLECIMIENTO ALIADO).\n\nDeslinde expreso de entidades: Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5, Venezuela) y Hoteles de Venezuela LLC (408 W Poplar St, Olathe, KS 66061, EE. UU.) son personas jurídicas independientes, autónomas y con patrimonios separados. Cada entidad responde exclusivamente por los actos y obligaciones que asume en forma directa; no existe solidaridad pasiva, mancomunidad ni responsabilidad subsidiaria automática de {{ENTIDAD_CONTRAPARTE}} ({{ENTIDAD_CONTRAPARTE_ROL}}) respecto de las obligaciones asumidas por LA ENTIDAD SUSCRIPTORA.",
       },
       {
         number: "SEGUNDA",
-        title: "Objeto y Beneficio Fundador (0% Comisiones · Exoneración Base $0.00)",
-        body: "EL ESTABLECIMIENTO ALIADO queda incorporado al cupo unificado Top 50 Fundadores / Colección Prestigio 2027 bajo la modalidad {{PLAN_CUPO}} (correlativo {{CORRELATIVO}}), gozando de exoneración de membresía base ($0.00), 0% comisiones en captación directa y trato directo por WhatsApp y canales oficiales del establecimiento, conservando el 100% de cada reservación.",
+        title: "Objeto, Beneficio Fundador (Exoneración $0.00) y Cláusula de No Intermediación",
+        body: "EL ESTABLECIMIENTO ALIADO ingresa al cupo unificado Top 50 Fundadores / Colección Prestigio 2027 bajo la modalidad {{PLAN_CUPO}}{{CORRELATIVO_BLOQUE}}, gozando de exoneración de membresía base ($0.00 USD) y 0% comisiones por reservaciones concretadas directamente con los viajeros.\n\nNo intermediación y trato directo: La plataforma Hoteles de Venezuela provee exclusivamente un directorio digital, software SaaS y visibilidad orgánica. En ningún caso actúa como agencia de viajes, operadora turística, OTA, recaudador de fondos, mandatario comercial ni garante de pagos, depósitos, reembolsos, cancelaciones, contracargos o no-shows entre huéspedes y EL ESTABLECIMIENTO ALIADO. Toda negociación, cobro y relación contractual de hospedaje ocurre de manera directa y exclusiva entre el viajero y EL ESTABLECIMIENTO ALIADO.",
       },
       {
         number: "TERCERA",
-        title: "Límite de Capacidad de Cortesía (50 Unidades) y Escalado",
-        body: "La cortesía del cupo fundador contempla un límite inicial de {{CAPACIDAD_LIMITE}} (parámetro estándar de hasta 50 unidades/habitaciones y 5 fotografías por unidad). Este límite se libera automáticamente al activar una membresía paga vigente en https://hotelesdevenezuela.com/membresias o mediante ampliación temporal de capacidad en tiempo real bajo demanda para temporadas altas o eventos especiales.",
+        title: "Límite de Capacidad de Cortesía (50 Unidades) y Escalado Bajo Demanda",
+        body: "El cupo de cortesía fundador contempla un límite operativo inicial de {{CAPACIDAD_LIMITE}} (parámetro base de hasta 50 unidades/habitaciones y 5 fotografías por unidad). Dicho límite se libera automáticamente al activar una membresía SaaS paga vigente publicada en https://hotelesdevenezuela.com/membresias, o mediante ampliación temporal de capacidad bajo demanda en tiempo real para eventos, congresos o temporadas altas, previa coordinación comercial.",
       },
       {
         number: "CUARTA",
         title: "Gobernanza de Valoración Pública (Valoración de Google)",
-        body: "La puntuación exhibida al público en tarjetas, directorios y ficha oficial se presenta únicamente bajo la etiqueta Valoración de Google y es verificada y actualizada de forma exclusiva por Hoteles de Venezuela. Queda estrictamente prohibida y bloqueada a nivel de sistema cualquier autocalificación por parte del establecimiento.",
+        body: "La puntuación pública exhibida en tarjetas, directorios y ficha oficial se presenta únicamente bajo la etiqueta Valoración de Google y es verificada y actualizada exclusivamente por la administración de Hoteles de Venezuela con base en fuentes públicas verificables. Queda prohibida y bloqueada a nivel de sistema cualquier forma de autocalificación o manipulación por parte de EL ESTABLECIMIENTO ALIADO.",
       },
       {
         number: "QUINTA",
-        title: "Vigencia 2026–2027, Propiedad Intelectual y Titularidad de Datos",
-        body: "Este instrumento rige bajo la Vigencia Oficial 2026–2027 (validez inmediata desde diciembre de 2026 y cobertura continua durante 2027), respetando la plena trazabilidad de folios históricos 2026. El software, arquitectura multi-tenant y Sello Oficial HDV son propiedad intelectual exclusiva de Webmasterpro Entertainment Corporation, C.A. y Hoteles de Venezuela LLC; toda la data comercial, leads y reservas pertenecen exclusivamente a EL ESTABLECIMIENTO ALIADO.",
+        title: "SLA, Exclusión de Fuerza Mayor, Fallas de Terceros y Límite de Responsabilidad",
+        body: "Disponibilidad y terceros: LA ENTIDAD SUSCRIPTORA procura una meta técnica de disponibilidad del 99%, excluyendo expresamente mantenimientos programados, eventos de fuerza mayor, caso fortuito o fallas de terceros fuera de control razonable, incluyendo cortes eléctricos, fallas de ISP o telecomunicaciones, propagación DNS, CDN (Cloudflare), infraestructura cloud o bases de datos (Supabase), proveedores de correo electrónico (Resend), plataformas de mensajería (WhatsApp/Meta) o cambios en APIs, políticas o algoritmos de Google.\n\nTope objetivo de responsabilidad: Al tratarse de un cupo fundador/prestigio exonerado de pago ($0.00 USD), la responsabilidad máxima acumulada de LA ENTIDAD SUSCRIPTORA por cualquier reclamo, interrupción o daño derivado del presente instrumento queda limitada estrictamente a $0.00 USD o al mínimo irrenunciable exigido por la ley aplicable, sin lugar a indemnizaciones por lucro cesante ni daños indirectos. Si EL ESTABLECIMIENTO ALIADO migrara posteriormente a un plan pago, cualquier compensación por interrupción imputable superior a 48 horas continuas se limitará exclusivamente a un crédito proporcional en días de vigencia, nunca superior al monto efectivamente cobrado en el ciclo vigente.",
       },
       {
         number: "SEXTA",
-        title: "Confidencialidad y Resguardo Logístico In Situ (Mutuo Acuerdo)",
-        body: "Ambas partes resguardan la confidencialidad de credenciales, datos personales y condiciones preferenciales de esta alianza. Cuando se coordinen auditorías técnicas presenciales, inspecciones o producción audiovisual en sitio, cualquier apoyo logístico u hospedaje para el equipo técnico designado quedará sujeto estrictamente a disponibilidad del alojamiento, notificación previa y mutuo acuerdo escrito.",
+        title: "Indemnidad de Contenido, Propiedad Intelectual y Titularidad de Datos",
+        body: "Declaración e indemnidad del establecimiento: EL ESTABLECIMIENTO ALIADO declara ser titular legítimo o contar con autorizaciones vigentes sobre todas las fotografías, videos, marcas, logotipos, tarifas, permisos turísticos/sanitarios y líneas de WhatsApp cargadas o suministradas, obligándose a mantener indemne y libre de toda reclamación, multa o gasto legal a LA ENTIDAD SUSCRIPTORA y a las entidades del ecosistema Hoteles de Venezuela frente a reclamos de terceros o autoridades.\n\nPropiedad intelectual y datos: El código fuente, software, arquitectura multi-tenant, interfaces y el Sello Oficial HDV son propiedad intelectual exclusiva de sus respectivos titulares (Webmasterpro Entertainment Corporation, C.A. y Hoteles de Venezuela LLC según corresponda). Toda la data comercial, leads de WhatsApp y registros de reservas generados por la operación del alojamiento pertenecen exclusivamente a EL ESTABLECIMIENTO ALIADO.",
+      },
+      {
+        number: "SÉPTIMA",
+        title: "Vigencia 2026–2027, Confidencialidad, Suspensión y Resguardo Logístico",
+        body: "Vigencia y confidencialidad: Este instrumento rige bajo la Vigencia Oficial 2026–2027 (conservando plena trazabilidad de folios 2026). Ambas partes resguardan la confidencialidad de credenciales y condiciones preferenciales.\n\nCausales de suspensión o resolución inmediata: LA ENTIDAD SUSCRIPTORA podrá suspender preventiva o definitivamente la publicación, accesos o canales (preservando la trazabilidad de auditoría) en caso de fraude, suplantación de identidad, scraping automatizado, envío de spam, falsedad manifiesta en tarifas/servicios o incumplimiento material de este contrato.\n\nResguardo logístico in situ: Cualquier visita de verificación técnica, auditoría o levantamiento fotográfico con apoyo logístico u hospedaje para personal técnico queda sujeta estrictamente a disponibilidad del alojamiento, notificación previa y mutuo acuerdo escrito.",
+      },
+      {
+        number: "OCTAVA",
+        title: "Ley Aplicable, Resolución de Disputas y Prelación de Idioma y Versión",
+        body: "Ley aplicable y jurisdicción: {{LEY_APLICABLE}}\n\nPrelación de idioma y versión: El idioma español prevalece sobre cualquier traducción. En caso de discrepancia entre borradores, correos promocionales o impresiones previas, prevalece la versión más reciente del presente instrumento identificada por su código de contrato y versión, complementada por los Términos y Condiciones (/terminos) y la Política de Privacidad (/privacidad).",
       },
     ],
     default_metadata: {
       plan_or_quota: "Alianza Top 50 Fundadores / Prestigio 2027 (Exoneración Base $0.00)",
       capacity_limit:
         "Hasta 50 unidades/habitaciones y 5 fotos por unidad (escalado automático al activar plan pago o bajo demanda por evento/temporada)",
+      signing_entity: "webmasterpro_ve",
     },
-    version: 1,
+    version: CONTRACT_LEGAL_SCHEMA_VERSION,
     is_active: true,
     updated_by_email: "hotelesdevenezuela77@gmail.com",
-    updated_at: "2026-12-17T00:00:00Z",
+    updated_at: "2026-12-18T00:00:00Z",
   },
   {
     id: "tpl-general-servicios-2026-2027",
@@ -193,58 +263,65 @@ export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
     public_route: "/contrato",
     effective_period: "2026–2027",
     summary:
-      "Contrato marco vigente 2026–2027 para membresías y planes SaaS comerciales (HDV Esencial, HDV Hoteles 3 y 4★ · $1 Diario, HDV Pro Fundador y HDV Elite Corporativo), 0% comisiones por reserva, SLA 99%, corresponsabilidad de información, política antispam y firmas.",
+      "Contrato marco blindado 2026–2027 para membresías y planes SaaS comerciales: deslinde societario explícito, no intermediación (0% comisiones), tope de responsabilidad limitado a crédito en vigencia, fuerza mayor y terceros, indemnidad de contenido, suspensión, ley aplicable y prelación.",
     clauses_json: [
       {
         number: "PRIMERA",
-        title: "Objeto del Contrato y Modelo 0% Comisiones",
-        body: "Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5, Venezuela) y Hoteles de Venezuela LLC (EE. UU.) proveen a {{RAZON_SOCIAL}} (RIF: {{RIF}}), ubicado en {{CIUDAD}} y representado por {{CONTACTO}} ({{CARGO}}), acceso a la plataforma SaaS, directorio certificado y posicionamiento orgánico SEO en Google bajo un modelo estricto de 0% comisiones por intermediación y trato directo por WhatsApp.",
+        title: "Entidad Suscriptora, Deslinde Societario e Identificación de las Partes",
+        body: "El presente Contrato General de Servicios Tecnológicos SaaS es suscrito por {{ENTIDAD_SUSCRIPTORA}} ({{ENTIDAD_ID}}, con domicilio en {{ENTIDAD_DOMICILIO}}), actuando como Entidad Suscriptora y Responsable Principal para {{ENTIDAD_ALCANCE}} (en adelante LA ENTIDAD SUSCRIPTORA); y por la otra parte {{RAZON_SOCIAL}}{{RIF_BLOQUE}}{{CIUDAD_BLOQUE}}, actuando {{CONTACTO_BLOQUE}}{{FOLIO_BLOQUE}} (en adelante EL ESTABLECIMIENTO ABONADO).\n\nDeslinde expreso de entidades: Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5, Venezuela) y Hoteles de Venezuela LLC (408 W Poplar St, Olathe, KS 66061, EE. UU.) son personas jurídicas independientes y autónomas con patrimonios y regímenes fiscales separados. No existe solidaridad pasiva ni responsabilidad subsidiaria automática de {{ENTIDAD_CONTRAPARTE}} ({{ENTIDAD_CONTRAPARTE_ROL}}) frente a las obligaciones asumidas por LA ENTIDAD SUSCRIPTORA.",
       },
       {
         number: "SEGUNDA",
-        title: "Planes SaaS Vigentes, Capacidad e Infraestructura",
-        body: "El servicio se rige por el plan contratado {{PLAN_CUPO}} (referencia {{CORRELATIVO}} / Folio {{FOLIO}}) con capacidad {{CAPACIDAD_LIMITE}}, conforme a las tarifas vigentes en https://hotelesdevenezuela.com/membresias (modalidad Mensual o Anual). En caso de pauta publicitaria externa (Meta Ads o Google Ads), el presupuesto de inversión corre exclusivamente por cuenta del establecimiento.",
+        title: "Objeto, Planes SaaS Vigentes y Cláusula de No Intermediación (0% Comisiones)",
+        body: "LA ENTIDAD SUSCRIPTORA otorga acceso al plan contratado {{PLAN_CUPO}}{{CORRELATIVO_BLOQUE}} con capacidad operativa {{CAPACIDAD_LIMITE}}, conforme a las tarifas vigentes en https://hotelesdevenezuela.com/membresias (modalidad Mensual o Anual). En caso de campañas externas de pauta pagada (Meta Ads / Google Ads), el presupuesto de pauta corre exclusivamente por cuenta de EL ESTABLECIMIENTO ABONADO.\n\nNo intermediación y trato directo: El ecosistema Hoteles de Venezuela actúa únicamente como proveedor de directorio digital, plataforma SaaS y posicionamiento orgánico bajo 0% comisiones por reserva. No actúa como agencia de viajes, OTA, recaudador de fondos ni garante de pagos, cancelaciones, contracargos o no-shows entre huéspedes y EL ESTABLECIMIENTO ABONADO.",
       },
       {
         number: "TERCERA",
-        title: "Vigencia 2026–2027 y Ejecución de Recursos",
-        body: "El presente contrato rige para la Vigencia Oficial 2026–2027 conforme al ciclo mensual o anual suscrito. Dada la asignación inmediata de licencias, infraestructura cloud y configuración técnica, los montos abonados por periodos activados constituyen fondos de ejecución definitiva no reembolsables por cancelación anticipada.",
+        title: "Vigencia 2026–2027 y Ejecución Definitiva de Recursos",
+        body: "El presente contrato rige bajo la Vigencia Oficial 2026–2027 por el ciclo mensual o anual contratado, renovable por periodos iguales previa confirmación y pago. Dada la asignación inmediata de licencias, infraestructura cloud y configuración técnica, los montos abonados por periodos activados constituyen fondos de ejecución definitiva no reembolsables por cancelación anticipada.",
       },
       {
         number: "CUARTA",
-        title: "Propiedad Intelectual del Software y Titularidad de Datos",
-        body: "El software, código fuente, arquitectura multi-tenant y Sello Oficial HDV son propiedad intelectual exclusiva de las Entidades Operadoras (licencia de uso no transferible mientras la membresía esté activa). Toda la data comercial, leads de WhatsApp y reservas generadas pertenecen exclusivamente al Establecimiento Abonado.",
+        title: "SLA, Fuerza Mayor, Fallas de Terceros y Tope de Responsabilidad",
+        body: "Meta de disponibilidad y exclusiones: Se procura una disponibilidad operativa del 99%, excluyendo mantenimientos programados, fuerza mayor, caso fortuito y fallas de terceros fuera de control razonable (cortes eléctricos, ISP, DNS, CDN/Cloudflare, Supabase, Resend, WhatsApp/Meta o cambios de APIs/políticas de Google).\n\nLímite objetivo de responsabilidad: En planes pagos, ante una interrupción continua imputable exclusivamente a LA ENTIDAD SUSCRIPTORA superior a cuarenta y ocho (48) horas, el único y exclusivo remedio consistirá en un crédito proporcional en días de vigencia de la suscripción, sin exceder nunca el monto efectivamente cobrado durante el ciclo vigente ni generar responsabilidad por lucro cesante o daños indirectos. En periodos promocionales o exonerados ($0.00), la responsabilidad máxima queda limitada a $0.00 USD o al mínimo legal irrenunciable.",
       },
       {
         number: "QUINTA",
-        title: "Garantía de Disponibilidad (SLA 99%) y Corresponsabilidad",
-        body: "Las Entidades Operadoras garantizan una meta de disponibilidad del 99% con compensación proporcional ante interrupción técnica imputable superior a 48 horas continuas. El establecimiento responde por la veracidad y actualización oportuna de tarifas, fotos y servicios; la puntuación Valoración de Google es verificada y actualizada exclusivamente por Hoteles de Venezuela.",
+        title: "Indemnidad de Contenido, Valoración de Google, Propiedad Intelectual y Datos",
+        body: "Indemnidad y veracidad: EL ESTABLECIMIENTO ABONADO declara contar con derechos vigentes sobre todas las fotografías, marcas, tarifas, licencias comerciales y líneas de WhatsApp cargadas, y mantendrá indemne a LA ENTIDAD SUSCRIPTORA y al ecosistema Hoteles de Venezuela frente a cualquier reclamo de terceros o autoridades. La puntuación Valoración de Google es verificada y actualizada exclusivamente por Hoteles de Venezuela sin autocalificación.\n\nPropiedad intelectual y datos: El software, código fuente, arquitectura multi-tenant y Sello Oficial HDV son propiedad exclusiva de sus respectivos titulares. Toda la data comercial, leads y reservas pertenecen exclusivamente a EL ESTABLECIMIENTO ABONADO.",
       },
       {
         number: "SEXTA",
-        title: "Política Antispam, Seguridad Forense y Resguardo Logístico",
-        body: "Queda prohibido el envío de correo masivo no solicitado (Spam), scraping o uso ilícito de dominios y canales. Cualquier auditoría técnica presencial o apoyo logístico u hospedaje en sitio para personal técnico quedará sujeto estrictamente a disponibilidad del alojamiento, notificación previa y mutuo acuerdo escrito.",
+        title: "Causales de Suspensión/Resolución, Antispam y Resguardo Logístico",
+        body: "Seguridad y causales de suspensión: Queda prohibido el fraude, la suplantación, el scraping automatizado, el envío masivo no solicitado (Spam) o el uso ilícito de los canales. LA ENTIDAD SUSCRIPTORA podrá suspender o resolver el acceso de forma inmediata (conservando la trazabilidad histórica) ante cualquiera de estas causales o morosidad prolongada.\n\nResguardo logístico in situ: Toda auditoría técnica presencial, inspección o levantamiento fotográfico con apoyo logístico u hospedaje queda sujeta estrictamente a disponibilidad del establecimiento, notificación previa y mutuo acuerdo escrito.",
+      },
+      {
+        number: "SÉPTIMA",
+        title: "Ley Aplicable, Resolución de Disputas y Prelación de Idioma y Versión",
+        body: "Ley aplicable y jurisdicción: {{LEY_APLICABLE}}\n\nPrelación de idioma y versión: El idioma español prevalece sobre cualquier traducción. En caso de conflicto entre borradores, propuestas previas o versiones impresas, prevalece la versión más reciente identificada por código de contrato y versión, en complemento con /terminos y /privacidad.",
       },
     ],
     default_metadata: {
       plan_or_quota: "HDV Pro · Cupo Fundador ($390/año · $39/mes · 0% comisiones)",
       capacity_limit: "Capacidad liberada según membresía SaaS activa (sin tope de habitaciones)",
+      signing_entity: "webmasterpro_ve",
     },
-    version: 1,
+    version: CONTRACT_LEGAL_SCHEMA_VERSION,
     is_active: true,
     updated_by_email: "hotelesdevenezuela77@gmail.com",
-    updated_at: "2026-12-17T00:00:00Z",
+    updated_at: "2026-12-18T00:00:00Z",
   },
 ];
 
-function cleanResidualInternalValue(raw?: string | null): string {
+export function cleanResidualInternalValue(raw?: string | null): string {
   const val = String(raw || "").trim();
   if (!val) return "";
   if (
     /^webmasterpro(?:\d*@.*)?$/i.test(val) ||
     /^hotelesdevenezuela77@gmail\.com$/i.test(val) ||
     /^agente\s+de\s+ventas\b/i.test(val) ||
-    /\bAG-(?:\d+|HDV|CUSTOM)\b/i.test(val)
+    /\bAG-(?:\d+|HDV|CUSTOM)\b/i.test(val) ||
+    /^(?:n\/a|na|por completar|\[por completar\]|sin folio|null|undefined)$/i.test(val)
   ) {
     return "";
   }
@@ -252,23 +329,52 @@ function cleanResidualInternalValue(raw?: string | null): string {
 }
 
 export function interpolateContractText(raw: string, form: ContractFormData): string {
+  const entity = resolveSigningEntityProfile(form.signingEntity);
   const safeName = cleanResidualInternalValue(form.establishmentName);
   const safeRif = cleanResidualInternalValue(form.rif);
   const safeContact = cleanResidualInternalValue(form.contactName);
   const safeRole = cleanResidualInternalValue(form.contactRole);
   const safeCity = cleanResidualInternalValue(form.cityDestination);
+  const safeFolio = cleanResidualInternalValue(form.folio).toUpperCase();
+  const safeCorr = cleanResidualInternalValue(form.financialCorrelative).toUpperCase();
+  const safePlan = cleanResidualInternalValue(form.planOrQuota);
+  const safeCap = cleanResidualInternalValue(form.capacityLimit);
+  const safeDate = cleanResidualInternalValue(form.issueDate);
+
+  const rifBloque = safeRif ? `, identificada con RIF ${safeRif}` : "";
+  const ciudadBloque = safeCity ? `, domiciliada en ${safeCity}` : "";
+  const contactoBloque = safeContact
+    ? safeRole
+      ? `a través de ${safeContact}, en su carácter de ${safeRole}`
+      : `a través de ${safeContact}`
+    : "a través de su representante legal debidamente autorizado";
+  const folioBloque = safeFolio ? `, bajo el Folio de Pre-Registro Oficial ${safeFolio}` : "";
+  const correlativoBloque =
+    safeCorr && !safeCorr.includes("____") ? ` (correlativo ${safeCorr})` : "";
 
   const vars: Record<string, string> = {
-    "{{RAZON_SOCIAL}}": safeName || "[RAZÓN SOCIAL / ESTABLECIMIENTO]",
-    "{{RIF}}": safeRif || "[RIF / ID FISCAL]",
-    "{{CONTACTO}}": safeContact || "[REPRESENTANTE LEGAL]",
-    "{{CARGO}}": safeRole || "Representante Autorizado",
-    "{{CIUDAD}}": safeCity || "[CIUDAD / ESTADO]",
-    "{{FOLIO}}": form.folio.trim().toUpperCase() || "HDV-PR-2026-____",
-    "{{CORRELATIVO}}": form.financialCorrelative.trim().toUpperCase() || "HDV-EXO-2027-____",
-    "{{PLAN_CUPO}}": form.planOrQuota.trim() || "[PLAN O CUPO ASIGNADO]",
-    "{{CAPACIDAD_LIMITE}}": form.capacityLimit.trim() || "Hasta 50 unidades/habitaciones",
-    "{{FECHA}}": form.issueDate.trim() || "____ / ____ / 2027",
+    "{{ENTIDAD_SUSCRIPTORA}}": entity.legalName,
+    "{{ENTIDAD_ID}}": `${entity.taxIdLabel}: ${entity.taxIdValue}`,
+    "{{ENTIDAD_DOMICILIO}}": entity.address,
+    "{{ENTIDAD_ALCANCE}}": entity.operationalScope,
+    "{{ENTIDAD_CONTRAPARTE}}": entity.counterpartLegalName,
+    "{{ENTIDAD_CONTRAPARTE_ROL}}": entity.counterpartRole,
+    "{{LEY_APLICABLE}}": entity.governingLawClause,
+    "{{RAZON_SOCIAL}}": safeName || "el Establecimiento Aliado suscriptor",
+    "{{RIF}}": safeRif || "pendiente de consignación",
+    "{{RIF_BLOQUE}}": rifBloque,
+    "{{CONTACTO}}": safeContact || "su representante legal autorizado",
+    "{{CARGO}}": safeRole || "Representante Legal",
+    "{{CONTACTO_BLOQUE}}": contactoBloque,
+    "{{CIUDAD}}": safeCity || "República Bolivariana de Venezuela",
+    "{{CIUDAD_BLOQUE}}": ciudadBloque,
+    "{{FOLIO}}": safeFolio || "en trámite de emisión",
+    "{{FOLIO_BLOQUE}}": folioBloque,
+    "{{CORRELATIVO}}": safeCorr || "en trámite de emisión",
+    "{{CORRELATIVO_BLOQUE}}": correlativoBloque,
+    "{{PLAN_CUPO}}": safePlan || "la modalidad seleccionada en el presente instrumento",
+    "{{CAPACIDAD_LIMITE}}": safeCap || "hasta 50 unidades/habitaciones",
+    "{{FECHA}}": safeDate || "la fecha de suscripción",
   };
 
   let out = raw;
@@ -284,16 +390,27 @@ export function renderContractPlainText(
   form: ContractFormData,
   contractCode: string
 ): string {
+  const entity = resolveSigningEntityProfile(form.signingEntity);
+  const safeName = cleanResidualInternalValue(form.establishmentName) || "Establecimiento Aliado";
+  const safeRif = cleanResidualInternalValue(form.rif);
+  const safeContact = cleanResidualInternalValue(form.contactName);
+  const safeRole = cleanResidualInternalValue(form.contactRole);
+  const safeFolio = cleanResidualInternalValue(form.folio).toUpperCase();
+
   const lines: string[] = [
     `HOTELES DE VENEZUELA — ${templateName.toUpperCase()}`,
     `Código de Contrato: ${contractCode} | Vigencia Oficial: 2026–2027`,
-    `Entidades Operadoras: Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) & Hoteles de Venezuela LLC (USA)`,
-    `Establecimiento: ${form.establishmentName || "[POR COMPLETAR]"} | RIF: ${form.rif || "[POR COMPLETAR]"}`,
-    `Contacto: ${form.contactName || "[POR COMPLETAR]"} (${form.contactRole || "Representante"}) | Folio: ${form.folio || "N/A"}`,
+    `Entidad Suscriptora / Responsable Principal: ${entity.legalName} (${entity.taxIdLabel}: ${entity.taxIdValue})`,
+    `Establecimiento: ${safeName}${safeRif ? ` | RIF: ${safeRif}` : ""}`,
+    safeContact
+      ? `Representante: ${safeContact}${safeRole ? ` (${safeRole})` : ""}${safeFolio ? ` | Folio: ${safeFolio}` : ""}`
+      : safeFolio
+        ? `Folio de Pre-Registro: ${safeFolio}`
+        : "",
     `Plan / Cupo: ${form.planOrQuota} | Capacidad: ${form.capacityLimit}`,
     `Fecha de Emisión: ${form.issueDate}`,
     "----------------------------------------------------------------------",
-  ];
+  ].filter(Boolean);
 
   for (const clause of clauses) {
     lines.push(
@@ -307,9 +424,10 @@ export function renderContractPlainText(
     "",
     "----------------------------------------------------------------------",
     "Firmas de Conformidad:",
-    "Por Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) & Hoteles de Venezuela LLC",
-    `Por ${form.establishmentName || "[ESTABLECIMIENTO]"} (${form.rif || "RIF"}) — ${form.contactName || "[REPRESENTANTE]"}`,
-    `Fecha: ${form.issueDate}`
+    `Por la Entidad Suscriptora: ${entity.legalName} (${entity.taxIdLabel}: ${entity.taxIdValue})`,
+    `Por El Establecimiento: ${safeName}${safeRif ? ` (${safeRif})` : ""}${safeContact ? ` — ${safeContact}` : ""}`,
+    `Fecha: ${form.issueDate}`,
+    "Trazabilidad institucional del ecosistema: Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5, Venezuela) & Hoteles de Venezuela LLC (EE. UU.) — personas jurídicas independientes."
   );
 
   return lines.join("\n");
@@ -323,18 +441,27 @@ export function buildContractPrivateLink(
   const origin =
     originOverride ||
     (typeof window !== "undefined" ? window.location.origin : "https://hotelesdevenezuela.com");
-  const basePath = template.public_route || (template.category === "alianza_top50" ? "/contrato-alianzas" : "/contrato");
+  const basePath =
+    template.public_route ||
+    (template.category === "alianza_top50" ? "/contrato-alianzas" : "/contrato");
   const params = new URLSearchParams();
 
-  if (form.establishmentName.trim()) params.set("razon_social", form.establishmentName.trim());
-  if (form.rif.trim()) params.set("rif", form.rif.trim());
-  if (form.folio.trim()) params.set("folio", form.folio.trim().toUpperCase());
-  if (form.financialCorrelative.trim() && !form.financialCorrelative.includes("____")) {
-    params.set("exo", form.financialCorrelative.trim().toUpperCase());
-  }
-  if (form.contactName.trim()) params.set("representante", form.contactName.trim());
-  if (form.contactRole.trim()) params.set("cargo", form.contactRole.trim());
-  if (form.cityDestination.trim()) params.set("ciudad", form.cityDestination.trim());
+  const safeName = cleanResidualInternalValue(form.establishmentName);
+  const safeRif = cleanResidualInternalValue(form.rif);
+  const safeFolio = cleanResidualInternalValue(form.folio).toUpperCase();
+  const safeCorr = cleanResidualInternalValue(form.financialCorrelative).toUpperCase();
+  const safeContact = cleanResidualInternalValue(form.contactName);
+  const safeRole = cleanResidualInternalValue(form.contactRole);
+  const safeCity = cleanResidualInternalValue(form.cityDestination);
+
+  if (form.signingEntity) params.set("entidad", form.signingEntity);
+  if (safeName) params.set("razon_social", safeName);
+  if (safeRif) params.set("rif", safeRif);
+  if (safeFolio) params.set("folio", safeFolio);
+  if (safeCorr && !safeCorr.includes("____")) params.set("exo", safeCorr);
+  if (safeContact) params.set("representante", safeContact);
+  if (safeRole) params.set("cargo", safeRole);
+  if (safeCity) params.set("ciudad", safeCity);
   if (form.issueDate.trim()) params.set("fecha", form.issueDate.trim());
 
   const qs = params.toString();
@@ -358,8 +485,9 @@ function escapeHtml(raw: string): string {
 }
 
 /**
- * Abre una vista imprimible A4 limpia lista para guardar como PDF con las cláusulas
- * exactas del contrato (incluyendo personalizaciones editadas por usuarios autorizados).
+ * Abre una vista imprimible A4 institucional libre de `about:blank`, etiquetas residuales
+ * o cortes de columna en PDF (usa Blob URL + @page { margin: 0 } con márgenes repetitivos
+ * seguros en tabla de impresión para suprimir encabezados/pies de navegador en Chrome/Edge).
  */
 export function openPrintableContractPdf(params: {
   contractCode: string;
@@ -370,21 +498,64 @@ export function openPrintableContractPdf(params: {
   version?: number;
 }) {
   if (typeof window === "undefined") return;
-  const win = window.open("", "_blank", "width=960,height=1050");
-  if (!win) {
-    alert("Habilita las ventanas emergentes para abrir la vista previa / PDF del contrato.");
-    return;
-  }
 
+  const entity = resolveSigningEntityProfile(params.form.signingEntity);
   const period = params.effectivePeriod || "2026–2027";
-  const clausesHtml = params.clauses
+  const safeName = cleanResidualInternalValue(params.form.establishmentName);
+  const safeRif = cleanResidualInternalValue(params.form.rif);
+  const safeFolio = cleanResidualInternalValue(params.form.folio).toUpperCase();
+  const safeContact = cleanResidualInternalValue(params.form.contactName);
+  const safeRole = cleanResidualInternalValue(params.form.contactRole);
+  const safeCity = cleanResidualInternalValue(params.form.cityDestination);
+  const safePlan = cleanResidualInternalValue(params.form.planOrQuota);
+  const safeCap = cleanResidualInternalValue(params.form.capacityLimit);
+  const safeDate = cleanResidualInternalValue(params.form.issueDate);
+
+  const contactDisplay = safeContact
+    ? safeRole
+      ? `${safeContact} — ${safeRole}`
+      : safeContact
+    : "Representante legal autorizado";
+
+  const metaItems: Array<{ label: string; value: string; mono?: boolean }> = [
+    {
+      label: "Entidad Suscriptora Principal",
+      value: `${entity.legalName} (${entity.taxIdLabel}: ${entity.taxIdValue})`,
+    },
+    {
+      label: "Establecimiento / Razón Social",
+      value: safeName || "______________________________",
+    },
+    ...(safeRif ? [{ label: "RIF / ID Fiscal", value: safeRif, mono: true }] : []),
+    ...(safeFolio ? [{ label: "Folio de Pre-Registro", value: safeFolio, mono: true }] : []),
+    { label: "Representante / Cargo", value: contactDisplay },
+    ...(safeCity ? [{ label: "Ciudad / Destino", value: safeCity }] : []),
+    ...(safePlan ? [{ label: "Plan / Cupo", value: safePlan }] : []),
+    ...(safeCap ? [{ label: "Capacidad / Límite", value: safeCap }] : []),
+  ];
+
+  const metaHtml = metaItems
     .map(
-      (c) => `
+      (item) => `
+      <div class="meta-item">
+        <span class="meta-label">${escapeHtml(item.label)}</span>
+        <span class="meta-val${item.mono ? " mono" : ""}">${escapeHtml(item.value)}</span>
+      </div>`
+    )
+    .join("");
+
+  const clausesHtml = params.clauses
+    .map((c) => {
+      const paragraphs = interpolateContractText(c.body, params.form)
+        .split(/\n{2,}/)
+        .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`)
+        .join("");
+      return `
       <section class="clause">
         <h2>${escapeHtml(c.number)}: ${escapeHtml(c.title)}</h2>
-        <p>${escapeHtml(interpolateContractText(c.body, params.form)).replace(/\n/g, "<br/>")}</p>
-      </section>`
-    )
+        ${paragraphs}
+      </section>`;
+    })
     .join("\n");
 
   const html = `<!doctype html>
@@ -393,10 +564,10 @@ export function openPrintableContractPdf(params: {
   <meta charset="UTF-8" />
   <title>${escapeHtml(params.contractCode)} — ${escapeHtml(params.templateName)}</title>
   <style>
-    @page { size: A4 portrait; margin: 14mm 14mm 15mm 14mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; padding: 24px;
+    html, body {
+      margin: 0; padding: 0;
       background: #f1f5f9;
       color: #0f172a;
       font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
@@ -404,143 +575,199 @@ export function openPrintableContractPdf(params: {
       print-color-adjust: exact;
     }
     .toolbar {
-      max-width: 820px; margin: 0 auto 16px auto;
-      display: flex; justify-content: flex-end; gap: 10px;
+      max-width: 820px; margin: 18px auto 12px auto; padding: 12px 16px;
+      background: #0e011f; color: #ffffff; border-radius: 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
+    .toolbar-note { font-size: 11px; color: #cbd5e1; line-height: 1.4; }
+    .toolbar-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .btn {
-      padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer;
-      font-weight: 800; font-size: 12px; letter-spacing: 0.4px;
+      padding: 9px 16px; border-radius: 10px; border: 0; cursor: pointer;
+      font-weight: 800; font-size: 12px; letter-spacing: 0.3px;
     }
-    .btn-primary { background: #0e011f; color: #ffffff; }
-    .btn-secondary { background: #e2e8f0; color: #0f172a; }
+    .btn-primary { background: #00C8D4; color: #0e011f; }
+    .btn-secondary { background: rgba(255,255,255,0.14); color: #ffffff; }
+    .print-frame {
+      width: 100%; border-collapse: collapse; table-layout: fixed;
+    }
+    .print-margin-top { height: 0; }
+    .print-margin-bottom { height: 0; }
     .sheet {
-      max-width: 820px; margin: 0 auto; background: #ffffff;
-      border: 1px solid #e2e8f0; border-radius: 16px; padding: 34px 38px;
+      max-width: 820px; margin: 0 auto 28px auto; background: #ffffff;
+      border: 1px solid #e2e8f0; border-radius: 16px; padding: 30px 36px;
       box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
     .top-bar {
       display: flex; justify-content: space-between; align-items: flex-start;
-      border-bottom: 2px solid #0e011f; padding-bottom: 14px; margin-bottom: 18px; gap: 16px;
+      border-bottom: 2px solid #0e011f; padding-bottom: 12px; margin-bottom: 14px; gap: 16px;
     }
     .badge {
-      display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase;
+      display: inline-block; font-size: 9.5px; font-weight: 800; text-transform: uppercase;
       letter-spacing: 1px; color: #9B00CC; margin-bottom: 4px;
     }
     h1 {
-      margin: 0; font-size: 21px; line-height: 1.25; color: #0f172a;
+      margin: 0; font-size: 19px; line-height: 1.25; color: #0f172a;
       font-family: Georgia, 'Playfair Display', serif;
       font-variant-numeric: lining-nums;
     }
     .meta-grid {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px;
       background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
-      padding: 12px 14px; margin-bottom: 18px; font-size: 11px;
+      padding: 11px 14px; margin-bottom: 14px; font-size: 10.5px;
     }
-    .meta-label { display: block; font-size: 9px; font-weight: 800; text-transform: uppercase; color: #64748b; }
-    .meta-val { font-weight: 800; color: #0f172a; margin-top: 2px; display: block; word-break: break-word; }
+    .meta-item { min-width: 0; }
+    .meta-label { display: block; font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; }
+    .meta-val { font-weight: 700; color: #0f172a; margin-top: 2px; display: block; overflow-wrap: anywhere; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .clause {
-      border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 15px;
-      margin-bottom: 10px; break-inside: avoid; page-break-inside: avoid;
+      border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px;
+      margin-bottom: 9px; break-inside: avoid; page-break-inside: avoid;
     }
     .clause h2 {
-      margin: 0 0 6px 0; font-size: 13px; color: #0e011f;
+      margin: 0 0 5px 0; font-size: 12px; color: #0e011f;
       font-family: Georgia, 'Playfair Display', serif;
+      font-variant-numeric: lining-nums;
     }
-    .clause p { margin: 0; font-size: 11.5px; line-height: 1.62; color: #1e293b; }
+    .clause p { margin: 0 0 6px 0; font-size: 10.8px; line-height: 1.56; color: #1e293b; overflow-wrap: anywhere; }
+    .clause p:last-child { margin-bottom: 0; }
     .signatures {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
-      margin-top: 22px; break-inside: avoid; page-break-inside: avoid;
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px;
+      margin-top: 16px; break-inside: avoid; page-break-inside: avoid;
     }
     .sig-box {
-      border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px 16px; min-height: 136px;
-      display: flex; flex-direction: column; justify-content: space-between; font-size: 11px;
+      border: 1px solid #cbd5e1; border-radius: 10px; padding: 13px 15px; min-height: 128px;
+      display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px;
+      min-width: 0; overflow-wrap: anywhere;
     }
     .sig-line {
-      border-top: 1px solid #64748b; padding-top: 6px; margin-top: 34px;
-      font-size: 10px; color: #475569; font-weight: 600;
+      border-top: 1px solid #64748b; padding-top: 6px; margin-top: 30px;
+      font-size: 9.5px; color: #475569; font-weight: 600;
     }
     footer {
-      margin-top: 18px; padding-top: 10px; border-top: 1px solid #cbd5e1;
-      text-align: center; font-size: 10px; color: #475569;
+      margin-top: 14px; padding-top: 9px; border-top: 1px solid #cbd5e1;
+      text-align: center; font-size: 9px; color: #475569; line-height: 1.5;
+      break-inside: avoid; page-break-inside: avoid;
     }
     @media print {
-      body { background: #ffffff; padding: 0; }
+      html, body { background: #ffffff !important; }
       .toolbar { display: none !important; }
-      .sheet { border: none; border-radius: 0; box-shadow: none; padding: 0; max-width: 100%; }
+      .print-margin-top { height: 12mm; }
+      .print-margin-bottom { height: 12mm; }
+      .sheet {
+        border: none; border-radius: 0; box-shadow: none;
+        padding: 0 14mm; margin: 0; max-width: 100%;
+      }
     }
   </style>
 </head>
 <body>
   <div class="toolbar">
-    <button class="btn btn-secondary" onclick="window.close()">Cerrar</button>
-    <button class="btn btn-primary" onclick="window.print()">Imprimir / Guardar PDF</button>
+    <div class="toolbar-note">
+      <strong>Vista institucional lista para PDF.</strong> Para un documento limpio sin URL del navegador, selecciona <em>Guardar como PDF</em> y desactiva <em>Encabezados y pies de página</em> si tu navegador los muestra.
+    </div>
+    <div class="toolbar-actions">
+      <button class="btn btn-secondary" onclick="window.close()">Cerrar</button>
+      <button class="btn btn-primary" onclick="window.print()">Imprimir / Guardar PDF</button>
+    </div>
   </div>
-  <article class="sheet">
-    <div class="top-bar">
-      <div>
-        <span class="badge">Hoteles de Venezuela · Vigencia Oficial ${escapeHtml(period)}</span>
-        <h1>${escapeHtml(params.templateName)}</h1>
-        <div style="font-size:11px;color:#475569;margin-top:4px;">
-          Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) &amp; Hoteles de Venezuela LLC (USA)
-        </div>
-      </div>
-      <div style="text-align:right;font-size:10px;font-family:monospace;color:#0e011f;">
-        <div><strong>${escapeHtml(params.contractCode)}</strong></div>
-        <div>Versión v${params.version || 1}</div>
-        <div>${escapeHtml(params.form.issueDate)}</div>
-      </div>
-    </div>
 
-    <div class="meta-grid">
-      <div><span class="meta-label">Establecimiento / Razón Social</span><span class="meta-val">${escapeHtml(params.form.establishmentName || "[POR COMPLETAR]")}</span></div>
-      <div><span class="meta-label">RIF / ID Fiscal</span><span class="meta-val">${escapeHtml(params.form.rif || "[POR COMPLETAR]")}</span></div>
-      <div><span class="meta-label">Folio de Pre-Registro</span><span class="meta-val" style="font-family:monospace;">${escapeHtml(params.form.folio || "N/A")}</span></div>
-      <div><span class="meta-label">Contacto / Cargo</span><span class="meta-val">${escapeHtml(params.form.contactName || "[POR COMPLETAR]")} (${escapeHtml(params.form.contactRole || "Representante")})</span></div>
-      <div><span class="meta-label">Plan / Cupo</span><span class="meta-val">${escapeHtml(params.form.planOrQuota || "N/A")}</span></div>
-      <div><span class="meta-label">Capacidad / Límite</span><span class="meta-val">${escapeHtml(params.form.capacityLimit || "Estándar")}</span></div>
-    </div>
+  <table class="print-frame" role="presentation">
+    <thead><tr><td class="print-margin-top"></td></tr></thead>
+    <tbody>
+      <tr>
+        <td>
+          <article class="sheet">
+            <div class="top-bar">
+              <div style="min-width:0;flex:1;">
+                <span class="badge">Hoteles de Venezuela · Vigencia Oficial ${escapeHtml(period)}</span>
+                <h1>${escapeHtml(params.templateName)}</h1>
+                <div style="font-size:10.5px;color:#475569;margin-top:4px;">
+                  Entidad Suscriptora Principal: <strong>${escapeHtml(entity.legalName)}</strong> (${escapeHtml(entity.taxIdLabel)}: ${escapeHtml(entity.taxIdValue)})
+                </div>
+              </div>
+              <div style="text-align:right;font-size:9.5px;color:#0e011f;flex-shrink:0;" class="mono">
+                <div><strong>${escapeHtml(params.contractCode)}</strong></div>
+                <div>Versión v${params.version || CONTRACT_LEGAL_SCHEMA_VERSION}</div>
+                ${safeDate ? `<div>${escapeHtml(safeDate)}</div>` : ""}
+              </div>
+            </div>
 
-    ${clausesHtml}
+            <div class="meta-grid">${metaHtml}</div>
 
-    <div class="signatures">
-      <div class="sig-box">
-        <div>
-          <div style="font-size:9px;font-weight:800;text-transform:uppercase;color:#9B00CC;">Por Las Entidades Operadoras</div>
-          <div style="font-weight:800;margin-top:4px;">Webmasterpro Entertainment Corporation, C.A.</div>
-          <div style="font-family:monospace;color:#475569;">RIF: J-40505778-5 · Venezuela</div>
-          <div style="font-weight:800;margin-top:6px;">Hoteles de Venezuela LLC</div>
-          <div style="color:#475569;">hotelesdevenezuela.com · USA</div>
-        </div>
-        <div class="sig-line">Firma Autorizada y Sello Oficial HDV</div>
-      </div>
-      <div class="sig-box">
-        <div>
-          <div style="font-size:9px;font-weight:800;text-transform:uppercase;color:#009fb0;">Por El Establecimiento</div>
-          <div style="font-weight:800;margin-top:4px;">${escapeHtml(params.form.establishmentName || "[ESTABLECIMIENTO]")}</div>
-          <div style="font-family:monospace;color:#475569;">RIF: ${escapeHtml(params.form.rif || "[RIF]")} · Folio: ${escapeHtml(params.form.folio || "N/A")}</div>
-          <div style="margin-top:6px;">Representante: <strong>${escapeHtml(params.form.contactName || "[NOMBRE]")}</strong></div>
-          <div style="color:#475569;">Fecha: ${escapeHtml(params.form.issueDate)}</div>
-        </div>
-        <div class="sig-line">Firma del Titular / Representante Legal y Sello</div>
-      </div>
-    </div>
+            ${clausesHtml}
 
-    <footer>
-      © ${escapeHtml(period)} Hoteles de Venezuela LLC y Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) ·
-      Verificación: https://hotelesdevenezuela.com · ${escapeHtml(CORPORATE_EMAILS.alianzas)}
-    </footer>
-  </article>
+            <div class="signatures">
+              <div class="sig-box">
+                <div>
+                  <div style="font-size:8.5px;font-weight:800;text-transform:uppercase;color:#9B00CC;">Por La Entidad Suscriptora Principal</div>
+                  <div style="font-weight:800;margin-top:4px;">${escapeHtml(entity.legalName)}</div>
+                  <div class="mono" style="color:#475569;font-size:9.5px;">${escapeHtml(entity.taxIdLabel)}: ${escapeHtml(entity.taxIdValue)}</div>
+                  <div style="color:#475569;font-size:9.5px;margin-top:3px;">${escapeHtml(entity.address)}</div>
+                </div>
+                <div class="sig-line">Firma Autorizada y Sello Corporativo</div>
+              </div>
+              <div class="sig-box">
+                <div>
+                  <div style="font-size:8.5px;font-weight:800;text-transform:uppercase;color:#008f99;">Por El Establecimiento</div>
+                  <div style="font-weight:800;margin-top:4px;">${escapeHtml(safeName || "______________________________")}</div>
+                  <div class="mono" style="color:#475569;font-size:9.5px;">
+                    ${safeRif ? `RIF: ${escapeHtml(safeRif)}` : "RIF: ___________________"}${safeFolio ? ` · Folio: ${escapeHtml(safeFolio)}` : ""}
+                  </div>
+                  <div style="margin-top:4px;">Representante: <strong>${escapeHtml(safeContact || "_____________________")}</strong></div>
+                  ${safeDate ? `<div style="color:#475569;font-size:9.5px;">Fecha: ${escapeHtml(safeDate)}</div>` : ""}
+                </div>
+                <div class="sig-line">Firma del Titular / Representante Legal y Sello</div>
+              </div>
+            </div>
+
+            <footer>
+              <div><strong>Trazabilidad Institucional del Ecosistema Hoteles de Venezuela (Vigencia ${escapeHtml(period)}):</strong></div>
+              <div>Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5, Venezuela) &amp; Hoteles de Venezuela LLC (Olathe, KS, EE. UU.) — Personas jurídicas independientes sin solidaridad pasiva automática.</div>
+              <div>Verificación oficial: https://hotelesdevenezuela.com · ${escapeHtml(CORPORATE_EMAILS.alianzas)} · ${escapeHtml(CORPORATE_EMAILS.gerencia)}</div>
+            </footer>
+          </article>
+        </td>
+      </tr>
+    </tbody>
+    <tfoot><tr><td class="print-margin-bottom"></td></tr></tfoot>
+  </table>
 </body>
 </html>`;
 
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const blobUrl = URL.createObjectURL(blob);
+  const win = window.open(blobUrl, "_blank", "width=960,height=1050");
+  if (!win) {
+    URL.revokeObjectURL(blobUrl);
+    alert("Habilita las ventanas emergentes para abrir la vista previa / PDF del contrato.");
+    return;
+  }
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
 }
 
 // =============================================================================
-// PERSISTENCIA EN SUPABASE + RESPALDO LOCAL LIMPIO
+// PERSISTENCIA EN SUPABASE (site_settings HTTP 200) + RESPALDO LOCAL LIMPIO
 // =============================================================================
+
+function mergeWithUpgradedDefaults(
+  savedTemplates: ContractTemplateRecord[]
+): ContractTemplateRecord[] {
+  if (!Array.isArray(savedTemplates) || savedTemplates.length === 0) {
+    return DEFAULT_CONTRACT_TEMPLATES;
+  }
+  return DEFAULT_CONTRACT_TEMPLATES.map((defTpl) => {
+    const existing = savedTemplates.find((t) => t.slug === defTpl.slug);
+    // Si una plantilla guardada proviene del esquema v1 anterior al blindaje legal v2, promover v2 automáticamente
+    if (!existing || (existing.version || 1) < CONTRACT_LEGAL_SCHEMA_VERSION) {
+      return defTpl;
+    }
+    return existing;
+  }).concat(
+    savedTemplates.filter(
+      (t) => !DEFAULT_CONTRACT_TEMPLATES.some((defTpl) => defTpl.slug === t.slug)
+    )
+  );
+}
 
 function readLocalTemplates(): ContractTemplateRecord[] {
   if (typeof window === "undefined") return DEFAULT_CONTRACT_TEMPLATES;
@@ -548,7 +775,7 @@ function readLocalTemplates(): ContractTemplateRecord[] {
     const raw = localStorage.getItem(LOCAL_TEMPLATES_STORAGE_KEY);
     if (!raw) return DEFAULT_CONTRACT_TEMPLATES;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CONTRACT_TEMPLATES;
+    return mergeWithUpgradedDefaults(Array.isArray(parsed) ? parsed : []);
   } catch {
     return DEFAULT_CONTRACT_TEMPLATES;
   }
@@ -606,10 +833,9 @@ async function readContractsStateFromSupabase(): Promise<ContractsCloudState | n
     if (!parsed || typeof parsed !== "object") return null;
 
     return {
-      templates:
-        Array.isArray(parsed.templates) && parsed.templates.length > 0
-          ? (parsed.templates as ContractTemplateRecord[])
-          : DEFAULT_CONTRACT_TEMPLATES,
+      templates: mergeWithUpgradedDefaults(
+        Array.isArray(parsed.templates) ? (parsed.templates as ContractTemplateRecord[]) : []
+      ),
       contracts: Array.isArray(parsed.contracts)
         ? (parsed.contracts as IssuedContractRecord[])
         : [],
@@ -667,7 +893,7 @@ export async function saveMasterContractTemplate(
   const nowIso = new Date().toISOString();
   const nextTemplate: ContractTemplateRecord = {
     ...template,
-    version: (template.version || 1) + 1,
+    version: Math.max(CONTRACT_LEGAL_SCHEMA_VERSION, template.version || 1) + 1,
     updated_by_email: normalizeAdminEmail(actorEmail),
     updated_at: nowIso,
   };
@@ -735,9 +961,22 @@ export async function upsertIssuedContract(params: {
     );
   }
 
+  const sanitizedForm: ContractFormData = {
+    ...form,
+    signingEntity: form.signingEntity || "webmasterpro_ve",
+    establishmentName: cleanResidualInternalValue(form.establishmentName),
+    rif: cleanResidualInternalValue(form.rif),
+    contactName: cleanResidualInternalValue(form.contactName),
+    contactRole: cleanResidualInternalValue(form.contactRole),
+    contactEmail: cleanResidualInternalValue(form.contactEmail),
+    cityDestination: cleanResidualInternalValue(form.cityDestination),
+    folio: cleanResidualInternalValue(form.folio).toUpperCase(),
+    financialCorrelative: cleanResidualInternalValue(form.financialCorrelative).toUpperCase(),
+  };
+
   const nowIso = new Date().toISOString();
-  const privateLink = buildContractPrivateLink(template, form);
-  const renderedText = renderContractPlainText(template.name, clauses, form, contractCode);
+  const privateLink = buildContractPrivateLink(template, sanitizedForm);
+  const renderedText = renderContractPlainText(template.name, clauses, sanitizedForm, contractCode);
 
   const remote = await readContractsStateFromSupabase();
   const currentTemplates = remote?.templates || readLocalTemplates();
@@ -747,24 +986,24 @@ export async function upsertIssuedContract(params: {
   const saved: IssuedContractRecord = {
     id: existingId || `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     contract_code: contractCode,
-    folio: form.folio.trim().toUpperCase() || "",
-    financial_correlative: form.financialCorrelative.trim().toUpperCase() || "",
+    folio: sanitizedForm.folio,
+    financial_correlative: sanitizedForm.financialCorrelative,
     template_slug: template.slug,
     template_name: template.name,
-    template_version: template.version || 1,
-    establishment_id: form.establishmentId || null,
-    establishment_name: form.establishmentName.trim() || "Establecimiento Sin Nombre",
-    rif: form.rif.trim(),
-    contact_name: form.contactName.trim(),
-    contact_role: form.contactRole.trim(),
-    contact_email: form.contactEmail.trim(),
-    contact_whatsapp: form.contactWhatsapp.trim(),
-    city_destination: form.cityDestination.trim(),
-    plan_or_quota: form.planOrQuota.trim(),
-    capacity_limit: form.capacityLimit.trim(),
-    issue_date: form.issueDate.trim(),
+    template_version: template.version || CONTRACT_LEGAL_SCHEMA_VERSION,
+    establishment_id: sanitizedForm.establishmentId || null,
+    establishment_name: sanitizedForm.establishmentName || "Establecimiento Aliado",
+    rif: sanitizedForm.rif,
+    contact_name: sanitizedForm.contactName,
+    contact_role: sanitizedForm.contactRole,
+    contact_email: sanitizedForm.contactEmail,
+    contact_whatsapp: sanitizedForm.contactWhatsapp.trim(),
+    city_destination: sanitizedForm.cityDestination,
+    plan_or_quota: sanitizedForm.planOrQuota.trim(),
+    capacity_limit: sanitizedForm.capacityLimit.trim(),
+    issue_date: sanitizedForm.issueDate.trim(),
     status,
-    data_snapshot: form,
+    data_snapshot: sanitizedForm,
     clauses_snapshot: clauses,
     rendered_text: renderedText,
     private_link: privateLink,

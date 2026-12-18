@@ -36,6 +36,7 @@ import {
 import {
   buildContractPrivateLink,
   canUserEditContracts,
+  cleanResidualInternalValue,
   type ContractClause,
   type ContractFormData,
   type ContractStatus,
@@ -48,7 +49,10 @@ import {
   interpolateContractText,
   type IssuedContractRecord,
   openPrintableContractPdf,
+  resolveSigningEntityProfile,
   saveMasterContractTemplate,
+  SIGNING_ENTITY_PROFILES,
+  type SigningEntityKey,
   stageContractEmailHandoff,
   updateIssuedContractStatus,
   upsertIssuedContract,
@@ -178,6 +182,7 @@ export function AdminContratos() {
     DEFAULT_CONTRACT_TEMPLATES[0].slug
   );
   const [form, setForm] = useState<ContractFormData>(() => ({
+    signingEntity: "webmasterpro_ve",
     establishmentName: "",
     rif: "",
     contactName: "",
@@ -528,6 +533,7 @@ export function AdminContratos() {
     setClausesWereEdited(false);
     setEditingClausesMode(false);
     setForm({
+      signingEntity: activeTemplate.default_metadata.signing_entity || "webmasterpro_ve",
       establishmentName: "",
       rif: "",
       contactName: "",
@@ -693,6 +699,7 @@ export function AdminContratos() {
     setActiveContractCode(record.contract_code);
     setSelectedTemplateSlug(record.template_slug);
     setForm({
+      signingEntity: record.data_snapshot?.signingEntity || "webmasterpro_ve",
       establishmentId: record.establishment_id || undefined,
       establishmentName: record.establishment_name,
       rif: record.rif,
@@ -1117,6 +1124,39 @@ export function AdminContratos() {
               )}
             </div>
 
+            {/* Entidad Suscriptora / Responsable Principal (Deslinde societario expreso) */}
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+              <label className="space-y-1 block">
+                <span className="font-black uppercase tracking-wider text-[10px] text-[#9B00CC] block">
+                  Entidad Suscriptora / Responsable Principal *
+                </span>
+                <select
+                  value={form.signingEntity || "webmasterpro_ve"}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      signingEntity: e.target.value as SigningEntityKey,
+                    }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-[#0f172a] outline-none focus:border-[#00C8D4] cursor-pointer"
+                >
+                  <option value="webmasterpro_ve">
+                    Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5 · Venezuela)
+                  </option>
+                  <option value="hdv_llc_us">
+                    Hoteles de Venezuela LLC (Olathe, KS · EE. UU.)
+                  </option>
+                </select>
+              </label>
+              <p className="text-[11px] text-slate-500 leading-snug">
+                Alcance directo:{" "}
+                <strong className="text-slate-700">
+                  {resolveSigningEntityProfile(form.signingEntity).operationalScope}
+                </strong>
+                . Ambas entidades operan como personas jurídicas independientes sin solidaridad pasiva automática.
+              </p>
+            </div>
+
             {/* Formulario estructurado */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <label className="space-y-1 sm:col-span-2">
@@ -1362,20 +1402,37 @@ export function AdminContratos() {
             )}
           </div>
 
-          {/* Encabezado Compacto del Documento en Vivo */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1 text-xs">
+          {/* Encabezado Compacto del Documento en Vivo (sin etiquetas residuales) */}
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-black text-[#0f172a]">
-                {form.establishmentName || "[RAZÓN SOCIAL / ESTABLECIMIENTO]"}
+                {cleanResidualInternalValue(form.establishmentName) || "Establecimiento Aliado"}
               </span>
-              <span className="font-mono font-bold text-[#9B00CC]">
-                {form.folio || "SIN FOLIO"}
-              </span>
+              {cleanResidualInternalValue(form.folio) && (
+                <span className="font-mono font-bold text-[#9B00CC]">
+                  {cleanResidualInternalValue(form.folio).toUpperCase()}
+                </span>
+              )}
             </div>
-            <div className="text-[11px] text-slate-600">
-              RIF: <strong>{form.rif || "[POR COMPLETAR]"}</strong> · Contacto:{" "}
-              <strong>{form.contactName || "[REPRESENTANTE]"}</strong> ({form.contactRole}) ·{" "}
-              {form.issueDate}
+            <div className="text-[11px] text-slate-600 leading-relaxed">
+              Entidad Suscriptora:{" "}
+              <strong>
+                {SIGNING_ENTITY_PROFILES[form.signingEntity || "webmasterpro_ve"].legalName}
+              </strong>
+              {cleanResidualInternalValue(form.rif) ? (
+                <>
+                  {" "}· RIF: <strong className="font-mono">{cleanResidualInternalValue(form.rif)}</strong>
+                </>
+              ) : null}
+              {cleanResidualInternalValue(form.contactName) ? (
+                <>
+                  {" "}· Representante: <strong>{cleanResidualInternalValue(form.contactName)}</strong>
+                  {cleanResidualInternalValue(form.contactRole)
+                    ? ` (${cleanResidualInternalValue(form.contactRole)})`
+                    : ""}
+                </>
+              ) : null}
+              {form.issueDate ? <> · {form.issueDate}</> : null}
             </div>
           </div>
 
