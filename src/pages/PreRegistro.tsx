@@ -275,20 +275,27 @@ export function PreRegistro() {
       setWhatsappNumber((prev) => (prev.trim() === "+58 412 1234567" ? "" : prev));
     }
   };
-  const [title, setTitle] = useState<string>("Posada Paraíso Azul");
-  const [destinationName, setDestinationName] = useState<string>("Morrocoy");
+  const hasUrlPreloadOnInit =
+    typeof window !== "undefined" &&
+    (new URLSearchParams(window.location.search).has("folio") ||
+      new URLSearchParams(window.location.search).has("slug"));
+
+  const [title, setTitle] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "Posada Paraíso Azul"));
+  const [destinationName, setDestinationName] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "Morrocoy"));
   const [isDestDropdownOpen, setIsDestDropdownOpen] = useState<boolean>(false);
   const [isTypingDestFilter, setIsTypingDestFilter] = useState<boolean>(false);
   const destDropdownRef = useRef<HTMLDivElement | null>(null);
-  const [state, setState] = useState<string>("Falcón");
-  const [city, setCity] = useState<string>("Tucacas");
+  const [state, setState] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "Falcón"));
+  const [city, setCity] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "Tucacas"));
   const [ratingAvg, setRatingAvg] = useState<number | null>(null);
-  const [shortDescription, setShortDescription] = useState<string>(
-    "Exclusiva posada frente a los cayos más cristalinos de Morrocoy. Muelle privado, gastronomía marina y atención de primer nivel."
+  const [shortDescription, setShortDescription] = useState<string>(() =>
+    hasUrlPreloadOnInit
+      ? ""
+      : "Alojamiento verificado con atención directa al huésped, confort superior y reservas directas por WhatsApp sin intermediarios."
   );
   const [showOfficialPrice, setShowOfficialPrice] = useState<boolean>(false);
   const [basePriceFrom, setBasePriceFrom] = useState<number>(0);
-  const [whatsappNumber, setWhatsappNumber] = useState<string>("+58 412 1234567");
+  const [whatsappNumber, setWhatsappNumber] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "+58 412 1234567"));
   const [officialEmail, setOfficialEmail] = useState<string>("");
   const [officialWebsiteOrInstagram, setOfficialWebsiteOrInstagram] = useState<string>("");
 
@@ -418,6 +425,10 @@ export function PreRegistro() {
   }, [isClientInvitationMode, isAdminSession, hasInvitationParams]);
 
   useEffect(() => {
+    if (isClientReviewMode || isClientInvitationMode || hasInvitationParams) {
+      setDetectedExistingMatch(null);
+      return;
+    }
     const timer = setTimeout(() => {
       if (!title.trim() && !whatsappNumber.trim()) {
         setDetectedExistingMatch(null);
@@ -431,7 +442,7 @@ export function PreRegistro() {
       });
     }, 350);
     return () => clearTimeout(timer);
-  }, [title, whatsappNumber]);
+  }, [title, whatsappNumber, isClientReviewMode, isClientInvitationMode, hasInvitationParams]);
 
   useEffect(() => {
     async function initPreRegistroAndCheckUrl() {
@@ -545,9 +556,17 @@ export function PreRegistro() {
         setOfficialEmail(
           resolvedReceipt.officialEmail || officialTemplate?.officialEmail || ""
         );
-        setOfficialWebsiteOrInstagram(
+        const rawResolvedWebsite = String(
           resolvedReceipt.officialWebsite || officialTemplate?.officialWebsite || ""
-        );
+        ).trim();
+        const isJiraharaFolio =
+          (urlFolio || resolvedReceipt.folio || "").toUpperCase() === "HDV-PR-2026-0021" ||
+          (resolvedReceipt.establishmentSlug || urlSlug || "").toLowerCase().includes("jirahara");
+        const normalizedResolvedWebsite =
+          isJiraharaFolio && (!rawResolvedWebsite || rawResolvedWebsite.length < 28 || rawResolvedWebsite.includes("jiraharahot"))
+            ? "https://www.jiraharahotel.com.ve/"
+            : rawResolvedWebsite;
+        setOfficialWebsiteOrInstagram(normalizedResolvedWebsite);
         setShortDescription(
           resolvedReceipt.shortDescription || officialTemplate?.shortDescription || ""
         );
@@ -828,18 +847,49 @@ export function PreRegistro() {
 
   const foundersOccupied = Math.min(MAX_FOUNDERS_QUOTA, salesCounters.foundersCounter);
   const foundersAvailable = Math.max(0, MAX_FOUNDERS_QUOTA - foundersOccupied);
+  const nextReservedSlot =
+    protectedSlotNumber ||
+    (protectedFolio === "HDV-PR-2026-0005" || preloadedSlug === "waku-lodge-canaima"
+      ? 4
+      : Math.min(MAX_FOUNDERS_QUOTA, foundersOccupied + 1));
 
-  const defaultPillSuggestions = [
-    "Muelle privado",
-    "Lanchas propias",
-    "Gastronomía de mar",
-    "Excursiones a Cayos",
-    "Confort Premium",
-    "Transporte VIP",
-    "Planta eléctrica 24/7",
-    "Piscina infinita",
-    "Chef privado"
-  ];
+  const isCoastalOrNauticalContext = useMemo(() => {
+    const contextStr = `${destinationName} ${state} ${city} ${categoryName}`
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return /(morrocoy|roques|margarita|nueva esparta|choroni|higuerote|mochima|la guaira|puerto la cruz|lecheria|tucacas|chichiriviche|paraguana|falcon|coche|playa|cayo|nautic|marina|yate|lancha|beach club|buceo|isla)/i.test(
+      contextStr
+    );
+  }, [destinationName, state, city, categoryName]);
+
+  const defaultPillSuggestions = useMemo(
+    () =>
+      isCoastalOrNauticalContext
+        ? [
+            "Acceso a playa",
+            "Gastronomía de mar",
+            "Piscina al aire libre",
+            "Confort Premium",
+            "Planta eléctrica 24/7",
+            "Estacionamiento privado",
+            "Seguridad 24/7",
+            "Excursiones a Cayos",
+            "Muelle privado",
+          ]
+        : [
+            "Piscina al aire libre",
+            "Restaurante Gourmet",
+            "Salones de eventos",
+            "Gimnasio",
+            "Estacionamiento gratis",
+            "Seguridad 24/7",
+            "Servicio a la habitación",
+            "Planta eléctrica 24/7",
+            "Suites Ejecutivas",
+          ],
+    [isCoastalOrNauticalContext]
+  );
 
   const officialDestinationOptions = useMemo(() => {
     const fallbackWithState: Array<{ name: string; state: string }> = [
@@ -1996,15 +2046,23 @@ export function PreRegistro() {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 shrink-0">
                 <div className="px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-center">
                   <span className="block text-[9px] font-black uppercase text-slate-400">
-                    Cupo Oficial
-                  </span>
-                  <span className="text-xs font-mono font-black text-slate-500">
                     {modality !== "comercial_estandar"
-                      ? `#${protectedSlotNumber || ((protectedFolio === "HDV-PR-2026-0005" || preloadedSlug === "waku-lodge-canaima") ? 4 : Math.min(MAX_FOUNDERS_QUOTA, foundersOccupied + 1))} / ${MAX_FOUNDERS_QUOTA}`
+                      ? protectedSlotNumber
+                        ? "Cupo Confirmado"
+                        : "Cupo Pre-Asignado"
+                      : "Modalidad"}
+                  </span>
+                  <span className="text-xs font-mono font-black text-slate-700">
+                    {modality !== "comercial_estandar"
+                      ? `#${nextReservedSlot} / ${MAX_FOUNDERS_QUOTA}`
                       : "HDV Connect"}
                   </span>
                   <span className="block text-[9px] font-bold text-[#FF0096] mt-0.5">
-                    Top {MAX_FOUNDERS_QUOTA} Aliados
+                    {modality !== "comercial_estandar"
+                      ? protectedSlotNumber
+                        ? `Top ${MAX_FOUNDERS_QUOTA} Aliados`
+                        : "Se confirma al validar"
+                      : "0% Comisiones"}
                   </span>
                 </div>
                 <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
@@ -2182,7 +2240,7 @@ export function PreRegistro() {
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4] focus:bg-white transition-all"
                 />
 
-                {detectedExistingMatch && (
+                {!isClientReviewMode && !isClientInvitationMode && !hasInvitationParams && detectedExistingMatch && (
                   <div className="mt-2.5 p-3 rounded-2xl bg-[#00C8D4]/10 border border-[#00C8D4]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-start gap-2.5">
                       <div className="w-7 h-7 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 mt-0.5">
@@ -2946,7 +3004,7 @@ export function PreRegistro() {
 
               {/* 9. Contacto Oficial Verificable, Inventario Real de Habitaciones & Fotos */}
               <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
                       {isThemeParkZooSelected
@@ -2987,20 +3045,31 @@ export function PreRegistro() {
                     />
                   </div>
 
-                  <div>
+                  <div className="md:col-span-2">
                     <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                      Web o Instagram Oficial
+                      Sitio Web Oficial o Instagram
                     </label>
                     <div className="relative">
                       <Globe className="w-4 h-4 absolute left-3 top-3 text-[#00C8D4]" />
                       <input
                         type="text"
                         value={officialWebsiteOrInstagram}
+                        title={officialWebsiteOrInstagram}
                         onChange={(e) => setOfficialWebsiteOrInstagram(e.target.value)}
-                        placeholder="@hotel / www.hotel.com"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                        placeholder="https://www.tuhotel.com / @tuhotel"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-[#00C8D4]"
                       />
                     </div>
+                    {officialWebsiteOrInstagram.trim() && /^https?:\/\//i.test(officialWebsiteOrInstagram.trim()) && (
+                      <a
+                        href={officialWebsiteOrInstagram.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block mt-1 text-[11px] font-semibold text-[#008f99] hover:underline break-all"
+                      >
+                        {officialWebsiteOrInstagram.trim()}
+                      </a>
+                    )}
                   </div>
                 </div>
 
@@ -3271,10 +3340,12 @@ export function PreRegistro() {
                   {/* Contador en Vivo 50 Cupos Globales (Fundadores + Prestigio) */}
                   <div className="px-3.5 py-2 rounded-2xl bg-[#F8FAFC] border border-[#00C8D4]/40 text-right shrink-0">
                     <span className="block text-[9px] font-black uppercase tracking-wider text-[#008f99]">
-                      Cupo Global 50 (Fundadores + Prestigio)
+                      Cupo Global Top {MAX_FOUNDERS_QUOTA} (Fundadores + Prestigio)
                     </span>
-                    <span className="text-xs font-mono font-black text-slate-500 tabular-nums">
-                      {foundersOccupied} / {MAX_FOUNDERS_QUOTA} Ocupados ({foundersAvailable} disp.)
+                    <span className="text-xs font-mono font-black text-slate-700 tabular-nums">
+                      {foundersOccupied > 0
+                        ? `${foundersOccupied} / ${MAX_FOUNDERS_QUOTA} Confirmados (${foundersAvailable} disp.)`
+                        : `${foundersAvailable} / ${MAX_FOUNDERS_QUOTA} Disponibles · Pre-asignado #${nextReservedSlot}`}
                     </span>
                   </div>
                 </div>
@@ -3446,7 +3517,7 @@ export function PreRegistro() {
                                 : "bg-cyan-50 text-[#008f99] border border-[#00C8D4]/30"
                               }`}
                           >
-                            Cupos: {foundersOccupied}/50
+                            {foundersAvailable}/50 disp.
                           </span>
                         </div>
                         <span className="block text-xs font-black">Programa 50 Fundadores</span>
@@ -3907,14 +3978,18 @@ export function PreRegistro() {
                       (primaryImage && primaryImage.trim().length > 0
                         ? primaryImage.trim()
                         : galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0]) ||
-                      "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&auto=format&fit=crop"
+                      (isCoastalOrNauticalContext
+                        ? "/images/beach_parallax.png"
+                        : "/images/membresias-lobby-banner.jpg")
                     }
                     alt={title || "Vista previa del establecimiento"}
                     onError={(e) => {
                       const img = e.currentTarget;
                       if (img.dataset.fallbackApplied === "true") return;
                       img.dataset.fallbackApplied = "true";
-                      img.src = "/images/beach_parallax.png";
+                      img.src = isCoastalOrNauticalContext
+                        ? "/images/beach_parallax.png"
+                        : "/images/membresias-lobby-banner.jpg";
                     }}
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
@@ -4098,15 +4173,9 @@ export function PreRegistro() {
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <span className="block text-[10px] font-black uppercase text-[#FF0096]">
                     {modality === "fundadores_50"
-                      ? `Membresía Exonerada - Alianza 50 Fundadores 2027 (Cupo #${isClientReviewMode && protectedSlotNumber
-                        ? protectedSlotNumber
-                        : Math.min(50, foundersOccupied + 1)
-                      }/50)`
+                      ? `Membresía Exonerada - Alianza 50 Fundadores 2027 (${protectedSlotNumber ? `Cupo Confirmado #${protectedSlotNumber}/50` : `Cupo Pre-Asignado #${nextReservedSlot}/50`})`
                       : modality === "exclusivo_prestigio"
-                        ? `Membresía Exonerada - Selección Exclusiva Prestigio 2027 (Cupo #${isClientReviewMode && protectedSlotNumber
-                          ? protectedSlotNumber
-                          : Math.min(50, foundersOccupied + 1)
-                        }/50)`
+                        ? `Membresía Exonerada - Selección Exclusiva Prestigio 2027 (${protectedSlotNumber ? `Cupo Confirmado #${protectedSlotNumber}/50` : `Cupo Pre-Asignado #${nextReservedSlot}/50`})`
                         : `Membresía Comercial — ${currentPlanObj.name}`}
                   </span>
                   <p className="text-xs font-extrabold text-slate-500">

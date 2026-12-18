@@ -476,10 +476,10 @@ function Footer() {
                       className="hover:text-white transition-colors truncate flex items-baseline gap-1.5 min-w-0"
                     >
                       <span
-                        className="text-[9px] font-black uppercase tracking-wider shrink-0"
-                        style={{ color: entry.accentColor }}
+                        className="text-[10px] font-extrabold uppercase tracking-wider shrink-0"
+                        style={{ color: entry.accentColor === "#9B00CC" ? "#d8b4fe" : entry.accentColor }}
                       >
-                        {entry.shortArea}
+                        {entry.shortArea.toUpperCase()}
                       </span>
                       <span className="truncate text-[11px] text-gray-200 hover:text-[#00C8D4]">
                         {entry.email}
@@ -520,10 +520,10 @@ function Footer() {
                         className="hover:text-white transition-colors truncate flex items-baseline gap-1.5 min-w-0"
                       >
                         <span
-                          className="text-[9px] font-black uppercase tracking-wider shrink-0"
-                          style={{ color: entry.accentColor }}
+                          className="text-[10px] font-extrabold uppercase tracking-wider shrink-0"
+                          style={{ color: entry.accentColor === "#9B00CC" ? "#d8b4fe" : entry.accentColor }}
                         >
-                          {entry.shortArea}
+                          {entry.shortArea.toUpperCase()}
                         </span>
                         <span className="truncate text-[11px] text-gray-300 hover:text-[#00C8D4]">
                           {entry.email}
