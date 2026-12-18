@@ -111,6 +111,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 };
 
 import { ConstellationBackground } from "@/components/ConstellationBackground";
+import { AdminMatrixNodesBackground } from "@/components/admin/AdminMatrixNodesBackground";
 export { ConstellationBackground };
 
 export function AdminDashboard() {
@@ -421,7 +422,8 @@ export function AdminDashboard() {
   return (
     <div className="min-h-screen pb-28 text-gray-800" style={{ background: "linear-gradient(135deg, #0e0120 0%, #1a0533 60%, #0d1a2e 100%)" }}>
       {/* ── Header ── */}
-      <header className="relative overflow-hidden py-8 sm:py-10 bg-transparent">
+      <header className="relative overflow-hidden py-10 sm:py-14 bg-transparent">
+        <AdminMatrixNodesBackground />
         <div className="pointer-events-none absolute top-0 right-0 w-72 h-72 rounded-full blur-3xl opacity-10" style={{ background: C.fucsia }} />
         <div className="pointer-events-none absolute bottom-0 left-0 w-56 h-56 rounded-full blur-3xl opacity-10" style={{ background: C.teal }} />
         <div className="container mx-auto px-6 relative z-10">

@@ -1,9 +1,19 @@
 import { useEffect, useRef } from "react";
 
+const BLOCKED_NODE_ROUTES = ["/mis-negocios", "/panel-propietario", "/panel-turista"];
+
 export function ConstellationBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const isBlockedRoute =
+    typeof window !== "undefined" &&
+    BLOCKED_NODE_ROUTES.some(
+      (prefix) =>
+        window.location.pathname === prefix ||
+        window.location.pathname.startsWith(`${prefix}/`)
+    );
 
   useEffect(() => {
+    if (isBlockedRoute) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -96,7 +106,9 @@ export function ConstellationBackground() {
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", handleResize);
     };
-  }, []);
+  }, [isBlockedRoute]);
+
+  if (isBlockedRoute) return null;
 
   return (
     <canvas
