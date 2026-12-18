@@ -1,7 +1,12 @@
 import { supabase } from "./supabase";
 import { isValidCommercialFolio, normalizeCommercialFolio } from "./commercialEmailTemplates";
 
-export type EmailOutboundStatus = "sent" | "failed" | "queued" | "draft";
+export type EmailOutboundStatus = "sent" | "delivered" | "failed" | "queued" | "draft";
+
+export function isSentOrDeliveredStatus(status?: string | null): boolean {
+  const s = String(status || "").toLowerCase().trim();
+  return s === "sent" || s === "delivered";
+}
 
 export interface EmailOutboundPayload {
   body?: string;
@@ -66,11 +71,13 @@ export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
   const status: EmailOutboundStatus =
     rawStatus === "draft"
       ? "draft"
-      : rawStatus === "failed"
-        ? "failed"
-        : rawStatus === "queued"
-          ? "queued"
-          : "sent";
+      : rawStatus === "delivered"
+        ? "delivered"
+        : rawStatus === "failed"
+          ? "failed"
+          : rawStatus === "queued"
+            ? "queued"
+            : "sent";
   const slug = raw?.slug ?? meta.slug ?? payloadObj.slug ?? null;
   const templateName = raw?.template_name ?? meta.template_name ?? payloadObj.template_name ?? null;
   const bodyText = raw?.body_text ?? meta.body ?? payloadObj.body ?? null;
@@ -130,6 +137,7 @@ export interface SendCommercialEmailResult {
   status: EmailOutboundStatus;
   id?: string;
   from_email?: string;
+  sender_alias?: string;
   reply_to?: string;
   bcc?: string[];
   provider_message_id?: string | null;
@@ -442,6 +450,80 @@ export async function sendCommercialEmail(
 
   if (response.status === 401 || response.status === 403) {
     throw new Error(parsed.error || "No tienes permisos administrativos para enviar correos.");
+  }
+
+  // Persistencia atómica de respaldo con las 13 columnas canónicas reales si el servidor no pudo insertar en Supabase
+  if (parsed.persisted !== true && (parsed.status === "sent" || parsed.status === "delivered" || parsed.status === "failed")) {
+    try {
+      const userId = sessionData?.session?.user?.id || null;
+      const actorEmail = sessionData?.session?.user?.email || null;
+      const nowIso = parsed.sent_at || new Date().toISOString();
+      const senderAddr =
+        parsed.sender_alias ||
+        (parsed.from_email?.match(/<([^>]+)>/)?.[1] || parsed.from_email || input.from_email || "ventas@hotelesdevenezuela.com").trim();
+      const normalizedBcc = Array.isArray(parsed.bcc)
+        ? parsed.bcc
+        : Array.isArray(input.bcc)
+          ? input.bcc
+          : [];
+      const fallbackMeta = {
+        body: input.body.trim(),
+        sender_alias: senderAddr,
+        sender_header: parsed.from_email || input.from_email || senderAddr,
+        template_key: input.template_key || null,
+        template_name: input.template_name || null,
+        recipient_role: input.recipient_role || null,
+        signature_included: input.include_signature,
+        provider: "resend",
+        provider_message_id: parsed.provider_message_id || null,
+        reply_to: parsed.reply_to || senderAddr,
+        bcc: normalizedBcc,
+        bcc_backup_enabled: normalizedBcc.length > 0,
+        error: parsed.error || null,
+        sent_by_email: actorEmail,
+        persisted_via: "client_atomic_fallback",
+      };
+
+      const canonicalRow = {
+        id: parsed.id || crypto.randomUUID(),
+        recipient_email: input.to_email.trim(),
+        sender_email: senderAddr,
+        subject: input.subject.trim(),
+        folio: safeFolio,
+        template_name: input.template_name || null,
+        body_text: input.body.trim(),
+        status: parsed.status === "delivered" ? "sent" : parsed.status,
+        provider_message_id: parsed.provider_message_id || null,
+        error_message: parsed.error || null,
+        metadata: fallbackMeta,
+        created_by: userId,
+        created_at: nowIso,
+      };
+
+      const { data: insertedRow, error: fallbackErr } = await supabase
+        .from("email_outbound_logs")
+        .insert(canonicalRow)
+        .select("*")
+        .maybeSingle();
+
+      if (!fallbackErr && insertedRow) {
+        parsed.persisted = true;
+        parsed.persist_error = null;
+        parsed.persist_hint = null;
+        parsed.record = normalizeEmailOutboundLog(insertedRow);
+      } else if (fallbackErr) {
+        parsed.persist_error =
+          [parsed.persist_error, fallbackErr.message].filter(Boolean).join(" | ") ||
+          fallbackErr.message;
+      }
+    } catch (fallbackEx: any) {
+      parsed.persist_error =
+        [parsed.persist_error, String(fallbackEx?.message || fallbackEx)]
+          .filter(Boolean)
+          .join(" | ");
+    }
+  } else if (parsed.record) {
+    parsed.record = normalizeEmailOutboundLog(parsed.record);
   }
 
   return parsed;

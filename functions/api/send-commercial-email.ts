@@ -692,11 +692,14 @@ export async function onRequestPost(context: any): Promise<Response> {
       }
     }
 
-    // 6. Registrar resultado en public.email_outbound_logs (dispara trigger de auditoría en security_audit_logs)
+    // 6. Registrar resultado de forma atómica en public.email_outbound_logs (13 columnas canónicas verificadas)
     const sentAtIso = new Date().toISOString();
     const recordId = crypto.randomUUID();
+    const senderAliasEmail = extractAddressEmail(fromEmail);
     const payloadJson = {
       body: bodyText,
+      sender_alias: senderAliasEmail,
+      sender_header: fromEmail,
       template_key: templateKey,
       template_name: templateName,
       recipient_role: recipientRole,
@@ -714,31 +717,11 @@ export async function onRequestPost(context: any): Promise<Response> {
       geo_data: geoData,
     };
 
-    const rowToInsert = {
-      id: recordId,
-      recipient_email: toEmail,
-      sender_email: fromEmail,
-      subject,
-      folio,
-      template_name: templateName,
-      body_text: bodyText,
-      status: sendStatus,
-      provider_message_id: providerMessageId,
-      error_message: errorMessage,
-      metadata: payloadJson,
-      created_by: authCheck.admin.userId,
-      created_at: sentAtIso,
-      // Espejo retrocompatible con migración previa
-      to_email: toEmail,
-      from_email: fromEmail,
-      payload: payloadJson,
-      sent_at: sentAtIso,
-    };
-
+    // Esquema real verificado en producción (public.email_outbound_logs)
     const canonicalOnlyRow = {
       id: recordId,
       recipient_email: toEmail,
-      sender_email: fromEmail,
+      sender_email: senderAliasEmail,
       subject,
       folio,
       template_name: templateName,
@@ -755,7 +738,7 @@ export async function onRequestPost(context: any): Promise<Response> {
       id: recordId,
       folio,
       to_email: toEmail,
-      from_email: fromEmail,
+      from_email: senderAliasEmail,
       subject,
       status: sendStatus,
       payload: payloadJson,
@@ -766,6 +749,7 @@ export async function onRequestPost(context: any): Promise<Response> {
     const dbAuthHeader = serviceRoleKey ? `Bearer ${serviceRoleKey}` : authHeader!;
     let persisted = false;
     let persistError: string | null = null;
+    let persistedRecord: Record<string, unknown> = canonicalOnlyRow;
 
     const tryInsertRow = async (candidateRow: Record<string, unknown>) => {
       const res = await fetch(`${supabaseUrl}/rest/v1/email_outbound_logs`, {
@@ -778,29 +762,40 @@ export async function onRequestPost(context: any): Promise<Response> {
         },
         body: JSON.stringify(candidateRow),
       });
-      if (res.ok) return { ok: true, errText: null as string | null };
-      return { ok: false, errText: (await res.text()).slice(0, 350) };
+      const textBody = await res.text();
+      if (res.ok) {
+        let returnedRow = candidateRow;
+        try {
+          const parsedBody = JSON.parse(textBody);
+          if (Array.isArray(parsedBody) && parsedBody[0]) {
+            returnedRow = parsedBody[0] as Record<string, unknown>;
+          } else if (parsedBody && typeof parsedBody === "object") {
+            returnedRow = parsedBody as Record<string, unknown>;
+          }
+        } catch {
+          // conservar candidateRow si no vino representación
+        }
+        return { ok: true, errText: null as string | null, row: returnedRow };
+      }
+      return { ok: false, errText: textBody.slice(0, 350), row: candidateRow };
     };
 
     try {
-      const primaryAttempt = await tryInsertRow(rowToInsert);
-      persisted = primaryAttempt.ok;
-      persistError = primaryAttempt.errText;
-
-      // Fallback automático si el esquema en BD solo tiene las columnas canónicas o solo las previas
-      if (!persisted && persistError && /column|PGRST204/i.test(persistError)) {
-        const canonicalAttempt = await tryInsertRow(canonicalOnlyRow);
-        if (canonicalAttempt.ok) {
+      // 1er intento directo con las 13 columnas canónicas reales (cero HTTP 400 innecesarios)
+      const canonicalAttempt = await tryInsertRow(canonicalOnlyRow);
+      persisted = canonicalAttempt.ok;
+      persistError = canonicalAttempt.errText;
+      if (canonicalAttempt.ok) {
+        persistedRecord = canonicalAttempt.row;
+      } else if (persistError && /recipient_email|column|PGRST204/i.test(persistError)) {
+        // Fallback solo si existiera una instancia antigua con columnas legacy
+        const legacyAttempt = await tryInsertRow(legacyOnlyRow);
+        if (legacyAttempt.ok) {
           persisted = true;
           persistError = null;
+          persistedRecord = legacyAttempt.row;
         } else {
-          const legacyAttempt = await tryInsertRow(legacyOnlyRow);
-          if (legacyAttempt.ok) {
-            persisted = true;
-            persistError = null;
-          } else {
-            persistError = canonicalAttempt.errText || legacyAttempt.errText;
-          }
+          persistError = canonicalAttempt.errText || legacyAttempt.errText;
         }
       }
     } catch (dbErr: any) {
@@ -815,7 +810,7 @@ export async function onRequestPost(context: any): Promise<Response> {
       if (/42501|row-level security|permission denied/i.test(errText)) {
         return serviceRoleKey
           ? "Supabase rechazó la escritura por permisos/RLS en public.email_outbound_logs. Revisa las políticas RLS de inserción."
-          : "Permiso bloqueado por RLS en public.email_outbound_logs. Configura SUPABASE_SERVICE_ROLE_KEY en Cloudflare Pages o habilita política RLS de inserción para administradores.";
+          : "Permiso bloqueado por RLS en public.email_outbound_logs. Configura SUPABASE_SERVICE_ROLE_KEY en Cloudflare Pages o ejecuta 20261218_email_outbound_logs_canonical_rls_sync.sql.";
       }
       if (/401|403|JWT|Invalid API key/i.test(errText)) {
         return "Credenciales de Supabase inválidas o expiradas en el servidor. Verifica SUPABASE_SERVICE_ROLE_KEY y VITE_SUPABASE_ANON_KEY en Cloudflare Pages.";
@@ -831,6 +826,7 @@ export async function onRequestPost(context: any): Promise<Response> {
         status: sendStatus,
         id: recordId,
         from_email: fromEmail,
+        sender_alias: senderAliasEmail,
         reply_to: replyToEmail,
         bcc: bccList,
         provider_message_id: providerMessageId,
@@ -838,7 +834,7 @@ export async function onRequestPost(context: any): Promise<Response> {
         persisted,
         persist_error: persistError,
         persist_hint: persistHint,
-        record: rowToInsert,
+        record: persistedRecord,
         error: errorMessage || undefined,
         missing_env: missingEnv.length > 0 ? missingEnv : undefined,
       },

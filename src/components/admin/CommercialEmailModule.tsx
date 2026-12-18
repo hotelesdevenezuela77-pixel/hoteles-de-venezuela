@@ -67,6 +67,8 @@ import {
   deleteCommercialEmailDraft,
   type EmailOutboundLog,
   fetchEmailOutboundLogs,
+  isSentOrDeliveredStatus,
+  normalizeEmailOutboundLog,
   type ResendEmailStatusResult,
   saveCommercialEmailDraft,
   sendCommercialEmail,
@@ -785,30 +787,37 @@ export function CommercialEmailModule() {
       });
     },
     onSuccess: async (res) => {
-      await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
-      void qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
       setResendStatusLookup(null);
       const providerId = res.provider_message_id || res.record?.provider_message_id || res.record?.payload?.provider_message_id || null;
-      const fromUsed = res.from_email || res.record?.sender_email || res.record?.from_email || null;
+      const fromUsed = res.from_email || res.sender_alias || res.record?.sender_email || res.record?.from_email || null;
       const persistedOk = res.persisted === true;
       const recordId = res.id || res.record?.id || null;
       const missingEnv = Array.isArray(res.missing_env) ? res.missing_env : [];
       const bccUsed = Array.isArray(res.bcc) ? res.bcc : [];
       const bccSummary = bccUsed.length > 0 ? ` · Copia oculta (BCC): ${bccUsed.join(", ")}` : "";
 
-      if (res.ok && res.status === "sent") {
-        // Si este envío provino de un borrador guardado, eliminamos el borrador ya despachado
+      // Si se persistió en PostgreSQL, inyectar de inmediato en caché para evitar parpadeo y luego refrescar desde BD
+      if (persistedOk && res.record) {
+        const normalizedRecord = normalizeEmailOutboundLog(res.record);
+        qc.setQueryData<EmailOutboundLog[]>(["email-outbound-logs"], (prev = []) => [
+          normalizedRecord,
+          ...prev.filter((item) => item.id !== normalizedRecord.id),
+        ]);
+      }
+
+      if (res.ok && isSentOrDeliveredStatus(res.status)) {
+        // Si este envío provino de un borrador guardado, eliminamos SOLO el borrador (nunca el registro enviado)
         if (activeDraftId) {
           await deleteCommercialEmailDraft(activeDraftId).catch(() => {});
           setActiveDraftId(null);
-          await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
-          void qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
         }
+        await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+        await qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
         setFeedback({
           type: persistedOk ? "success" : "warning",
           title: persistedOk
             ? "Correo enviado y registrado en email_outbound_logs"
-            : "Correo enviado por Resend, pero NO se guardó en email_outbound_logs",
+            : "Advertencia: Correo aceptado por Resend, pero NO se pudo guardar en email_outbound_logs",
           detail: persistedOk
             ? `Aceptado por Resend para ${toEmail.trim()} desde ${fromUsed || "DEFAULT_FROM_EMAIL"}${bccSummary}${
                 providerId ? ` (ID proveedor: ${providerId})` : ""
@@ -835,6 +844,8 @@ export function CommercialEmailModule() {
         setInsertLinkFeedback(null);
         bodyCursorRef.current = null;
       } else {
+        await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+        await qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
         setFeedback({
           type: "error",
           title: persistedOk
@@ -919,7 +930,7 @@ export function CommercialEmailModule() {
   const stats = useMemo(() => {
     const total = logs.length;
     const drafts = logs.filter((l) => l.status === "draft").length;
-    const sent = logs.filter((l) => l.status === "sent").length;
+    const sent = logs.filter((l) => isSentOrDeliveredStatus(l.status)).length;
     const failed = logs.filter((l) => l.status === "failed").length;
     const queued = logs.filter((l) => l.status === "queued").length;
     return { total, drafts, sent, failed, queued };
@@ -928,7 +939,13 @@ export function CommercialEmailModule() {
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return logs.filter((log) => {
-      if (statusFilter !== "all" && log.status !== statusFilter) return false;
+      if (statusFilter !== "all") {
+        if (statusFilter === "sent") {
+          if (!isSentOrDeliveredStatus(log.status)) return false;
+        } else if (log.status !== statusFilter) {
+          return false;
+        }
+      }
       if (!q) return true;
       const haystack = [
         log.recipient_email || log.to_email,
@@ -2048,7 +2065,8 @@ export function CommercialEmailModule() {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredLogs.map((log) => {
                   const isDraft = log.status === "draft";
-                  const isSent = log.status === "sent";
+                  const isDelivered = log.status === "delivered";
+                  const isSent = isSentOrDeliveredStatus(log.status);
                   const isQueued = log.status === "queued";
                   const displayRecipient = log.recipient_email || log.to_email || "(Sin destinatario)";
                   const displayTemplate = log.template_name || log.payload?.template_name || "Redacción libre";
@@ -2082,7 +2100,7 @@ export function CommercialEmailModule() {
                         ) : isSent ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Enviado
+                            {isDelivered ? "Entregado" : "Enviado"}
                           </span>
                         ) : isQueued ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
@@ -2178,7 +2196,7 @@ export function CommercialEmailModule() {
                     backgroundColor:
                       selectedLog.status === "draft"
                         ? "#9B00CC"
-                        : selectedLog.status === "sent"
+                        : isSentOrDeliveredStatus(selectedLog.status)
                           ? "#10B981"
                           : selectedLog.status === "queued"
                             ? "#F59E0B"
@@ -2219,11 +2237,13 @@ export function CommercialEmailModule() {
                   <span className="text-[#0f172a] font-semibold">
                     {selectedLog.status === "draft"
                       ? "Borrador (draft)"
-                      : selectedLog.status === "sent"
-                        ? "Enviado (sent)"
-                        : selectedLog.status === "queued"
-                          ? "En cola (queued)"
-                          : "Fallido (failed)"}
+                      : selectedLog.status === "delivered"
+                        ? "Entregado (delivered)"
+                        : selectedLog.status === "sent"
+                          ? "Enviado (sent)"
+                          : selectedLog.status === "queued"
+                            ? "En cola (queued)"
+                            : "Fallido (failed)"}
                     {selectedLog.folio ? ` · ${selectedLog.folio}` : " · Sin folio"}
                   </span>
                 </div>
