@@ -26,6 +26,10 @@ import { MEMBERSHIP_PLANS_CATALOG } from "@/config/membershipPlans";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 import {
   cleanResidualInternalValue,
+  CONTRACT_LEGAL_SCHEMA_VERSION,
+  DEFAULT_CONTRACT_TEMPLATES,
+  generateContractCode,
+  openPrintableContractPdf,
   resolveSigningEntityProfile,
   type SigningEntityKey,
 } from "@/lib/contractsService";
@@ -58,6 +62,10 @@ function getTodayFormatted(): string {
 }
 
 export function Contrato() {
+  const [documentCode] = useState<string>(() => {
+    const incoming = cleanResidualInternalValue(getInitialQueryParam("codigo", "")).toUpperCase();
+    return incoming || generateContractCode(0);
+  });
   const [signingEntity, setSigningEntity] = useState<SigningEntityKey>(() =>
     getInitialQueryParam("entidad", "webmasterpro_ve") === "hdv_llc_us"
       ? "hdv_llc_us"
@@ -115,7 +123,39 @@ export function Contrato() {
   const safeFecha = fechaEmision.trim() || getTodayFormatted();
 
   const handlePrint = () => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    const saasTpl = DEFAULT_CONTRACT_TEMPLATES[1];
+    const planLabel = `${selectedPlan.name} (${
+      billingCycle === "anual"
+        ? `$${selectedPlan.annualPriceUsd} USD/año`
+        : `$${selectedPlan.monthlyPriceUsd} USD/mes`
+    } · 0% comisiones)`;
+    const opened = openPrintableContractPdf({
+      contractCode: documentCode,
+      templateName: saasTpl.name,
+      effectivePeriod: LEGAL_EFFECTIVE_PERIOD,
+      version: CONTRACT_LEGAL_SCHEMA_VERSION,
+      silentFallback: true,
+      form: {
+        signingEntity,
+        establishmentName: safeRazonSocial,
+        rif: safeRif,
+        contactName: safeRepresentante,
+        contactRole: safeCargo || "Representante Legal",
+        contactEmail: "",
+        contactWhatsapp: "",
+        cityDestination: safeCiudad,
+        folio: safeFolio,
+        financialCorrelative: /^HDV-FAC-/i.test(safeFolio) ? safeFolio : "",
+        planOrQuota: planLabel,
+        capacityLimit:
+          saasTpl.default_metadata.capacity_limit ||
+          "Capacidad liberada según membresía SaaS activa (sin tope de habitaciones)",
+        issueDate: safeFecha,
+      },
+      clauses: saasTpl.clauses_json,
+    });
+    if (!opened) {
       window.print();
     }
   };
@@ -123,6 +163,7 @@ export function Contrato() {
   const handleCopyPrefilledUrl = async () => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams();
+    params.set("codigo", documentCode);
     params.set("entidad", signingEntity);
     if (safeRazonSocial) params.set("razon_social", safeRazonSocial);
     if (safeRif) params.set("rif", safeRif);
@@ -245,6 +286,39 @@ export function Contrato() {
                 Entidad Suscriptora Principal: <strong>{entity.legalName}</strong> ({entity.taxIdLabel}:{" "}
                 <strong>{entity.taxIdValue}</strong>) · Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD}.
               </p>
+            </div>
+          </div>
+
+          {/* Cinta Resumen Documental */}
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs">
+            <div className="min-w-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                Código Único de Contrato
+              </span>
+              <span className="font-mono font-black text-[#0e011f] break-all">{documentCode}</span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                Entidad Suscriptora Principal
+              </span>
+              <span className="font-bold text-[#0f172a] break-words">{entity.legalName}</span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                Plan &amp; Modalidad
+              </span>
+              <span className="font-bold text-[#9B00CC] break-words">
+                {selectedPlan.name} ·{" "}
+                {billingCycle === "anual"
+                  ? `$${selectedPlan.annualPriceUsd}/año`
+                  : `$${selectedPlan.monthlyPriceUsd}/mes`}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                Fecha de Emisión
+              </span>
+              <span className="font-bold text-[#0f172a]">{safeFecha}</span>
             </div>
           </div>
 
@@ -560,8 +634,53 @@ export function Contrato() {
             </ul>
           </section>
 
-          {/* TERCERA: VIGENCIA Y EJECUCIÓN */}
+          {/* TERCERA: MONEDA, FACTURACIÓN, CONVERSIÓN Y CONDICIONES FISCALES */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
+            <h2
+              className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1',
+              }}
+            >
+              <span className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
+                <Scale className="w-4 h-4 text-white" />
+              </span>
+              <span>TERCERA: Moneda de Referencia, Facturación, Conversión y Condiciones Fiscales</span>
+            </h2>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>
+                <strong>Moneda de referencia y conversión en Venezuela:</strong> Todas las tarifas
+                de planes SaaS (como <strong>$180/año</strong>, <strong>$365/año</strong>,{" "}
+                <strong>$390/año</strong> o <strong>$790/año</strong>, y sus modalidades mensuales{" "}
+                <strong>$19/mes</strong>, <strong>$35/mes</strong>, <strong>$39/mes</strong> o{" "}
+                <strong>$79/mes</strong>) se expresan en <strong>dólares estadounidenses (USD)</strong>{" "}
+                como moneda de referencia. En contratos suscritos con{" "}
+                <strong>{COMPANY_VE_NAME}</strong> (RIF: {COMPANY_VE_RIF}), el pago podrá liquidarse
+                en <strong>bolívares (VES)</strong> a la tasa oficial publicada por el{" "}
+                <strong>Banco Central de Venezuela (BCV)</strong> vigente para la fecha efectiva de
+                pago, o en divisas por los canales autorizados por LA ENTIDAD SUSCRIPTORA. En
+                contratos suscritos directamente con <strong>{COMPANY_US_NAME}</strong> (EE. UU.), el
+                pago se liquida en USD por los medios internacionales habilitados.
+              </li>
+              <li>
+                <strong>Facturación, impuestos, retenciones y separación de exoneraciones:</strong>{" "}
+                Cada suscripción paga activa emite su factura o comprobante comercial correspondiente
+                (serie comercial <code>HDV-FAC-...</code> o documento fiscal aplicable según la
+                Entidad Suscriptora). Las tarifas base no incluyen tributos indirectos o bancarios
+                exigibles conforme a ley (tales como IVA o IGTF en Venezuela cuando apliquen); los
+                contribuyentes especiales obligados a practicar retenciones deberán consignar
+                oportunamente sus comprobantes de retención oficiales. Se deja constancia expresa de
+                que los correlativos de exoneración (<code>HDV-EXO-...</code>) rigen exclusivamente
+                para el Programa 50 Fundadores / Colección Prestigio ($0.00 base) y no aplican ni se
+                superponen con los planes SaaS pagos regulados en este instrumento.
+              </li>
+            </ul>
+          </section>
+
+          {/* CUARTA: VIGENCIA Y EJECUCIÓN */}
+          <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
               style={{
@@ -573,7 +692,7 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Scale className="w-4 h-4 text-white" />
               </span>
-              <span>TERCERA: Vigencia 2026–2027 y Ejecución Definitiva de Recursos</span>
+              <span>CUARTA: Vigencia 2026–2027 y Ejecución Definitiva de Recursos</span>
             </h2>
             <p>
               Rige para la <strong>Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD}</strong> por el ciclo
@@ -584,8 +703,8 @@ export function Contrato() {
             </p>
           </section>
 
-          {/* CUARTA: SLA, FUERZA MAYOR Y TOPE DE RESPONSABILIDAD */}
-          <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
+          {/* QUINTA: SLA, FUERZA MAYOR Y TOPE DE RESPONSABILIDAD */}
+          <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
               style={{
@@ -597,7 +716,7 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-[#0e011f] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <ShieldAlert className="w-4 h-4 text-white" />
               </span>
-              <span>CUARTA: SLA, Exclusión de Fuerza Mayor, Terceros y Límite de Responsabilidad</span>
+              <span>QUINTA: SLA, Exclusión de Fuerza Mayor, Terceros y Límite de Responsabilidad</span>
             </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
@@ -623,8 +742,8 @@ export function Contrato() {
             </ul>
           </section>
 
-          {/* QUINTA: INDEMNIDAD, PROPIEDAD INTELECTUAL Y VALORACIÓN */}
-          <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
+          {/* SEXTA: INDEMNIDAD, PROPIEDAD INTELECTUAL, LICENCIAMIENTO DE MARCA Y VALORACIÓN */}
+          <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
               style={{
@@ -636,7 +755,10 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Lock className="w-4 h-4 text-white" />
               </span>
-              <span>QUINTA: Indemnidad de Contenido, Propiedad Intelectual, Datos y Valoración</span>
+              <span>
+                SEXTA: Indemnidad de Contenido, Propiedad Intelectual, Licenciamiento de Marca y
+                Valoración
+              </span>
             </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
@@ -647,10 +769,16 @@ export function Contrato() {
                 cualquier reclamo de terceros o autoridades.
               </li>
               <li>
-                <strong>Software vs. datos:</strong> El software, código fuente, arquitectura
-                multi-tenant y Sello Oficial HDV son propiedad exclusiva de sus respectivos
-                titulares. Toda la data comercial, leads y reservas pertenecen exclusivamente a EL
-                ESTABLECIMIENTO ABONADO.
+                <strong>Titularidad y licenciamiento expreso de marca y Sello Oficial HDV:</strong> La
+                marca <strong>Hoteles de Venezuela</strong>, el dominio{" "}
+                <code>hotelesdevenezuela.com</code> y el <strong>Sello Oficial HDV</strong> son
+                propiedad exclusiva de <strong>{COMPANY_US_NAME}</strong> (EE. UU.) y se utilizan y
+                licencian bajo autorización comercial vigente otorgada a{" "}
+                <strong>{COMPANY_VE_NAME}</strong> (cuando suscribe en Venezuela) o de forma directa
+                por <strong>{COMPANY_US_NAME}</strong> (cuando suscribe directamente). El código
+                fuente, software y arquitectura multi-tenant son propiedad intelectual exclusiva de{" "}
+                <strong>{COMPANY_VE_NAME}</strong>, licenciados bajo autorización vigente para la
+                operación del servicio.
               </li>
               <li>
                 <strong>“Valoración de Google”:</strong> Verificada y actualizada únicamente por
@@ -659,7 +787,43 @@ export function Contrato() {
             </ul>
           </section>
 
-          {/* SEXTA: SUSPENSIÓN, ANTISPAM Y RESGUARDO LOGÍSTICO */}
+          {/* SÉPTIMA: TRATAMIENTO DE DATOS PERSONALES, LEADS Y PRIVACIDAD */}
+          <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
+            <h2
+              className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontVariantNumeric: "lining-nums",
+                fontFeatureSettings: '"lnum" 1',
+              }}
+            >
+              <span className="w-8 h-8 rounded-xl bg-[#0e011f] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
+                <ShieldCheck className="w-4 h-4 text-white" />
+              </span>
+              <span>SÉPTIMA: Tratamiento de Datos Personales, Leads de Huéspedes y Privacidad</span>
+            </h2>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>
+                <strong>Titularidad exclusiva de datos y leads:</strong> Toda la data comercial,
+                contactos, leads de WhatsApp y registros de reservas pertenecen exclusivamente a EL
+                ESTABLECIMIENTO ABONADO.
+              </li>
+              <li>
+                <strong>Ámbito operativo independiente y cumplimiento de privacidad:</strong> Cada
+                parte trata los datos personales como responsable independiente dentro de su propio
+                ámbito operativo (LA ENTIDAD SUSCRIPTORA sobre cuentas de acceso, facturación, logs de
+                seguridad y operación técnica; EL ESTABLECIMIENTO ABONADO sobre los datos personales,
+                comunicaciones y reservaciones directas de sus huéspedes), obligándose a resguardarlos
+                conforme a la normativa aplicable y a la{" "}
+                <Link href="/privacidad" className="text-[#00C8D4] font-bold hover:underline">
+                  Política de Privacidad (/privacidad)
+                </Link>
+                .
+              </li>
+            </ul>
+          </section>
+
+          {/* OCTAVA: SUSPENSIÓN, ANTISPAM Y RESGUARDO LOGÍSTICO */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
@@ -672,7 +836,7 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-[#00C8D4] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <ShieldCheck className="w-4 h-4 text-white" />
               </span>
-              <span>SEXTA: Causales de Suspensión/Resolución, Antispam y Resguardo Logístico</span>
+              <span>OCTAVA: Causales de Suspensión/Resolución, Antispam y Resguardo Logístico</span>
             </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
@@ -690,7 +854,7 @@ export function Contrato() {
             </ul>
           </section>
 
-          {/* SÉPTIMA: LEY APLICABLE Y PRELACIÓN */}
+          {/* NOVENA: LEY APLICABLE Y PRELACIÓN */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
@@ -703,7 +867,7 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-[#9B00CC] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Star className="w-4 h-4 text-white" />
               </span>
-              <span>SÉPTIMA: Ley Aplicable, Resolución de Disputas y Prelación de Idioma/Versión</span>
+              <span>NOVENA: Ley Aplicable, Resolución de Disputas y Prelación de Idioma/Versión</span>
             </h2>
             <p className="mb-2">
               <strong>Ley aplicable y jurisdicción:</strong> {entity.governingLawClause}
@@ -711,7 +875,8 @@ export function Contrato() {
             <p>
               <strong>Prelación de idioma y versión:</strong> El <strong>idioma español</strong>{" "}
               prevalece sobre cualquier traducción. En caso de discrepancia, prevalece la versión más
-              reciente suscrita del presente contrato, complementada por{" "}
+              reciente suscrita identificada por su código único (
+              <code className="font-mono font-bold">{documentCode}</code>), complementada por{" "}
               <Link href="/terminos" className="text-[#00C8D4] font-bold hover:underline">
                 /terminos
               </Link>{" "}
@@ -723,7 +888,7 @@ export function Contrato() {
             </p>
           </section>
 
-          {/* OCTAVA: FIRMAS */}
+          {/* DÉCIMA: FIRMAS */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
@@ -736,12 +901,14 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <UserCheck className="w-4 h-4 text-white" />
               </span>
-              <span>OCTAVA: Aceptación Vinculante y Firmas</span>
+              <span>DÉCIMA: Aceptación Vinculante y Firmas</span>
             </h2>
             <p className="mb-5">
-              Emitido a la fecha <strong className="text-[#0f172a]">{safeFecha}</strong>. La firma de
-              este instrumento o la activación formal del plan seleccionado perfeccionan la
-              aceptación vinculante de sus cláusulas.
+              Emitido bajo el código único{" "}
+              <strong className="font-mono text-[#0f172a]">{documentCode}</strong> en fecha{" "}
+              <strong className="text-[#0f172a]">{safeFecha}</strong>. La firma de este instrumento o
+              la activación formal del plan seleccionado perfeccionan la aceptación vinculante de sus
+              cláusulas.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
@@ -755,6 +922,9 @@ export function Contrato() {
                     {entity.taxIdLabel}: {entity.taxIdValue}
                   </p>
                   <p className="text-[11px] text-slate-500 mt-1">{entity.address}</p>
+                  <p className="text-[11px] text-slate-500 font-mono mt-1">
+                    Código: {documentCode}
+                  </p>
                 </div>
                 <div className="border-t border-slate-300 pt-2 text-[11px] text-slate-600">
                   Firma Autorizada y Sello Corporativo
@@ -767,18 +937,20 @@ export function Contrato() {
                     Por El Establecimiento Abonado
                   </span>
                   <p className="text-xs font-bold text-[#0f172a] mt-1.5">
-                    {safeRazonSocial || "____________________________________"}
+                    {safeRazonSocial || "Por consignar por el Establecimiento"}
                   </p>
                   <p className="text-[11px] text-slate-500 font-mono">
-                    {safeRif ? `RIF: ${safeRif}` : "RIF: ___________________"}
-                    {safeFolio ? ` · Ref: ${safeFolio}` : ""}
+                    RIF: {safeRif || "Por consignar al suscribir"} · Folio:{" "}
+                    {safeFolio || "Emisión directa SaaS"}
                   </p>
                   <p className="text-[11px] text-slate-600 mt-2">
-                    Representante:{" "}
-                    <strong>{safeRepresentante || "______________________"}</strong>
-                    {safeRepresentante && safeCargo ? ` (${safeCargo})` : ""}
+                    Representante Legal:{" "}
+                    <strong>{safeRepresentante || "Titular / Representante Legal Autorizado"}</strong>
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-slate-600">
+                    Cargo: <strong>{safeCargo || "Representante Legal"}</strong>
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     {safeCiudad ? `${safeCiudad} · ` : ""}
                     {safeFecha}
                   </p>
@@ -838,8 +1010,9 @@ export function Contrato() {
         {/* Pie institucional con trazabilidad dual independiente */}
         <footer className="hdv-legal-print-footer mt-8 pt-6 border-t border-slate-200 text-center space-y-1">
           <p className="text-xs text-slate-700 font-semibold">
-            Trazabilidad institucional del ecosistema Hoteles de Venezuela (Vigencia {LEGAL_EFFECTIVE_PERIOD}):{" "}
-            {COMPANY_VE_NAME} (RIF: {COMPANY_VE_RIF}, Venezuela) y {COMPANY_US_NAME} (Olathe, KS, EE. UU.) — personas jurídicas independientes.
+            Trazabilidad Documental Oficial — Código <span className="font-mono">{documentCode}</span>{" "}
+            (Vigencia {LEGAL_EFFECTIVE_PERIOD}): {COMPANY_VE_NAME} (RIF: {COMPANY_VE_RIF}, Venezuela)
+            y {COMPANY_US_NAME} (Olathe, KS, EE. UU.) — personas jurídicas independientes.
           </p>
           <p className="text-xs text-slate-600 font-medium flex flex-wrap items-center justify-center gap-x-2">
             <Globe className="w-3.5 h-3.5 text-[#00C8D4] print:hidden hdv-print-hide" />

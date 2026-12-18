@@ -286,7 +286,8 @@ export function AdminContratos() {
       setIssuedContracts(ctrRes.contracts);
       setContractsSource(ctrRes.source);
       if (!editingContractId) {
-        setActiveContractCode(generateContractCode(ctrRes.contracts.length));
+        const existingCodes = ctrRes.contracts.map((c) => c.contract_code);
+        setActiveContractCode(generateContractCode(ctrRes.contracts.length, existingCodes));
       }
 
       const receipts =
@@ -483,21 +484,56 @@ export function AdminContratos() {
       .slice(0, 20);
   }, [candidates, remoteSearchCandidates, candidateSearch]);
 
+  const generateFreshUniqueCode = (extraExclude: string[] = []): string => {
+    const used = [
+      ...issuedContracts.map((c) => c.contract_code),
+      activeContractCode,
+      ...extraExclude,
+    ].filter(Boolean);
+    return generateContractCode(issuedContracts.length, used);
+  };
+
   const handleSelectTemplate = (slug: string) => {
     const tpl = templates.find((t) => t.slug === slug);
     if (!tpl) return;
+    const isSwitchingTemplate = tpl.slug !== selectedTemplateSlug;
     setSelectedTemplateSlug(tpl.slug);
     setActiveClauses(tpl.clauses_json.map((c) => ({ ...c })));
     setClausesWereEdited(false);
     setEditingClausesMode(false);
-    setForm((prev) => ({
-      ...prev,
-      planOrQuota: tpl.default_metadata.plan_or_quota || prev.planOrQuota,
-      capacityLimit: tpl.default_metadata.capacity_limit || prev.capacityLimit,
-    }));
+    if (isSwitchingTemplate) {
+      // Garantía estricta de unicidad: cambiar de plantilla siempre emite un código único nuevo
+      setEditingContractId(null);
+      setActiveContractCode(generateFreshUniqueCode());
+    }
+    setForm((prev) => {
+      const isPaidSaas = tpl.category === "servicios_saas";
+      const cleanPrevCorr = cleanResidualInternalValue(prev.financialCorrelative).toUpperCase();
+      return {
+        ...prev,
+        financialCorrelative:
+          isPaidSaas && /^HDV-EXO-/i.test(cleanPrevCorr) ? "" : prev.financialCorrelative,
+        planOrQuota: tpl.default_metadata.plan_or_quota || prev.planOrQuota,
+        capacityLimit: tpl.default_metadata.capacity_limit || prev.capacityLimit,
+      };
+    });
   };
 
   const handleApplyCandidate = (item: AutocompleteCandidate) => {
+    const isDifferentEst =
+      normalizeSearchText(item.establishmentName) !== normalizeSearchText(form.establishmentName);
+    if (editingContractId || isDifferentEst) {
+      setEditingContractId(null);
+      setActiveContractCode(generateFreshUniqueCode());
+    }
+    const isPaidSaas = activeTemplate.category === "servicios_saas";
+    const incomingCorr = String(item.financialCorrelative || "").trim().toUpperCase();
+    const safeCorrForTemplate =
+      isPaidSaas && /^HDV-EXO-/i.test(incomingCorr) ? "" : incomingCorr;
+    const incomingModalityIsExo = /exoneraci[oó]n|top\s*50|fundadores/i.test(
+      item.modalityLabel || ""
+    );
+
     setForm((prev) => ({
       ...prev,
       establishmentId: item.establishmentId || undefined,
@@ -509,11 +545,13 @@ export function AdminContratos() {
       contactWhatsapp: item.contactWhatsapp || "",
       cityDestination: item.cityDestination || "",
       folio: item.folio || "",
-      financialCorrelative: item.financialCorrelative || "",
+      financialCorrelative: safeCorrForTemplate,
       planOrQuota:
-        item.modalityLabel ||
-        activeTemplate.default_metadata.plan_or_quota ||
-        prev.planOrQuota,
+        isPaidSaas && incomingModalityIsExo
+          ? activeTemplate.default_metadata.plan_or_quota || prev.planOrQuota
+          : item.modalityLabel ||
+            activeTemplate.default_metadata.plan_or_quota ||
+            prev.planOrQuota,
     }));
     setCandidateSearch(
       item.folio ? `${item.folio} — ${item.establishmentName}` : item.establishmentName
@@ -527,7 +565,7 @@ export function AdminContratos() {
 
   const handleResetNewDraft = () => {
     setEditingContractId(null);
-    setActiveContractCode(generateContractCode(issuedContracts.length));
+    setActiveContractCode(generateFreshUniqueCode());
     setCandidateSearch("");
     setActiveClauses(activeTemplate.clauses_json.map((c) => ({ ...c })));
     setClausesWereEdited(false);
@@ -572,6 +610,7 @@ export function AdminContratos() {
       });
 
       setEditingContractId(result.saved.id);
+      setActiveContractCode(result.saved.contract_code);
       setIssuedContracts((prev) => [
         result.saved,
         ...prev.filter((c) => c.id !== result.saved.id),
@@ -614,7 +653,7 @@ export function AdminContratos() {
   };
 
   const handleCopyPrivateLink = async () => {
-    const link = buildContractPrivateLink(activeTemplate, form);
+    const link = buildContractPrivateLink(activeTemplate, form, undefined, activeContractCode);
     try {
       await navigator.clipboard.writeText(link);
       setCopiedLink(true);
@@ -650,7 +689,9 @@ export function AdminContratos() {
               ? "servicios_saas"
               : "alianza_top50",
         },
-        record.data_snapshot
+        record.data_snapshot,
+        undefined,
+        record.contract_code
       );
 
     const subject = `${record.template_name} — ${record.establishment_name}${
@@ -1039,8 +1080,21 @@ export function AdminContratos() {
                   <h2 className="text-sm font-black text-[#0f172a]">
                     2. Datos del Establecimiento (Autocompletado por Folio o Nombre)
                   </h2>
-                  <p className="text-[11px] text-slate-500 font-mono">
-                    Código: {activeContractCode} {editingContractId ? "(Editando existente)" : "(Nuevo)"}
+                  <p className="text-[11px] text-slate-500 font-mono flex flex-wrap items-center gap-2">
+                    <span>
+                      Código único: <strong className="text-[#0e011f]">{activeContractCode}</strong>{" "}
+                      {editingContractId ? "(Editando existente)" : "(Nuevo)"}
+                    </span>
+                    {!editingContractId && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveContractCode(generateFreshUniqueCode())}
+                        className="text-[10px] font-sans font-bold text-[#008f99] hover:underline cursor-pointer"
+                        title="Generar un nuevo código correlativo único"
+                      >
+                        Regenerar código
+                      </button>
+                    )}
                   </p>
                 </div>
               </div>
@@ -1296,6 +1350,52 @@ export function AdminContratos() {
               </label>
             </div>
 
+            {/* Verificación de Completitud Probatoria para PDF / Firmas */}
+            {(() => {
+              const checks = [
+                { label: "Razón Social", ok: Boolean(cleanResidualInternalValue(form.establishmentName)) },
+                { label: "RIF", ok: Boolean(cleanResidualInternalValue(form.rif)) },
+                { label: "Representante", ok: Boolean(cleanResidualInternalValue(form.contactName)) },
+                { label: "Cargo", ok: Boolean(cleanResidualInternalValue(form.contactRole)) },
+                {
+                  label: "Folio",
+                  ok:
+                    Boolean(cleanResidualInternalValue(form.folio)) ||
+                    activeTemplate.category === "servicios_saas",
+                },
+              ];
+              const missing = checks.filter((c) => !c.ok);
+              return (
+                <div
+                  className={`rounded-2xl border px-3.5 py-2.5 text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+                    missing.length === 0
+                      ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
+                      : "bg-amber-50/70 border-amber-200 text-amber-900"
+                  }`}
+                >
+                  <span className="font-bold">
+                    {missing.length === 0
+                      ? "Completitud probatoria lista para PDF y firmas"
+                      : `Completa para firma óptima: ${missing.map((m) => m.label).join(", ")}`}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {checks.map((c) => (
+                      <span
+                        key={c.label}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          c.ok
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {c.ok ? "✓" : "•"} {c.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Acciones en 1 Clic */}
             <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
               <button
@@ -1501,6 +1601,52 @@ export function AdminContratos() {
                 <span>Agregar Cláusula Adicional a Este Contrato</span>
               </button>
             )}
+
+            {/* Vista previa del Bloque de Firmas y Trazabilidad */}
+            <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                <span>Bloque de Firmas y Trazabilidad Probatoria</span>
+                <span className="font-mono text-[#0e011f]">{activeContractCode}</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
+                <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-0.5">
+                  <span className="text-[9px] font-black uppercase text-[#9B00CC] block">
+                    Por La Entidad Suscriptora Principal
+                  </span>
+                  <p className="font-bold text-[#0f172a]">
+                    {SIGNING_ENTITY_PROFILES[form.signingEntity || "webmasterpro_ve"].legalName}
+                  </p>
+                  <p className="font-mono text-[10px] text-slate-500">
+                    {SIGNING_ENTITY_PROFILES[form.signingEntity || "webmasterpro_ve"].taxIdLabel}:{" "}
+                    {SIGNING_ENTITY_PROFILES[form.signingEntity || "webmasterpro_ve"].taxIdValue}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-white border border-slate-200 p-3 space-y-0.5">
+                  <span className="text-[9px] font-black uppercase text-[#008f99] block">
+                    Por El Establecimiento
+                  </span>
+                  <p className="font-bold text-[#0f172a]">
+                    {cleanResidualInternalValue(form.establishmentName) || "Por consignar por el Establecimiento"}
+                  </p>
+                  <p className="font-mono text-[10px] text-slate-500">
+                    RIF: {cleanResidualInternalValue(form.rif) || "Por consignar al suscribir"}
+                    {" · "}Folio:{" "}
+                    {cleanResidualInternalValue(form.folio).toUpperCase() ||
+                      (activeTemplate.category === "servicios_saas"
+                        ? "Emisión directa SaaS"
+                        : "Pendiente")}
+                  </p>
+                  <p className="text-[10px] text-slate-600">
+                    Representante:{" "}
+                    <strong>
+                      {cleanResidualInternalValue(form.contactName) ||
+                        "Titular / Representante Legal Autorizado"}
+                    </strong>{" "}
+                    ({cleanResidualInternalValue(form.contactRole) || "Representante Legal"})
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
