@@ -236,13 +236,33 @@ export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
   },
 ];
 
+function cleanResidualInternalValue(raw?: string | null): string {
+  const val = String(raw || "").trim();
+  if (!val) return "";
+  if (
+    /^webmasterpro(?:\d*@.*)?$/i.test(val) ||
+    /^hotelesdevenezuela77@gmail\.com$/i.test(val) ||
+    /^agente\s+de\s+ventas\b/i.test(val) ||
+    /\bAG-(?:\d+|HDV|CUSTOM)\b/i.test(val)
+  ) {
+    return "";
+  }
+  return val;
+}
+
 export function interpolateContractText(raw: string, form: ContractFormData): string {
+  const safeName = cleanResidualInternalValue(form.establishmentName);
+  const safeRif = cleanResidualInternalValue(form.rif);
+  const safeContact = cleanResidualInternalValue(form.contactName);
+  const safeRole = cleanResidualInternalValue(form.contactRole);
+  const safeCity = cleanResidualInternalValue(form.cityDestination);
+
   const vars: Record<string, string> = {
-    "{{RAZON_SOCIAL}}": form.establishmentName.trim() || "[RAZÓN SOCIAL / ESTABLECIMIENTO]",
-    "{{RIF}}": form.rif.trim() || "[RIF / ID FISCAL]",
-    "{{CONTACTO}}": form.contactName.trim() || "[REPRESENTANTE LEGAL]",
-    "{{CARGO}}": form.contactRole.trim() || "Representante Autorizado",
-    "{{CIUDAD}}": form.cityDestination.trim() || "[CIUDAD / ESTADO]",
+    "{{RAZON_SOCIAL}}": safeName || "[RAZÓN SOCIAL / ESTABLECIMIENTO]",
+    "{{RIF}}": safeRif || "[RIF / ID FISCAL]",
+    "{{CONTACTO}}": safeContact || "[REPRESENTANTE LEGAL]",
+    "{{CARGO}}": safeRole || "Representante Autorizado",
+    "{{CIUDAD}}": safeCity || "[CIUDAD / ESTADO]",
     "{{FOLIO}}": form.folio.trim().toUpperCase() || "HDV-PR-2026-____",
     "{{CORRELATIVO}}": form.financialCorrelative.trim().toUpperCase() || "HDV-EXO-2027-____",
     "{{PLAN_CUPO}}": form.planOrQuota.trim() || "[PLAN O CUPO ASIGNADO]",

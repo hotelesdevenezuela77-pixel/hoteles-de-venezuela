@@ -142,9 +142,32 @@ export function AdminContratos() {
 
   // Autocompletado de establecimientos / pre-registros
   const [candidates, setCandidates] = useState<AutocompleteCandidate[]>([]);
+  const [remoteSearchCandidates, setRemoteSearchCandidates] = useState<AutocompleteCandidate[]>([]);
+  const [searchingRemote, setSearchingRemote] = useState<boolean>(false);
   const [candidateSearch, setCandidateSearch] = useState<string>("");
   const [dropdownOpen, setDropdownOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const sanitizeContactField = (raw?: string | null): string => {
+    const val = String(raw || "").trim();
+    if (!val) return "";
+    if (
+      /^webmasterpro(?:\d*@.*)?$/i.test(val) ||
+      /^hotelesdevenezuela77@gmail\.com$/i.test(val) ||
+      /agente\s+de\s+ventas/i.test(val) ||
+      /\bAG-(?:\d+|HDV|CUSTOM)\b/i.test(val)
+    ) {
+      return "";
+    }
+    return val.replace(/^Propietario\s*\/\s*Gerente:\s*/i, "").trim();
+  };
+
+  const normalizeSearchText = (val?: string | null): string =>
+    String(val || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
 
   // Estado del borrador activo
   const [editingContractId, setEditingContractId] = useState<string | null>(null);
@@ -212,6 +235,32 @@ export function AdminContratos() {
     [templates, selectedTemplateSlug]
   );
 
+  const mapEstablishmentRowToCandidate = (row: any): AutocompleteCandidate => {
+    const destObj = Array.isArray(row?.destinations) ? row.destinations[0] : row?.destinations;
+    const cityParts = Array.from(
+      new Set(
+        [row?.city, destObj?.name, row?.state || destObj?.state]
+          .map((v) => String(v || "").trim())
+          .filter(Boolean)
+      )
+    );
+    return {
+      id: `est:${row.id}`,
+      source: "establecimiento",
+      folio: "",
+      financialCorrelative: "",
+      establishmentId: String(row.id),
+      establishmentName: String(row.name || "").trim(),
+      rif: String(row.rif || "").trim(),
+      contactName: sanitizeContactField(row.contact_name || row.owner_name || ""),
+      contactRole: "Representante Legal",
+      contactEmail: sanitizeContactField(row.email),
+      contactWhatsapp: String(row.whatsapp || row.phone || "").trim(),
+      cityDestination: cityParts.join(", "),
+      modalityLabel: "",
+    };
+  };
+
   // Carga inicial de plantillas, contratos emitidos y catálogo de autocompletado
   const loadAll = async () => {
     setLoadingData(true);
@@ -222,9 +271,9 @@ export function AdminContratos() {
         syncSalesStateFromSupabase().catch(() => null),
         supabase
           .from("establishments")
-          .select("id, name, slug, rif, email, whatsapp, phone, city, destination_name")
+          .select("id, name, slug, email, whatsapp, phone, city, state, address, destinations(name, state)")
           .order("created_at", { ascending: false })
-          .limit(250),
+          .limit(300),
       ]);
 
       setTemplates(tplRes.templates);
@@ -240,34 +289,95 @@ export function AdminContratos() {
           ? syncedSales.receipts
           : getSalesReceipts();
 
+      const estBySlug = new Map<string, any>();
+      const estByName = new Map<string, any>();
+      if (!estQuery.error && Array.isArray(estQuery.data)) {
+        for (const row of estQuery.data as any[]) {
+          if (row.slug) estBySlug.set(String(row.slug).toLowerCase().trim(), row);
+          if (row.name) estByName.set(normalizeSearchText(row.name), row);
+        }
+      }
+
       const candidateList: AutocompleteCandidate[] = [];
       const seenKeys = new Set<string>();
 
-      for (const r of receipts || []) {
-        const cleanFolio = String(r.folio || "").trim().toUpperCase();
-        const name = String(r.establishmentName || "").trim();
+      for (const rawReceipt of (receipts || []) as any[]) {
+        const cleanFolio = String(rawReceipt.folio || "").trim().toUpperCase();
+        const name = String(
+          rawReceipt.establishmentTitle || rawReceipt.establishmentName || ""
+        ).trim();
         if (!name && !cleanFolio) continue;
         const key = `pr:${cleanFolio || name.toLowerCase()}`;
         if (seenKeys.has(key)) continue;
         seenKeys.add(key);
 
+        const slugLower = String(rawReceipt.establishmentSlug || "").toLowerCase().trim();
+        const matchedEst =
+          (slugLower ? estBySlug.get(slugLower) : null) ||
+          (name ? estByName.get(normalizeSearchText(name)) : null);
+
+        const cityParts = Array.from(
+          new Set(
+            [
+              rawReceipt.destinationName || rawReceipt.destination,
+              rawReceipt.city,
+              rawReceipt.state,
+            ]
+              .map((v) => String(v || "").trim())
+              .filter(Boolean)
+          )
+        );
+
+        const rawContact =
+          sanitizeContactField(rawReceipt.contactPersonName) ||
+          (rawReceipt.origin !== "agente_ventas"
+            ? sanitizeContactField(rawReceipt.registrantName)
+            : "");
+
+        const modality = String(
+          rawReceipt.modality || rawReceipt.membershipModality || ""
+        ).toLowerCase();
+        const isTop50Modality =
+          modality === "fundadores_50" ||
+          modality === "fundador_50" ||
+          modality === "exclusivo_prestigio";
+
         candidateList.push({
           id: key,
           source: "preregistro",
           folio: cleanFolio,
-          financialCorrelative: String(r.financialFolio || "").trim().toUpperCase(),
-          establishmentId: r.establishmentId ? String(r.establishmentId) : undefined,
+          financialCorrelative: String(
+            rawReceipt.financialCorrelative || rawReceipt.financialFolio || ""
+          )
+            .trim()
+            .toUpperCase(),
+          establishmentId: rawReceipt.establishmentId
+            ? String(rawReceipt.establishmentId)
+            : matchedEst?.id
+              ? String(matchedEst.id)
+              : undefined,
           establishmentName: name,
-          rif: String(r.rif || "").trim(),
-          contactName: String(r.contactPersonName || r.registrantName || "").trim(),
+          rif: String(rawReceipt.rif || matchedEst?.rif || "").trim(),
+          contactName: rawContact,
           contactRole: "Propietario / Gerente General",
-          contactEmail: String(r.officialEmail || "").trim(),
-          contactWhatsapp: String(r.whatsapp || "").trim(),
-          cityDestination: [r.destination, r.state].filter(Boolean).join(", "),
-          modalityLabel:
-            r.membershipModality === "fundador_50"
-              ? "Alianza Top 50 Fundadores / Prestigio 2027 (Exoneración Base $0.00)"
-              : String(r.membershipPlanName || "Plan SaaS Hoteles de Venezuela"),
+          contactEmail:
+            sanitizeContactField(rawReceipt.officialEmail) ||
+            sanitizeContactField(matchedEst?.email),
+          contactWhatsapp: String(
+            rawReceipt.whatsappNumber ||
+              rawReceipt.whatsapp ||
+              matchedEst?.whatsapp ||
+              matchedEst?.phone ||
+              ""
+          ).trim(),
+          cityDestination: cityParts.join(", "),
+          modalityLabel: isTop50Modality
+            ? "Alianza Top 50 Fundadores / Prestigio 2027 (Exoneración Base $0.00)"
+            : String(
+                rawReceipt.planName ||
+                  rawReceipt.membershipPlanName ||
+                  "Plan SaaS Hoteles de Venezuela"
+              ),
         });
       }
 
@@ -278,22 +388,7 @@ export function AdminContratos() {
           const key = `est:${row.id}`;
           if (seenKeys.has(key)) continue;
           seenKeys.add(key);
-
-          candidateList.push({
-            id: key,
-            source: "establecimiento",
-            folio: "",
-            financialCorrelative: "",
-            establishmentId: String(row.id),
-            establishmentName: name,
-            rif: String(row.rif || "").trim(),
-            contactName: "",
-            contactRole: "Representante Legal",
-            contactEmail: String(row.email || "").trim(),
-            contactWhatsapp: String(row.whatsapp || row.phone || "").trim(),
-            cityDestination: String(row.destination_name || row.city || "").trim(),
-            modalityLabel: "",
-          });
+          candidateList.push(mapEstablishmentRowToCandidate(row));
         }
       }
 
@@ -317,19 +412,71 @@ export function AdminContratos() {
     return () => document.removeEventListener("mousedown", onOutsideClick);
   }, []);
 
+  // Búsqueda remota en vivo con ilike en Supabase (establecimientos) cuando el usuario escribe
+  useEffect(() => {
+    const raw = candidateSearch.trim();
+    if (raw.length < 2) {
+      setRemoteSearchCandidates([]);
+      setSearchingRemote(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearchingRemote(true);
+      try {
+        const safe = raw.replace(/[%_,()]/g, "").trim();
+        if (!safe) {
+          if (!cancelled) setRemoteSearchCandidates([]);
+          return;
+        }
+        const pattern = `%${safe}%`;
+        const { data, error } = await supabase
+          .from("establishments")
+          .select("id, name, slug, email, whatsapp, phone, city, state, address, destinations(name, state)")
+          .or(
+            `name.ilike.${pattern},slug.ilike.${pattern},city.ilike.${pattern},state.ilike.${pattern},email.ilike.${pattern}`
+          )
+          .limit(20);
+
+        if (!cancelled && !error && Array.isArray(data)) {
+          setRemoteSearchCandidates(data.map(mapEstablishmentRowToCandidate));
+        }
+      } catch {
+        // fallback silencioso al catálogo ya sincronizado
+      } finally {
+        if (!cancelled) setSearchingRemote(false);
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [candidateSearch]);
+
   const filteredCandidates = useMemo(() => {
-    const q = candidateSearch.trim().toLowerCase();
-    if (!q) return candidates.slice(0, 14);
-    return candidates
-      .filter(
-        (c) =>
-          c.establishmentName.toLowerCase().includes(q) ||
-          c.folio.toLowerCase().includes(q) ||
-          c.rif.toLowerCase().includes(q) ||
-          c.cityDestination.toLowerCase().includes(q)
-      )
-      .slice(0, 16);
-  }, [candidates, candidateSearch]);
+    const q = normalizeSearchText(candidateSearch);
+    const mergedMap = new Map<string, AutocompleteCandidate>();
+    for (const c of candidates) {
+      mergedMap.set(c.id, c);
+    }
+    for (const r of remoteSearchCandidates) {
+      if (!mergedMap.has(r.id)) {
+        mergedMap.set(r.id, r);
+      }
+    }
+    const all = Array.from(mergedMap.values());
+    if (!q) return all.slice(0, 16);
+    return all
+      .filter((c) => {
+        const haystack = normalizeSearchText(
+          `${c.folio} ${c.financialCorrelative} ${c.establishmentName} ${c.rif} ${c.cityDestination} ${c.contactEmail}`
+        );
+        return haystack.includes(q);
+      })
+      .slice(0, 20);
+  }, [candidates, remoteSearchCandidates, candidateSearch]);
 
   const handleSelectTemplate = (slug: string) => {
     const tpl = templates.find((t) => t.slug === slug);
@@ -348,17 +495,20 @@ export function AdminContratos() {
   const handleApplyCandidate = (item: AutocompleteCandidate) => {
     setForm((prev) => ({
       ...prev,
-      establishmentId: item.establishmentId || prev.establishmentId,
-      establishmentName: item.establishmentName || prev.establishmentName,
-      rif: item.rif || prev.rif,
-      contactName: item.contactName || prev.contactName,
-      contactRole: item.contactRole || prev.contactRole,
-      contactEmail: item.contactEmail || prev.contactEmail,
-      contactWhatsapp: item.contactWhatsapp || prev.contactWhatsapp,
-      cityDestination: item.cityDestination || prev.cityDestination,
-      folio: item.folio || prev.folio,
-      financialCorrelative: item.financialCorrelative || prev.financialCorrelative,
-      planOrQuota: item.modalityLabel || prev.planOrQuota,
+      establishmentId: item.establishmentId || undefined,
+      establishmentName: item.establishmentName,
+      rif: sanitizeContactField(item.rif),
+      contactName: sanitizeContactField(item.contactName),
+      contactRole: item.contactRole || "Propietario / Gerente General",
+      contactEmail: sanitizeContactField(item.contactEmail),
+      contactWhatsapp: item.contactWhatsapp || "",
+      cityDestination: item.cityDestination || "",
+      folio: item.folio || "",
+      financialCorrelative: item.financialCorrelative || "",
+      planOrQuota:
+        item.modalityLabel ||
+        activeTemplate.default_metadata.plan_or_quota ||
+        prev.planOrQuota,
     }));
     setCandidateSearch(
       item.folio ? `${item.folio} — ${item.establishmentName}` : item.establishmentName
@@ -909,6 +1059,8 @@ export function AdminContratos() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
                   type="text"
+                  name="hdv_contract_candidate_lookup"
+                  autoComplete="off"
                   value={candidateSearch}
                   onFocus={() => setDropdownOpen(true)}
                   onChange={(e) => {
@@ -922,7 +1074,12 @@ export function AdminContratos() {
 
               {dropdownOpen && (
                 <div className="absolute z-30 mt-1.5 w-full max-h-64 overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-xl divide-y divide-slate-100">
-                  {filteredCandidates.length === 0 ? (
+                  {searchingRemote && filteredCandidates.length === 0 ? (
+                    <div className="p-3 text-xs text-slate-500 text-center flex items-center justify-center gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00C8D4]" />
+                      <span>Buscando en establecimientos y pre-registros...</span>
+                    </div>
+                  ) : filteredCandidates.length === 0 ? (
                     <div className="p-3 text-xs text-slate-500 text-center">
                       Sin coincidencias. Puedes llenar los campos manualmente abajo.
                     </div>
@@ -968,6 +1125,8 @@ export function AdminContratos() {
                 </span>
                 <input
                   type="text"
+                  name="hdv_contract_establishment_name"
+                  autoComplete="off"
                   value={form.establishmentName}
                   onChange={(e) =>
                     setForm((p) => ({ ...p, establishmentName: e.target.value }))
@@ -981,6 +1140,8 @@ export function AdminContratos() {
                 <span className="font-bold text-slate-700 block">RIF / ID Fiscal</span>
                 <input
                   type="text"
+                  name="hdv_contract_rif"
+                  autoComplete="off"
                   value={form.rif}
                   onChange={(e) => setForm((p) => ({ ...p, rif: e.target.value }))}
                   placeholder="Ej. J-30123456-7"
@@ -992,6 +1153,8 @@ export function AdminContratos() {
                 <span className="font-bold text-slate-700 block">Folio de Pre-Registro</span>
                 <input
                   type="text"
+                  name="hdv_contract_folio"
+                  autoComplete="off"
                   value={form.folio}
                   onChange={(e) => setForm((p) => ({ ...p, folio: e.target.value }))}
                   placeholder="HDV-PR-2026-0021"
@@ -1003,6 +1166,8 @@ export function AdminContratos() {
                 <span className="font-bold text-slate-700 block">Persona de Contacto</span>
                 <input
                   type="text"
+                  name="hdv_contract_contact_person"
+                  autoComplete="off"
                   value={form.contactName}
                   onChange={(e) => setForm((p) => ({ ...p, contactName: e.target.value }))}
                   placeholder="Nombre y Apellido"
@@ -1025,6 +1190,8 @@ export function AdminContratos() {
                 <span className="font-bold text-slate-700 block">Correo del Destinatario</span>
                 <input
                   type="email"
+                  name="hdv_contract_recipient_email"
+                  autoComplete="off"
                   value={form.contactEmail}
                   onChange={(e) => setForm((p) => ({ ...p, contactEmail: e.target.value }))}
                   placeholder="gerencia@hotel.com"
