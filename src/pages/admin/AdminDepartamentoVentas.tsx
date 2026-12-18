@@ -131,7 +131,7 @@ export function AdminDepartamentoVentas() {
   const [editModality, setEditModality] = useState<MembershipModality>("fundadores_50");
   const [editNotes, setEditNotes] = useState("");
   const [editPrimaryImage, setEditPrimaryImage] = useState("");
-  const [editRatingAvg, setEditRatingAvg] = useState<number>(4.9);
+  const [editRatingAvg, setEditRatingAvg] = useState<string>("");
   const [editGalleryImages, setEditGalleryImages] = useState<string[]>([]);
   const [editGalleryUrlInput, setEditGalleryUrlInput] = useState("");
   const [isUploadingEditPhoto, setIsUploadingEditPhoto] = useState(false);
@@ -420,7 +420,9 @@ export function AdminDepartamentoVentas() {
     const initialPrimary = (r.primaryImage || "").trim();
     setEditPrimaryImage(initialPrimary);
     setEditRatingAvg(
-      typeof r.ratingAvg === "number" && Number.isFinite(r.ratingAvg) ? r.ratingAvg : 4.9
+      typeof r.ratingAvg === "number" && Number.isFinite(r.ratingAvg) && r.ratingAvg > 0
+        ? Number(Math.min(5, Math.max(1, r.ratingAvg)).toFixed(1)).toFixed(1)
+        : ""
     );
     const initialGallery = Array.from(
       new Set(
@@ -432,12 +434,12 @@ export function AdminDepartamentoVentas() {
     setEditGalleryImages(initialGallery);
     setEditGalleryUrlInput("");
 
-    // Hidratar campos reales desde la ficha consolidada en Supabase si existe
+    // Hidratar campos reales desde la ficha consolidada en Supabase si existe (solo columnas verificadas)
     if (r.establishmentSlug) {
       supabase
         .from("establishments")
         .select(
-          "description, email, website, price_min, base_price, latitude, longitude, rating_avg, services, establishment_images (image_url, is_primary)"
+          "description, email, website, latitude, longitude, rating_avg, services, facility_photos, establishment_images (image_url, is_primary)"
         )
         .eq("slug", r.establishmentSlug)
         .maybeSingle()
@@ -454,7 +456,7 @@ export function AdminDepartamentoVentas() {
               setEditOfficialWebsite(data.website.trim());
             }
             if (!r.basePriceFrom) {
-              const dbPrice = Number(data.base_price ?? data.price_min ?? 0);
+              const dbPrice = Number((data as any)?.facility_photos?.saas_sync?.base_price_from ?? 0);
               if (Number.isFinite(dbPrice) && dbPrice > 0) {
                 setEditBasePriceFrom(dbPrice);
               }
@@ -466,7 +468,7 @@ export function AdminDepartamentoVentas() {
               setEditLongitude(String(data.longitude));
             }
             if (typeof data.rating_avg === "number" && Number.isFinite(data.rating_avg) && data.rating_avg > 0) {
-              setEditRatingAvg(Number(Math.min(5, Math.max(0, data.rating_avg)).toFixed(1)));
+              setEditRatingAvg(Number(Math.min(5, Math.max(1, data.rating_avg)).toFixed(1)).toFixed(1));
             }
             const realFromDb = getRealEstablishmentBadgesAndTags({
               slug: r.establishmentSlug,
@@ -613,9 +615,12 @@ export function AdminDepartamentoVentas() {
             .filter(Boolean)
         )
       );
-      const clampedRating = Number(
-        Math.min(5, Math.max(0, Number(editRatingAvg) || 0)).toFixed(1)
-      );
+      const rawRatingText = editRatingAvg.trim();
+      const parsedRating = rawRatingText === "" ? null : Number.parseFloat(rawRatingText);
+      const clampedRating: number | null =
+        parsedRating !== null && Number.isFinite(parsedRating) && parsedRating > 0
+          ? Number(Math.min(5, Math.max(1, parsedRating)).toFixed(1))
+          : null;
       const sanitizedEditPills = sanitizeKeyServicePills(editPills, MAX_KEY_SERVICE_PILLS);
       const updated = await updateSalesPreRegistrationReceipt({
         folio: editingReceipt.folio,
@@ -2277,27 +2282,48 @@ export function AdminDepartamentoVentas() {
 
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-600 mb-1">
-                    Valoración / Calificación (0.0 – 5.0)
+                    Valoración de Google (1.0 – 5.0 · vacío si no aplica)
                   </label>
                   <div className="flex items-center gap-2">
                     <input
                       type="number"
-                      min="0"
+                      min="1"
                       max="5"
                       step="0.1"
+                      placeholder="Ej. 4.5 (opcional)"
                       value={editRatingAvg}
                       onChange={(e) => {
-                        const raw = parseFloat(e.target.value);
-                        setEditRatingAvg(
-                          Number.isFinite(raw) ? Math.min(5, Math.max(0, raw)) : 0
-                        );
+                        const raw = e.target.value;
+                        if (raw === "") {
+                          setEditRatingAvg("");
+                          return;
+                        }
+                        const num = parseFloat(raw);
+                        if (!Number.isFinite(num)) return;
+                        if (num > 5) {
+                          setEditRatingAvg("5.0");
+                        } else if (num < 0) {
+                          setEditRatingAvg("");
+                        } else {
+                          setEditRatingAvg(raw);
+                        }
                       }}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
                     />
-                    <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2.5 rounded-xl shrink-0 font-black text-xs">
-                      <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                      <span>{(Number(editRatingAvg) || 0).toFixed(1)}</span>
-                    </div>
+                    {(() => {
+                      const previewNum = parseFloat(editRatingAvg);
+                      const hasValid = editRatingAvg.trim() !== "" && Number.isFinite(previewNum) && previewNum >= 1 && previewNum <= 5;
+                      return hasValid ? (
+                        <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2.5 rounded-xl shrink-0 font-black text-xs tabular-nums">
+                          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                          <span>{previewNum.toFixed(1)}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-500 px-3 py-2.5 rounded-xl shrink-0 font-bold text-[11px]">
+                          <span>Pendiente</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

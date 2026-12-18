@@ -3510,7 +3510,7 @@ export interface UpdateSalesReceiptOperationalInput {
   notes?: string;
   primaryImage?: string;
   galleryImages?: string[];
-  ratingAvg?: number;
+  ratingAvg?: number | null;
   shortDescription?: string;
   officialEmail?: string;
   officialWebsite?: string;
@@ -3592,10 +3592,12 @@ export async function updateSalesPreRegistrationReceipt(
         )
       )
     : target.galleryImages;
-  const nextRatingAvg =
-    typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg)
-      ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
-      : target.ratingAvg;
+  const nextRatingAvg: number | undefined =
+    input.ratingAvg === null
+      ? undefined
+      : typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg) && input.ratingAvg > 0
+        ? Number(Math.min(5, Math.max(1, input.ratingAvg)).toFixed(1))
+        : target.ratingAvg;
 
   const nextBasePriceFrom =
     typeof input.basePriceFrom === "number" && Number.isFinite(input.basePriceFrom) && input.basePriceFrom >= 0
@@ -3799,9 +3801,11 @@ export async function updateSalesPreRegistrationReceipt(
             gallery_images:
               allPhotosToSync.length > 0 ? allPhotosToSync : parsedPrereg.gallery_images,
             rating_avg:
-              typeof updatedReceipt.ratingAvg === "number"
-                ? updatedReceipt.ratingAvg
-                : parsedPrereg.rating_avg,
+              input.ratingAvg === null
+                ? 0
+                : typeof updatedReceipt.ratingAvg === "number"
+                  ? updatedReceipt.ratingAvg
+                  : parsedPrereg.rating_avg,
             badges: updatedReceipt.badges || parsedPrereg.badges,
             key_service_pills:
               input.keyServicePills !== undefined
@@ -3860,9 +3864,11 @@ export async function updateSalesPreRegistrationReceipt(
                   }))
                 }
               : {}),
-            ...(typeof updatedReceipt.ratingAvg === "number"
-              ? { rating_avg: updatedReceipt.ratingAvg }
-              : {}),
+            ...(input.ratingAvg === null
+              ? { rating_avg: 0 }
+              : typeof updatedReceipt.ratingAvg === "number"
+                ? { rating_avg: updatedReceipt.ratingAvg }
+                : {}),
             ...(input.keyServicePills !== undefined || input.badges !== undefined || consolidatedServicesToSync.length > 0
               ? { services: JSON.stringify(consolidatedServicesToSync) }
               : {}),
@@ -3951,12 +3957,10 @@ export async function updateSalesPreRegistrationReceipt(
     if (input.officialWebsite !== undefined) {
       estUpdatePayload.website = updatedReceipt.officialWebsite || null;
     }
-    if (typeof updatedReceipt.ratingAvg === "number") {
+    if (input.ratingAvg === null) {
+      estUpdatePayload.rating_avg = null;
+    } else if (typeof updatedReceipt.ratingAvg === "number" && updatedReceipt.ratingAvg > 0) {
       estUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
-    }
-    if (input.basePriceFrom !== undefined) {
-      estUpdatePayload.price_min = updatedReceipt.basePriceFrom > 0 ? updatedReceipt.basePriceFrom : null;
-      estUpdatePayload.base_price = updatedReceipt.basePriceFrom > 0 ? updatedReceipt.basePriceFrom : null;
     }
     if (input.latitude !== undefined) {
       const parsedLat = updatedReceipt.latitude ? parseFloat(updatedReceipt.latitude) : NaN;
@@ -3974,61 +3978,18 @@ export async function updateSalesPreRegistrationReceipt(
       estUpdatePayload.services = JSON.stringify(consolidatedServicesToSync);
     }
 
-    const propUpdatePayload: Record<string, any> = {
-      title: updatedReceipt.establishmentTitle,
-      destination_name: updatedReceipt.destinationName,
-      city: updatedReceipt.city,
-      state: updatedReceipt.state,
-      whatsapp_number: updatedReceipt.whatsappNumber
-    };
-    if (updatedReceipt.shortDescription !== undefined) {
-      propUpdatePayload.short_description = updatedReceipt.shortDescription;
-    }
-    if (updatedReceipt.primaryImage) {
-      propUpdatePayload.primary_image = updatedReceipt.primaryImage;
-    }
-    if (typeof updatedReceipt.ratingAvg === "number") {
-      propUpdatePayload.rating_avg = updatedReceipt.ratingAvg;
-    }
-    if (input.basePriceFrom !== undefined) {
-      propUpdatePayload.base_price_from = updatedReceipt.basePriceFrom;
-    }
-    if (input.latitude !== undefined) {
-      const parsedLat = updatedReceipt.latitude ? parseFloat(updatedReceipt.latitude) : NaN;
-      propUpdatePayload.latitude = Number.isFinite(parsedLat) ? parsedLat : null;
-    }
-    if (input.longitude !== undefined) {
-      const parsedLng = updatedReceipt.longitude ? parseFloat(updatedReceipt.longitude) : NaN;
-      propUpdatePayload.longitude = Number.isFinite(parsedLng) ? parsedLng : null;
-    }
-    if (updatedReceipt.badges) {
-      propUpdatePayload.has_power_plant = Boolean(updatedReceipt.badges.has_power_plant);
-      propUpdatePayload.has_water_247 = Boolean(updatedReceipt.badges.has_water_247);
-      propUpdatePayload.has_starlink = Boolean(updatedReceipt.badges.has_starlink);
-      propUpdatePayload.is_pet_friendly = Boolean(updatedReceipt.badges.is_pet_friendly);
-    }
-    if (input.keyServicePills !== undefined) {
-      propUpdatePayload.key_service_pills = sanitizedUpdatedPills;
-    } else if (Array.isArray(updatedReceipt.keyServicePills) && updatedReceipt.keyServicePills.length > 0) {
-      propUpdatePayload.key_service_pills = updatedReceipt.keyServicePills;
+    const { data: updatedBySlug, error: slugUpdateErr } = await supabase
+      .from("establishments")
+      .update(estUpdatePayload)
+      .eq("slug", slug)
+      .select("id")
+      .maybeSingle();
+
+    if (slugUpdateErr) {
+      console.warn("Aviso actualizando establishments por slug:", slugUpdateErr.message);
     }
 
-    const [estRes] = await Promise.allSettled([
-      supabase
-        .from("establishments")
-        .update(estUpdatePayload)
-        .eq("slug", slug)
-        .select("id")
-        .maybeSingle(),
-      supabase
-        .from("properties")
-        .update(propUpdatePayload)
-        .eq("slug", slug)
-    ]);
-
-    let syncedEstId =
-      (estRes.status === "fulfilled" && estRes.value?.data?.id) ||
-      null;
+    let syncedEstId = updatedBySlug?.id || null;
 
     // Fallback por ID numérico si la fila en `establishments` tenía un slug alias previo
     if (

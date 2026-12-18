@@ -294,6 +294,26 @@ export function PreRegistro() {
   const [state, setState] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "Falcón"));
   const [city, setCity] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "Tucacas"));
   const [ratingAvg, setRatingAvg] = useState<number | null>(null);
+  const [ratingAvgInput, setRatingAvgInput] = useState<string>("");
+  const canEditGoogleRating = isAdminSession && !isClientInvitationMode;
+
+  useEffect(() => {
+    const formatted =
+      typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0
+        ? Number(Math.min(5, Math.max(1, ratingAvg)).toFixed(1)).toFixed(1)
+        : "";
+    setRatingAvgInput((prev) => {
+      const prevNum = parseFloat(prev);
+      if (
+        formatted !== "" &&
+        Number.isFinite(prevNum) &&
+        Number(prevNum.toFixed(1)) === Number(formatted)
+      ) {
+        return prev;
+      }
+      return formatted;
+    });
+  }, [ratingAvg]);
   const [shortDescription, setShortDescription] = useState<string>(() =>
     hasUrlPreloadOnInit
       ? ""
@@ -1575,7 +1595,7 @@ export function PreRegistro() {
           hasHdvSeal: effectiveHdvSeal,
           isAdminSession,
           isThemeParkZoo: isThemeParkZooSelected,
-          ratingAvg: effectiveRatingAvg,
+          ratingAvg: isAdminSession ? (effectiveRatingAvg ?? null) : undefined,
           name: title.trim(),
           shortDescription: shortDescription.trim(),
           categoryName,
@@ -2865,33 +2885,82 @@ export function PreRegistro() {
                 )}
               </div>
 
-              {/* 5 & 8. Valoración de Google (Solo Lectura) y Precio Base */}
+              {/* 5 & 8. Valoración de Google (Editable solo para Admin HDV; Solo Lectura blindada para propietarios) y Precio Base */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
                     5. Valoración de Google
                   </label>
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-black text-slate-700">
-                        Valoración de Google
-                      </span>
-                      {typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0 ? (
-                        <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-lg shrink-0 font-black text-xs tabular-nums">
-                          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                          <span>{ratingAvg.toFixed(1)}</span>
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-500 px-2.5 py-1 rounded-lg shrink-0 font-bold text-[11px]">
-                          <Lock className="w-3 h-3 text-slate-400" />
-                          <span>Pendiente</span>
-                        </span>
-                      )}
+                  {canEditGoogleRating ? (
+                    <div className="p-3 bg-slate-50 border border-[#00C8D4]/40 rounded-xl space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min="1"
+                          max="5"
+                          step="0.1"
+                          placeholder="Ej. 4.5 (vacío si no aplica)"
+                          value={ratingAvgInput}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === "") {
+                              setRatingAvgInput("");
+                              setRatingAvg(null);
+                              return;
+                            }
+                            const num = parseFloat(raw);
+                            if (!Number.isFinite(num)) return;
+                            if (num > 5) {
+                              setRatingAvgInput("5.0");
+                              setRatingAvg(5.0);
+                            } else if (num < 0) {
+                              setRatingAvgInput("");
+                              setRatingAvg(null);
+                            } else {
+                              setRatingAvgInput(raw);
+                              setRatingAvg(num >= 1 ? Number(num.toFixed(1)) : null);
+                            }
+                          }}
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00C8D4]"
+                        />
+                        {typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0 ? (
+                          <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-2 rounded-lg shrink-0 font-black text-xs tabular-nums">
+                            <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                            <span>{ratingAvg.toFixed(1)}</span>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center bg-slate-100 border border-slate-200 text-slate-500 px-2.5 py-2 rounded-lg shrink-0 font-bold text-[11px]">
+                            Pendiente
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-[#008f99] font-semibold leading-snug">
+                        Modo Admin HDV: rango 1.0 a 5.0 (paso 0.1). Dejar vacío si no aplica.
+                      </p>
                     </div>
-                    <p className="text-[10px] text-slate-500 font-semibold leading-snug">
-                      Verificada y actualizada únicamente por Hoteles de Venezuela
-                    </p>
-                  </div>
+                  ) : (
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-slate-700">
+                          Valoración de Google
+                        </span>
+                        {typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0 ? (
+                          <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-lg shrink-0 font-black text-xs tabular-nums">
+                            <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                            <span>{ratingAvg.toFixed(1)}</span>
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-500 px-2.5 py-1 rounded-lg shrink-0 font-bold text-[11px]">
+                            <Lock className="w-3 h-3 text-slate-400" />
+                            <span>Pendiente</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-500 font-semibold leading-snug">
+                        Verificada y actualizada únicamente por Hoteles de Venezuela
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {!isThemeParkZooSelected && (

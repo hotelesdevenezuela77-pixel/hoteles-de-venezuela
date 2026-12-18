@@ -207,6 +207,7 @@ export function AdminEstablecimientoNuevo() {
   const [licenseNumber, setLicenseNumber] = useState("");
   const [certifications, setCertifications] = useState<string[]>(["C00.2.2"]); // Sello Legal HDV marcado por defecto
   const [starRating, setStarRating] = useState<number>(3);
+  const [googleRatingInput, setGoogleRatingInput] = useState<string>("");
   const [legalDocs, setLegalDocs] = useState<string[]>([]);
   const [unitCount, setUnitCount] = useState("10"); // Unidades operativas o Habitaciones
 
@@ -459,6 +460,13 @@ export function AdminEstablecimientoNuevo() {
       setDescription(establishment.description || "");
       setLatitude(establishment.latitude ? String(establishment.latitude) : "");
       setLongitude(establishment.longitude ? String(establishment.longitude) : "");
+      setGoogleRatingInput(
+        typeof establishment.rating_avg === "number" &&
+          Number.isFinite(establishment.rating_avg) &&
+          establishment.rating_avg > 0
+          ? Number(Math.min(5, Math.max(1, establishment.rating_avg)).toFixed(1)).toFixed(1)
+          : ""
+      );
       if (establishment.category_metadata) {
         setZooMetadata(extractThemeParkZooMetadata(establishment));
       }
@@ -733,6 +741,16 @@ export function AdminEstablecimientoNuevo() {
       const rawPhone = (clientEmergencyPhone || hdvPhone || "").trim();
       const rawWhatsapp = (clientWhatsapp || hdvWhatsapp || "").trim();
 
+      const rawGoogleRating = googleRatingInput.trim();
+      const parsedGoogleRatingNum =
+        rawGoogleRating === "" ? null : Number.parseFloat(rawGoogleRating);
+      const normalizedGoogleRating =
+        parsedGoogleRatingNum !== null &&
+        Number.isFinite(parsedGoogleRatingNum) &&
+        parsedGoogleRatingNum > 0
+          ? Number(Math.min(5, Math.max(1, parsedGoogleRatingNum)).toFixed(1))
+          : null;
+
       const payload: Record<string, any> = {
         name,
         slug: slug || autoSlug(name),
@@ -750,6 +768,7 @@ export function AdminEstablecimientoNuevo() {
         description: description.slice(0, 500),
         latitude: latitude ? parseFloat(latitude) : null,
         longitude: longitude ? parseFloat(longitude) : null,
+        rating_avg: normalizedGoogleRating,
         services: JSON.stringify(mergedServices),
         status: "approved"
       };
@@ -1917,6 +1936,55 @@ export function AdminEstablecimientoNuevo() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                </div>
+
+                {/* Valoración de Google (Editable únicamente en Consola Admin) */}
+                <div className="pt-1">
+                  <label className="block text-[11px] uppercase font-bold text-slate-300 tracking-wider mb-1">
+                    Valoración de Google (1.0 – 5.0 · dejar vacío si no aplica)
+                  </label>
+                  <div className="flex items-center gap-2.5 max-w-md">
+                    <input
+                      type="number"
+                      min="1"
+                      max="5"
+                      step="0.1"
+                      placeholder="Ej. 4.5"
+                      value={googleRatingInput}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === "") {
+                          setGoogleRatingInput("");
+                          return;
+                        }
+                        const num = parseFloat(raw);
+                        if (!Number.isFinite(num)) return;
+                        if (num > 5) {
+                          setGoogleRatingInput("5.0");
+                        } else if (num < 0) {
+                          setGoogleRatingInput("");
+                        } else {
+                          setGoogleRatingInput(raw);
+                        }
+                      }}
+                      className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white placeholder:text-slate-400 focus:outline-none focus:border-[#00C8D4]"
+                    />
+                    {(() => {
+                      const num = parseFloat(googleRatingInput);
+                      const valid = googleRatingInput.trim() !== "" && Number.isFinite(num) && num >= 1 && num <= 5;
+                      return valid ? (
+                        <div className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 font-black text-xs shrink-0 tabular-nums">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          <span>{num.toFixed(1)}</span>
+                          <span className="text-[10px] font-bold text-slate-200">Valoración de Google</span>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 font-bold text-[11px] shrink-0">
+                          Pendiente
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
 

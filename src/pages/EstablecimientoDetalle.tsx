@@ -512,7 +512,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                   establishment_images: galleryArr.map((u: string, idx: number) => ({ image_url: u, is_primary: idx === 0 }))
                 };
               }
-            } catch {}
+            } catch { }
           }
         }
 
@@ -655,7 +655,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           try {
             const rawPrereg = localStorage.getItem(`hdv_prereg_${dbData.slug || slug}`);
             if (rawPrereg) preregOverride = JSON.parse(rawPrereg);
-          } catch {}
+          } catch { }
 
           const validatedReceipt = getValidatedPreRegistrationForEstablishment({
             id: dbData.id,
@@ -700,19 +700,21 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             destination_slug: dbData.destinations?.slug || "venezuela",
             primary_image: primaryImg,
             rating_avg:
-              (typeof preregOverride?.rating_avg === "number" &&
-              Number.isFinite(preregOverride.rating_avg)
-                ? preregOverride.rating_avg
+              (typeof dbData.rating_avg === "number" &&
+                Number.isFinite(dbData.rating_avg) &&
+                dbData.rating_avg > 0
+                ? dbData.rating_avg
                 : undefined) ??
               (typeof validatedReceipt?.ratingAvg === "number" &&
-              Number.isFinite(validatedReceipt.ratingAvg)
+                Number.isFinite(validatedReceipt.ratingAvg) &&
+                validatedReceipt.ratingAvg > 0
                 ? validatedReceipt.ratingAvg
                 : undefined) ??
-              (typeof dbData.rating_avg === "number" &&
-              Number.isFinite(dbData.rating_avg) &&
-              dbData.rating_avg > 0
-                ? dbData.rating_avg
-                : 4.8),
+              (typeof preregOverride?.rating_avg === "number" &&
+                Number.isFinite(preregOverride.rating_avg) &&
+                preregOverride.rating_avg > 0
+                ? preregOverride.rating_avg
+                : 0),
             review_count: dbData.review_count || 0,
             price_level: dbData.price_level || "$$",
             price_min: resolvedBasePrice,
@@ -728,19 +730,19 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     : dbData.services || "[]",
             membership_tier:
               String(dbData.slug || slug || "").toLowerCase().includes("waku-lodge") ||
-              validatedReceipt?.modality === "exclusivo_prestigio"
+                validatedReceipt?.modality === "exclusivo_prestigio"
                 ? "de prestigio"
                 : validatedReceipt?.modality === "fundadores_50"
-                ? "fundador"
-                : saasSync?.membership_tier || dbData.membership_tier || "basic",
+                  ? "fundador"
+                  : saasSync?.membership_tier || dbData.membership_tier || "basic",
             has_hdv_seal:
               typeof dbData.has_hdv_seal === "boolean"
                 ? dbData.has_hdv_seal
                 : validatedReceipt?.hasHdvSeal ??
-                  validatedReceipt?.badges?.has_hdv_seal ??
-                  saasSync?.badges?.has_hdv_seal ??
-                  preregOverride?.badges?.has_hdv_seal ??
-                  false,
+                validatedReceipt?.badges?.has_hdv_seal ??
+                saasSync?.badges?.has_hdv_seal ??
+                preregOverride?.badges?.has_hdv_seal ??
+                false,
             has_power_plant:
               saasSync?.badges?.has_power_plant ??
               preregOverride?.badges?.has_power_plant ??
@@ -922,9 +924,9 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
   const isAdminViewer = !isRestrictedOwnerViewer && isStrictAdminUser(user, profile);
   const isOwnEstablishmentViewer = Boolean(
     user &&
-      (((establishment as any).owner_user_id && String((establishment as any).owner_user_id) === String(user.id)) ||
-        (isRestrictedOwnerViewer &&
-          isEstablishmentAllowedForRestrictedOwner(establishment, viewerEmail)))
+    (((establishment as any).owner_user_id && String((establishment as any).owner_user_id) === String(user.id)) ||
+      (isRestrictedOwnerViewer &&
+        isEstablishmentAllowedForRestrictedOwner(establishment, viewerEmail)))
   );
 
   const isZooAquariumCategory = isThemeParkOrZoo(establishment);
@@ -1066,12 +1068,12 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               },
               ...(establishment.latitude && establishment.longitude
                 ? {
-                    geo: {
-                      "@type": "GeoCoordinates",
-                      latitude: establishment.latitude,
-                      longitude: establishment.longitude,
-                    },
-                  }
+                  geo: {
+                    "@type": "GeoCoordinates",
+                    latitude: establishment.latitude,
+                    longitude: establishment.longitude,
+                  },
+                }
                 : {}),
               additionalProperty: [
                 {
@@ -1086,12 +1088,12 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 },
                 ...(zooMeta.destacados_clave.length > 0
                   ? [
-                      {
-                        "@type": "PropertyValue",
-                        name: "Destacados Clave",
-                        value: zooMeta.destacados_clave.join(", "),
-                      },
-                    ]
+                    {
+                      "@type": "PropertyValue",
+                      name: "Destacados Clave",
+                      value: zooMeta.destacados_clave.join(", "),
+                    },
+                  ]
                   : []),
               ],
             },
@@ -1172,8 +1174,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               <span className={`bg-gradient-to-r ${tierColors[establishment.membership_tier?.toLowerCase()] || "from-slate-700 to-slate-800"} text-white font-black text-[10px] uppercase tracking-widest px-3 py-1 rounded-full border border-white/40 shadow-sm flex items-center gap-1.5`}>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4] animate-pulse" />
                 {establishment.slug?.toLowerCase().includes("waku-lodge") ||
-                establishment.membership_tier?.toLowerCase() === "de prestigio" ||
-                establishment.membership_tier?.toLowerCase() === "prestigio"
+                  establishment.membership_tier?.toLowerCase() === "de prestigio" ||
+                  establishment.membership_tier?.toLowerCase() === "prestigio"
                   ? "SOCIO DE PRESTIGIO"
                   : `Socio ${establishment.membership_tier}`}
               </span>
@@ -1241,10 +1243,10 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 {isZooAquariumCategory && zooMeta
                   ? `${THEME_PARK_ZOO_SUBTIPO_LABELS[zooMeta.subtipo].toUpperCase()} · RECREACIÓN Y CONSERVACIÓN`
                   : isGastronomyCategory
-                  ? "GASTRONOMÍA & ESPACIOS EXCLUSIVOS"
-                  : isCreatorCategory
-                    ? "CREADOR DE CONTENIDO & EXPEDICIONES VIP"
-                    : "HOSPEDAJE DE EXCELENCIA & DISTINCIÓN"}
+                    ? "GASTRONOMÍA & ESPACIOS EXCLUSIVOS"
+                    : isCreatorCategory
+                      ? "CREADOR DE CONTENIDO & EXPEDICIONES VIP"
+                      : "HOSPEDAJE DE EXCELENCIA & DISTINCIÓN"}
               </span>
             </div>
 
@@ -1441,8 +1443,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     {isZooAquariumCategory
                       ? "FICHA DE FAUNA Y CONSERVACIÓN HDV"
                       : isCreatorCategory
-                      ? "PERFIL OFICIAL VERIFICADO HDV"
-                      : "FICHA VERIFICADA HDV"}
+                        ? "PERFIL OFICIAL VERIFICADO HDV"
+                        : "FICHA VERIFICADA HDV"}
                   </span>
                   <h3
                     className="text-lg sm:text-xl font-bold !text-white leading-tight"
@@ -1451,8 +1453,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     {isZooAquariumCategory
                       ? "Estado & Datos de Visita"
                       : isCreatorCategory
-                      ? "Alcance & Estándares"
-                      : "Garantía & Estándares"}
+                        ? "Alcance & Estándares"
+                        : "Garantía & Estándares"}
                   </h3>
                 </div>
               </div>
@@ -1466,23 +1468,23 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     {isZooAquariumCategory && zooMeta
                       ? THEME_PARK_ZOO_ESTADO_META[zooMeta.estado_operativo].shortLabel
                       : isGastronomyCategory
-                      ? "4+ Áreas"
-                      : isCreatorCategory
-                      ? "4+ Servicios"
-                      : isPreRegVerified && rooms.length > 0
-                      ? `${rooms.length} ${rooms.length === 1 ? "Unidad" : "Unidades"}`
-                      : "Verificado"}
+                        ? "4+ Áreas"
+                        : isCreatorCategory
+                          ? "4+ Servicios"
+                          : isPreRegVerified && rooms.length > 0
+                            ? `${rooms.length} ${rooms.length === 1 ? "Unidad" : "Unidades"}`
+                            : "Verificado"}
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block">
                     {isZooAquariumCategory
                       ? "Estado Operativo Actual"
                       : isGastronomyCategory
-                      ? "Espacios Gastronómicos"
-                      : isCreatorCategory
-                      ? "Coberturas & Alianzas"
-                      : isPreRegVerified && rooms.length > 0
-                      ? "Unidades Registradas"
-                      : "Ficha en Directorio HDV"}
+                        ? "Espacios Gastronómicos"
+                        : isCreatorCategory
+                          ? "Coberturas & Alianzas"
+                          : isPreRegVerified && rooms.length > 0
+                            ? "Unidades Registradas"
+                            : "Ficha en Directorio HDV"}
                   </span>
                 </div>
 
@@ -1494,15 +1496,15 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     {isZooAquariumCategory && zooMeta
                       ? `${zooMeta.destacados_clave.length || 3}+`
                       : establishment.rating_avg > 0
-                      ? `${establishment.rating_avg.toFixed(1)}★`
-                      : "Directo"}
+                        ? `${establishment.rating_avg.toFixed(1)}★`
+                        : "Directo"}
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block">
                     {isZooAquariumCategory
                       ? "Destacados Clave"
                       : isCreatorCategory
-                      ? "Marcas & Hoteles"
-                      : "Calificación Oficial"}
+                        ? "Marcas & Hoteles"
+                        : "Calificación Oficial"}
                   </span>
                 </div>
 
@@ -1517,8 +1519,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     {isZooAquariumCategory
                       ? "Comisiones • Consulta Directa"
                       : isCreatorCategory
-                      ? "Intermediarios • Trato Directo"
-                      : "Comisiones OTA • Trato Directo"}
+                        ? "Intermediarios • Trato Directo"
+                        : "Comisiones OTA • Trato Directo"}
                   </span>
                 </div>
 
@@ -1530,27 +1532,27 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                     {isZooAquariumCategory && zooMeta
                       ? THEME_PARK_ZOO_SUBTIPO_LABELS[zooMeta.subtipo]
                       : isCreatorCategory
-                      ? "4K Drone"
-                      : realTags.hasStarlink
-                      ? "Starlink"
-                      : realTags.hasPowerPlant
-                      ? "Planta 24/7"
-                      : realTags.hasWater247
-                      ? "Agua 24/7"
-                      : "Directo"}
+                        ? "4K Drone"
+                        : realTags.hasStarlink
+                          ? "Starlink"
+                          : realTags.hasPowerPlant
+                            ? "Planta 24/7"
+                            : realTags.hasWater247
+                              ? "Agua 24/7"
+                              : "Directo"}
                   </span>
                   <span className="text-[11px] font-semibold text-white/90 mt-1 block truncate">
                     {isZooAquariumCategory
                       ? "Tipo de Recinto"
                       : isCreatorCategory
-                      ? "Producción Audiovisual"
-                      : realTags.hasStarlink
-                      ? "Wi-Fi Satelital Activo"
-                      : realTags.hasPowerPlant
-                      ? "Respaldo Eléctrico Activo"
-                      : realTags.hasWater247
-                      ? "Suministro Continuo"
-                      : realTags.displayPills[0] || "Atención con el Anfitrión"}
+                        ? "Producción Audiovisual"
+                        : realTags.hasStarlink
+                          ? "Wi-Fi Satelital Activo"
+                          : realTags.hasPowerPlant
+                            ? "Respaldo Eléctrico Activo"
+                            : realTags.hasWater247
+                              ? "Suministro Continuo"
+                              : realTags.displayPills[0] || "Atención con el Anfitrión"}
                   </span>
                 </div>
               </div>
@@ -1561,8 +1563,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                   {isZooAquariumCategory
                     ? "Información verificada y hospedajes cercanos con trato directo"
                     : isCreatorCategory
-                    ? "Agenda fechas en línea o contacta directo por WhatsApp"
-                    : "Atención directa por WhatsApp con el propietario"}
+                      ? "Agenda fechas en línea o contacta directo por WhatsApp"
+                      : "Atención directa por WhatsApp con el propietario"}
                 </span>
               </div>
             </div>
@@ -1656,9 +1658,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 <button
                   type="button"
                   onClick={() => setIsFavorite(!isFavorite)}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md shadow-md transition-colors cursor-pointer ${
-                    isFavorite ? "bg-[#FF0096] text-white" : "bg-white/90 hover:bg-white text-slate-800"
-                  }`}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md shadow-md transition-colors cursor-pointer ${isFavorite ? "bg-[#FF0096] text-white" : "bg-white/90 hover:bg-white text-slate-800"
+                    }`}
                   title="Guardar en favoritos"
                 >
                   <Heart className={`w-5 h-5 ${isFavorite ? "fill-current" : ""}`} />
@@ -1689,7 +1690,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                           Galería Fotográfica Oficial
                         </h3>
                         <p className="text-[11px] text-slate-500 font-medium">
-                          Selección curada de hasta { Math.min(totalPhotos, STANDARD_GALLERY_LIMIT) } fotografías principales
+                          Selección curada de hasta {Math.min(totalPhotos, STANDARD_GALLERY_LIMIT)} fotografías principales
                         </p>
                       </div>
                     </div>
@@ -1722,11 +1723,10 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                               });
                             }
                           }}
-                          className={`relative aspect-[4/3] rounded-2xl overflow-hidden border-2 cursor-pointer transition-all group ${
-                            isSelected
+                          className={`relative aspect-[4/3] rounded-2xl overflow-hidden border-2 cursor-pointer transition-all group ${isSelected
                               ? "border-[#FF0096] ring-2 ring-[#FF0096]/25 scale-[0.99] shadow-md"
                               : "border-slate-200/80 opacity-90 hover:opacity-100 hover:border-[#00C8D4]"
-                          }`}
+                            }`}
                         >
                           <img
                             src={img}
@@ -1746,9 +1746,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                             </div>
                           ) : (
                             <span
-                              className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[9px] font-black ${
-                                isSelected ? "bg-[#FF0096] text-white" : "bg-slate-900/70 text-white"
-                              }`}
+                              className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[9px] font-black ${isSelected ? "bg-[#FF0096] text-white" : "bg-slate-900/70 text-white"
+                                }`}
                             >
                               {i + 1}
                             </span>
@@ -1819,581 +1818,278 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           />
         </section>
       ) : (
-      <>
-      {/* ── 2. SECCIÓN: PROPUESTA DE VALOR / PILARES (ESTILO LIGHT TARJETAS LIMPIAS) ── */}
-      <section className="max-w-7xl mx-auto px-6 mb-12">
-        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-10 shadow-sm space-y-8">
-          <div className="text-center max-w-3xl mx-auto">
-            <span className="text-[10px] tracking-[0.25em] font-extrabold text-[#00C8D4] uppercase block mb-2">
-              {isCreatorCategory ? "COBERTURA MULTIMEDIA & EXPEDICIONES DE ALTO IMPACTO" : "CONCEBIDO PARA SU DESCANSO Y CONFORT"}
-            </span>
-            <h2 className="text-2xl md:text-3xl font-black font-serif text-slate-900">
-              {isCreatorCategory ? "Servicios Audiovisuales, Expediciones y Alianzas de Marca" : isGastronomyCategory ? "Más que una Gastronomía, una Experiencia Memorable" : "Beneficios de Reservar en Nuestro Establecimiento"}
-            </h2>
-            <p className="text-xs md:text-sm text-slate-500 mt-2 leading-relaxed">
-              {establishment.description || "Un refugio pensado para quienes valoran la privacidad, el confort impecable y el trato personalizado. Cada espacio ha sido acondicionado para garantizar recuerdos inolvidables."}
-            </p>
-          </div>
-
-          {/* Grid de 4 pilares con iconos unicolor en cajas sólidas de color */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
-              <div className="w-11 h-11 rounded-xl bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-xs">
-                <MapPin className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">
-                  {isCreatorCategory ? "Rutas & Destinos VIP" : "Ubicación Privilegiada"}
-                </h4>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  {isCreatorCategory ? "Cobertura en los destinos turísticos más emblemáticos y exclusivos de Venezuela." : "Acceso inmediato a los atractivos turísticos y costeros más deseados."}
+        <>
+          {/* ── 2. SECCIÓN: PROPUESTA DE VALOR / PILARES (ESTILO LIGHT TARJETAS LIMPIAS) ── */}
+          <section className="max-w-7xl mx-auto px-6 mb-12">
+            <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-10 shadow-sm space-y-8">
+              <div className="text-center max-w-3xl mx-auto">
+                <span className="text-[10px] tracking-[0.25em] font-extrabold text-[#00C8D4] uppercase block mb-2">
+                  {isCreatorCategory ? "COBERTURA MULTIMEDIA & EXPEDICIONES DE ALTO IMPACTO" : "CONCEBIDO PARA SU DESCANSO Y CONFORT"}
+                </span>
+                <h2 className="text-2xl md:text-3xl font-black font-serif text-slate-900">
+                  {isCreatorCategory ? "Servicios Audiovisuales, Expediciones y Alianzas de Marca" : isGastronomyCategory ? "Más que una Gastronomía, una Experiencia Memorable" : "Beneficios de Reservar en Nuestro Establecimiento"}
+                </h2>
+                <p className="text-xs md:text-sm text-slate-500 mt-2 leading-relaxed">
+                  {establishment.description || "Un refugio pensado para quienes valoran la privacidad, el confort impecable y el trato personalizado. Cada espacio ha sido acondicionado para garantizar recuerdos inolvidables."}
                 </p>
               </div>
-            </div>
 
-            <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
-              <div className="w-11 h-11 rounded-xl bg-[#FF0096] flex items-center justify-center text-white shrink-0 shadow-xs">
-                <ShieldCheck className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">
-                  {isCreatorCategory ? "Reseñas & Posicionamiento" : "Seguridad & Privacidad"}
-                </h4>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  {isCreatorCategory ? "Storytelling auténtico para posicionar hoteles, posadas y experiencias turísticas." : "Instalaciones verificadas, atención dedicada y tranquilidad garantizada."}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
-              <div className="w-11 h-11 rounded-xl bg-[#9B00CC] flex items-center justify-center text-white shrink-0 shadow-xs">
-                {isCreatorCategory ? <Video className="w-5 h-5 text-white" /> : isGastronomyCategory ? <Wine className="w-5 h-5 text-white" /> : <Coffee className="w-5 h-5 text-white" />}
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">
-                  {isCreatorCategory ? "Producción 4K & Reels" : isGastronomyCategory ? "Gastronomía Exclusiva" : "Áreas Recreativas"}
-                </h4>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  {isCreatorCategory ? "Fotografía aérea con Drone, micro-documentales y piezas virales de alta conversión." : isGastronomyCategory ? "Chef ejecutivo y maridajes seleccionados de alta gama." : "Piscina, solárium y zonas diseñadas para el esparcimiento."}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
-              <div className="w-11 h-11 rounded-xl bg-emerald-500 flex items-center justify-center text-white shrink-0 shadow-xs">
-                {isCreatorCategory ? <Calendar className="w-5 h-5 text-white" /> : <Zap className="w-5 h-5 text-white" />}
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">
-                  {isCreatorCategory ? "Agenda & Reserva Online" : "Wi-Fi & Respaldo"}
-                </h4>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  {isCreatorCategory ? "Selecciona fechas libres en el calendario público para reservar servicios o campañas." : "Conectividad de alta velocidad y respaldo operativo continuo."}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 2B. BLOQUE DE CONTRASTE OSCURO (#0e011f a #1a0533): "¿CÓMO FUNCIONA TU RESERVA DIRECTA?" (IGUAL AL SEGUNDO PRINT) ── */}
-      <section className="max-w-7xl mx-auto px-6 mb-12">
-        <div
-          className="rounded-3xl p-8 md:p-12 text-white shadow-xl text-center space-y-8"
-          style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}
-        >
-          <div className="max-w-2xl mx-auto space-y-2">
-            <h2
-              className="text-2xl md:text-3xl font-bold !text-white"
-              style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
-            >
-              {isCreatorCategory ? "¿Cómo Agendar un Servicio o Cobertura?" : "¿Cómo Funciona tu Reserva Directa?"}
-            </h2>
-            <p className="text-xs sm:text-sm text-white/75">
-              {isCreatorCategory
-                ? `Reserva fechas disponibles directamente en la Web App pública de ${establishment.name} sin intermediarios`
-                : `Sin intermediarios ni sobrecargos ocultos: conectamos tu viaje directamente con la recepción de ${establishment.name}`}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-2">
-            {(isCreatorCategory
-              ? [
-                  {
-                    step: "1",
-                    title: "Elige el Servicio",
-                    desc: "Revisa los paquetes de cobertura 4K, reseña de hospedaje, expedición o campaña de marca."
-                  },
-                  {
-                    step: "2",
-                    title: "Selecciona tus Fechas",
-                    desc: "Haz clic sobre los días disponibles en verde dentro del Calendario de Disponibilidad."
-                  },
-                  {
-                    step: "3",
-                    title: "Envía tu Reserva",
-                    desc: "Completa los datos de tu marca, hotel o proyecto para bloquear la solicitud en su agenda."
-                  },
-                  {
-                    step: "4",
-                    title: "Confirmación Directa",
-                    desc: "El creador recibe y aprueba tu reserva desde su panel, coordinando detalles por WhatsApp."
-                  }
-                ]
-              : [
-                  {
-                    step: "1",
-                    title: "Explora la Ficha",
-                    desc: "Revisa las habitaciones, áreas sociales, fotos verificadas y servicios incluidos."
-                  },
-                  {
-                    step: "2",
-                    title: "Cotiza por WhatsApp",
-                    desc: "Haz clic en el botón de WhatsApp directo para consultar fechas y disponibilidad real."
-                  },
-                  {
-                    step: "3",
-                    title: "Trato con el Anfitrión",
-                    desc: "Coordina tu llegada y método de pago directamente con el propietario del establecimiento."
-                  },
-                  {
-                    step: "4",
-                    title: "Disfruta sin Comisiones",
-                    desc: "Obtén la mejor tarifa directa garantizada con 0% de recargos por plataforma."
-                  }
-                ]
-            ).map((item) => (
-              <div key={item.step} className="flex flex-col items-center text-center space-y-2.5 px-2">
-                <div className="w-11 h-11 rounded-full bg-[#00C8D4] text-white font-black text-sm flex items-center justify-center shadow-lg shadow-[#00C8D4]/30">
-                  {item.step}
+              {/* Grid de 4 pilares con iconos unicolor en cajas sólidas de color */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-xs">
+                    <MapPin className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      {isCreatorCategory ? "Rutas & Destinos VIP" : "Ubicación Privilegiada"}
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      {isCreatorCategory ? "Cobertura en los destinos turísticos más emblemáticos y exclusivos de Venezuela." : "Acceso inmediato a los atractivos turísticos y costeros más deseados."}
+                    </p>
+                  </div>
                 </div>
-                <h4 className="text-sm font-bold !text-white">{item.title}</h4>
-                <p className="text-xs text-white/70 leading-relaxed">{item.desc}</p>
+
+                <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-[#FF0096] flex items-center justify-center text-white shrink-0 shadow-xs">
+                    <ShieldCheck className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      {isCreatorCategory ? "Reseñas & Posicionamiento" : "Seguridad & Privacidad"}
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      {isCreatorCategory ? "Storytelling auténtico para posicionar hoteles, posadas y experiencias turísticas." : "Instalaciones verificadas, atención dedicada y tranquilidad garantizada."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-[#9B00CC] flex items-center justify-center text-white shrink-0 shadow-xs">
+                    {isCreatorCategory ? <Video className="w-5 h-5 text-white" /> : isGastronomyCategory ? <Wine className="w-5 h-5 text-white" /> : <Coffee className="w-5 h-5 text-white" />}
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      {isCreatorCategory ? "Producción 4K & Reels" : isGastronomyCategory ? "Gastronomía Exclusiva" : "Áreas Recreativas"}
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      {isCreatorCategory ? "Fotografía aérea con Drone, micro-documentales y piezas virales de alta conversión." : isGastronomyCategory ? "Chef ejecutivo y maridajes seleccionados de alta gama." : "Piscina, solárium y zonas diseñadas para el esparcimiento."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-2xs hover:shadow-md transition-shadow text-left space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-emerald-500 flex items-center justify-center text-white shrink-0 shadow-xs">
+                    {isCreatorCategory ? <Calendar className="w-5 h-5 text-white" /> : <Zap className="w-5 h-5 text-white" />}
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      {isCreatorCategory ? "Agenda & Reserva Online" : "Wi-Fi & Respaldo"}
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      {isCreatorCategory ? "Selecciona fechas libres en el calendario público para reservar servicios o campañas." : "Conectividad de alta velocidad y respaldo operativo continuo."}
+                    </p>
+                  </div>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-      </>
+            </div>
+          </section>
+
+          {/* ── 2B. BLOQUE DE CONTRASTE OSCURO (#0e011f a #1a0533): "¿CÓMO FUNCIONA TU RESERVA DIRECTA?" (IGUAL AL SEGUNDO PRINT) ── */}
+          <section className="max-w-7xl mx-auto px-6 mb-12">
+            <div
+              className="rounded-3xl p-8 md:p-12 text-white shadow-xl text-center space-y-8"
+              style={{ background: "linear-gradient(135deg, #0e011f 0%, #1a0533 100%)" }}
+            >
+              <div className="max-w-2xl mx-auto space-y-2">
+                <h2
+                  className="text-2xl md:text-3xl font-bold !text-white"
+                  style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
+                >
+                  {isCreatorCategory ? "¿Cómo Agendar un Servicio o Cobertura?" : "¿Cómo Funciona tu Reserva Directa?"}
+                </h2>
+                <p className="text-xs sm:text-sm text-white/75">
+                  {isCreatorCategory
+                    ? `Reserva fechas disponibles directamente en la Web App pública de ${establishment.name} sin intermediarios`
+                    : `Sin intermediarios ni sobrecargos ocultos: conectamos tu viaje directamente con la recepción de ${establishment.name}`}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-2">
+                {(isCreatorCategory
+                  ? [
+                    {
+                      step: "1",
+                      title: "Elige el Servicio",
+                      desc: "Revisa los paquetes de cobertura 4K, reseña de hospedaje, expedición o campaña de marca."
+                    },
+                    {
+                      step: "2",
+                      title: "Selecciona tus Fechas",
+                      desc: "Haz clic sobre los días disponibles en verde dentro del Calendario de Disponibilidad."
+                    },
+                    {
+                      step: "3",
+                      title: "Envía tu Reserva",
+                      desc: "Completa los datos de tu marca, hotel o proyecto para bloquear la solicitud en su agenda."
+                    },
+                    {
+                      step: "4",
+                      title: "Confirmación Directa",
+                      desc: "El creador recibe y aprueba tu reserva desde su panel, coordinando detalles por WhatsApp."
+                    }
+                  ]
+                  : [
+                    {
+                      step: "1",
+                      title: "Explora la Ficha",
+                      desc: "Revisa las habitaciones, áreas sociales, fotos verificadas y servicios incluidos."
+                    },
+                    {
+                      step: "2",
+                      title: "Cotiza por WhatsApp",
+                      desc: "Haz clic en el botón de WhatsApp directo para consultar fechas y disponibilidad real."
+                    },
+                    {
+                      step: "3",
+                      title: "Trato con el Anfitrión",
+                      desc: "Coordina tu llegada y método de pago directamente con el propietario del establecimiento."
+                    },
+                    {
+                      step: "4",
+                      title: "Disfruta sin Comisiones",
+                      desc: "Obtén la mejor tarifa directa garantizada con 0% de recargos por plataforma."
+                    }
+                  ]
+                ).map((item) => (
+                  <div key={item.step} className="flex flex-col items-center text-center space-y-2.5 px-2">
+                    <div className="w-11 h-11 rounded-full bg-[#00C8D4] text-white font-black text-sm flex items-center justify-center shadow-lg shadow-[#00C8D4]/30">
+                      {item.step}
+                    </div>
+                    <h4 className="text-sm font-bold !text-white">{item.title}</h4>
+                    <p className="text-xs text-white/70 leading-relaxed">{item.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </>
       )}
 
       {/* ── MAIN CONTENT GRID (2 COLUMNAS) ── */}
       <div className="max-w-7xl mx-auto px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
 
-            {(isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)) && (
-          <div className="lg:col-span-8 space-y-10">
+          {(isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)) && (
+            <div className="lg:col-span-8 space-y-10">
 
-            {/* ── 3. SECCIÓN: CATÁLOGO DE RUTAS / ÁREAS / HABITACIONES REALES (GATEKEEPER: SOLO SI TIENE PRE-REGISTRO Y UNIDADES REALES) ── */}
-            {(isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)) && (
-            <div id="seccion-catalogo" className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6 text-left">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                <div>
-                  <h2 className="text-xl font-serif font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-[#FF0096] flex items-center justify-center text-white shrink-0 shadow-xs">
-                      {isCreatorCategory ? <Compass className="w-4 h-4 text-white" /> : isGastronomyCategory ? <ChefHat className="w-4 h-4 text-white" /> : <Bed className="w-4 h-4 text-white" />}
+              {/* ── 3. SECCIÓN: CATÁLOGO DE RUTAS / ÁREAS / HABITACIONES REALES (GATEKEEPER: SOLO SI TIENE PRE-REGISTRO Y UNIDADES REALES) ── */}
+              {(isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)) && (
+                <div id="seccion-catalogo" className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6 text-left">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div>
+                      <h2 className="text-xl font-serif font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-[#FF0096] flex items-center justify-center text-white shrink-0 shadow-xs">
+                          {isCreatorCategory ? <Compass className="w-4 h-4 text-white" /> : isGastronomyCategory ? <ChefHat className="w-4 h-4 text-white" /> : <Bed className="w-4 h-4 text-white" />}
+                        </div>
+                        {isCreatorCategory ? "Servicios Profesionales & Coberturas Disponibles" : isGastronomyCategory ? "Fichas de Áreas & Espacios Gastronómicos" : "Encuentre su Refugio Perfecto — Habitaciones"}
+                      </h2>
+                      <p className="text-xs text-slate-400 font-semibold mt-1">
+                        {isCreatorCategory
+                          ? "Selecciona el servicio que deseas contratar y agenda las fechas disponibles directamente en el calendario."
+                          : isGastronomyCategory
+                            ? "Conozca los distintos ambientes, aforos y cartas especiales para su reserva de mesa o evento."
+                            : "Explore la distribución, equipamiento y tarifas de nuestras unidades de hospedaje."}
+                      </p>
                     </div>
-                    {isCreatorCategory ? "Servicios Profesionales & Coberturas Disponibles" : isGastronomyCategory ? "Fichas de Áreas & Espacios Gastronómicos" : "Encuentre su Refugio Perfecto — Habitaciones"}
-                  </h2>
-                  <p className="text-xs text-slate-400 font-semibold mt-1">
-                    {isCreatorCategory
-                      ? "Selecciona el servicio que deseas contratar y agenda las fechas disponibles directamente en el calendario."
-                      : isGastronomyCategory
-                        ? "Conozca los distintos ambientes, aforos y cartas especiales para su reserva de mesa o evento."
-                        : "Explore la distribución, equipamiento y tarifas de nuestras unidades de hospedaje."}
-                  </p>
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 bg-[#00C8D4]/10 text-[#00C8D4] rounded-full border border-[#00C8D4]/20 shrink-0 self-start sm:self-center">
-                  {isCreatorCategory ? "Reserva Online Activa" : isGastronomyCategory ? "4 Espacios Disponibles" : `${rooms.length} Opciones Disponibles`}
-                </span>
-              </div>
+                    <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 bg-[#00C8D4]/10 text-[#00C8D4] rounded-full border border-[#00C8D4]/20 shrink-0 self-start sm:self-center">
+                      {isCreatorCategory ? "Reserva Online Activa" : isGastronomyCategory ? "4 Espacios Disponibles" : `${rooms.length} Opciones Disponibles`}
+                    </span>
+                  </div>
 
-              {/* RENDERIZADO PARA CREADORES DE CONTENIDO / INFLUENCERS */}
-              {isCreatorCategory ? (
-                <div className="space-y-6">
-                  {[
-                    {
-                      id: "cobertura-4k-reels",
-                      title: "Cobertura Audiovisual 4K & Reels Virales",
-                      description: "Producción integral en locación para hoteles, posadas, restaurantes o marcas turísticas: tomas aéreas en Drone 4K, edición de Reels de alto impacto e historias con llamado a la acción.",
-                      category: "Producción 4K & Drone",
-                      badge: "Agenda Abierta",
-                      image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Tomas Aéreas Drone 4K", "Reels & TikTok Virales", "Fotografía Editorial HDR", "Entrega de Material"]
-                    },
-                    {
-                      id: "visita-resena-hdv",
-                      title: "Visita & Reseña Oficial para Hoteles y Posadas",
-                      description: "Experiencia vivencial en tu propiedad mostrando habitaciones, gastronomía, atención y atractivos cercanos ante miles de viajeros potenciales.",
-                      category: "Hospitalidad & Reseña",
-                      badge: "Alta Demanda",
-                      image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Recorrido de Instalaciones", "Storytelling de Experiencia", "Mención Destacada HDV", "Tráfico Directo al Anfitrión"]
-                    },
-                    {
-                      id: "expedicion-ruta",
-                      title: "Cobertura de Expedición, Tour o Ruta Turística",
-                      description: "Documentación audiovisual de rutas 4x4, paseos náuticos en cayos, campamentos y excursiones guiadas con contenido inmersivo en primera persona.",
-                      category: "Expedición & Aventura",
-                      badge: "Disponible en Calendario",
-                      image: "https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Cobertura en Ruta", "Contenido de Aventura", "Guía para Viajeros", "Difusión Multicanal"]
-                    },
-                    {
-                      id: "campana-embajadora",
-                      title: "Campaña Publicitaria / Embajador(a) de Marca",
-                      description: "Alianza comercial para lanzamientos de temporada, eventos especiales o presencia de marca con sesiones fotográficas y cápsulas promocionales.",
-                      category: "Alianza Comercial",
-                      badge: "Personalizable",
-                      image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Imagen Comercial", "Set de Historias & Reels", "Exclusividad por Categoría", "Reporte de Alcance"]
-                    }
-                  ].map((item) => (
-                    <div key={item.id} className="bg-slate-50/80 border border-slate-200/80 rounded-3xl p-5 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 hover:border-slate-300 transition-all">
-                      <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-200 group">
-                        <img src={item.image} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                        <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#0e011f]/90 text-white text-[9px] font-black uppercase rounded-lg backdrop-blur">
-                          {item.category}
-                        </span>
-                      </div>
-
-                      <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
-                        <div>
-                          <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
-                            <h3 className="text-lg font-serif font-black text-slate-900 leading-tight">{item.title}</h3>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#00C8D4] bg-[#00C8D4]/10 border border-[#00C8D4]/25 px-2.5 py-1 rounded-full">
-                              {item.badge}
+                  {/* RENDERIZADO PARA CREADORES DE CONTENIDO / INFLUENCERS */}
+                  {isCreatorCategory ? (
+                    <div className="space-y-6">
+                      {[
+                        {
+                          id: "cobertura-4k-reels",
+                          title: "Cobertura Audiovisual 4K & Reels Virales",
+                          description: "Producción integral en locación para hoteles, posadas, restaurantes o marcas turísticas: tomas aéreas en Drone 4K, edición de Reels de alto impacto e historias con llamado a la acción.",
+                          category: "Producción 4K & Drone",
+                          badge: "Agenda Abierta",
+                          image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Tomas Aéreas Drone 4K", "Reels & TikTok Virales", "Fotografía Editorial HDR", "Entrega de Material"]
+                        },
+                        {
+                          id: "visita-resena-hdv",
+                          title: "Visita & Reseña Oficial para Hoteles y Posadas",
+                          description: "Experiencia vivencial en tu propiedad mostrando habitaciones, gastronomía, atención y atractivos cercanos ante miles de viajeros potenciales.",
+                          category: "Hospitalidad & Reseña",
+                          badge: "Alta Demanda",
+                          image: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Recorrido de Instalaciones", "Storytelling de Experiencia", "Mención Destacada HDV", "Tráfico Directo al Anfitrión"]
+                        },
+                        {
+                          id: "expedicion-ruta",
+                          title: "Cobertura de Expedición, Tour o Ruta Turística",
+                          description: "Documentación audiovisual de rutas 4x4, paseos náuticos en cayos, campamentos y excursiones guiadas con contenido inmersivo en primera persona.",
+                          category: "Expedición & Aventura",
+                          badge: "Disponible en Calendario",
+                          image: "https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Cobertura en Ruta", "Contenido de Aventura", "Guía para Viajeros", "Difusión Multicanal"]
+                        },
+                        {
+                          id: "campana-embajadora",
+                          title: "Campaña Publicitaria / Embajador(a) de Marca",
+                          description: "Alianza comercial para lanzamientos de temporada, eventos especiales o presencia de marca con sesiones fotográficas y cápsulas promocionales.",
+                          category: "Alianza Comercial",
+                          badge: "Personalizable",
+                          image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Imagen Comercial", "Set de Historias & Reels", "Exclusividad por Categoría", "Reporte de Alcance"]
+                        }
+                      ].map((item) => (
+                        <div key={item.id} className="bg-slate-50/80 border border-slate-200/80 rounded-3xl p-5 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 hover:border-slate-300 transition-all">
+                          <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-200 group">
+                            <img src={item.image} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                            <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#0e011f]/90 text-white text-[9px] font-black uppercase rounded-lg backdrop-blur">
+                              {item.category}
                             </span>
                           </div>
 
-                          <p className="text-xs text-slate-500 leading-relaxed mb-4">{item.description}</p>
-
-                          <div className="flex flex-wrap gap-2 mb-3">
-                            {item.features.map((feat) => (
-                              <span key={feat} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4]" />
-                                {feat}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPreselectedCreatorService(item.id);
-                              const calEl = document.getElementById("calendario-reservas-publico");
-                              calEl?.scrollIntoView({ behavior: "smooth" });
-                            }}
-                            className="px-5 py-3 bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-extrabold rounded-xl shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2"
-                          >
-                            <Calendar className="w-4 h-4 text-white" />
-                            <span>Reservar Fechas en Calendario</span>
-                          </button>
-
-                          <TrackedWhatsAppButton
-                            whatsappNumber={establishment.whatsapp || establishment.phone}
-                            establishmentId={establishment.id}
-                            establishmentName={establishment.name}
-                            establishmentSlug={establishment.slug}
-                            buttonLocation="whatsapp_establecimiento_detalle_central"
-                            customMessage={`Hola ${establishment.name}! Quisiera consultar sobre el servicio: "${item.title}".`}
-                          >
-                            Consultar por WhatsApp
-                          </TrackedWhatsAppButton>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : isGastronomyCategory ? (
-                <div className="space-y-6">
-                  {[
-                    {
-                      id: "salon-principal",
-                      title: "Salón Principal Climatizado",
-                      description: "Elegante salón interior con aire acondicionado central, iluminación cálida y ambiente ideal para cenas románticas y reuniones de negocios.",
-                      capacity: "Aforo: 60 comensales",
-                      vibe: "Elegante & Ejecutivo",
-                      dressCode: "Casual Elegante",
-                      image: establishment.primary_image || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Climatización 22°C", "Música Ambiental", "Servicio Sommelier", "Reservado VIP"]
-                    },
-                    {
-                      id: "terraza-outdoor",
-                      title: "Terraza Panorámica Outdoor & Solárium",
-                      description: "Espacio al aire libre con vista panorámica, brisa marina constante y DJ Sets durante el atardecer.",
-                      capacity: "Aforo: 40 comensales",
-                      vibe: "Relajado & Panorámico",
-                      dressCode: "Casual de Playa",
-                      image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Vista Al Mar", "Coctelería de Autor", "Zona de Fume", "Parrilla en Vivo"]
-                    },
-                    {
-                      id: "bar-lounge",
-                      title: "Bar & Lounge VIP de Licores Premium",
-                      description: "Barra exclusiva especializada en catas de ron venezolano, whiskies importados y mixología de autor.",
-                      capacity: "Aforo: 30 personas",
-                      vibe: "Noche & Mixología",
-                      dressCode: "Chic Nocturno",
-                      image: "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Carta de Rones", "Música Lounge", "Barman Certificado", "Tapas Gourmet"]
-                    },
-                    {
-                      id: "cava-privada",
-                      title: "Cava & Salón Privado de Eventos",
-                      description: "Reservado exclusivo para celebraciones corporativas o privadas de hasta 20 personas con atención personalizada.",
-                      capacity: "Aforo: 20 personas",
-                      vibe: "Privado & Exclusivo",
-                      dressCode: "Formal",
-                      image: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1000&q=80",
-                      features: ["Pantalla Presentaciones", "Atención Personalizada", "Menú a la Carta", "Acústica Privada"]
-                    }
-                  ].map((area) => (
-                    <div key={area.id} className="bg-slate-50/80 border border-slate-200/80 rounded-3xl p-5 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 hover:border-slate-300 transition-all">
-                      <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-200 group">
-                        <img src={area.image} alt={area.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-                        <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#0e011f]/90 text-white text-[9px] font-black uppercase rounded-lg backdrop-blur">
-                          {area.vibe}
-                        </span>
-                      </div>
-
-                      <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
-                        <div>
-                          <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
-                            <h3 className="text-lg font-serif font-black text-slate-900 leading-tight">{area.title}</h3>
-                            <span className="text-xs font-bold text-[#FF0096] bg-[#FF0096]/10 px-2.5 py-1 rounded-lg">{area.capacity}</span>
-                          </div>
-
-                          <p className="text-xs text-slate-500 leading-relaxed mb-4">{area.description}</p>
-
-                          <div className="flex flex-wrap gap-2 mb-3">
-                            {area.features.map((feat) => (
-                              <span key={feat} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4]" />
-                                {feat}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setActiveDetailModal({
-                              type: "area",
-                              title: area.title,
-                              description: area.description,
-                              image: area.image,
-                              gallery: [area.image, establishment.primary_image],
-                              specs: [
-                                { label: "Capacidad", value: area.capacity },
-                                { label: "Ambiente", value: area.vibe },
-                                { label: "Código de Vestimenta", value: area.dressCode }
-                              ],
-                              amenities: area.features,
-                              whatsappCustomMsg: `Hola! Me gustaría solicitar reserva de mesa para el área: "${area.title}" en ${establishment.name}.`
-                            })}
-                            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer w-full sm:w-auto"
-                          >
-                            Ver Ficha Técnica de Área
-                          </button>
-
-                          <TrackedWhatsAppButton
-                            whatsappNumber={establishment.whatsapp || establishment.phone}
-                            establishmentId={establishment.id}
-                            establishmentName={establishment.name}
-                            establishmentSlug={establishment.slug}
-                            buttonLocation="whatsapp_establecimiento_detalle_central"
-                            customMessage={`Hola! Me gustaría solicitar reserva de mesa para el área: "${area.title}" en ${establishment.name}.`}
-                          >
-                            Reservar en esta Área
-                          </TrackedWhatsAppButton>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                /* RENDERIZADO PARA HOTELES: FICHA TÉCNICA DE HABITACIONES */
-                <div className="space-y-8">
-                  {rooms.length === 0 ? (
-                    <div className="bg-slate-50 border border-slate-200/80 rounded-3xl p-8 text-center space-y-4">
-                      <div className="w-14 h-14 bg-[#00C8D4] rounded-2xl flex items-center justify-center mx-auto text-white shadow-sm">
-                        <Bed className="w-7 h-7 text-white" />
-                      </div>
-                      <h3 className="text-lg font-serif font-black text-slate-800">Habitaciones & Tarifas Bajo Consulta Directa</h3>
-                      <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed font-medium">
-                        Este establecimiento gestiona la asignación de sus unidades y tarifas de temporada directamente a través de su recepción sin intermediarios ni comisiones adicionales.
-                      </p>
-                      <div className="pt-2 flex justify-center max-w-xs mx-auto">
-                        <TrackedWhatsAppButton
-                          whatsappNumber={establishment.whatsapp || establishment.phone}
-                          establishmentId={establishment.id}
-                          establishmentName={establishment.name}
-                          establishmentSlug={establishment.slug}
-                          buttonLocation="whatsapp_establecimiento_detalle_central"
-                          customMessage={`Hola! Quisiera consultar la disponibilidad y tarifas de habitación en ${establishment.name}.`}
-                        >
-                          Consultar Disponibilidad por WhatsApp
-                        </TrackedWhatsAppButton>
-                      </div>
-                    </div>
-                  ) : (
-                    rooms.map((room) => {
-                      const photos = roomPhotos[room.id] || [];
-                      const activeImgIdx = selectedRoomImageIndex[room.id] || 0;
-                      const mainPhoto = photos[activeImgIdx] || photos[0] || establishment.primary_image;
-
-                      return (
-                        <div key={room.id} className="bg-slate-50/70 border border-slate-200/80 rounded-3xl p-5 md:p-6 transition-all hover:border-slate-300 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-                          <div className="lg:col-span-5 space-y-3">
-                            <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-200 group shadow-xs">
-                              <img
-                                src={mainPhoto}
-                                alt={room.name}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                              />
-
-                              <button
-                                type="button"
-                                onClick={() => setActiveLightbox({ url: mainPhoto, title: room.name, category: "Habitación" })}
-                                className="absolute bottom-3 right-3 p-2 bg-black/60 hover:bg-black/80 backdrop-blur-md rounded-xl text-white transition-colors cursor-pointer shadow-md"
-                                title="Ampliar fotografía"
-                              >
-                                <Maximize2 className="w-4 h-4" />
-                              </button>
-
-                              <div className="absolute top-3 left-3 px-2.5 py-1 bg-slate-900/80 backdrop-blur-md text-white text-[9px] font-black uppercase rounded-lg shadow-xs">
-                                {room.room_number ? `Código: ${room.room_number}` : `Unidad #${room.id}`}
+                          <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                            <div>
+                              <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
+                                <h3 className="text-lg font-serif font-black text-slate-900 leading-tight">{item.title}</h3>
+                                <span className="text-[10px] font-black uppercase tracking-wider text-[#00C8D4] bg-[#00C8D4]/10 border border-[#00C8D4]/25 px-2.5 py-1 rounded-full">
+                                  {item.badge}
+                                </span>
                               </div>
-                            </div>
 
-                            {photos.length > 1 && (
-                              <div className="grid grid-cols-4 gap-2 pt-1">
-                                {photos.slice(0, 8).map((ph: string, pIdx: number) => (
-                                  <button
-                                    key={pIdx}
-                                    type="button"
-                                    onClick={() => setSelectedRoomImageIndex(prev => ({ ...prev, [room.id]: pIdx }))}
-                                    className={`aspect-[4/3] rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${
-                                      pIdx === activeImgIdx
-                                        ? "border-[#FF0096] ring-1 ring-[#FF0096]/30 shadow-xs"
-                                        : "border-slate-200/80 opacity-75 hover:opacity-100 hover:border-[#00C8D4]"
-                                    }`}
-                                  >
-                                    <img src={ph} alt="" loading="lazy" className="w-full h-full object-cover" />
-                                  </button>
+                              <p className="text-xs text-slate-500 leading-relaxed mb-4">{item.description}</p>
+
+                              <div className="flex flex-wrap gap-2 mb-3">
+                                {item.features.map((feat) => (
+                                  <span key={feat} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4]" />
+                                    {feat}
+                                  </span>
                                 ))}
                               </div>
-                            )}
-                          </div>
-
-                          <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
-                            <div className="space-y-3">
-                              <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
-                                <h3 className="text-lg font-black text-slate-800 leading-tight font-serif">
-                                  {room.name}
-                                </h3>
-                                {isOfficialPriceEnabled(establishment) && Number(room.price_per_night) > 0 && Number(room.price_per_night) !== 100 ? (
-                                  <div className="text-right">
-                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Tarifa por Noche</span>
-                                    <span className="text-xl font-black text-[#FF0096]">
-                                      ${room.price_per_night} <span className="text-xs font-bold text-slate-500">USD</span>
-                                    </span>
-                                  </div>
-                                ) : (
-                                  <div className="text-right">
-                                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Modalidad Directa</span>
-                                    <span className="text-xs font-black text-[#00C8D4] bg-[#00C8D4]/10 border border-[#00C8D4]/25 px-2.5 py-1 rounded-lg inline-block mt-0.5">
-                                      Tarifa directa a consultar
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-
-                              <p className="text-xs text-slate-500 leading-relaxed mb-4">
-                                {room.description || "Habitación confortable equipada con todas las comodidades para una estancia placentera."}
-                              </p>
-
-                              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-bold mb-4">
-                                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl shadow-2xs">
-                                  <Users className="w-4 h-4 text-[#00C8D4]" />
-                                  <span>Capacidad: {room.capacity || 2} personas</span>
-                                </div>
-                                {room.quantity && (
-                                  <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl shadow-2xs">
-                                    <Bed className="w-4 h-4 text-[#FF0096]" />
-                                    <span>{room.quantity} unidades disponibles</span>
-                                  </div>
-                                )}
-                              </div>
-
-                              {room.amenities && (
-                                <div className="space-y-1.5">
-                                  <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider block">Equipamiento Incluido</span>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {room.amenities.split(",").map((am: string) => {
-                                      const t = am.trim();
-                                      if (!t) return null;
-                                      return (
-                                        <span key={t} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold shadow-2xs">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4] shrink-0" />
-                                          {getRoomAmenityText(t)}
-                                        </span>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              )}
                             </div>
 
-                            <div className="pt-4 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-2.5 flex-wrap">
-                              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveDetailModal({
-                                    type: "room",
-                                    title: room.name,
-                                    description: room.description,
-                                    image: mainPhoto,
-                                    gallery: photos,
-                                    price: isOfficialPriceEnabled(establishment) && Number(room.price_per_night) > 0 && Number(room.price_per_night) !== 100 ? room.price_per_night : undefined,
-                                    specs: [
-                                      ...(room.capacity ? [{ label: "Capacidad", value: `${room.capacity} Personas` }] : []),
-                                      ...(Number(room.size_m2) > 0 ? [{ label: "Superficie", value: `${room.size_m2} m²` }] : []),
-                                      ...(room.beds_summary ? [{ label: "Distribución de Camas", value: String(room.beds_summary) }] : []),
-                                      ...(room.room_number ? [{ label: "Código / Unidad", value: String(room.room_number) }] : [])
-                                    ],
-                                    amenities: room.amenities
-                                      ? String(room.amenities)
-                                          .split(",")
-                                          .map((a: string) => a.trim())
-                                          .filter(Boolean)
-                                          .map((a: string) => getRoomAmenityText(a))
-                                      : [],
-                                    whatsappCustomMsg: `Hola! Estoy consultando la disponibilidad para la unidad: "${room.name}" en ${establishment.name}.`
-                                  })}
-                                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer w-full sm:w-auto"
-                                >
-                                  Ver Ficha Técnica Completa
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setPreselectedRoomIdForOrder(room.id);
-                                    const targetEl = document.getElementById("reserva-directa-whatsapp");
-                                    targetEl?.scrollIntoView({ behavior: "smooth", block: "start" });
-                                  }}
-                                  className="px-4 py-2.5 bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-extrabold rounded-xl transition-all cursor-pointer w-full sm:w-auto shadow-xs flex items-center justify-center gap-1.5"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                                  <span>Seleccionar para Reserva Directa</span>
-                                </button>
-                              </div>
+                            <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPreselectedCreatorService(item.id);
+                                  const calEl = document.getElementById("calendario-reservas-publico");
+                                  calEl?.scrollIntoView({ behavior: "smooth" });
+                                }}
+                                className="px-5 py-3 bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-extrabold rounded-xl shadow-sm transition-all cursor-pointer flex items-center justify-center gap-2"
+                              >
+                                <Calendar className="w-4 h-4 text-white" />
+                                <span>Reservar Fechas en Calendario</span>
+                              </button>
 
                               <TrackedWhatsAppButton
                                 whatsappNumber={establishment.whatsapp || establishment.phone}
@@ -2401,171 +2097,473 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                                 establishmentName={establishment.name}
                                 establishmentSlug={establishment.slug}
                                 buttonLocation="whatsapp_establecimiento_detalle_central"
-                                customMessage={`Hola! Estoy viendo la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad para la unidad: "${room.name}".`}
+                                customMessage={`Hola ${establishment.name}! Quisiera consultar sobre el servicio: "${item.title}".`}
                               >
-                                Consultar precio por WhatsApp
+                                Consultar por WhatsApp
                               </TrackedWhatsAppButton>
                             </div>
                           </div>
-
                         </div>
-                      );
-                    })
+                      ))}
+                    </div>
+                  ) : isGastronomyCategory ? (
+                    <div className="space-y-6">
+                      {[
+                        {
+                          id: "salon-principal",
+                          title: "Salón Principal Climatizado",
+                          description: "Elegante salón interior con aire acondicionado central, iluminación cálida y ambiente ideal para cenas románticas y reuniones de negocios.",
+                          capacity: "Aforo: 60 comensales",
+                          vibe: "Elegante & Ejecutivo",
+                          dressCode: "Casual Elegante",
+                          image: establishment.primary_image || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Climatización 22°C", "Música Ambiental", "Servicio Sommelier", "Reservado VIP"]
+                        },
+                        {
+                          id: "terraza-outdoor",
+                          title: "Terraza Panorámica Outdoor & Solárium",
+                          description: "Espacio al aire libre con vista panorámica, brisa marina constante y DJ Sets durante el atardecer.",
+                          capacity: "Aforo: 40 comensales",
+                          vibe: "Relajado & Panorámico",
+                          dressCode: "Casual de Playa",
+                          image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Vista Al Mar", "Coctelería de Autor", "Zona de Fume", "Parrilla en Vivo"]
+                        },
+                        {
+                          id: "bar-lounge",
+                          title: "Bar & Lounge VIP de Licores Premium",
+                          description: "Barra exclusiva especializada en catas de ron venezolano, whiskies importados y mixología de autor.",
+                          capacity: "Aforo: 30 personas",
+                          vibe: "Noche & Mixología",
+                          dressCode: "Chic Nocturno",
+                          image: "https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Carta de Rones", "Música Lounge", "Barman Certificado", "Tapas Gourmet"]
+                        },
+                        {
+                          id: "cava-privada",
+                          title: "Cava & Salón Privado de Eventos",
+                          description: "Reservado exclusivo para celebraciones corporativas o privadas de hasta 20 personas con atención personalizada.",
+                          capacity: "Aforo: 20 personas",
+                          vibe: "Privado & Exclusivo",
+                          dressCode: "Formal",
+                          image: "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1000&q=80",
+                          features: ["Pantalla Presentaciones", "Atención Personalizada", "Menú a la Carta", "Acústica Privada"]
+                        }
+                      ].map((area) => (
+                        <div key={area.id} className="bg-slate-50/80 border border-slate-200/80 rounded-3xl p-5 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 hover:border-slate-300 transition-all">
+                          <div className="lg:col-span-5 relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-200 group">
+                            <img src={area.image} alt={area.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                            <span className="absolute top-3 left-3 px-2.5 py-1 bg-[#0e011f]/90 text-white text-[9px] font-black uppercase rounded-lg backdrop-blur">
+                              {area.vibe}
+                            </span>
+                          </div>
+
+                          <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                            <div>
+                              <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
+                                <h3 className="text-lg font-serif font-black text-slate-900 leading-tight">{area.title}</h3>
+                                <span className="text-xs font-bold text-[#FF0096] bg-[#FF0096]/10 px-2.5 py-1 rounded-lg">{area.capacity}</span>
+                              </div>
+
+                              <p className="text-xs text-slate-500 leading-relaxed mb-4">{area.description}</p>
+
+                              <div className="flex flex-wrap gap-2 mb-3">
+                                {area.features.map((feat) => (
+                                  <span key={feat} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4]" />
+                                    {feat}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                              <button
+                                type="button"
+                                onClick={() => setActiveDetailModal({
+                                  type: "area",
+                                  title: area.title,
+                                  description: area.description,
+                                  image: area.image,
+                                  gallery: [area.image, establishment.primary_image],
+                                  specs: [
+                                    { label: "Capacidad", value: area.capacity },
+                                    { label: "Ambiente", value: area.vibe },
+                                    { label: "Código de Vestimenta", value: area.dressCode }
+                                  ],
+                                  amenities: area.features,
+                                  whatsappCustomMsg: `Hola! Me gustaría solicitar reserva de mesa para el área: "${area.title}" en ${establishment.name}.`
+                                })}
+                                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer w-full sm:w-auto"
+                              >
+                                Ver Ficha Técnica de Área
+                              </button>
+
+                              <TrackedWhatsAppButton
+                                whatsappNumber={establishment.whatsapp || establishment.phone}
+                                establishmentId={establishment.id}
+                                establishmentName={establishment.name}
+                                establishmentSlug={establishment.slug}
+                                buttonLocation="whatsapp_establecimiento_detalle_central"
+                                customMessage={`Hola! Me gustaría solicitar reserva de mesa para el área: "${area.title}" en ${establishment.name}.`}
+                              >
+                                Reservar en esta Área
+                              </TrackedWhatsAppButton>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    /* RENDERIZADO PARA HOTELES: FICHA TÉCNICA DE HABITACIONES */
+                    <div className="space-y-8">
+                      {rooms.length === 0 ? (
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-3xl p-8 text-center space-y-4">
+                          <div className="w-14 h-14 bg-[#00C8D4] rounded-2xl flex items-center justify-center mx-auto text-white shadow-sm">
+                            <Bed className="w-7 h-7 text-white" />
+                          </div>
+                          <h3 className="text-lg font-serif font-black text-slate-800">Habitaciones & Tarifas Bajo Consulta Directa</h3>
+                          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed font-medium">
+                            Este establecimiento gestiona la asignación de sus unidades y tarifas de temporada directamente a través de su recepción sin intermediarios ni comisiones adicionales.
+                          </p>
+                          <div className="pt-2 flex justify-center max-w-xs mx-auto">
+                            <TrackedWhatsAppButton
+                              whatsappNumber={establishment.whatsapp || establishment.phone}
+                              establishmentId={establishment.id}
+                              establishmentName={establishment.name}
+                              establishmentSlug={establishment.slug}
+                              buttonLocation="whatsapp_establecimiento_detalle_central"
+                              customMessage={`Hola! Quisiera consultar la disponibilidad y tarifas de habitación en ${establishment.name}.`}
+                            >
+                              Consultar Disponibilidad por WhatsApp
+                            </TrackedWhatsAppButton>
+                          </div>
+                        </div>
+                      ) : (
+                        rooms.map((room) => {
+                          const photos = roomPhotos[room.id] || [];
+                          const activeImgIdx = selectedRoomImageIndex[room.id] || 0;
+                          const mainPhoto = photos[activeImgIdx] || photos[0] || establishment.primary_image;
+
+                          return (
+                            <div key={room.id} className="bg-slate-50/70 border border-slate-200/80 rounded-3xl p-5 md:p-6 transition-all hover:border-slate-300 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                              <div className="lg:col-span-5 space-y-3">
+                                <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-200 group shadow-xs">
+                                  <img
+                                    src={mainPhoto}
+                                    alt={room.name}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                  />
+
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveLightbox({ url: mainPhoto, title: room.name, category: "Habitación" })}
+                                    className="absolute bottom-3 right-3 p-2 bg-black/60 hover:bg-black/80 backdrop-blur-md rounded-xl text-white transition-colors cursor-pointer shadow-md"
+                                    title="Ampliar fotografía"
+                                  >
+                                    <Maximize2 className="w-4 h-4" />
+                                  </button>
+
+                                  <div className="absolute top-3 left-3 px-2.5 py-1 bg-slate-900/80 backdrop-blur-md text-white text-[9px] font-black uppercase rounded-lg shadow-xs">
+                                    {room.room_number ? `Código: ${room.room_number}` : `Unidad #${room.id}`}
+                                  </div>
+                                </div>
+
+                                {photos.length > 1 && (
+                                  <div className="grid grid-cols-4 gap-2 pt-1">
+                                    {photos.slice(0, 8).map((ph: string, pIdx: number) => (
+                                      <button
+                                        key={pIdx}
+                                        type="button"
+                                        onClick={() => setSelectedRoomImageIndex(prev => ({ ...prev, [room.id]: pIdx }))}
+                                        className={`aspect-[4/3] rounded-xl overflow-hidden border-2 cursor-pointer transition-all ${pIdx === activeImgIdx
+                                            ? "border-[#FF0096] ring-1 ring-[#FF0096]/30 shadow-xs"
+                                            : "border-slate-200/80 opacity-75 hover:opacity-100 hover:border-[#00C8D4]"
+                                          }`}
+                                      >
+                                        <img src={ph} alt="" loading="lazy" className="w-full h-full object-cover" />
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="lg:col-span-7 flex flex-col justify-between space-y-4">
+                                <div className="space-y-3">
+                                  <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
+                                    <h3 className="text-lg font-black text-slate-800 leading-tight font-serif">
+                                      {room.name}
+                                    </h3>
+                                    {isOfficialPriceEnabled(establishment) && Number(room.price_per_night) > 0 && Number(room.price_per_night) !== 100 ? (
+                                      <div className="text-right">
+                                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Tarifa por Noche</span>
+                                        <span className="text-xl font-black text-[#FF0096]">
+                                          ${room.price_per_night} <span className="text-xs font-bold text-slate-500">USD</span>
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <div className="text-right">
+                                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Modalidad Directa</span>
+                                        <span className="text-xs font-black text-[#00C8D4] bg-[#00C8D4]/10 border border-[#00C8D4]/25 px-2.5 py-1 rounded-lg inline-block mt-0.5">
+                                          Tarifa directa a consultar
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <p className="text-xs text-slate-500 leading-relaxed mb-4">
+                                    {room.description || "Habitación confortable equipada con todas las comodidades para una estancia placentera."}
+                                  </p>
+
+                                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-bold mb-4">
+                                    <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl shadow-2xs">
+                                      <Users className="w-4 h-4 text-[#00C8D4]" />
+                                      <span>Capacidad: {room.capacity || 2} personas</span>
+                                    </div>
+                                    {room.quantity && (
+                                      <div className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl shadow-2xs">
+                                        <Bed className="w-4 h-4 text-[#FF0096]" />
+                                        <span>{room.quantity} unidades disponibles</span>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {room.amenities && (
+                                    <div className="space-y-1.5">
+                                      <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider block">Equipamiento Incluido</span>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {room.amenities.split(",").map((am: string) => {
+                                          const t = am.trim();
+                                          if (!t) return null;
+                                          return (
+                                            <span key={t} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white text-slate-700 border border-slate-200 rounded-lg text-[10px] font-bold shadow-2xs">
+                                              <span className="w-1.5 h-1.5 rounded-full bg-[#00C8D4] shrink-0" />
+                                              {getRoomAmenityText(t)}
+                                            </span>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="pt-4 border-t border-slate-200/70 flex flex-col sm:flex-row items-center justify-between gap-2.5 flex-wrap">
+                                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                    <button
+                                      type="button"
+                                      onClick={() => setActiveDetailModal({
+                                        type: "room",
+                                        title: room.name,
+                                        description: room.description,
+                                        image: mainPhoto,
+                                        gallery: photos,
+                                        price: isOfficialPriceEnabled(establishment) && Number(room.price_per_night) > 0 && Number(room.price_per_night) !== 100 ? room.price_per_night : undefined,
+                                        specs: [
+                                          ...(room.capacity ? [{ label: "Capacidad", value: `${room.capacity} Personas` }] : []),
+                                          ...(Number(room.size_m2) > 0 ? [{ label: "Superficie", value: `${room.size_m2} m²` }] : []),
+                                          ...(room.beds_summary ? [{ label: "Distribución de Camas", value: String(room.beds_summary) }] : []),
+                                          ...(room.room_number ? [{ label: "Código / Unidad", value: String(room.room_number) }] : [])
+                                        ],
+                                        amenities: room.amenities
+                                          ? String(room.amenities)
+                                            .split(",")
+                                            .map((a: string) => a.trim())
+                                            .filter(Boolean)
+                                            .map((a: string) => getRoomAmenityText(a))
+                                          : [],
+                                        whatsappCustomMsg: `Hola! Estoy consultando la disponibilidad para la unidad: "${room.name}" en ${establishment.name}.`
+                                      })}
+                                      className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition-all cursor-pointer w-full sm:w-auto"
+                                    >
+                                      Ver Ficha Técnica Completa
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setPreselectedRoomIdForOrder(room.id);
+                                        const targetEl = document.getElementById("reserva-directa-whatsapp");
+                                        targetEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                      }}
+                                      className="px-4 py-2.5 bg-[#00C8D4] hover:bg-[#00b2bd] text-white text-xs font-extrabold rounded-xl transition-all cursor-pointer w-full sm:w-auto shadow-xs flex items-center justify-center gap-1.5"
+                                    >
+                                      <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                                      <span>Seleccionar para Reserva Directa</span>
+                                    </button>
+                                  </div>
+
+                                  <TrackedWhatsAppButton
+                                    whatsappNumber={establishment.whatsapp || establishment.phone}
+                                    establishmentId={establishment.id}
+                                    establishmentName={establishment.name}
+                                    establishmentSlug={establishment.slug}
+                                    buttonLocation="whatsapp_establecimiento_detalle_central"
+                                    customMessage={`Hola! Estoy viendo la ficha de ${establishment.name} en Hoteles de Venezuela y me gustaría consultar precio y disponibilidad para la unidad: "${room.name}".`}
+                                  >
+                                    Consultar precio por WhatsApp
+                                  </TrackedWhatsAppButton>
+                                </div>
+                              </div>
+
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
                   )}
                 </div>
               )}
-            </div>
-            )}
 
-            {/* ── 4. SECCIÓN: GALERÍAS DE ÁREAS E INSTALACIONES ── */}
-            {(() => {
-              const categoriesPresent = Object.keys(areaPhotos).filter(catKey => areaPhotos[catKey] && areaPhotos[catKey].length > 0);
+              {/* ── 4. SECCIÓN: GALERÍAS DE ÁREAS E INSTALACIONES ── */}
+              {(() => {
+                const categoriesPresent = Object.keys(areaPhotos).filter(catKey => areaPhotos[catKey] && areaPhotos[catKey].length > 0);
 
-              const allCategorizedPhotos: { url: string; category: string }[] = [];
-              categoriesPresent.forEach(catKey => {
-                areaPhotos[catKey].forEach(url => {
-                  allCategorizedPhotos.push({ url, category: catKey });
+                const allCategorizedPhotos: { url: string; category: string }[] = [];
+                categoriesPresent.forEach(catKey => {
+                  areaPhotos[catKey].forEach(url => {
+                    allCategorizedPhotos.push({ url, category: catKey });
+                  });
                 });
-              });
 
-              if (allCategorizedPhotos.length === 0 || isCreatorCategory) return null;
+                if (allCategorizedPhotos.length === 0 || isCreatorCategory) return null;
 
-              const allDisplayPhotos = selectedGalleryCategory === "todas"
-                ? allCategorizedPhotos
-                : (areaPhotos[selectedGalleryCategory] || []).map(url => ({ url, category: selectedGalleryCategory }));
+                const allDisplayPhotos = selectedGalleryCategory === "todas"
+                  ? allCategorizedPhotos
+                  : (areaPhotos[selectedGalleryCategory] || []).map(url => ({ url, category: selectedGalleryCategory }));
 
-              const AREA_GALLERY_LIMIT = 8;
-              const displayPhotos = showAllAreaPhotos
-                ? allDisplayPhotos
-                : allDisplayPhotos.slice(0, AREA_GALLERY_LIMIT);
-              const hiddenAreaPhotosCount = Math.max(0, allDisplayPhotos.length - AREA_GALLERY_LIMIT);
+                const AREA_GALLERY_LIMIT = 8;
+                const displayPhotos = showAllAreaPhotos
+                  ? allDisplayPhotos
+                  : allDisplayPhotos.slice(0, AREA_GALLERY_LIMIT);
+                const hiddenAreaPhotosCount = Math.max(0, allDisplayPhotos.length - AREA_GALLERY_LIMIT);
 
-              return (
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6 text-left">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                    <div>
-                      <h2 className="text-xl font-serif font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-xs">
-                          <Camera className="w-4 h-4 text-white" />
-                        </div>
-                        Instalaciones y Galerías de Áreas
-                      </h2>
-                      <p className="text-xs text-slate-400 font-semibold mt-1">
-                        Recorre visualmente las distintas instalaciones, áreas de esparcimiento y espacios comunes.
-                      </p>
-                    </div>
-                    <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 bg-purple-50 text-[#9B00CC] rounded-full border border-purple-200 shrink-0 self-start sm:self-center">
-                      {displayPhotos.length} de {allDisplayPhotos.length} {allDisplayPhotos.length === 1 ? "Fotografía" : "Fotografías"}
-                    </span>
-                  </div>
-
-                  {/* Category Pills Filters */}
-                  <div className="flex flex-wrap gap-2 pb-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedGalleryCategory("todas");
-                        setShowAllAreaPhotos(false);
-                      }}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${selectedGalleryCategory === "todas"
-                          ? "bg-[#0e011f] text-white border-[#0e011f] shadow-xs"
-                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                        }`}
-                    >
-                      <Layers className="w-3.5 h-3.5 text-[#00C8D4]" />
-                      <span>Todas las Áreas</span>
-                      <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${selectedGalleryCategory === "todas" ? "bg-[#FF0096] text-white" : "bg-slate-200 text-slate-700"}`}>
-                        {allCategorizedPhotos.length}
-                      </span>
-                    </button>
-
-                    {categoriesPresent.map(catKey => {
-                      const catInfo = AREA_CATEGORY_INFO[catKey] || { label: catKey.toUpperCase(), icon: "" };
-                      const count = areaPhotos[catKey]?.length || 0;
-                      const isSel = selectedGalleryCategory === catKey;
-
-                      return (
-                        <button
-                          key={catKey}
-                          type="button"
-                          onClick={() => {
-                            setSelectedGalleryCategory(catKey);
-                            setShowAllAreaPhotos(false);
-                          }}
-                          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${isSel
-                              ? "bg-[#0e011f] text-white border-[#0e011f] shadow-xs"
-                              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                            }`}
-                        >
-                          <span>{catInfo.label}</span>
-                          <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${isSel ? "bg-[#FF0096] text-white" : "bg-slate-200 text-slate-700"}`}>
-                            {count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Photos Grid: 4 columnas proporcionadas con aspect-[4/3] y gap-3 (Máximo 8 por defecto) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {displayPhotos.map((item, idx) => {
-                      const catInfo = AREA_CATEGORY_INFO[item.category] || { label: item.category.toUpperCase(), icon: "" };
-
-                      return (
-                        <div
-                          key={idx}
-                          onClick={() => setActiveLightbox({ url: item.url, title: `${establishment.name} — ${catInfo.label}`, category: catInfo.label })}
-                          className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 group shadow-xs cursor-pointer border border-slate-200/70"
-                        >
-                          <img
-                            src={item.url}
-                            alt={catInfo.label}
-                            loading="lazy"
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3">
-                            <span className="self-end p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white">
-                              <Maximize2 className="w-3.5 h-3.5" />
-                            </span>
-                            <span className="text-[10px] font-black text-white uppercase tracking-wider flex items-center gap-1">
-                              <span>{catInfo.label}</span>
-                            </span>
+                return (
+                  <div className="bg-white rounded-3xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6 text-left">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                      <div>
+                        <h2 className="text-xl font-serif font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-xl bg-[#00C8D4] flex items-center justify-center text-white shrink-0 shadow-xs">
+                            <Camera className="w-4 h-4 text-white" />
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                          Instalaciones y Galerías de Áreas
+                        </h2>
+                        <p className="text-xs text-slate-400 font-semibold mt-1">
+                          Recorre visualmente las distintas instalaciones, áreas de esparcimiento y espacios comunes.
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 bg-purple-50 text-[#9B00CC] rounded-full border border-purple-200 shrink-0 self-start sm:self-center">
+                        {displayPhotos.length} de {allDisplayPhotos.length} {allDisplayPhotos.length === 1 ? "Fotografía" : "Fotografías"}
+                      </span>
+                    </div>
 
-                  {hiddenAreaPhotosCount > 0 && (
-                    <div className="pt-2 flex justify-center">
+                    {/* Category Pills Filters */}
+                    <div className="flex flex-wrap gap-2 pb-1">
                       <button
                         type="button"
-                        onClick={() => setShowAllAreaPhotos((prev) => !prev)}
-                        className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-[#0e011f] text-slate-800 hover:text-white text-xs font-extrabold transition-colors cursor-pointer"
+                        onClick={() => {
+                          setSelectedGalleryCategory("todas");
+                          setShowAllAreaPhotos(false);
+                        }}
+                        className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${selectedGalleryCategory === "todas"
+                          ? "bg-[#0e011f] text-white border-[#0e011f] shadow-xs"
+                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                          }`}
                       >
-                        {showAllAreaPhotos
-                          ? "Mostrar selección estándar (8 fotos)"
-                          : `Ver+${hiddenAreaPhotosCount} fotografías adicionales de áreas`}
+                        <Layers className="w-3.5 h-3.5 text-[#00C8D4]" />
+                        <span>Todas las Áreas</span>
+                        <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${selectedGalleryCategory === "todas" ? "bg-[#FF0096] text-white" : "bg-slate-200 text-slate-700"}`}>
+                          {allCategorizedPhotos.length}
+                        </span>
                       </button>
+
+                      {categoriesPresent.map(catKey => {
+                        const catInfo = AREA_CATEGORY_INFO[catKey] || { label: catKey.toUpperCase(), icon: "" };
+                        const count = areaPhotos[catKey]?.length || 0;
+                        const isSel = selectedGalleryCategory === catKey;
+
+                        return (
+                          <button
+                            key={catKey}
+                            type="button"
+                            onClick={() => {
+                              setSelectedGalleryCategory(catKey);
+                              setShowAllAreaPhotos(false);
+                            }}
+                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer border ${isSel
+                              ? "bg-[#0e011f] text-white border-[#0e011f] shadow-xs"
+                              : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                              }`}
+                          >
+                            <span>{catInfo.label}</span>
+                            <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${isSel ? "bg-[#FF0096] text-white" : "bg-slate-200 text-slate-700"}`}>
+                              {count}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
-              );
-            })()}
 
-            {/* Availability Calendar (Para Influencers o establecimientos con reservas online habilitadas) */}
-            {(establishment.has_reservations_enabled || isCreatorCategory) && (
-              <AvailabilityCalendar
-                establishmentId={establishment.id}
-                establishmentName={establishment.name}
-                isCreatorCategory={Boolean(isCreatorCategory)}
-                whatsapp={establishment.whatsapp || establishment.phone}
-                preselectedServiceId={preselectedCreatorService}
-              />
-            )}
+                    {/* Photos Grid: 4 columnas proporcionadas con aspect-[4/3] y gap-3 (Máximo 8 por defecto) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      {displayPhotos.map((item, idx) => {
+                        const catInfo = AREA_CATEGORY_INFO[item.category] || { label: item.category.toUpperCase(), icon: "" };
 
-          </div>
-            )}
+                        return (
+                          <div
+                            key={idx}
+                            onClick={() => setActiveLightbox({ url: item.url, title: `${establishment.name} — ${catInfo.label}`, category: catInfo.label })}
+                            className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 group shadow-xs cursor-pointer border border-slate-200/70"
+                          >
+                            <img
+                              src={item.url}
+                              alt={catInfo.label}
+                              loading="lazy"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3">
+                              <span className="self-end p-1.5 bg-black/60 backdrop-blur-md rounded-lg text-white">
+                                <Maximize2 className="w-3.5 h-3.5" />
+                              </span>
+                              <span className="text-[10px] font-black text-white uppercase tracking-wider flex items-center gap-1">
+                                <span>{catInfo.label}</span>
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {hiddenAreaPhotosCount > 0 && (
+                      <div className="pt-2 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => setShowAllAreaPhotos((prev) => !prev)}
+                          className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-[#0e011f] text-slate-800 hover:text-white text-xs font-extrabold transition-colors cursor-pointer"
+                        >
+                          {showAllAreaPhotos
+                            ? "Mostrar selección estándar (8 fotos)"
+                            : `Ver+${hiddenAreaPhotosCount} fotografías adicionales de áreas`}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Availability Calendar (Para Influencers o establecimientos con reservas online habilitadas) */}
+              {(establishment.has_reservations_enabled || isCreatorCategory) && (
+                <AvailabilityCalendar
+                  establishmentId={establishment.id}
+                  establishmentName={establishment.name}
+                  isCreatorCategory={Boolean(isCreatorCategory)}
+                  whatsapp={establishment.whatsapp || establishment.phone}
+                  preselectedServiceId={preselectedCreatorService}
+                />
+              )}
+
+            </div>
+          )}
 
           {/* ── STICKY SIDEBAR: CONTACTO & RESERVAS ── */}
           <div className={(isCreatorCategory || isGastronomyCategory || (isPreRegVerified && rooms.length > 0)) ? "lg:col-span-4 space-y-6" : "lg:col-span-12 space-y-6"}>
@@ -2809,8 +2807,8 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               {isZooAquariumCategory
                 ? "GUÍA DE FAUNA & HOSPEDAJE DIRECTO"
                 : isCreatorCategory
-                ? "COBERTURAS & ALIANZAS DIRECTAS"
-                : "RESERVA DIRECTA GARANTIZADA"}
+                  ? "COBERTURAS & ALIANZAS DIRECTAS"
+                  : "RESERVA DIRECTA GARANTIZADA"}
             </span>
             <h2
               className="text-3xl md:text-5xl font-bold !text-white drop-shadow-md"
@@ -2819,17 +2817,17 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               {isZooAquariumCategory
                 ? "¿Planificando tu Visita al Recinto?"
                 : isCreatorCategory
-                ? "¿Listo para Impulsar tu Marca o Agendar una Cobertura?"
-                : isGastronomyCategory
-                  ? "¿Listo para tu Experiencia Gastronómica?"
-                  : "¿Listo para tu Escapada Inolvidable?"}
+                  ? "¿Listo para Impulsar tu Marca o Agendar una Cobertura?"
+                  : isGastronomyCategory
+                    ? "¿Listo para tu Experiencia Gastronómica?"
+                    : "¿Listo para tu Escapada Inolvidable?"}
             </h2>
             <p className="!text-white/95 text-sm md:text-base font-medium max-w-xl mx-auto leading-relaxed drop-shadow-sm">
               {isZooAquariumCategory
                 ? `Confirma horarios y requisitos directamente con ${establishment.name}, y coordina tu hospedaje cercano con 0% comisiones en Hoteles de Venezuela.`
                 : isCreatorCategory
-                ? `Reserva fechas disponibles en el calendario o conversa directamente con ${establishment.name} para coordinar tu próxima producción audiovisual o alianza comercial.`
-                : `Consulta disponibilidad en tiempo real directamente con el anfitrión de ${establishment.name} sin intermediarios ni comisiones adicionales.`}
+                  ? `Reserva fechas disponibles en el calendario o conversa directamente con ${establishment.name} para coordinar tu próxima producción audiovisual o alianza comercial.`
+                  : `Consulta disponibilidad en tiempo real directamente con el anfitrión de ${establishment.name} sin intermediarios ni comisiones adicionales.`}
             </p>
 
             <div className="pt-3 flex flex-col items-center justify-center gap-3">
@@ -2856,18 +2854,18 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                       isZooAquariumCategory
                         ? `Hola! Vi la ficha de ${establishment.name} en Hoteles de Venezuela y quisiera confirmar horarios de visita.`
                         : isCreatorCategory
-                        ? `Hola ${establishment.name}! Vi tu Web App en Hoteles de Venezuela y quisiera coordinar una cobertura o alianza.`
-                        : `Hola! Quisiera coordinar una reserva directa en ${establishment.name}.`
+                          ? `Hola ${establishment.name}! Vi tu Web App en Hoteles de Venezuela y quisiera coordinar una cobertura o alianza.`
+                          : `Hola! Quisiera coordinar una reserva directa en ${establishment.name}.`
                     }
                     className="!w-auto !bg-white hover:!bg-slate-50 !text-[#FF0096] !font-black !text-xs sm:!text-sm !px-8 !py-4 !rounded-2xl !shadow-xl hover:scale-105 transition-transform mx-auto"
                   >
                     {isZooAquariumCategory
                       ? "Consultar Horarios por WhatsApp"
                       : isCreatorCategory
-                      ? "Agendar Cobertura por WhatsApp"
-                      : isGastronomyCategory
-                        ? "Solicitar Mesa por WhatsApp"
-                        : "Contactar por WhatsApp"}
+                        ? "Agendar Cobertura por WhatsApp"
+                        : isGastronomyCategory
+                          ? "Solicitar Mesa por WhatsApp"
+                          : "Contactar por WhatsApp"}
                   </TrackedWhatsAppButton>
                 )}
               </div>

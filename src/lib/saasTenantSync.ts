@@ -81,7 +81,7 @@ export interface PreRegistrationSyncInput {
   hasHdvSeal?: boolean;
   isAdminSession?: boolean;
   isThemeParkZoo?: boolean;
-  ratingAvg?: number;
+  ratingAvg?: number | null;
   name: string;
   shortDescription: string;
   categoryName: string;
@@ -794,8 +794,13 @@ export async function syncPreRegistrationToAllDestinations(
     whatsapp: input.isThemeParkZoo ? cleanContactPhone || null : cleanContactPhone,
     ...(saasProfile.official_email ? { email: saasProfile.official_email } : {}),
     ...(saasProfile.official_website ? { website: saasProfile.official_website } : {}),
-    ...(input.isAdminSession && typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg) && input.ratingAvg > 0
-      ? { rating_avg: input.ratingAvg }
+    ...(input.isAdminSession && input.ratingAvg !== undefined
+      ? {
+          rating_avg:
+            typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg) && input.ratingAvg > 0
+              ? Number(Math.min(5, Math.max(1, input.ratingAvg)).toFixed(1))
+              : null,
+        }
       : {}),
     ...(input.isThemeParkZoo ? { price_level: "", hours: input.hours || "" } : {}),
     is_featured: Boolean(input.isFeatured),

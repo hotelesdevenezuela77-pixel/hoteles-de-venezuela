@@ -371,7 +371,9 @@ export function EstablishmentCard({
             </div>
 
             {/* Rating — Valoración de Google */}
-            {establishment.rating_avg > 0 && (
+            {typeof establishment.rating_avg === "number" &&
+              Number.isFinite(establishment.rating_avg) &&
+              establishment.rating_avg > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 mb-3">
                 <div
                   className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border ${isPriority ? "bg-amber-500/10 border-amber-500/20 text-amber-300" : "bg-amber-50 text-amber-700 border border-amber-100"}`}
@@ -666,7 +668,9 @@ export function EstablishmentListItem({
 
               {/* Rating & Price */}
               <div className="flex flex-col items-end gap-1.5 shrink-0 self-start">
-                {establishment.rating_avg > 0 && (
+                {typeof establishment.rating_avg === "number" &&
+                  Number.isFinite(establishment.rating_avg) &&
+                  establishment.rating_avg > 0 && (
                   <div
                     className={`flex items-center gap-1.5 px-3 py-1 rounded-xl border ${isPriority ? "bg-amber-500/10 border-amber-500/20 text-amber-300" : "bg-amber-50 text-amber-700 border border-amber-100"}`}
                     title="Valoración de Google verificada por Hoteles de Venezuela"
