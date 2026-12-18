@@ -1,10 +1,12 @@
 import { supabase } from "./supabase";
 import { isValidCommercialFolio, normalizeCommercialFolio } from "./commercialEmailTemplates";
 
-export type EmailOutboundStatus = "sent" | "failed" | "queued";
+export type EmailOutboundStatus = "sent" | "failed" | "queued" | "draft";
 
 export interface EmailOutboundPayload {
   body?: string;
+  body_html?: string | null;
+  slug?: string | null;
   template_key?: string | null;
   template_name?: string | null;
   recipient_role?: "recepcion_general" | "ventas_gerencia" | null;
@@ -28,6 +30,7 @@ export interface EmailOutboundLog {
   sender_email: string;
   subject: string;
   folio: string | null;
+  slug: string | null;
   template_name: string | null;
   body_text: string | null;
   status: EmailOutboundStatus;
@@ -36,11 +39,13 @@ export interface EmailOutboundLog {
   metadata: EmailOutboundPayload;
   created_by: string | null;
   created_at: string;
+  updated_at: string;
   // Alias retrocompatibles para consumidores existentes
   to_email: string;
   from_email: string;
   payload: EmailOutboundPayload;
   sent_at: string;
+  local_only?: boolean;
 }
 
 export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
@@ -56,9 +61,17 @@ export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
   const recipientEmail = String(raw?.recipient_email || raw?.to_email || "").trim();
   const senderEmail = String(raw?.sender_email || raw?.from_email || "").trim();
   const createdAt = String(raw?.created_at || raw?.sent_at || new Date().toISOString());
+  const updatedAt = String(raw?.updated_at || createdAt);
   const rawStatus = String(raw?.status || "sent").toLowerCase().trim();
   const status: EmailOutboundStatus =
-    rawStatus === "failed" ? "failed" : rawStatus === "queued" ? "queued" : "sent";
+    rawStatus === "draft"
+      ? "draft"
+      : rawStatus === "failed"
+        ? "failed"
+        : rawStatus === "queued"
+          ? "queued"
+          : "sent";
+  const slug = raw?.slug ?? meta.slug ?? payloadObj.slug ?? null;
   const templateName = raw?.template_name ?? meta.template_name ?? payloadObj.template_name ?? null;
   const bodyText = raw?.body_text ?? meta.body ?? payloadObj.body ?? null;
   const providerMessageId =
@@ -69,6 +82,7 @@ export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
     ...meta,
     ...payloadObj,
     body: bodyText ?? payloadObj.body ?? meta.body,
+    slug,
     template_name: templateName,
     provider_message_id: providerMessageId,
     error: errorMessage,
@@ -80,6 +94,7 @@ export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
     sender_email: senderEmail,
     subject: String(raw?.subject || ""),
     folio: raw?.folio ?? null,
+    slug,
     template_name: templateName,
     body_text: bodyText,
     status,
@@ -88,10 +103,12 @@ export function normalizeEmailOutboundLog(raw: any): EmailOutboundLog {
     metadata: mergedPayload,
     created_by: raw?.created_by ?? null,
     created_at: createdAt,
+    updated_at: updatedAt,
     to_email: recipientEmail,
     from_email: senderEmail,
     payload: mergedPayload,
-    sent_at: createdAt,
+    sent_at: updatedAt,
+    local_only: Boolean(raw?.local_only),
   };
 }
 
@@ -137,6 +154,177 @@ export interface ResendEmailStatusResult {
   error?: string;
 }
 
+const LOCAL_EMAIL_DRAFTS_STORAGE_KEY = "hdv_commercial_email_drafts_v1";
+
+function readLocalEmailDrafts(): EmailOutboundLog[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(LOCAL_EMAIL_DRAFTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(normalizeEmailOutboundLog) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalEmailDrafts(drafts: EmailOutboundLog[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LOCAL_EMAIL_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export interface SaveCommercialEmailDraftInput {
+  draft_id?: string | null;
+  to_email: string;
+  from_email?: string;
+  bcc?: string[];
+  bcc_backup_enabled?: boolean;
+  subject: string;
+  body: string;
+  body_html?: string;
+  folio?: string | null;
+  slug?: string | null;
+  include_signature: boolean;
+  template_key?: string | null;
+  template_name?: string | null;
+  recipient_role?: "recepcion_general" | "ventas_gerencia" | null;
+}
+
+export interface SaveCommercialEmailDraftResult {
+  draft: EmailOutboundLog;
+  persistedToSupabase: boolean;
+  error?: string;
+}
+
+export async function saveCommercialEmailDraft(
+  input: SaveCommercialEmailDraftInput
+): Promise<SaveCommercialEmailDraftResult> {
+  const nowIso = new Date().toISOString();
+  const cleanRecipient = input.to_email.trim();
+  const cleanSender = input.from_email?.trim() || "ventas@hotelesdevenezuela.com";
+  const cleanSubject = input.subject.trim() || "(Borrador sin asunto)";
+  const cleanFolio = input.folio?.trim()
+    ? normalizeCommercialFolio(input.folio)
+    : null;
+  const cleanSlug = input.slug?.trim() || null;
+
+  const metadata: EmailOutboundPayload = {
+    body: input.body,
+    body_html: input.body_html || null,
+    slug: cleanSlug,
+    template_key: input.template_key || "libre",
+    template_name: input.template_name || "Redacción libre",
+    recipient_role: input.recipient_role || null,
+    signature_included: input.include_signature,
+    bcc: input.bcc || [],
+    bcc_backup_enabled: Boolean(input.bcc_backup_enabled),
+  };
+
+  const rowPayload: Record<string, unknown> = {
+    recipient_email: cleanRecipient,
+    sender_email: cleanSender,
+    to_email: cleanRecipient,
+    from_email: cleanSender,
+    subject: cleanSubject,
+    folio: cleanFolio,
+    slug: cleanSlug,
+    template_name: input.template_name || "Redacción libre",
+    body_text: input.body,
+    status: "draft",
+    metadata,
+    payload: metadata,
+    updated_at: nowIso,
+  };
+
+  const isLocalId = Boolean(input.draft_id && input.draft_id.startsWith("local-draft-"));
+
+  try {
+    const query =
+      input.draft_id && !isLocalId
+        ? supabase
+            .from("email_outbound_logs")
+            .update(rowPayload)
+            .eq("id", input.draft_id)
+            .eq("status", "draft")
+            .select("*")
+            .maybeSingle()
+        : supabase
+            .from("email_outbound_logs")
+            .insert(rowPayload)
+            .select("*")
+            .maybeSingle();
+
+    const { data, error } = await query;
+    if (!error && data) {
+      const normalized = normalizeEmailOutboundLog({ ...data, local_only: false });
+      // Limpiar si antes existía como borrador local
+      if (input.draft_id && isLocalId) {
+        writeLocalEmailDrafts(
+          readLocalEmailDrafts().filter((d) => d.id !== input.draft_id)
+        );
+      }
+      return { draft: normalized, persistedToSupabase: true };
+    }
+
+    // Fallback local transparente si la migración SQL aún no se ejecutó en Supabase
+    const localDraft = normalizeEmailOutboundLog({
+      id: input.draft_id || `local-draft-${Date.now()}`,
+      ...rowPayload,
+      created_at: nowIso,
+      sent_at: nowIso,
+      local_only: true,
+    });
+    const prev = readLocalEmailDrafts().filter((d) => d.id !== localDraft.id);
+    writeLocalEmailDrafts([localDraft, ...prev]);
+    return {
+      draft: localDraft,
+      persistedToSupabase: false,
+      error: error?.message,
+    };
+  } catch (err: any) {
+    const localDraft = normalizeEmailOutboundLog({
+      id: input.draft_id || `local-draft-${Date.now()}`,
+      ...rowPayload,
+      created_at: nowIso,
+      sent_at: nowIso,
+      local_only: true,
+    });
+    const prev = readLocalEmailDrafts().filter((d) => d.id !== localDraft.id);
+    writeLocalEmailDrafts([localDraft, ...prev]);
+    return {
+      draft: localDraft,
+      persistedToSupabase: false,
+      error: err?.message,
+    };
+  }
+}
+
+export async function deleteCommercialEmailDraft(
+  draftId: string
+): Promise<{ deletedFromSupabase: boolean }> {
+  const isLocalId = draftId.startsWith("local-draft-");
+  writeLocalEmailDrafts(readLocalEmailDrafts().filter((d) => d.id !== draftId));
+
+  if (isLocalId) {
+    return { deletedFromSupabase: false };
+  }
+
+  try {
+    const { error } = await supabase
+      .from("email_outbound_logs")
+      .delete()
+      .eq("id", draftId)
+      .eq("status", "draft");
+    return { deletedFromSupabase: !error };
+  } catch {
+    return { deletedFromSupabase: false };
+  }
+}
+
 export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutboundLog[]> {
   let { data, error } = await supabase
     .from("email_outbound_logs")
@@ -159,7 +347,15 @@ export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutbound
     throw new Error(error.message || "No se pudo consultar el historial de correos enviados.");
   }
 
-  return (data || []).map(normalizeEmailOutboundLog);
+  const remoteLogs = (data || []).map(normalizeEmailOutboundLog);
+  const remoteIds = new Set(remoteLogs.map((l) => l.id));
+  const localDrafts = readLocalEmailDrafts().filter((d) => !remoteIds.has(d.id));
+
+  return [...localDrafts, ...remoteLogs].sort((a, b) => {
+    const ta = new Date(a.updated_at || a.created_at).getTime();
+    const tb = new Date(b.updated_at || b.created_at).getTime();
+    return tb - ta;
+  });
 }
 
 export async function sendCommercialEmail(

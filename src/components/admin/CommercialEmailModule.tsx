@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Clock,
   Copy,
+  Edit3,
   ExternalLink,
   Eye,
   FileText,
@@ -19,10 +20,12 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  Save,
   Search,
   Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Users,
   X,
   XCircle,
@@ -61,14 +64,16 @@ import {
 } from "@/lib/salesDepartmentStore";
 import {
   checkResendEmailStatus,
+  deleteCommercialEmailDraft,
   type EmailOutboundLog,
   fetchEmailOutboundLogs,
   type ResendEmailStatusResult,
+  saveCommercialEmailDraft,
   sendCommercialEmail,
 } from "@/lib/commercialEmailService";
 import { consumeContractEmailHandoff } from "@/lib/contractsService";
 
-type StatusFilter = "all" | "sent" | "failed" | "queued";
+type StatusFilter = "all" | "draft" | "sent" | "failed" | "queued";
 const DEFAULT_BCC_BACKUP_EMAIL = "hotelesdevenezuela77@gmail.com";
 
 function parseBccList(raw: string): string[] {
@@ -109,6 +114,8 @@ export function CommercialEmailModule() {
   const qc = useQueryClient();
 
   // Estado del compositor
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
   const [toEmail, setToEmail] = useState("");
   const [fromEmail, setFromEmail] = useState("");
   const [includeBccBackup, setIncludeBccBackup] = useState(true);
@@ -615,6 +622,144 @@ export function CommercialEmailModule() {
     }
   };
 
+  const saveDraftMutation = useMutation({
+    mutationFn: async () => {
+      const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+      const activeRole = RECIPIENT_ROLE_OPTIONS.find((r) => r.key === recipientRole);
+      const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
+      const baseTemplateName = activeTemplate?.name || "Redacción libre";
+      const parsedBcc = includeBccBackup ? parseBccList(bccEmails) : [];
+      const derivedSlug =
+        selectedPreReg?.slug ||
+        (() => {
+          const urlInBody = extractPreRegistrationUrlFromBody(body);
+          if (!urlInBody) return null;
+          try {
+            return new URL(urlInBody).searchParams.get("slug");
+          } catch {
+            return null;
+          }
+        })();
+
+      return saveCommercialEmailDraft({
+        draft_id: activeDraftId,
+        to_email: toEmail,
+        from_email: fromEmail.trim() || DEFAULT_COMMERCIAL_FROM_EMAIL,
+        bcc: parsedBcc,
+        bcc_backup_enabled: includeBccBackup,
+        subject,
+        body,
+        body_html: fullEmailPreviewHtml,
+        folio: validFolio,
+        slug: derivedSlug,
+        include_signature: includeSignature,
+        template_key: selectedTemplateKey,
+        template_name: activeRole ? `${baseTemplateName} · ${activeRole.shortLabel}` : baseTemplateName,
+        recipient_role: recipientRole,
+      });
+    },
+    onSuccess: async (res) => {
+      setActiveDraftId(res.draft.id);
+      await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+      void qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
+      setFeedback({
+        type: res.persistedToSupabase ? "success" : "warning",
+        title: res.persistedToSupabase
+          ? "Borrador guardado en Supabase (email_outbound_logs)"
+          : "Borrador guardado localmente (pendiente migración SQL en Supabase)",
+        detail: res.persistedToSupabase
+          ? `Se guardó el borrador "${res.draft.subject}"${
+              res.draft.recipient_email ? ` para ${res.draft.recipient_email}` : ""
+            }. Puedes retomarlo en cualquier momento desde la pestaña Borradores.`
+          : `Se guardó el borrador en respaldo local (${res.error || "status='draft' aún no habilitado en BD"}). Ejecuta supabase/migrations/20261218_email_outbound_drafts_support.sql en Supabase para sincronizarlo en la nube.`,
+      });
+    },
+    onError: (err: Error) => {
+      setFeedback({
+        type: "error",
+        title: "No se pudo guardar el borrador",
+        detail: err.message || "Ocurrió un error al guardar el borrador.",
+      });
+    },
+  });
+
+  const handleSaveDraftClick = () => {
+    setFeedback(null);
+    if (!toEmail.trim() && !subject.trim() && !body.trim()) {
+      setFeedback({
+        type: "error",
+        title: "Borrador vacío",
+        detail: "Escribe al menos el destinatario, el asunto o el cuerpo antes de guardar un borrador.",
+      });
+      return;
+    }
+    saveDraftMutation.mutate();
+  };
+
+  const handleLoadDraft = (draft: EmailOutboundLog) => {
+    const meta = draft.metadata || draft.payload || {};
+    setActiveDraftId(draft.id);
+    setToEmail(draft.recipient_email || draft.to_email || "");
+    const sender = draft.sender_email || draft.from_email || "";
+    setFromEmail(sender && sender !== DEFAULT_COMMERCIAL_FROM_EMAIL ? sender : "");
+    setFolio(draft.folio || "");
+    setFolioWarning(null);
+    setSubject(draft.subject === "(Borrador sin asunto)" ? "" : draft.subject || "");
+    setBody(draft.body_text || meta.body || "");
+    if (meta.template_key) setSelectedTemplateKey(meta.template_key);
+    if (meta.recipient_role === "recepcion_general" || meta.recipient_role === "ventas_gerencia") {
+      setRecipientRole(meta.recipient_role);
+    }
+    if (typeof meta.signature_included === "boolean") {
+      setIncludeSignature(meta.signature_included);
+    }
+    if (typeof meta.bcc_backup_enabled === "boolean") {
+      setIncludeBccBackup(meta.bcc_backup_enabled);
+    }
+    if (Array.isArray(meta.bcc) && meta.bcc.length > 0) {
+      setBccEmails(meta.bcc.join(", "));
+    }
+    setSelectedLog(null);
+    setFeedback({
+      type: "success",
+      title: "Borrador cargado en el compositor",
+      detail: `Editando borrador "${draft.subject}". Puedes continuar modificándolo, guardarlo de nuevo o pulsar "Enviar Correo".`,
+    });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleDeleteDraft = async (draft: EmailOutboundLog) => {
+    if (draft.status !== "draft") return;
+    const confirmed = window.confirm(
+      `¿Eliminar el borrador "${draft.subject}"${
+        draft.recipient_email ? ` (${draft.recipient_email})` : ""
+      }? Esta acción no afecta ningún correo ya enviado.`
+    );
+    if (!confirmed) return;
+
+    setDeletingDraftId(draft.id);
+    try {
+      await deleteCommercialEmailDraft(draft.id);
+      if (activeDraftId === draft.id) {
+        setActiveDraftId(null);
+      }
+      if (selectedLog?.id === draft.id) {
+        setSelectedLog(null);
+      }
+      await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+      void qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
+      setFeedback({
+        type: "success",
+        title: "Borrador eliminado",
+        detail: `Se descartó el borrador "${draft.subject}".`,
+      });
+    } finally {
+      setDeletingDraftId(null);
+    }
+  };
+
   const sendMutation = useMutation({
     mutationFn: async () => {
       const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
@@ -652,6 +797,13 @@ export function CommercialEmailModule() {
       const bccSummary = bccUsed.length > 0 ? ` · Copia oculta (BCC): ${bccUsed.join(", ")}` : "";
 
       if (res.ok && res.status === "sent") {
+        // Si este envío provino de un borrador guardado, eliminamos el borrador ya despachado
+        if (activeDraftId) {
+          await deleteCommercialEmailDraft(activeDraftId).catch(() => {});
+          setActiveDraftId(null);
+          await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
+          void qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
+        }
         setFeedback({
           type: persistedOk ? "success" : "warning",
           title: persistedOk
@@ -766,10 +918,11 @@ export function CommercialEmailModule() {
 
   const stats = useMemo(() => {
     const total = logs.length;
+    const drafts = logs.filter((l) => l.status === "draft").length;
     const sent = logs.filter((l) => l.status === "sent").length;
     const failed = logs.filter((l) => l.status === "failed").length;
     const queued = logs.filter((l) => l.status === "queued").length;
-    return { total, sent, failed, queued };
+    return { total, drafts, sent, failed, queued };
   }, [logs]);
 
   const filteredLogs = useMemo(() => {
@@ -1657,31 +1810,67 @@ export function CommercialEmailModule() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <p className="text-xs text-slate-500">
-              Se envía en formato dual <strong>HTML + texto plano</strong> sin adjuntos pesados y queda trazado en{" "}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">
-                email_outbound_logs
-              </code>
-              .
-            </p>
-            <button
-              type="submit"
-              disabled={sendMutation.isPending}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-95 disabled:opacity-60 cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
-            >
-              {sendMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Enviando correo...
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4" />
-                  Enviar Correo
-                </>
+            <div className="space-y-1">
+              <p className="text-xs text-slate-500">
+                Se envía en formato dual <strong>HTML + texto plano</strong> sin adjuntos pesados y queda trazado en{" "}
+                <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">
+                  email_outbound_logs
+                </code>
+                .
+              </p>
+              {activeDraftId && (
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-[11px] font-bold text-[#9B00CC]">
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Editando borrador guardado</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDraftId(null)}
+                    className="underline text-slate-600 hover:text-[#0e011f] cursor-pointer ml-1"
+                  >
+                    Guardar como nuevo
+                  </button>
+                </div>
               )}
-            </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSaveDraftClick}
+                disabled={saveDraftMutation.isPending || sendMutation.isPending}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-[#0e011f] bg-slate-100 hover:bg-slate-200 border border-slate-300 shadow-xs transition-all disabled:opacity-60 cursor-pointer"
+              >
+                {saveDraftMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-[#00C8D4]" />
+                    Guardando...
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4 text-[#00C8D4]" />
+                    {activeDraftId ? "Actualizar Borrador" : "Guardar como Borrador"}
+                  </>
+                )}
+              </button>
+
+              <button
+                type="submit"
+                disabled={sendMutation.isPending || saveDraftMutation.isPending}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold text-white shadow-sm transition-all hover:opacity-95 disabled:opacity-60 cursor-pointer"
+                style={{ background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)" }}
+              >
+                {sendMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Enviando correo...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    Enviar Correo
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </section>
@@ -1710,6 +1899,17 @@ export function CommercialEmailModule() {
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
               Total: {stats.total}
             </span>
+            <button
+              type="button"
+              onClick={() => setStatusFilter(statusFilter === "draft" ? "all" : "draft")}
+              className={`px-3 py-1 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                statusFilter === "draft"
+                  ? "bg-[#9B00CC] text-white border-[#9B00CC]"
+                  : "bg-purple-50 text-[#9B00CC] border-purple-200 hover:bg-purple-100"
+              }`}
+            >
+              Borradores: {stats.drafts}
+            </button>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               Enviados: {stats.sent}
             </span>
@@ -1733,6 +1933,34 @@ export function CommercialEmailModule() {
           </div>
         </div>
 
+        {/* Pestañas rápidas: Todos / Borradores / Enviados / Fallidos */}
+        <div className="px-6 pt-3 pb-2 bg-white border-b border-slate-100 flex flex-wrap items-center gap-2">
+          {(
+            [
+              { key: "all", label: `Todos (${stats.total})` },
+              { key: "draft", label: `Borradores (${stats.drafts})` },
+              { key: "sent", label: `Enviados (${stats.sent})` },
+              { key: "failed", label: `Fallidos (${stats.failed})` },
+            ] as Array<{ key: StatusFilter; label: string }>
+          ).map((tab) => {
+            const active = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  active
+                    ? "bg-[#0e011f] text-white shadow-xs"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Barra de búsqueda y filtro */}
         <div className="px-6 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
@@ -1754,6 +1982,7 @@ export function CommercialEmailModule() {
               className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/40 focus:border-[#00C8D4]"
             >
               <option value="all">Todos los estados</option>
+              <option value="draft">Solo borradores (draft)</option>
               <option value="sent">Solo enviados (sent)</option>
               <option value="failed">Solo fallidos (failed)</option>
               <option value="queued">En cola (queued)</option>
@@ -1818,15 +2047,18 @@ export function CommercialEmailModule() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredLogs.map((log) => {
+                  const isDraft = log.status === "draft";
                   const isSent = log.status === "sent";
                   const isQueued = log.status === "queued";
-                  const displayRecipient = log.recipient_email || log.to_email;
+                  const displayRecipient = log.recipient_email || log.to_email || "(Sin destinatario)";
                   const displayTemplate = log.template_name || log.payload?.template_name || "Redacción libre";
-                  const displayDate = log.created_at || log.sent_at;
+                  const displayDate = log.updated_at || log.created_at || log.sent_at;
                   return (
                     <tr
                       key={log.id}
-                      className="hover:bg-slate-50/80 transition-colors"
+                      className={`hover:bg-slate-50/80 transition-colors ${
+                        activeDraftId === log.id ? "bg-purple-50/40" : ""
+                      }`}
                     >
                       <td className="py-3.5 px-4 max-w-[320px]">
                         <p className="font-bold text-[#0e011f] truncate">{displayRecipient}</p>
@@ -1842,7 +2074,12 @@ export function CommercialEmailModule() {
                         )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        {isSent ? (
+                        {isDraft ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-50 text-[#9B00CC] border border-purple-200">
+                            <Edit3 className="w-3.5 h-3.5" />
+                            Borrador
+                          </span>
+                        ) : isSent ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             Enviado
@@ -1874,15 +2111,45 @@ export function CommercialEmailModule() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedLog(log)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer transition-opacity hover:opacity-90"
-                          style={{ backgroundColor: "#00C8D4" }}
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          Consultar
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {isDraft ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleLoadDraft(log)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer transition-opacity hover:opacity-90"
+                                style={{ backgroundColor: "#9B00CC" }}
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                                Cargar / Editar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteDraft(log)}
+                                disabled={deletingDraftId === log.id}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer disabled:opacity-50"
+                                title="Eliminar borrador"
+                              >
+                                {deletingDraftId === log.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                                Eliminar
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedLog(log)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white cursor-pointer transition-opacity hover:opacity-90"
+                              style={{ backgroundColor: "#00C8D4" }}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Consultar
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1909,11 +2176,13 @@ export function CommercialEmailModule() {
                   className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                   style={{
                     backgroundColor:
-                      selectedLog.status === "sent"
-                        ? "#10B981"
-                        : selectedLog.status === "queued"
-                          ? "#F59E0B"
-                          : "#FF0096",
+                      selectedLog.status === "draft"
+                        ? "#9B00CC"
+                        : selectedLog.status === "sent"
+                          ? "#10B981"
+                          : selectedLog.status === "queued"
+                            ? "#F59E0B"
+                            : "#FF0096",
                   }}
                 >
                   <FileText className="w-4 h-4 text-white" />
@@ -1948,11 +2217,13 @@ export function CommercialEmailModule() {
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                   <span className="text-slate-400 font-bold uppercase block">Estado / Folio</span>
                   <span className="text-[#0f172a] font-semibold">
-                    {selectedLog.status === "sent"
-                      ? "Enviado (sent)"
-                      : selectedLog.status === "queued"
-                        ? "En cola (queued)"
-                        : "Fallido (failed)"}
+                    {selectedLog.status === "draft"
+                      ? "Borrador (draft)"
+                      : selectedLog.status === "sent"
+                        ? "Enviado (sent)"
+                        : selectedLog.status === "queued"
+                          ? "En cola (queued)"
+                          : "Fallido (failed)"}
                     {selectedLog.folio ? ` · ${selectedLog.folio}` : " · Sin folio"}
                   </span>
                 </div>
