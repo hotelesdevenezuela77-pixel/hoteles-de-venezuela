@@ -65,7 +65,8 @@ import { ZooAquariumDashboard } from "@/components/zoo/ZooAquariumDashboard";
 import { isZooOrAquarium } from "@/types/zooAquarium";
 import { SecurityAuditDashboard } from "@/components/security/SecurityAuditDashboard";
 import { getHotelSpaces } from "@/lib/hospitalityOperationsSync";
-import { Waves, Compass, Camera, Utensils, Anchor, Car, Ship, PawPrint } from "lucide-react";
+import { Waves, Compass, Camera, Utensils, Anchor, Car, Ship, PawPrint, Lock, Unlock, Crown } from "lucide-react";
+import { OFFICIAL_WHATSAPP_NUMBER } from "../config/whatsapp";
 
 
 
@@ -101,6 +102,9 @@ interface Establishment {
   cedula_representante?: string;
   telefono_verificacion?: string;
   document_notes?: string;
+  max_rooms_limit?: number | null;
+  max_photos_per_room?: number | null;
+  membership_unlocked?: boolean;
 }
 
 interface Reservation {
@@ -926,6 +930,8 @@ export function OwnerDashboard() {
   // Rooms Management State
   const [rooms, setRooms] = useState<any[]>([]);
   const [loadingRooms, setLoadingRooms] = useState(false);
+  const [roomLimitModalOpen, setRoomLimitModalOpen] = useState(false);
+  const [roomLimitErrorMsg, setRoomLimitErrorMsg] = useState<string | null>(null);
 
   // Manual Reservation Modal State (Reservas directas por teléfono, WhatsApp o recepción)
   const [manualResModalOpen, setManualResModalOpen] = useState(false);
@@ -1745,7 +1751,18 @@ export function OwnerDashboard() {
             has_hdv_seal: Boolean(e.has_hdv_seal),
             is_circuito_excelencia: !!e.is_circuito_excelencia,
             hours: e.hours || "",
-            category_metadata: e.category_metadata || null
+            category_metadata: e.category_metadata || null,
+            max_rooms_limit:
+              e.max_rooms_limit === null
+                ? null
+                : typeof e.max_rooms_limit === "number" && Number.isFinite(e.max_rooms_limit)
+                ? e.max_rooms_limit
+                : 50,
+            max_photos_per_room:
+              typeof e.max_photos_per_room === "number" && Number.isFinite(e.max_photos_per_room)
+                ? e.max_photos_per_room
+                : 5,
+            membership_unlocked: Boolean(e.membership_unlocked)
           }));
         }
       } catch (dbErr) {
@@ -2574,6 +2591,17 @@ export function OwnerDashboard() {
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCalendarEst) return;
+
+    // Blindaje preventivo en UI (respeta liberación por membresía activa)
+    if (isRoomLimitReached) {
+      setRoomLimitErrorMsg(
+        `Límite de habitaciones alcanzado para tu plan actual (máx. ${maxRoomsLimit} unidades). Activa tu membresía para liberar la capacidad completa.`
+      );
+      setNewRoomModalOpen(false);
+      setRoomLimitModalOpen(true);
+      return;
+    }
+
     try {
       const targetEstObj = establishments.find(est => Number(est.id) === Number(selectedCalendarEst));
       const resolvedEst = await resolveRealEstablishmentForLead({
@@ -2607,9 +2635,30 @@ export function OwnerDashboard() {
           insertedRoom = data[0];
           savedInSupabase = true;
         } else if (error) {
+          const errMsg = String(error.message || "");
+          const isDbLimitRejection =
+            error.code === "P0001" ||
+            errMsg.toLowerCase().includes("límite de habitaciones") ||
+            errMsg.toLowerCase().includes("limite de habitaciones");
+          if (isDbLimitRejection) {
+            setRoomLimitErrorMsg(
+              errMsg ||
+                `Límite de habitaciones alcanzado para tu plan actual (máx. ${maxRoomsLimit} unidades). Activa tu membresía para liberar la capacidad completa.`
+            );
+            setNewRoomModalOpen(false);
+            setRoomLimitModalOpen(true);
+            return;
+          }
           console.warn("Supabase room insert failed, saving local fallback:", error.message || error);
         }
-      } catch (err) {
+      } catch (err: any) {
+        const errMsg = String(err?.message || "");
+        if (errMsg.toLowerCase().includes("límite de habitaciones")) {
+          setRoomLimitErrorMsg(errMsg);
+          setNewRoomModalOpen(false);
+          setRoomLimitModalOpen(true);
+          return;
+        }
         console.warn("Supabase room insert error, saving to local custom rooms:", err);
       }
 
@@ -2931,6 +2980,14 @@ export function OwnerDashboard() {
     setDragActive(prev => ({ ...prev, [roomId]: false }));
 
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      const existingCount = (roomPhotos[roomId] || []).length;
+      if (!isMembershipUnlocked && existingCount >= maxPhotosPerRoom) {
+        setRoomLimitErrorMsg(
+          `Has alcanzado el límite de ${maxPhotosPerRoom} fotos por habitación para tu plan actual. Activa tu membresía para ampliar tu galería sin restricciones.`
+        );
+        setRoomLimitModalOpen(true);
+        return;
+      }
       const file = e.dataTransfer.files[0];
       const reader = new FileReader();
       reader.onload = () => {
@@ -4144,6 +4201,33 @@ export function OwnerDashboard() {
     ? { label: "Programa 50 Fundadores", price: "Exonerado · $0 USD" }
     : { label: "Plan Esencial Anual", price: "$180 USD/Año" };
   const totalRooms = establishmentRooms.reduce((sum, r) => sum + (r.quantity || 1), 0);
+
+  // Límites de capacidad y liberación por membresía activa (Fundadores / Prestigio vs. Membresía Activa)
+  const isMembershipUnlocked =
+    Boolean(activeEstablishment?.membership_unlocked) ||
+    activeEstablishment?.max_rooms_limit === null;
+  const maxRoomsLimit =
+    typeof activeEstablishment?.max_rooms_limit === "number" &&
+    Number.isFinite(activeEstablishment.max_rooms_limit) &&
+    activeEstablishment.max_rooms_limit > 0
+      ? activeEstablishment.max_rooms_limit
+      : 50;
+  const maxPhotosPerRoom =
+    typeof activeEstablishment?.max_photos_per_room === "number" &&
+    Number.isFinite(activeEstablishment.max_photos_per_room) &&
+    activeEstablishment.max_photos_per_room > 0
+      ? activeEstablishment.max_photos_per_room
+      : 5;
+  const currentUnitsCount = establishmentRooms.length;
+  const roomUsagePercent = isMembershipUnlocked
+    ? 0
+    : Math.min(100, Math.round((currentUnitsCount / maxRoomsLimit) * 100));
+  const isRoomLimitWarning =
+    !isMembershipUnlocked && roomUsagePercent >= 80 && currentUnitsCount < maxRoomsLimit;
+  const isRoomLimitReached = !isMembershipUnlocked && currentUnitsCount >= maxRoomsLimit;
+  const roomLimitUpgradeWhatsAppUrl = `https://wa.me/${OFFICIAL_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    `Hola equipo Hoteles de Venezuela, soy de "${activeEstablishment?.name || "Mi Establecimiento"}" y deseo solicitar ampliación de capacidad en tiempo real (unidades actuales: ${currentUnitsCount}/${maxRoomsLimit}).`
+  )}`;
 
   // Dynamic occupancy count for today (strictly scoped to activeEstablishment)
   const todayStr = new Date().toISOString().split("T")[0];
@@ -5449,14 +5533,52 @@ export function OwnerDashboard() {
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={openManualReservationModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4 stroke-[2.5] text-white" />
-                <span>Nueva Reserva Manual</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                {isMembershipUnlocked ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-black uppercase tracking-wider">
+                    <Unlock className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Membresía Activa · Capacidad liberada</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoomLimitErrorMsg(null);
+                      setRoomLimitModalOpen(true);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer ${
+                      isRoomLimitReached
+                        ? "bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100"
+                        : isRoomLimitWarning
+                        ? "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100"
+                        : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                    }`}
+                    title="Ver detalle de capacidad y opciones de liberación"
+                  >
+                    <Lock
+                      className={`w-3.5 h-3.5 ${
+                        isRoomLimitReached
+                          ? "text-rose-500"
+                          : isRoomLimitWarning
+                          ? "text-amber-500"
+                          : "text-[#00C8D4]"
+                      }`}
+                    />
+                    <span className="tabular-nums">
+                      Unidades activas: {currentUnitsCount} / {maxRoomsLimit} · Plan Fundador / Prestigio
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={openManualReservationModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer shrink-0"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5] text-white" />
+                  <span>Nueva Reserva Manual</span>
+                </button>
+              </div>
             </div>
 
             {manualResFeedback && (
@@ -5786,9 +5908,32 @@ export function OwnerDashboard() {
             {operacionesSubTab === "timeline" && (
               <div className="space-y-6 text-left animate-in fade-in duration-200">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Calendario Timeline PMS & Asignador</h3>
-                    <p className="text-xs text-gray-400 mt-1">Arrastra y suelta reservaciones horizontalmente para cambiar fechas, o verticalmente para reasignar habitaciones.</p>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Calendario Timeline PMS & Asignador</h3>
+                      {isMembershipUnlocked ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-black uppercase tracking-wider">
+                          <Unlock className="w-3 h-3 text-emerald-600" />
+                          <span>Membresía Activa · Capacidad liberada</span>
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[9px] font-black uppercase tracking-wider tabular-nums ${
+                            isRoomLimitReached
+                              ? "bg-rose-50 border-rose-200 text-rose-700"
+                              : isRoomLimitWarning
+                              ? "bg-amber-50 border-amber-200 text-amber-800"
+                              : "bg-slate-50 border-slate-200 text-slate-500"
+                          }`}
+                        >
+                          <Lock className="w-3 h-3" />
+                          <span>
+                            {currentUnitsCount} / {maxRoomsLimit} unidades
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-400">Arrastra y suelta reservaciones horizontalmente para cambiar fechas, o verticalmente para reasignar habitaciones.</p>
                   </div>
 
                   {/* Month navigation controls */}
@@ -6070,6 +6215,153 @@ export function OwnerDashboard() {
               </div>
             </div>
 
+            {/* Barra de Capacidad de Unidades y Estado de Membresía */}
+            {isMembershipUnlocked ? (
+              <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Unlock className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-800 uppercase tracking-wider">
+                      Membresía Activa · Capacidad liberada
+                    </span>
+                    <p className="text-[11px] text-emerald-700 font-medium">
+                      Tu establecimiento opera sin límite de habitaciones ni restricciones de galería (0% comisiones por reserva).
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider tabular-nums">
+                  {currentUnitsCount} unidades activas · Ilimitado
+                </span>
+              </div>
+            ) : (
+              <div
+                className={`rounded-2xl p-4 sm:p-5 border shadow-2xs space-y-3 ${
+                  isRoomLimitReached
+                    ? "bg-rose-50/70 border-rose-200"
+                    : isRoomLimitWarning
+                    ? "bg-amber-50/80 border-amber-200"
+                    : "bg-white border-slate-200/90"
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs ${
+                        isRoomLimitReached
+                          ? "bg-[#FF0096]"
+                          : isRoomLimitWarning
+                          ? "bg-amber-500"
+                          : "bg-[#00C8D4]"
+                      }`}
+                    >
+                      {isRoomLimitReached ? (
+                        <Lock className="w-5 h-5 text-white" />
+                      ) : (
+                        <Building2 className="w-5 h-5 text-white" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs sm:text-sm font-black text-slate-800 tabular-nums">
+                          Unidades activas: {currentUnitsCount} / {maxRoomsLimit} · Plan Fundador / Prestigio
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider text-white tabular-nums ${
+                            isRoomLimitReached
+                              ? "bg-[#FF0096]"
+                              : isRoomLimitWarning
+                              ? "bg-amber-500"
+                              : "bg-[#00C8D4]"
+                          }`}
+                        >
+                          {roomUsagePercent}% usado
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                        Incluye hasta <strong>{maxRoomsLimit} habitaciones/unidades</strong> y{" "}
+                        <strong>{maxPhotosPerRoom} fotos por unidad</strong>. Al activar tu membresía paga la capacidad se libera automáticamente.
+                      </p>
+                    </div>
+                  </div>
+
+                  {isRoomLimitReached && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoomLimitErrorMsg(null);
+                        setRoomLimitModalOpen(true);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-[11px] font-black uppercase tracking-wider shadow-sm cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+                    >
+                      <Crown className="w-3.5 h-3.5 text-white" />
+                      <span>Liberar Capacidad</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Barra de progreso */}
+                <div className="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isRoomLimitReached
+                        ? "bg-gradient-to-r from-[#FF0096] to-[#9B00CC]"
+                        : isRoomLimitWarning
+                        ? "bg-amber-500"
+                        : "bg-[#00C8D4]"
+                    }`}
+                    style={{ width: `${roomUsagePercent}%` }}
+                  />
+                </div>
+
+                {/* Aviso sutil en ámbar al >= 80% */}
+                {isRoomLimitWarning && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs text-amber-800 font-semibold">
+                    <span className="flex items-center gap-1.5">
+                      <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+                      <span>
+                        Has alcanzado el {roomUsagePercent}% de tu capacidad incluida ({currentUnitsCount}/{maxRoomsLimit}). Activa tu membresía antes de llegar al tope.
+                      </span>
+                    </span>
+                    <Link
+                      href="/membresias"
+                      className="text-[11px] font-black text-[#9B00CC] hover:underline uppercase tracking-wider shrink-0"
+                    >
+                      Ver Planes de Membresía →
+                    </Link>
+                  </div>
+                )}
+
+                {/* Salidas claras al 100% */}
+                {isRoomLimitReached && (
+                  <div className="pt-2 border-t border-rose-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs font-bold text-rose-700">
+                      Límite de habitaciones alcanzado para tu plan actual (máx. {maxRoomsLimit} unidades). Activa tu membresía para liberar la capacidad completa.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Link
+                        href="/membresias"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-[11px] font-black uppercase tracking-wider shadow-xs"
+                      >
+                        <Crown className="w-3.5 h-3.5 text-white" />
+                        <span>Activar Membresía y liberar límites</span>
+                      </Link>
+                      <a
+                        href={roomLimitUpgradeWhatsAppUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-[11px] font-black uppercase tracking-wider shadow-xs"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 text-white" />
+                        <span>Solicitar ampliación en tiempo real</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Unidades Operativas y Catálogo de Habitaciones</h3>
@@ -6097,7 +6389,14 @@ export function OwnerDashboard() {
                 </button>
 
                 <button
+                  type="button"
+                  disabled={isRoomLimitReached}
                   onClick={() => {
+                    if (isRoomLimitReached) {
+                      setRoomLimitErrorMsg(null);
+                      setRoomLimitModalOpen(true);
+                      return;
+                    }
                     setRoomFormData({
                       name: "",
                       description: "",
@@ -6111,10 +6410,15 @@ export function OwnerDashboard() {
                     });
                     setNewRoomModalOpen(true);
                   }}
-                  className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md hover:scale-102 transition-all shrink-0"
+                  title={
+                    isRoomLimitReached
+                      ? `Límite de ${maxRoomsLimit} unidades alcanzado. Activa tu membresía para liberar la capacidad completa.`
+                      : "Agregar nueva unidad operativa"
+                  }
+                  className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md hover:scale-102 transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Agregar Unidad Operativa</span>
+                  {isRoomLimitReached ? <Lock className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  <span>{isRoomLimitReached ? `Límite Alcanzado (${currentUnitsCount}/${maxRoomsLimit})` : "Agregar Unidad Operativa"}</span>
                 </button>
               </div>
             </div>
@@ -6312,7 +6616,22 @@ export function OwnerDashboard() {
                       {/* Photo manager Drag and Drop */}
                       <div className="lg:col-span-2 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gray-100">
-                          <span className="text-[10px] uppercase font-extrabold text-gray-500 tracking-wider">Galería Fotográfica de Habitación</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] uppercase font-extrabold text-gray-500 tracking-wider">
+                              Galería Fotográfica de Habitación
+                            </span>
+                            {!isMembershipUnlocked && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-black tabular-nums ${
+                                  photos.length >= maxPhotosPerRoom
+                                    ? "bg-amber-100 text-amber-800 border border-amber-200"
+                                    : "bg-slate-100 text-slate-500 border border-slate-200"
+                                }`}
+                              >
+                                {photos.length} / {maxPhotosPerRoom} fotos
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={async () => {
@@ -6364,24 +6683,35 @@ export function OwnerDashboard() {
                               multiple
                               onChange={e => {
                                 if (e.target.files && e.target.files[0]) {
-                                   const file = e.target.files[0];
-                                   const reader = new FileReader();
-                                   reader.onload = () => {
-                                     const base64 = reader.result as string;
-                                     setRoomPhotos(prev => {
-                                       const current = prev[room.id] || [];
-                                       const updated = [...current, base64];
-                                       localStorage.setItem("hdv_room_photos", JSON.stringify({ ...prev, [room.id]: updated }));
-                                       syncRoomPhotosToSupabase(room.id, updated);
-                                       if (typeof window !== "undefined") {
-                                         window.dispatchEvent(new Event("hdv_room_photos_updated"));
-                                         window.dispatchEvent(new Event("hdv_custom_rooms_updated"));
-                                       }
-                                       return { ...prev, [room.id]: updated };
-                                     });
-                                   };
-                                   reader.readAsDataURL(file);
-                                 }
+                                  if (!isMembershipUnlocked && photos.length >= maxPhotosPerRoom) {
+                                    setRoomLimitErrorMsg(
+                                      `Has alcanzado el límite de ${maxPhotosPerRoom} fotos por habitación para tu plan actual. Activa tu membresía para ampliar tu galería sin restricciones.`
+                                    );
+                                    setRoomLimitModalOpen(true);
+                                    e.target.value = "";
+                                    return;
+                                  }
+                                  const file = e.target.files[0];
+                                  const reader = new FileReader();
+                                  reader.onload = () => {
+                                    const base64 = reader.result as string;
+                                    setRoomPhotos(prev => {
+                                      const current = prev[room.id] || [];
+                                      if (!isMembershipUnlocked && current.length >= maxPhotosPerRoom) {
+                                        return prev;
+                                      }
+                                      const updated = [...current, base64];
+                                      localStorage.setItem("hdv_room_photos", JSON.stringify({ ...prev, [room.id]: updated }));
+                                      syncRoomPhotosToSupabase(room.id, updated);
+                                      if (typeof window !== "undefined") {
+                                        window.dispatchEvent(new Event("hdv_room_photos_updated"));
+                                        window.dispatchEvent(new Event("hdv_custom_rooms_updated"));
+                                      }
+                                      return { ...prev, [room.id]: updated };
+                                    });
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
                               }}
                               className="absolute inset-0 opacity-0 cursor-pointer"
                             />
@@ -7511,6 +7841,110 @@ export function OwnerDashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Modal de Límite de Habitaciones / Liberación de Capacidad */}
+      {roomLimitModalOpen && typeof document !== "undefined" && createPortal(
+        <div
+          className="fixed inset-0 flex items-start sm:items-center justify-center pt-16 sm:pt-20 pb-6 px-3 sm:px-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+          style={{ zIndex: 100000 }}
+          onClick={() => setRoomLimitModalOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[calc(100vh-5.5rem)] flex flex-col overflow-hidden border border-slate-200 my-auto text-left"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="shrink-0 bg-white border-b border-slate-200 px-5 sm:px-6 py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#FF0096] to-[#9B00CC] text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <Crown className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#00C8D4] block truncate">
+                    {activeEstablishment?.name || "Plan Fundador / Prestigio"}
+                  </span>
+                  <h3 className="font-serif font-black text-base sm:text-lg text-slate-800 leading-tight">
+                    {isRoomLimitReached ? "Capacidad del Plan Alcanzada" : "Capacidad y Límites de tu Plan"}
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRoomLimitModalOpen(false)}
+                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                title="Cerrar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto min-h-0 p-5 sm:p-6 space-y-4">
+              {roomLimitErrorMsg && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span>{roomLimitErrorMsg}</span>
+                </div>
+              )}
+
+              <div className="bg-[#F8FAFC] border border-slate-200/90 rounded-2xl p-4 space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-black text-slate-700">
+                  <span>Unidades activas</span>
+                  <span className="tabular-nums text-[#FF0096]">
+                    {currentUnitsCount} / {maxRoomsLimit} · Plan Fundador / Prestigio
+                  </span>
+                </div>
+                <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${
+                      isRoomLimitReached
+                        ? "bg-gradient-to-r from-[#FF0096] to-[#9B00CC]"
+                        : isRoomLimitWarning
+                        ? "bg-amber-500"
+                        : "bg-[#00C8D4]"
+                    }`}
+                    style={{ width: `${roomUsagePercent}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Tu plan actual permite hasta <strong>{maxRoomsLimit} habitaciones/unidades</strong> y{" "}
+                  <strong>{maxPhotosPerRoom} fotos por habitación</strong>. Al activar una membresía paga (Connect, Pro o Elite Corporativo), los límites se liberan automáticamente manteniendo <strong>0% comisiones por reserva</strong>.
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <Link
+                  href="/membresias"
+                  onClick={() => setRoomLimitModalOpen(false)}
+                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white text-xs font-black uppercase tracking-wider shadow-md flex items-center justify-center gap-2 transition-all"
+                >
+                  <Crown className="w-4 h-4 text-white" />
+                  <span>Activar Membresía y liberar límites</span>
+                </Link>
+
+                <a
+                  href={roomLimitUpgradeWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3 px-4 rounded-2xl bg-[#00C8D4] hover:bg-[#00b0bd] text-white text-xs font-black uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 transition-all"
+                >
+                  <MessageSquare className="w-4 h-4 text-white" />
+                  <span>Solicitar ampliación en tiempo real</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="shrink-0 px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200/80 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setRoomLimitModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-200/80 hover:bg-slate-200 text-slate-600 text-xs font-black uppercase tracking-wider cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>,
         document.body
