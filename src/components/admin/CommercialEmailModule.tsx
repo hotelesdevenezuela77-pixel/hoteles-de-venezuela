@@ -486,6 +486,8 @@ export function CommercialEmailModule() {
   } = useQuery<EmailOutboundLog[], Error>({
     queryKey: ["email-outbound-logs"],
     queryFn: () => fetchEmailOutboundLogs(150),
+    staleTime: 0,
+    refetchOnMount: "always",
     retry: 1,
   });
 
@@ -2022,11 +2024,20 @@ export function CommercialEmailModule() {
               >
                 <AlertCircle className="w-4 h-4 text-white" />
               </div>
-              <div className="text-xs leading-relaxed">
-                <p className="font-bold text-sm">No se pudo leer la tabla email_outbound_logs</p>
-                <p className="mt-1">
-                  {logsError?.message || "Verifica que la migración SQL 20261210_email_outbound_logs.sql se haya ejecutado en Supabase."}
+              <div className="text-xs leading-relaxed flex-1">
+                <p className="font-bold text-sm">No se pudo leer el historial de public.email_outbound_logs</p>
+                <p className="mt-1 font-mono text-[11px] break-words">
+                  {logsError?.message ||
+                    "Verifica las políticas RLS de SELECT en public.email_outbound_logs (migración 20261218_email_outbound_logs_canonical_rls_sync.sql)."}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => void refetchLogs()}
+                  className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-900 text-white text-[11px] font-bold hover:opacity-90 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Reintentar lectura
+                </button>
               </div>
             </div>
           </div>

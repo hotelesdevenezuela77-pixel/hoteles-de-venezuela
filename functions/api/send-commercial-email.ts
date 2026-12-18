@@ -433,6 +433,74 @@ export async function onRequestGet(context: any): Promise<Response> {
     }
 
     const url = new URL(request.url);
+    const action = String(url.searchParams.get("action") || "").trim().toLowerCase();
+
+    // Modo historial autenticado: consulta real de public.email_outbound_logs para los 2 admins estrictos
+    if (action === "list") {
+      const rawLimit = Number.parseInt(url.searchParams.get("limit") || "150", 10);
+      const limit = Number.isFinite(rawLimit) ? Math.min(300, Math.max(1, rawLimit)) : 150;
+      const dbApiKey = serviceRoleKey || anonKey;
+      const dbAuthHeader = serviceRoleKey ? `Bearer ${serviceRoleKey}` : authHeader!;
+
+      const fetchLogsWithOrder = async (orderCol: "created_at" | "sent_at") => {
+        const queryUrl = `${supabaseUrl}/rest/v1/email_outbound_logs?select=*&order=${orderCol}.desc&limit=${limit}`;
+        const res = await fetch(queryUrl, {
+          method: "GET",
+          headers: {
+            apikey: dbApiKey,
+            Authorization: dbAuthHeader,
+            Accept: "application/json",
+          },
+        });
+        const bodyText = await res.text();
+        let parsedBody: unknown = null;
+        try {
+          parsedBody = JSON.parse(bodyText);
+        } catch {
+          parsedBody = bodyText;
+        }
+        return { ok: res.ok, status: res.status, body: parsedBody, rawText: bodyText };
+      };
+
+      let dbRes = await fetchLogsWithOrder("created_at");
+      if (!dbRes.ok && /created_at/i.test(dbRes.rawText || "")) {
+        dbRes = await fetchLogsWithOrder("sent_at");
+      }
+
+      if (!dbRes.ok) {
+        const errObj =
+          dbRes.body && typeof dbRes.body === "object"
+            ? (dbRes.body as Record<string, unknown>)
+            : null;
+        const errMessage =
+          typeof errObj?.message === "string"
+            ? errObj.message
+            : typeof errObj?.hint === "string"
+              ? errObj.hint
+              : `Error HTTP ${dbRes.status} consultando public.email_outbound_logs.`;
+        return jsonResponse(
+          {
+            ok: false,
+            error: errMessage,
+            status_code: dbRes.status,
+            source: serviceRoleKey ? "service_role" : "admin_jwt",
+          },
+          dbRes.status >= 400 && dbRes.status < 600 ? dbRes.status : 500
+        );
+      }
+
+      const rows = Array.isArray(dbRes.body) ? dbRes.body : [];
+      return jsonResponse(
+        {
+          ok: true,
+          logs: rows,
+          count: rows.length,
+          source: serviceRoleKey ? "service_role" : "admin_jwt",
+        },
+        200
+      );
+    }
+
     const providerId = String(url.searchParams.get("provider_id") || "").trim();
     if (!providerId || !/^[a-zA-Z0-9_-]{6,120}$/.test(providerId)) {
       return jsonResponse(

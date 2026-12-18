@@ -349,6 +349,72 @@ export async function deleteCommercialEmailDraft(
   return { deletedFromSupabase: persisted.ok };
 }
 
+async function fetchEmailOutboundLogsViaAdminApi(limit: number): Promise<{
+  ok: boolean;
+  logs: EmailOutboundLog[];
+  error?: string;
+  source?: string;
+}> {
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+    if (!accessToken) {
+      return {
+        ok: false,
+        logs: [],
+        error: "Sesión administrativa sin token activo para consultar /api/send-commercial-email.",
+      };
+    }
+
+    const response = await fetch(
+      `/api/send-commercial-email?action=list&limit=${encodeURIComponent(String(limit))}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        },
+      }
+    );
+
+    const rawText = await response.text();
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = JSON.parse(rawText) as Record<string, unknown>;
+    } catch {
+      return {
+        ok: false,
+        logs: [],
+        error: `Respuesta no JSON (HTTP ${response.status}) desde /api/send-commercial-email?action=list.`,
+      };
+    }
+
+    if (!response.ok || parsed?.ok !== true) {
+      return {
+        ok: false,
+        logs: [],
+        error:
+          typeof parsed?.error === "string"
+            ? parsed.error
+            : `Error HTTP ${response.status} leyendo historial de correos.`,
+      };
+    }
+
+    const rawLogs = Array.isArray(parsed.logs) ? parsed.logs : [];
+    return {
+      ok: true,
+      logs: rawLogs.map(normalizeEmailOutboundLog),
+      source: typeof parsed.source === "string" ? parsed.source : "admin_api",
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      logs: [],
+      error: String(err?.message || "Error de red al consultar /api/send-commercial-email?action=list."),
+    };
+  }
+}
+
 export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutboundLog[]> {
   const [outboundRes, remoteDrafts] = await Promise.all([
     supabase
@@ -372,11 +438,32 @@ export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutbound
     error = legacyRes.error;
   }
 
-  if (error) {
-    throw new Error(error.message || "No se pudo consultar el historial de correos enviados.");
+  let remoteLogs: EmailOutboundLog[] = Array.isArray(data)
+    ? data.map(normalizeEmailOutboundLog)
+    : [];
+
+  // Si la lectura directa en PostgREST falló o devolvió 0 filas (síntoma típico de RLS SELECT pendiente),
+  // consultar el endpoint administrativo verificado (/api/send-commercial-email?action=list)
+  if (error || remoteLogs.length === 0) {
+    const apiRes = await fetchEmailOutboundLogsViaAdminApi(limit);
+    if (apiRes.ok) {
+      if (apiRes.logs.length > 0 && remoteLogs.length === 0) {
+        console.warn(
+          `[Correo Comercial] Historial cargado (${apiRes.logs.length} registros) vía endpoint admin autenticado (${apiRes.source}). Ejecuta 20261218_email_outbound_logs_canonical_rls_sync.sql en Supabase para habilitar también SELECT directo por RLS.`
+        );
+      }
+      remoteLogs = apiRes.logs;
+    } else if (error) {
+      const combinedError = `Supabase RLS/SELECT: ${error.message || "Error de consulta"} | API Admin: ${apiRes.error || "No disponible"}`;
+      console.error("[Correo Comercial] Error consultando public.email_outbound_logs:", combinedError);
+      throw new Error(combinedError);
+    } else if (apiRes.error && !/Respuesta no JSON/i.test(apiRes.error)) {
+      // En entorno desplegado (Cloudflare Pages), reportar explícitamente cualquier error real de lectura
+      console.error("[Correo Comercial] Error leyendo historial desde API Admin:", apiRes.error);
+      throw new Error(apiRes.error);
+    }
   }
 
-  const remoteLogs = (data || []).map(normalizeEmailOutboundLog);
   const byId = new Map<string, EmailOutboundLog>();
   for (const log of remoteLogs) {
     byId.set(log.id, log);

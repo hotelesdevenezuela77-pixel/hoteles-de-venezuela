@@ -45,12 +45,26 @@ CREATE INDEX IF NOT EXISTS idx_email_outbound_provider_msg_id
 -- 3. Permisos y RLS estricto para los dos correos administrativos autorizados + service_role
 REVOKE ALL ON public.email_outbound_logs FROM anon;
 REVOKE ALL ON public.email_outbound_logs FROM public;
-GRANT SELECT, INSERT ON public.email_outbound_logs TO authenticated;
+GRANT SELECT, INSERT, DELETE ON public.email_outbound_logs TO authenticated;
 GRANT ALL ON public.email_outbound_logs TO service_role;
 
 ALTER TABLE public.email_outbound_logs ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "email_outbound_admin_select" ON public.email_outbound_logs;
+-- Limpiar cualquier política heredada restrictiva o contradictoria sobre public.email_outbound_logs
+DO $$
+DECLARE
+    v_pol record;
+BEGIN
+    FOR v_pol IN
+        SELECT policyname
+        FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'email_outbound_logs'
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON public.email_outbound_logs', v_pol.policyname);
+    END LOOP;
+END $$;
+
 CREATE POLICY "email_outbound_admin_select"
     ON public.email_outbound_logs
     FOR SELECT
@@ -62,7 +76,6 @@ CREATE POLICY "email_outbound_admin_select"
         )
     );
 
-DROP POLICY IF EXISTS "email_outbound_admin_insert" ON public.email_outbound_logs;
 CREATE POLICY "email_outbound_admin_insert"
     ON public.email_outbound_logs
     FOR INSERT
@@ -74,7 +87,18 @@ CREATE POLICY "email_outbound_admin_insert"
         )
     );
 
-DROP POLICY IF EXISTS "email_outbound_service_role_all" ON public.email_outbound_logs;
+CREATE POLICY "email_outbound_admin_delete_drafts"
+    ON public.email_outbound_logs
+    FOR DELETE
+    TO authenticated
+    USING (
+        status = 'draft'
+        AND lower(trim(coalesce(auth.jwt() ->> 'email', ''))) IN (
+            'hotelesdevenezuela77@gmail.com',
+            'webmasterpro177@gmail.com'
+        )
+    );
+
 CREATE POLICY "email_outbound_service_role_all"
     ON public.email_outbound_logs
     FOR ALL
