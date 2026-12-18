@@ -22,6 +22,7 @@ const OFFICIAL_HV_PIN_URL = "https://hotelesdevenezuela.com/images/favicon-hdv-1
 const OFFICIAL_SEAL_URL = "https://hotelesdevenezuela.com/images/sello-hdv.png";
 const OFFICIAL_FLAG_VE_URL = "https://hotelesdevenezuela.com/images/flags/ve.png";
 const OFFICIAL_FLAG_US_URL = "https://hotelesdevenezuela.com/images/flags/us.png";
+const OFFICIAL_EMAIL_BANNER_URL = "https://hotelesdevenezuela.com/images/hoteles-de-venezuela-77.jpg";
 const LEGAL_DUAL_ENTITY_TEXT =
   "Operado por Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) 🇻🇪 & Hoteles de Venezuela LLC (USA) 🇺🇸";
 const OFFICIAL_WA_NUMBER = "584145069774";
@@ -329,12 +330,19 @@ function buildFinalEmailDocument(
     '      </td>',
     '    </tr>',
     '    <tr>',
-    '      <td style="padding:26px 28px 24px 28px;background-color:#ffffff;">',
+    '      <td style="padding:26px 28px 18px 28px;background-color:#ffffff;">',
     folioRibbon,
     paragraphs,
     preRegCtaBlock,
     benefitsCallout,
     includeSignature ? buildSignatureHtml() : "",
+    '      </td>',
+    '    </tr>',
+    '    <tr>',
+    '      <td style="padding:0;line-height:0;font-size:0;background-color:#0e011f;">',
+    '        <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="display:block;border:0;text-decoration:none;">',
+    `          <img src="${OFFICIAL_EMAIL_BANNER_URL}" alt="Hoteles de Venezuela - Su Guía Turística" width="100%" style="display:block; width:100%; height:auto; border:0;" />`,
+    '        </a>',
     '      </td>',
     '    </tr>',
     '    <tr>',

@@ -17,6 +17,8 @@ export const OFFICIAL_FLAG_VE_HTTPS_URL =
   "https://hotelesdevenezuela.com/images/flags/ve.png";
 export const OFFICIAL_FLAG_US_HTTPS_URL =
   "https://hotelesdevenezuela.com/images/flags/us.png";
+export const OFFICIAL_EMAIL_BANNER_HTTPS_URL =
+  "https://hotelesdevenezuela.com/images/hoteles-de-venezuela-77.jpg";
 export const LEGAL_DUAL_ENTITY_TEXT =
   "Operado por Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) 🇻🇪 & Hoteles de Venezuela LLC (USA) 🇺🇸";
 
@@ -599,9 +601,14 @@ export function buildExecutiveSignatureHtml(options?: { includeLegalFooter?: boo
     ? [
         '  <tr>',
         '    <td style="padding-top:12px;">',
-        '      <div style="background-color:#0e011f;padding:12px 14px;border-radius:10px;border-top:2px solid #9B00CC;text-align:center;">',
-        '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;line-height:1.45;">&copy; 2026&ndash;2027 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
-        `        <div style="font-size:10px;color:#e2e8f0;margin-top:5px;line-height:1.5;">Operado por Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) ${flagVeFooter} &amp; Hoteles de Venezuela LLC (USA) ${flagUsFooter}</div>`,
+        '      <div style="border-radius:10px;overflow:hidden;">',
+        '        <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="display:block;border:0;text-decoration:none;line-height:0;font-size:0;">',
+        `          <img src="${OFFICIAL_EMAIL_BANNER_HTTPS_URL}" alt="Hoteles de Venezuela - Su Guía Turística" width="100%" style="display:block; width:100%; height:auto; border:0;" />`,
+        '        </a>',
+        '        <div style="background-color:#0e011f;padding:12px 14px;border-top:2px solid #9B00CC;text-align:center;">',
+        '          <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;line-height:1.45;">&copy; 2026&ndash;2027 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
+        `          <div style="font-size:10px;color:#e2e8f0;margin-top:5px;line-height:1.5;">Operado por Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) ${flagVeFooter} &amp; Hoteles de Venezuela LLC (USA) ${flagUsFooter}</div>`,
+        '        </div>',
         '      </div>',
         '    </td>',
         '  </tr>',
@@ -754,12 +761,19 @@ export function buildCorporateEmailPreviewHtml(params: {
     '      </td>',
     '    </tr>',
     '    <tr>',
-    '      <td style="padding:26px 28px 24px 28px;background-color:#ffffff;">',
+    '      <td style="padding:26px 28px 18px 28px;background-color:#ffffff;">',
     folioRibbon,
     paragraphs,
     preRegCtaBlock,
     benefitsCallout,
     params.includeSignature ? buildExecutiveSignatureHtml() : "",
+    '      </td>',
+    '    </tr>',
+    '    <tr>',
+    '      <td style="padding:0;line-height:0;font-size:0;background-color:#0e011f;">',
+    '        <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="display:block;border:0;text-decoration:none;">',
+    `          <img src="${OFFICIAL_EMAIL_BANNER_HTTPS_URL}" alt="Hoteles de Venezuela - Su Guía Turística" width="100%" style="display:block; width:100%; height:auto; border:0;" />`,
+    '        </a>',
     '      </td>',
     '    </tr>',
     '    <tr>',
