@@ -780,7 +780,7 @@ export function ContratoAlianzas() {
             </ul>
           </section>
 
-          {/* SÉPTIMA: TRATAMIENTO DE DATOS PERSONALES, LEADS Y PRIVACIDAD */}
+          {/* SÉPTIMA: TRATAMIENTO DE DATOS PERSONALES, RESPALDOS, LEADS Y PRIVACIDAD */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
@@ -793,13 +793,17 @@ export function ContratoAlianzas() {
               <span className="w-8 h-8 rounded-xl bg-[#0e011f] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <ShieldCheck className="w-4 h-4 text-white" />
               </span>
-              <span>SÉPTIMA: Tratamiento de Datos Personales, Leads de Huéspedes y Privacidad</span>
+              <span>SÉPTIMA: Tratamiento de Datos Personales, Respaldos, Leads y Privacidad</span>
             </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Titularidad exclusiva de data comercial y leads:</strong> Toda la data
+                <strong>Titularidad exclusiva y respaldos del establecimiento:</strong> Toda la data
                 comercial, contactos, leads de WhatsApp y registros de reservaciones generados por la
-                operación del alojamiento pertenecen exclusivamente a EL ESTABLECIMIENTO ALIADO.
+                operación del alojamiento pertenecen exclusivamente a EL ESTABLECIMIENTO ALIADO. Cada
+                establecimiento es responsable de conservar sus propios respaldos operativos,
+                comerciales y fotográficos; LA ENTIDAD SUSCRIPTORA no garantiza recuperación ante
+                eliminaciones, alteraciones o cargas erróneas realizadas por el usuario o su personal
+                autorizado.
               </li>
               <li>
                 <strong>Ámbito operativo independiente y cumplimiento de privacidad:</strong> Cada
@@ -943,11 +947,19 @@ export function ContratoAlianzas() {
                   <p className="text-xs font-bold text-[#0f172a] mt-1.5">
                     {safeRazonSocial || "Por consignar por el Establecimiento"}
                   </p>
-                  <p className="text-[11px] text-slate-500 font-mono">
-                    RIF: {safeRif || "Por consignar al suscribir"} · Folio:{" "}
-                    {safeFolio || "Pendiente de asignación"}
+                  <p className="text-[11px] text-slate-600 mt-1">
+                    RIF / ID Fiscal:{" "}
+                    <span className="font-mono font-semibold text-[#0f172a] whitespace-nowrap">
+                      {safeRif || "Por consignar al suscribir"}
+                    </span>
                   </p>
-                  <p className="text-[11px] text-slate-600 mt-2">
+                  <p className="text-[11px] text-slate-600">
+                    Folio de Pre-Registro:{" "}
+                    <span className="font-mono font-semibold text-[#0f172a] whitespace-nowrap">
+                      {safeFolio || "Pendiente de asignación"}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-slate-600 mt-1">
                     Representante Legal:{" "}
                     <strong>{safeRepresentante || "Titular / Representante Legal Autorizado"}</strong>
                   </p>

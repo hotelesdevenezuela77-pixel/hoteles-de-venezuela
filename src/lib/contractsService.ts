@@ -188,10 +188,10 @@ export interface ContractEmailHandoffPayload {
 
 export const CONTRACT_EMAIL_HANDOFF_STORAGE_KEY = "hdv_contract_email_handoff_v1";
 const CONTRACTS_SITE_SETTINGS_KEY = "hdv_contracts_module_state_v1";
-const LOCAL_TEMPLATES_STORAGE_KEY = "hdv_admin_contract_templates_v3";
+const LOCAL_TEMPLATES_STORAGE_KEY = "hdv_admin_contract_templates_v4";
 const LOCAL_CONTRACTS_STORAGE_KEY = "hdv_admin_issued_contracts_v1";
 const LOCAL_USED_CODES_STORAGE_KEY = "hdv_admin_contract_used_codes_v1";
-export const CONTRACT_LEGAL_SCHEMA_VERSION = 3;
+export const CONTRACT_LEGAL_SCHEMA_VERSION = 4;
 
 export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
   {
@@ -236,8 +236,8 @@ export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
       },
       {
         number: "SÉPTIMA",
-        title: "Tratamiento de Datos Personales, Leads de Huéspedes y Privacidad",
-        body: "Titularidad y ámbito operativo de datos: Toda la data comercial, contactos, leads de WhatsApp y registros de reservaciones generados por la operación del alojamiento pertenecen exclusivamente a EL ESTABLECIMIENTO ALIADO.\n\nCumplimiento y resguardo de privacidad: Cada parte actúa como responsable independiente del tratamiento de los datos personales dentro de su propio ámbito operativo —LA ENTIDAD SUSCRIPTORA respecto de cuentas de acceso, auditoría técnica y operación del portal; EL ESTABLECIMIENTO ALIADO respecto de los datos personales, documentos, comunicaciones y reservas directas de sus huéspedes y prospectos—, obligándose ambas partes a aplicar medidas razonables de confidencialidad, seguridad y uso lícito conforme a la normativa aplicable y a la Política de Privacidad vigente publicada en https://hotelesdevenezuela.com/privacidad (/privacidad).",
+        title: "Tratamiento de Datos Personales, Respaldos, Leads y Privacidad",
+        body: "Titularidad, ámbito operativo y respaldos del establecimiento: Toda la data comercial, contactos, leads de WhatsApp y registros de reservaciones generados por la operación del alojamiento pertenecen exclusivamente a EL ESTABLECIMIENTO ALIADO. Cada establecimiento es responsable de mantener sus propios respaldos operativos, comerciales y fotográficos; LA ENTIDAD SUSCRIPTORA no garantiza la recuperación de datos ante eliminaciones, alteraciones o cargas erróneas realizadas por el usuario o su personal autorizado.\n\nCumplimiento y resguardo de privacidad: Cada parte actúa como responsable independiente del tratamiento de los datos personales dentro de su propio ámbito operativo —LA ENTIDAD SUSCRIPTORA respecto de cuentas de acceso, auditoría técnica y operación del portal; EL ESTABLECIMIENTO ALIADO respecto de los datos personales, documentos, comunicaciones y reservas directas de sus huéspedes y prospectos—, obligándose ambas partes a aplicar medidas razonables de confidencialidad, seguridad y uso lícito conforme a la normativa aplicable y a la Política de Privacidad vigente publicada en https://hotelesdevenezuela.com/privacidad (/privacidad).",
       },
       {
         number: "OCTAVA",
@@ -284,12 +284,12 @@ export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
       {
         number: "TERCERA",
         title: "Moneda de Referencia, Facturación, Conversión y Condiciones Fiscales",
-        body: "Moneda de referencia y modalidad de pago: Todas las tarifas de membresías SaaS vigentes (incluyendo planes anuales como $180/año, $365/año, $390/año o $790/año y modalidades mensuales como $19/mes, $35/mes, $39/mes o $79/mes) se expresan en dólares estadounidenses (USD) como moneda de referencia. Cuando la Entidad Suscriptora sea Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5), el pago podrá efectuarse en bolívares (VES) calculados a la tasa de cambio oficial publicada por el Banco Central de Venezuela (BCV) vigente para la fecha efectiva de pago, o en divisas mediante los canales autorizados por LA ENTIDAD SUSCRIPTORA; cuando suscriba directamente Hoteles de Venezuela LLC (EE. UU.), el pago se liquida en USD por los medios internacionales habilitados.\n\nFacturación, tributos, retenciones y separación de exoneraciones: Cada ciclo pago activado genera su factura o comprobante comercial correspondiente (serie comercial HDV-FAC-... o documento fiscal aplicable según la Entidad Suscriptora). Las tarifas base publicadas no incluyen impuestos indirectos o bancarios que resulten exigibles conforme a la normativa vigente (tales como IVA o IGTF en Venezuela cuando apliquen). Si EL ESTABLECIMIENTO ABONADO califica como contribuyente especial sujeto a retención, deberá remitir oportunamente los comprobantes de retención legales para la conciliación fiscal del periodo. Se deja expresa constancia de que los correlativos de exoneración (HDV-EXO-...) corresponden únicamente al Programa 50 Fundadores / Colección Prestigio ($0.00 base) y no aplican ni interfieren con los planes SaaS pagos regulados en este contrato.",
+        body: "Moneda de referencia y modalidad de pago: Todas las tarifas de membresías SaaS vigentes (incluyendo planes anuales de $180, $365, $390 o $790 USD/año, así como modalidades mensuales de $19, $35, $39 o $79 USD/mes) se expresan en dólares estadounidenses (USD) como moneda de referencia. Cuando la Entidad Suscriptora sea Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5), el pago podrá efectuarse en bolívares (VES) calculados a la tasa de cambio oficial publicada por el Banco Central de Venezuela (BCV) vigente para la fecha efectiva de pago, o en divisas mediante los canales autorizados por LA ENTIDAD SUSCRIPTORA; cuando suscriba directamente Hoteles de Venezuela LLC (EE. UU.), el pago se liquida en USD por los medios internacionales habilitados.\n\nFacturación, tributos, retenciones y separación de exoneraciones: Cada ciclo pago activado genera su factura o comprobante comercial correspondiente (serie comercial HDV-FAC-... o documento fiscal aplicable según la Entidad Suscriptora). Las tarifas base publicadas no incluyen impuestos indirectos o bancarios que resulten exigibles conforme a la normativa vigente (tales como IVA o IGTF en Venezuela cuando apliquen). Si EL ESTABLECIMIENTO ABONADO califica como contribuyente especial sujeto a retención, deberá remitir oportunamente los comprobantes de retención legales para la conciliación fiscal del periodo. Se deja expresa constancia de que los correlativos de exoneración (HDV-EXO-...) corresponden únicamente al Programa 50 Fundadores / Colección Prestigio ($0.00 base) y no aplican ni interfieren con los planes SaaS pagos regulados en este contrato.",
       },
       {
         number: "CUARTA",
-        title: "Vigencia 2026–2027 y Ejecución Definitiva de Recursos",
-        body: "El presente contrato rige bajo la Vigencia Oficial 2026–2027 por el ciclo mensual o anual contratado, renovable por periodos iguales previa confirmación y pago. Dada la asignación inmediata de licencias, infraestructura cloud y configuración técnica, los montos abonados por periodos activados constituyen fondos de ejecución definitiva no reembolsables por cancelación anticipada.",
+        title: "Vigencia 2026–2027, Ejecución Definitiva de Recursos, Reembolsos y Contracargos",
+        body: "Vigencia y ejecución definitiva: El presente contrato rige bajo la Vigencia Oficial 2026–2027 por el ciclo mensual o anual contratado, renovable por periodos iguales previa confirmación y pago. Dada la asignación inmediata de licencias, infraestructura cloud y configuración técnica, los montos abonados por periodos activados constituyen fondos de ejecución definitiva no reembolsables por cancelación anticipada.\n\nReembolsos, disputas y contracargos: Toda disputa de cobro, solicitud de reversión o contracargo tramitado ante bancos, emisores de tarjetas o pasarelas de pago se regirá estrictamente por la política vigente publicada en los Términos y Condiciones (https://hotelesdevenezuela.com/terminos) y por los registros de activación y comprobantes del canal de pago utilizado.",
       },
       {
         number: "QUINTA",
@@ -303,8 +303,8 @@ export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
       },
       {
         number: "SÉPTIMA",
-        title: "Tratamiento de Datos Personales, Leads de Huéspedes y Privacidad",
-        body: "Titularidad y ámbito operativo de datos: Toda la data comercial, contactos, leads de WhatsApp y registros de reservas pertenecen exclusivamente a EL ESTABLECIMIENTO ABONADO.\n\nCumplimiento y resguardo de privacidad: Cada parte trata los datos personales como responsable independiente dentro de su propio ámbito operativo —LA ENTIDAD SUSCRIPTORA respecto de cuentas de usuario, facturación, logs de seguridad y operación técnica de la plataforma; EL ESTABLECIMIENTO ABONADO respecto de los datos personales, comunicaciones y reservaciones directas de sus huéspedes—, obligándose a resguardarlos con diligencia y conforme a la normativa aplicable y a la Política de Privacidad vigente en https://hotelesdevenezuela.com/privacidad (/privacidad).",
+        title: "Tratamiento de Datos Personales, Respaldos, Leads y Privacidad",
+        body: "Titularidad, respaldos operativos y no recuperación por borrados del usuario: Toda la data comercial, contactos, leads de WhatsApp y registros de reservas pertenecen exclusivamente a EL ESTABLECIMIENTO ABONADO. Cada establecimiento es único responsable de mantener sus propios respaldos operativos, comerciales y multimedia fuera de la plataforma; LA ENTIDAD SUSCRIPTORA no garantiza la recuperación de datos, tarifas, inventario ni archivos ante eliminaciones, alteraciones, sobrescrituras o cargas erróneas realizadas por el usuario o personal con acceso a su cuenta.\n\nCumplimiento y resguardo de privacidad: Cada parte trata los datos personales como responsable independiente dentro de su propio ámbito operativo —LA ENTIDAD SUSCRIPTORA respecto de cuentas de usuario, facturación, logs de seguridad y operación técnica de la plataforma; EL ESTABLECIMIENTO ABONADO respecto de los datos personales, comunicaciones y reservaciones directas de sus huéspedes—, obligándose a resguardarlos con diligencia y conforme a la normativa aplicable y a la Política de Privacidad vigente publicada en https://hotelesdevenezuela.com/privacidad (/privacidad).",
       },
       {
         number: "OCTAVA",
@@ -314,7 +314,7 @@ export const DEFAULT_CONTRACT_TEMPLATES: ContractTemplateRecord[] = [
       {
         number: "NOVENA",
         title: "Ley Aplicable, Resolución de Disputas y Prelación de Idioma y Versión",
-        body: "Ley aplicable y jurisdicción: {{LEY_APLICABLE}}\n\nPrelación de idioma y versión: El idioma español prevalece sobre cualquier traducción. En caso de conflicto entre borradores, propuestas previas o versiones impresas, prevalece la versión más reciente identificada por su código único de contrato y versión, en complemento con /terminos y /privacidad.",
+        body: "Ley aplicable y jurisdicción: {{LEY_APLICABLE}}\n\nPrelación de idioma y versión: El idioma español prevalece sobre cualquier traducción. En caso de conflicto entre borradores, propuestas previas o versiones impresas, prevalece la versión más reciente identificada por su código único de contrato y versión, complementada por los Términos y Condiciones (/terminos) y la Política de Privacidad (/privacidad).",
       },
     ],
     default_metadata: {
@@ -735,7 +735,9 @@ export function openPrintableContractPdf(params: {
       margin: 0; padding: 0;
       background: #f1f5f9;
       color: #0f172a;
-      font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, Helvetica, sans-serif;
+      letter-spacing: 0.01em;
+      word-spacing: 0.03em;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -782,7 +784,7 @@ export function openPrintableContractPdf(params: {
     }
     .meta-item { min-width: 0; }
     .meta-label { display: block; font-size: 8.5px; font-weight: 800; text-transform: uppercase; color: #64748b; }
-    .meta-val { font-weight: 700; color: #0f172a; margin-top: 2px; display: block; overflow-wrap: anywhere; }
+    .meta-val { font-weight: 700; color: #0f172a; margin-top: 2px; display: block; overflow-wrap: break-word; word-break: normal; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     .clause {
       border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px;
@@ -793,19 +795,34 @@ export function openPrintableContractPdf(params: {
       font-family: Georgia, 'Playfair Display', serif;
       font-variant-numeric: lining-nums;
     }
-    .clause p { margin: 0 0 6px 0; font-size: 10.8px; line-height: 1.56; color: #1e293b; overflow-wrap: anywhere; }
+    .clause p {
+      margin: 0 0 6px 0; font-size: 10.6px; line-height: 1.58; color: #1e293b;
+      overflow-wrap: break-word; word-break: normal; hyphens: none;
+    }
     .clause p:last-child { margin-bottom: 0; }
     .signatures {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px;
       margin-top: 16px; break-inside: avoid; page-break-inside: avoid;
     }
     .sig-box {
-      border: 1px solid #cbd5e1; border-radius: 10px; padding: 13px 15px; min-height: 128px;
-      display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px;
-      min-width: 0; overflow-wrap: anywhere;
+      border: 1px solid #cbd5e1; border-radius: 10px; padding: 13px 15px; min-height: 148px;
+      display: flex; flex-direction: column; justify-content: space-between; font-size: 10px;
+      min-width: 0; overflow-wrap: break-word; word-break: normal;
+    }
+    .sig-row {
+      margin-top: 3px; line-height: 1.45; color: #334155;
+    }
+    .sig-k {
+      font-weight: 700; color: #475569; white-space: nowrap;
+    }
+    .sig-v {
+      font-weight: 700; color: #0f172a;
+    }
+    .sig-nowrap {
+      white-space: nowrap;
     }
     .sig-line {
-      border-top: 1px solid #64748b; padding-top: 6px; margin-top: 30px;
+      border-top: 1px solid #64748b; padding-top: 6px; margin-top: 26px;
       font-size: 9.5px; color: #475569; font-weight: 600;
     }
     footer {
@@ -874,17 +891,24 @@ export function openPrintableContractPdf(params: {
               <div class="sig-box">
                 <div>
                   <div style="font-size:8.5px;font-weight:800;text-transform:uppercase;color:#008f99;">Por El Establecimiento</div>
-                  <div style="font-weight:800;margin-top:4px;">${escapeHtml(establishmentDisplay)}</div>
-                  <div class="mono" style="color:#475569;font-size:9.5px;margin-top:2px;">
-                    RIF: ${escapeHtml(rifDisplay)} · Folio: ${escapeHtml(folioDisplay)}
+                  <div style="font-weight:800;font-size:10.5px;color:#0f172a;margin-top:4px;">${escapeHtml(establishmentDisplay)}</div>
+                  <div class="sig-row">
+                    <span class="sig-k">RIF / ID Fiscal:</span>
+                    <span class="sig-v mono sig-nowrap">${escapeHtml(rifDisplay)}</span>
                   </div>
-                  <div style="margin-top:4px;font-size:10px;color:#0f172a;">
-                    Representante Legal: <strong>${escapeHtml(repDisplay)}</strong>
+                  <div class="sig-row">
+                    <span class="sig-k">Folio de Pre-Registro:</span>
+                    <span class="sig-v mono sig-nowrap">${escapeHtml(folioDisplay)}</span>
                   </div>
-                  <div style="font-size:9.5px;color:#475569;margin-top:1px;">
-                    Cargo: <strong>${escapeHtml(safeRole)}</strong>
+                  <div class="sig-row">
+                    <span class="sig-k">Representante Legal:</span>
+                    <span class="sig-v">${escapeHtml(repDisplay)}</span>
                   </div>
-                  <div style="color:#475569;font-size:9.5px;margin-top:2px;">
+                  <div class="sig-row">
+                    <span class="sig-k">Cargo:</span>
+                    <span class="sig-v">${escapeHtml(safeRole)}</span>
+                  </div>
+                  <div class="sig-row" style="color:#475569;font-size:9.5px;">
                     ${safeCity ? `${escapeHtml(safeCity)} · ` : ""}${safeDate ? `Fecha: ${escapeHtml(safeDate)}` : ""}
                   </div>
                 </div>

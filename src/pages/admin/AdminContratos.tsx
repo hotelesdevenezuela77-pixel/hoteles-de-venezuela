@@ -1628,13 +1628,20 @@ export function AdminContratos() {
                   <p className="font-bold text-[#0f172a]">
                     {cleanResidualInternalValue(form.establishmentName) || "Por consignar por el Establecimiento"}
                   </p>
-                  <p className="font-mono text-[10px] text-slate-500">
-                    RIF: {cleanResidualInternalValue(form.rif) || "Por consignar al suscribir"}
-                    {" · "}Folio:{" "}
-                    {cleanResidualInternalValue(form.folio).toUpperCase() ||
-                      (activeTemplate.category === "servicios_saas"
-                        ? "Emisión directa SaaS"
-                        : "Pendiente")}
+                  <p className="text-[10px] text-slate-600">
+                    RIF / ID Fiscal:{" "}
+                    <span className="font-mono font-semibold text-[#0f172a] whitespace-nowrap">
+                      {cleanResidualInternalValue(form.rif) || "Por consignar al suscribir"}
+                    </span>
+                  </p>
+                  <p className="text-[10px] text-slate-600">
+                    Folio de Pre-Registro:{" "}
+                    <span className="font-mono font-semibold text-[#0f172a] whitespace-nowrap">
+                      {cleanResidualInternalValue(form.folio).toUpperCase() ||
+                        (activeTemplate.category === "servicios_saas"
+                          ? "Emisión directa SaaS"
+                          : "Pendiente de asignación")}
+                    </span>
                   </p>
                   <p className="text-[10px] text-slate-600">
                     Representante:{" "}

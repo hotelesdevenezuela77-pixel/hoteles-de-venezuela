@@ -652,10 +652,10 @@ export function Contrato() {
             <ul className="list-disc pl-5 space-y-2">
               <li>
                 <strong>Moneda de referencia y conversión en Venezuela:</strong> Todas las tarifas
-                de planes SaaS (como <strong>$180/año</strong>, <strong>$365/año</strong>,{" "}
-                <strong>$390/año</strong> o <strong>$790/año</strong>, y sus modalidades mensuales{" "}
-                <strong>$19/mes</strong>, <strong>$35/mes</strong>, <strong>$39/mes</strong> o{" "}
-                <strong>$79/mes</strong>) se expresan en <strong>dólares estadounidenses (USD)</strong>{" "}
+                de planes SaaS (planes anuales de <strong>$180</strong>, <strong>$365</strong>,{" "}
+                <strong>$390</strong> o <strong>$790 USD/año</strong>, así como modalidades mensuales
+                de <strong>$19</strong>, <strong>$35</strong>, <strong>$39</strong> o{" "}
+                <strong>$79 USD/mes</strong>) se expresan en <strong>dólares estadounidenses (USD)</strong>{" "}
                 como moneda de referencia. En contratos suscritos con{" "}
                 <strong>{COMPANY_VE_NAME}</strong> (RIF: {COMPANY_VE_RIF}), el pago podrá liquidarse
                 en <strong>bolívares (VES)</strong> a la tasa oficial publicada por el{" "}
@@ -679,7 +679,7 @@ export function Contrato() {
             </ul>
           </section>
 
-          {/* CUARTA: VIGENCIA Y EJECUCIÓN */}
+          {/* CUARTA: VIGENCIA, EJECUCIÓN, REEMBOLSOS Y CONTRACARGOS */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
@@ -692,15 +692,27 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-[#FF0096] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <Scale className="w-4 h-4 text-white" />
               </span>
-              <span>CUARTA: Vigencia 2026–2027 y Ejecución Definitiva de Recursos</span>
+              <span>CUARTA: Vigencia 2026–2027, Ejecución Definitiva, Reembolsos y Contracargos</span>
             </h2>
-            <p>
-              Rige para la <strong>Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD}</strong> por el ciclo
-              mensual o anual contratado, renovable previa confirmación y pago. Dada la asignación
-              inmediata de licencias, infraestructura cloud y configuración técnica, los montos
-              abonados por periodos activados constituyen fondos de ejecución definitiva no
-              reembolsables por cancelación anticipada.
-            </p>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>
+                <strong>Vigencia y ejecución definitiva:</strong> Rige para la{" "}
+                <strong>Vigencia Oficial {LEGAL_EFFECTIVE_PERIOD}</strong> por el ciclo mensual o
+                anual contratado, renovable previa confirmación y pago. Dada la asignación inmediata
+                de licencias, infraestructura cloud y configuración técnica, los montos abonados por
+                periodos activados constituyen fondos de ejecución definitiva no reembolsables por
+                cancelación anticipada.
+              </li>
+              <li>
+                <strong>Reembolsos, disputas y contracargos:</strong> Toda disputa de cobro,
+                solicitud de reversión o contracargo en bancos, tarjetas o pasarelas de pago se rige
+                estrictamente por la política publicada en los{" "}
+                <Link href="/terminos" className="text-[#00C8D4] font-bold hover:underline">
+                  Términos y Condiciones (/terminos)
+                </Link>{" "}
+                y por los registros de activación y comprobantes del canal utilizado.
+              </li>
+            </ul>
           </section>
 
           {/* QUINTA: SLA, FUERZA MAYOR Y TOPE DE RESPONSABILIDAD */}
@@ -787,7 +799,7 @@ export function Contrato() {
             </ul>
           </section>
 
-          {/* SÉPTIMA: TRATAMIENTO DE DATOS PERSONALES, LEADS Y PRIVACIDAD */}
+          {/* SÉPTIMA: TRATAMIENTO DE DATOS PERSONALES, RESPALDOS, LEADS Y PRIVACIDAD */}
           <section className="hdv-legal-print-section p-5 sm:p-6 rounded-2xl border border-slate-200/80 bg-slate-50">
             <h2
               className="text-base sm:text-lg font-bold text-[#0f172a] mb-3 flex items-center gap-2.5"
@@ -800,13 +812,17 @@ export function Contrato() {
               <span className="w-8 h-8 rounded-xl bg-[#0e011f] text-white flex items-center justify-center shrink-0 print:hidden hdv-print-hide">
                 <ShieldCheck className="w-4 h-4 text-white" />
               </span>
-              <span>SÉPTIMA: Tratamiento de Datos Personales, Leads de Huéspedes y Privacidad</span>
+              <span>SÉPTIMA: Tratamiento de Datos Personales, Respaldos, Leads y Privacidad</span>
             </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Titularidad exclusiva de datos y leads:</strong> Toda la data comercial,
-                contactos, leads de WhatsApp y registros de reservas pertenecen exclusivamente a EL
-                ESTABLECIMIENTO ABONADO.
+                <strong>Titularidad exclusiva y respaldos del establecimiento:</strong> Toda la data
+                comercial, contactos, leads de WhatsApp y registros de reservas pertenecen
+                exclusivamente a EL ESTABLECIMIENTO ABONADO. Cada establecimiento es responsable de
+                mantener sus propios respaldos operativos, comerciales y multimedia; LA ENTIDAD
+                SUSCRIPTORA no garantiza la recuperación de datos ante eliminaciones, alteraciones,
+                sobrescrituras o cargas erróneas realizadas por el usuario o personal con acceso a su
+                cuenta.
               </li>
               <li>
                 <strong>Ámbito operativo independiente y cumplimiento de privacidad:</strong> Cada
@@ -876,13 +892,13 @@ export function Contrato() {
               <strong>Prelación de idioma y versión:</strong> El <strong>idioma español</strong>{" "}
               prevalece sobre cualquier traducción. En caso de discrepancia, prevalece la versión más
               reciente suscrita identificada por su código único (
-              <code className="font-mono font-bold">{documentCode}</code>), complementada por{" "}
+              <code className="font-mono font-bold">{documentCode}</code>), complementada por los{" "}
               <Link href="/terminos" className="text-[#00C8D4] font-bold hover:underline">
-                /terminos
+                Términos y Condiciones (/terminos)
               </Link>{" "}
-              y{" "}
+              y la{" "}
               <Link href="/privacidad" className="text-[#00C8D4] font-bold hover:underline">
-                /privacidad
+                Política de Privacidad (/privacidad)
               </Link>
               .
             </p>
@@ -939,11 +955,19 @@ export function Contrato() {
                   <p className="text-xs font-bold text-[#0f172a] mt-1.5">
                     {safeRazonSocial || "Por consignar por el Establecimiento"}
                   </p>
-                  <p className="text-[11px] text-slate-500 font-mono">
-                    RIF: {safeRif || "Por consignar al suscribir"} · Folio:{" "}
-                    {safeFolio || "Emisión directa SaaS"}
+                  <p className="text-[11px] text-slate-600 mt-1">
+                    RIF / ID Fiscal:{" "}
+                    <span className="font-mono font-semibold text-[#0f172a] whitespace-nowrap">
+                      {safeRif || "Por consignar al suscribir"}
+                    </span>
                   </p>
-                  <p className="text-[11px] text-slate-600 mt-2">
+                  <p className="text-[11px] text-slate-600">
+                    Folio de Pre-Registro:{" "}
+                    <span className="font-mono font-semibold text-[#0f172a] whitespace-nowrap">
+                      {safeFolio || "Emisión directa SaaS"}
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-slate-600 mt-1">
                     Representante Legal:{" "}
                     <strong>{safeRepresentante || "Titular / Representante Legal Autorizado"}</strong>
                   </p>
