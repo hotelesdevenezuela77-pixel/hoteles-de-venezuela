@@ -417,7 +417,7 @@ export function CommercialEmailModule() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [selectedLog, setSelectedLog] = useState<EmailOutboundLog | null>(null);
 
-  const signatureHtml = useMemo(() => buildExecutiveSignatureHtml(), []);
+  const signatureHtml = useMemo(() => buildExecutiveSignatureHtml({ includeLegalFooter: true }), []);
   const signatureText = useMemo(() => buildExecutiveSignatureText(), []);
   const fullEmailPreviewHtml = useMemo(
     () =>

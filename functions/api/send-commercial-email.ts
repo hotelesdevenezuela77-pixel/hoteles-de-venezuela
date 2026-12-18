@@ -19,6 +19,11 @@ const FALLBACK_FROM_EMAIL = "Hoteles de Venezuela (Dpto. Ventas) <ventas@hoteles
 const SIGNATURE_ID = "hdv_ventas_v2";
 const OFFICIAL_LOGO_URL = "https://hotelesdevenezuela.com/images/logo-hdv-transparent.png";
 const OFFICIAL_HV_PIN_URL = "https://hotelesdevenezuela.com/images/favicon-hdv-192.png";
+const OFFICIAL_SEAL_URL = "https://hotelesdevenezuela.com/images/sello-hdv.png";
+const OFFICIAL_FLAG_VE_URL = "https://hotelesdevenezuela.com/images/flags/ve.png";
+const OFFICIAL_FLAG_US_URL = "https://hotelesdevenezuela.com/images/flags/us.png";
+const LEGAL_DUAL_ENTITY_TEXT =
+  "Operado por Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) 🇻🇪 & Hoteles de Venezuela LLC (USA) 🇺🇸";
 const OFFICIAL_WA_NUMBER = "584145069774";
 const OFFICIAL_WA_DISPLAY = "+58 414-5069774";
 
@@ -109,6 +114,8 @@ function buildSignatureHtml(): string {
   const waHref = `https://wa.me/${OFFICIAL_WA_NUMBER}?text=${encodeURIComponent(
     "Hola equipo de Ventas de Hoteles de Venezuela, respondo a su correo comercial."
   )}`;
+  const flagVeHeader = `<img src="${OFFICIAL_FLAG_VE_URL}" alt="VE" width="18" height="12" style="display:inline-block;width:18px;height:12px;vertical-align:middle;border:0;border-radius:2px;margin-left:4px;box-shadow:0 0 0 1px rgba(15,23,42,0.12);" />`;
+  const flagUsHeader = `<img src="${OFFICIAL_FLAG_US_URL}" alt="US" width="18" height="12" style="display:inline-block;width:18px;height:12px;vertical-align:middle;border:0;border-radius:2px;margin-left:4px;box-shadow:0 0 0 1px rgba(15,23,42,0.12);" />`;
 
   return [
     '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;margin-top:24px;border-collapse:collapse;font-family:Montserrat,Arial,Helvetica,sans-serif;color:#1e293b;">',
@@ -116,13 +123,16 @@ function buildSignatureHtml(): string {
     '    <td style="padding:16px 0 14px 0;border-top:1px solid #e2e8f0;border-bottom:2px solid #00C8D4;">',
     '      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">',
     '        <tr>',
-    '          <td style="vertical-align:middle;padding-right:14px;width:56px;">',
-    `            <img src="${OFFICIAL_HV_PIN_URL}" alt="Hoteles de Venezuela HV" width="48" height="48" style="display:block;width:48px;height:48px;border:0;border-radius:10px;" />`,
+    '          <td style="vertical-align:middle;padding-right:12px;width:54px;">',
+    `            <img src="${OFFICIAL_HV_PIN_URL}" alt="Hoteles de Venezuela HV" width="46" height="46" style="display:block;width:46px;height:46px;border:0;border-radius:10px;" />`,
     '          </td>',
-    '          <td style="vertical-align:middle;">',
-    '            <div style="font-size:15px;font-weight:800;color:#0e011f;line-height:1.25;">Hoteles de Venezuela &mdash; Dpto. de Ventas</div>',
+    '          <td style="vertical-align:middle;padding-right:8px;">',
+    `            <div style="font-size:14px;font-weight:800;color:#0e011f;line-height:1.3;">Hoteles de Venezuela &mdash; Dpto. de Ventas ${flagVeHeader}${flagUsHeader}</div>`,
     '            <div style="font-size:12px;font-weight:600;color:#9B00CC;line-height:1.35;margin-top:2px;">Departamento de Ventas &amp; Alianzas &middot; Su Gu&iacute;a Tur&iacute;stica</div>',
-    '            <div style="font-size:11px;font-weight:600;color:#475569;line-height:1.35;margin-top:3px;">ventas@hotelesdevenezuela.com &middot; hotelesdevenezuela.com</div>',
+    '            <div style="font-size:11px;font-weight:600;color:#475569;line-height:1.35;margin-top:3px;word-break:break-word;">ventas@hotelesdevenezuela.com &middot; hotelesdevenezuela.com</div>',
+    '          </td>',
+    '          <td style="vertical-align:middle;text-align:right;width:62px;padding-left:6px;">',
+    `            <img src="${OFFICIAL_SEAL_URL}" alt="Sello Oficial Verificado Hoteles de Venezuela" width="56" height="56" style="display:inline-block;width:56px;height:56px;max-width:56px;border:0;" />`,
     '          </td>',
     '        </tr>',
     '      </table>',
@@ -135,16 +145,10 @@ function buildSignatureHtml(): string {
     '  </tr>',
     '  <tr>',
     '    <td style="padding:0;">',
-    '      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">',
-    '        <tr>',
-    '          <td style="padding-right:10px;padding-bottom:6px;">',
-    '            <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 15px;background-color:#00C8D4;color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;border-radius:7px;letter-spacing:0.3px;">Visitar hotelesdevenezuela.com</a>',
-    '          </td>',
-    '          <td style="padding-bottom:6px;">',
-    `            <a href="${waHref}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 15px;background-color:#FF0096;color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;border-radius:7px;letter-spacing:0.3px;">WhatsApp Directo: ${OFFICIAL_WA_DISPLAY}</a>`,
-    '          </td>',
-    '        </tr>',
-    '      </table>',
+    '      <div style="font-size:0;line-height:0;">',
+    '        <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:0 8px 8px 0;padding:8px 15px;background-color:#00C8D4;color:#ffffff;font-size:11px;line-height:1.3;font-weight:700;text-decoration:none;border-radius:7px;letter-spacing:0.3px;">Visitar hotelesdevenezuela.com</a>',
+    `        <a href="${waHref}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:0 0 8px 0;padding:8px 15px;background-color:#FF0096;color:#ffffff;font-size:11px;line-height:1.3;font-weight:700;text-decoration:none;border-radius:7px;letter-spacing:0.3px;">WhatsApp Directo: ${OFFICIAL_WA_DISPLAY}</a>`,
+    '      </div>',
     '    </td>',
     '  </tr>',
     '</table>',
@@ -154,12 +158,14 @@ function buildSignatureHtml(): string {
 function buildSignatureText(): string {
   return [
     "--------------------------------------------------",
-    "Hoteles de Venezuela — Departamento de Ventas & Alianzas",
+    "Hoteles de Venezuela — Dpto. de Ventas 🇻🇪 🇺🇸",
+    "Departamento de Ventas & Alianzas · Sello Oficial Verificado HDV",
     "0% Comisiones · Trato Directo · Posicionamiento Orgánico",
     "Correo: ventas@hotelesdevenezuela.com",
     "Web: https://hotelesdevenezuela.com",
     `WhatsApp Directo: https://wa.me/${OFFICIAL_WA_NUMBER} (${OFFICIAL_WA_DISPLAY})`,
     "© 2026–2027 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",
+    LEGAL_DUAL_ENTITY_TEXT,
   ].join("\n");
 }
 
@@ -332,9 +338,10 @@ function buildFinalEmailDocument(
     '      </td>',
     '    </tr>',
     '    <tr>',
-    '      <td style="background-color:#0e011f;padding:16px 24px;text-align:center;border-top:2px solid #9B00CC;">',
-    '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">&copy; 2026&ndash;2027 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
-    '        <div style="font-size:10px;color:#cbd5e1;margin-top:4px;">Comunicaci&oacute;n comercial directa &middot; <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="color:#00C8D4;text-decoration:none;font-weight:700;">https://hotelesdevenezuela.com</a></div>',
+    '      <td style="background-color:#0e011f;padding:16px 20px;text-align:center;border-top:2px solid #9B00CC;">',
+    '        <div style="font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.2px;line-height:1.45;">&copy; 2026&ndash;2027 Hoteles de Venezuela &middot; Su Gu&iacute;a Tur&iacute;stica &middot; Barquisimeto, Venezuela</div>',
+    `        <div style="font-size:10px;color:#e2e8f0;margin-top:5px;line-height:1.5;">Operado por Webmasterpro Entertainment Corporation, C.A. (RIF: J-40505778-5) <img src="${OFFICIAL_FLAG_VE_URL}" alt="🇻🇪" width="16" height="11" style="display:inline-block;width:16px;height:11px;vertical-align:middle;border:0;border-radius:2px;margin:0 2px;" /> &amp; Hoteles de Venezuela LLC (USA) <img src="${OFFICIAL_FLAG_US_URL}" alt="🇺🇸" width="16" height="11" style="display:inline-block;width:16px;height:11px;vertical-align:middle;border:0;border-radius:2px;margin:0 2px;" /></div>`,
+    '        <div style="font-size:10px;color:#cbd5e1;margin-top:5px;">Comunicaci&oacute;n comercial directa &middot; <a href="https://hotelesdevenezuela.com" target="_blank" rel="noopener noreferrer" style="color:#00C8D4;text-decoration:none;font-weight:700;">https://hotelesdevenezuela.com</a></div>',
     '      </td>',
     '    </tr>',
     '  </table>',
@@ -362,7 +369,8 @@ function buildFinalEmailDocument(
   } else {
     textParts.push(
       "",
-      "© 2026 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela"
+      "© 2026–2027 Hoteles de Venezuela · Su Guía Turística · Barquisimeto, Venezuela",
+      LEGAL_DUAL_ENTITY_TEXT
     );
   }
 
