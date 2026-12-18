@@ -78,17 +78,17 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
           </div>
-          
+
           <span style={{ fontSize: "11px", fontWeight: "900", color: "#FF0096", textTransform: "uppercase", letterSpacing: "0.15em", marginBottom: "0.5rem" }}>
             {isChunkError ? "Actualización de Plataforma" : "Aviso de Seguridad y Carga"}
           </span>
-          
+
           <h2 style={{ fontSize: "1.5rem", fontWeight: "900", color: "#0f172a", marginBottom: "0.75rem", fontFamily: "Playfair Display, serif" }}>
             {isChunkError ? "Sincronizando Nueva Versión de Software" : "Recuperación de Estado del Panel"}
           </h2>
-          
+
           <p style={{ fontSize: "0.875rem", color: "#64748b", maxWidth: "520px", marginBottom: "1.5rem", lineHeight: "1.6" }}>
-            {isChunkError 
+            {isChunkError
               ? "Se han desplegado módulos optimizados en la infraestructura. Haz clic en actualizar para cargar los componentes más recientes de manera limpia."
               : (this.state.error?.message || "Se detectó un cambio de estado en la sesión. Puedes reintentar la carga o reiniciar los parámetros de forma segura.")}
           </p>
@@ -164,7 +164,7 @@ function lazyNamed<T extends Record<string, any>>(
         if (isDynamicModuleError(error)) {
           const recovering = await attemptChunkRecoveryOnce(`lazyNamed:${String(exportName)}`);
           if (recovering) {
-            return new Promise<never>(() => {});
+            return new Promise<never>(() => { });
           }
         }
         throw error;
@@ -187,7 +187,7 @@ function lazyWithRetry(importFn: () => Promise<any>) {
         if (isDynamicModuleError(error)) {
           const recovering = await attemptChunkRecoveryOnce("lazyWithRetry");
           if (recovering) {
-            return new Promise<never>(() => {});
+            return new Promise<never>(() => { });
           }
         }
         throw error;
@@ -380,7 +380,12 @@ function App() {
 
   // 1. Detección y Enrutamiento Multi-tenant (SaaS Tenant Redirect)
   const params = new URLSearchParams(window.location.search);
-  const hasTenantParam = params.has("tenant") || params.has("establishment");
+  const currentPathLower = window.location.pathname.toLowerCase();
+  const hasTenantParam =
+    params.has("tenant") ||
+    params.has("tenant_id") ||
+    params.has("establishment") ||
+    (params.has("folio") && (currentPathLower === "/portal" || currentPathLower === "/saas"));
   const hostname = window.location.hostname;
   const cleanHost = hostname.toLowerCase().replace(/^www\./, "").trim();
   const isLocal = cleanHost === "localhost" || cleanHost === "127.0.0.1";
@@ -570,7 +575,7 @@ function App() {
             <Route path="/andromeda">
               {() => <AdminLayout><AndromedaPanel /></AdminLayout>}
             </Route>
-            
+
             {/* Rutas del Panel Administrativo Envolvente */}
             <Route path="/admin" component={AdminShell} />
             <Route path="/admin/*" component={AdminShell} />

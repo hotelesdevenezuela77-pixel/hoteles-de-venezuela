@@ -10,6 +10,12 @@ import { type TenantConfig } from "./tenantContext";
 import { RoomCard, type Room } from "./components/RoomCard";
 import { RoomDetailModal } from "./components/RoomDetailModal";
 import { supabase } from "../lib/supabase";
+import { getSalesReceipts, syncSalesStateFromSupabase } from "../lib/salesDepartmentStore";
+import {
+  extractSaaSSyncProfile,
+  HDV_SAAS_SYNC_UPDATED_EVENT,
+  resolveTenantRoomsStrictly,
+} from "../lib/saasTenantSync";
 import { OLEAJE_CATEGORIES, OLEAJE_MENU_ITEMS, OLEAJE_ZONES, type OleajeDish, type OleajeZone } from "./lib/oleajeMenuData";
 import { PERLA_NEGRA_ROOMS, PERLA_NEGRA_ROOM_TYPES } from "./lib/perlaNegraData";
 import { MY_CAMPERS_ROOMS } from "./lib/myCampersData";
@@ -216,8 +222,14 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
   useEffect(() => {
     async function fetchDetail() {
       try {
-        let dbData = null;
-        if (config.establishment_id) {
+        const syncedSales = await syncSalesStateFromSupabase().catch(() => null);
+        const syncedReceipts =
+          syncedSales && Array.isArray(syncedSales.receipts)
+            ? syncedSales.receipts
+            : getSalesReceipts();
+
+        let dbData: any = null;
+        if (config.establishment_id && config.establishment_id > 0) {
           const { data } = await supabase
             .from("establishments")
             .select("*, destinations(name, state), categories(name)")
@@ -240,7 +252,34 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
           dbData = localEsts.find((e: any) => e.id === config.establishment_id || e.slug === config.slug);
         }
 
-        if (dbData) setEstablishmentDetail(dbData);
+        const saasProfile = extractSaaSSyncProfile(dbData, syncedReceipts) || config.saas_profile || null;
+        if (dbData || saasProfile) {
+          setEstablishmentDetail({
+            ...(dbData || {}),
+            id: dbData?.id || saasProfile?.establishment_id || config.establishment_id,
+            slug: dbData?.slug || saasProfile?.slug || config.slug,
+            name: saasProfile?.name || dbData?.name || config.name,
+            description: saasProfile?.short_description || dbData?.description || "",
+            address: saasProfile?.address || dbData?.address || "",
+            city: saasProfile?.city || dbData?.city || "",
+            state: saasProfile?.state || dbData?.state || "",
+            phone: saasProfile?.phone || dbData?.phone || config.contact?.phone || "",
+            whatsapp: saasProfile?.whatsapp || dbData?.whatsapp || config.contact?.whatsapp || "",
+            email: saasProfile?.official_email || dbData?.email || config.contact?.email || "",
+            website: saasProfile?.official_website || dbData?.website || config.domain || "",
+            latitude: saasProfile?.latitude ?? dbData?.latitude ?? null,
+            longitude: saasProfile?.longitude ?? dbData?.longitude ?? null,
+            base_price: saasProfile?.base_price_from || dbData?.base_price || dbData?.price_min || 0,
+            price_min: saasProfile?.base_price_from || dbData?.price_min || dbData?.base_price || 0,
+            services:
+              saasProfile && saasProfile.services.length > 0
+                ? JSON.stringify(saasProfile.services)
+                : dbData?.services || "[]",
+            key_service_pills: saasProfile?.key_service_pills || dbData?.key_service_pills || [],
+            badges: saasProfile?.badges || dbData?.badges || {},
+            saas_profile: saasProfile,
+          });
+        }
       } catch (e) {
         console.warn("Error cargando detalle del establecimiento para SaaS landing:", e);
       }
@@ -250,20 +289,30 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
 
   useEffect(() => {
     function loadAreaPhotos() {
-      // 1. Priorizar fotos de instalaciones reales guardadas en Supabase DB para este establecimiento
+      // 1. Priorizar fotos sincronizadas desde `/pre-registro` o `facility_photos` en Supabase DB para este establecimiento
+      const syncedGallery =
+        establishmentDetail?.saas_profile?.gallery_images ||
+        config.saas_profile?.gallery_images ||
+        [];
       const dbFacilityPhotos = establishmentDetail?.facility_photos;
+      const mergedFromDb: Record<string, string[]> = {};
       if (dbFacilityPhotos && typeof dbFacilityPhotos === "object" && Object.keys(dbFacilityPhotos).length > 0) {
         const source = (dbFacilityPhotos as any).area_photos || dbFacilityPhotos;
-        const filteredPhotos: Record<string, string[]> = {};
         Object.entries(source).forEach(([k, v]) => {
           if (Array.isArray(v) && v.length > 0 && typeof v[0] === "string") {
-            filteredPhotos[k] = v;
+            mergedFromDb[k] = v;
           }
         });
-        if (Object.keys(filteredPhotos).length > 0) {
-          setAreaPhotos(filteredPhotos);
-          return;
+      }
+      if (Array.isArray(syncedGallery) && syncedGallery.length > 0) {
+        mergedFromDb.galeria = Array.from(new Set([...syncedGallery, ...(mergedFromDb.galeria || [])]));
+        if (!mergedFromDb.fachada || mergedFromDb.fachada.length === 0) {
+          mergedFromDb.fachada = [syncedGallery[0]];
         }
+      }
+      if (Object.keys(mergedFromDb).length > 0) {
+        setAreaPhotos(mergedFromDb);
+        return;
       }
 
       // 2. Probar estado local si está en el mismo dominio
@@ -388,221 +437,79 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
     async function loadRooms() {
       setLoadingRooms(true);
       try {
-        let dbRooms: Room[] = [];
-        const currentEstablishmentId = config.establishment_id || establishmentDetail?.id || 1;
+        const currentEstablishmentId = config.establishment_id || establishmentDetail?.id || null;
+        const activeSaasProfile =
+          establishmentDetail?.saas_profile || config.saas_profile || null;
 
-        console.log("CARGANDO HABITACIONES - ESTABLECIMIENTO ID:", currentEstablishmentId);
+        // Resolución estrictamente aislada por tenant (`establishment_id` / `slug` / `folio`),
+        // sin mezclar habitaciones de otros clientes ni consultar tablas inexistentes.
+        const matchedReceipt = getSalesReceipts().find(
+          (r) =>
+            (config.folio && String(r.folio || "").toUpperCase() === config.folio.toUpperCase()) ||
+            (config.slug && String(r.establishmentSlug || "").toLowerCase() === config.slug.toLowerCase()) ||
+            (currentEstablishmentId && r.establishmentId && Number(r.establishmentId) === Number(currentEstablishmentId))
+        ) || null;
 
-        // 1. Consultar tabla 'rooms'
-        try {
-          const { data: dataRooms, error: errorRooms } = await supabase
-            .from("rooms")
-            .select("*")
-            .eq("establishment_id", currentEstablishmentId);
-
-          console.log("DATOS REALES DE HABITACIONES:", dataRooms);
-          console.log("SUPABASE 'rooms' RESPONSE:", { data: dataRooms, error: errorRooms });
-          if (errorRooms) console.error("ERROR SUPABASE 'rooms':", errorRooms);
-
-          if (!errorRooms && dataRooms && dataRooms.length > 0) {
-            dbRooms = dataRooms as Room[];
-          }
-        } catch (err) {
-          console.warn("Supabase rooms fetch warning:", err);
-        }
-
-        // 2. Si 'rooms' no devolvió registros, consultar tabla alternativa 'habitaciones'
-        if (dbRooms.length === 0) {
-          try {
-            const { data: dataHab, error: errorHab } = await supabase
-              .from("habitaciones")
-              .select("*");
-
-            console.log("DATOS REALES DE HABITACIONES (habitaciones):", dataHab);
-            console.log("SUPABASE 'habitaciones' RESPONSE:", { data: dataHab, error: errorHab });
-            if (errorHab) console.error("ERROR SUPABASE 'habitaciones':", errorHab);
-
-            if (!errorHab && dataHab && dataHab.length > 0) {
-              const filteredHab = dataHab.filter((h: any) =>
-                Number(h.establishment_id) === Number(currentEstablishmentId) ||
-                String(h.establishment_id) === String(currentEstablishmentId) ||
-                !h.establishment_id
-              );
-              dbRooms = (filteredHab.length > 0 ? filteredHab : dataHab) as Room[];
-            }
-          } catch (e2) {
-            console.warn("Error consultando tabla 'habitaciones':", e2);
-          }
-        }
-
-        console.log("DATOS REALES DE HABITACIONES (COMBINADOS):", dbRooms);
-
-        // Leer habitaciones reales guardadas desde el Módulo de Inventario de Habitaciones (hdv_custom_rooms)
-        const localRoomsKey = "hdv_custom_rooms";
-        let localRooms: any[] = [];
-        try {
-          const rawLocal = localStorage.getItem(localRoomsKey);
-          if (rawLocal) {
-            const parsedLocal = JSON.parse(rawLocal);
-            if (Array.isArray(parsedLocal) && parsedLocal.length > 0) {
-              const filtered = parsedLocal.filter((r: any) => {
-                if (r.is_active === false) return false;
-                if (Number(r.establishment_id) === Number(currentEstablishmentId) || String(r.establishment_id) === String(currentEstablishmentId)) return true;
-                if (config.slug && r.establishment_slug === config.slug) return true;
-                if (Number(r.establishment_id) === 1 || Number(r.establishment_id) === 2 || Number(r.establishment_id) === 101) return true;
-                return false;
-              });
-              localRooms = filtered.length > 0 ? filtered : parsedLocal.filter((r: any) => r.is_active !== false);
-            }
-          }
-        } catch (e) { }
-
-        // Combinar habitaciones reales de DB y locales evitando duplicados
-        const combinedMap = new Map<string, Room>();
-        [...dbRooms, ...localRooms].forEach((r: any) => {
-          const key = String(r.id || r.nombre || r.title || r.name);
-          const roomTitle = r.nombre || r.title || r.name;
-          const coverImage = r.cover_image || (r.fotos && r.fotos[0]) || r.primary_image || r.image_url || (r.photos && r.photos[0]);
-          const categoryName = r.categoria || r.tipo_unidad || r.category || "Habitación Premium";
-          const roomPrice = r.tarifa_base || r.price_usd || r.price_per_night || r.price || r.base_price || 75;
-          const roomCapacity = r.capacidad_max || r.max_guests || r.capacity || 2;
-          const roomAmenities = r.comodidades || r.amenities || r.features;
-
-          combinedMap.set(key, {
-            ...r,
-            id: r.id || key,
-            name: roomTitle,
-            nombre: roomTitle,
-            title: roomTitle,
-            category: categoryName,
-            categoria: categoryName,
-            tipo_unidad: categoryName,
-            description: r.descripcion || r.description,
-            descripcion: r.descripcion || r.description,
-            price_per_night: roomPrice,
-            tarifa_base: roomPrice,
-            price_usd: roomPrice,
-            capacity: roomCapacity,
-            capacidad_max: roomCapacity,
-            max_guests: roomCapacity,
-            beds_count: r.beds_count || 1,
-            bed_type: r.bed_type || "Matrimonial",
-            primary_image: coverImage,
-            cover_image: coverImage,
-            photos: r.photos || (coverImage ? [coverImage] : []),
-            fotos: r.fotos || (coverImage ? [coverImage] : []),
-            amenities: roomAmenities,
-            comodidades: roomAmenities
-          });
+        const isolatedRooms = await resolveTenantRoomsStrictly({
+          establishmentId: currentEstablishmentId,
+          slug: config.slug,
+          saasProfile: activeSaasProfile,
+          validatedReceipt: matchedReceipt,
         });
 
-        let fetched = Array.from(combinedMap.values());
+        let fetched: any[] = isolatedRooms.map((r) => {
+          const coverImage = r.primary_image || r.cover_image || (r.photos && r.photos[0]) || "";
+          return {
+            ...r,
+            id: r.id || r.room_sync_key || r.name,
+            name: r.name,
+            nombre: r.name,
+            title: r.name,
+            category: r.category || "Habitación",
+            categoria: r.category || "Habitación",
+            tipo_unidad: r.category || "Habitación",
+            description: r.description || r.beds_summary || "",
+            descripcion: r.description || r.beds_summary || "",
+            price_per_night: r.price_per_night || 0,
+            tarifa_base: r.price_per_night || 0,
+            price_usd: r.price_per_night || 0,
+            capacity: r.capacity || 2,
+            capacidad_max: r.capacity || 2,
+            max_guests: r.capacity || 2,
+            beds_count: 1,
+            bed_type: r.beds_summary || "Matrimonial",
+            primary_image: coverImage,
+            cover_image: coverImage,
+            photos: r.photos && r.photos.length > 0 ? r.photos : coverImage ? [coverImage] : [],
+            fotos: r.photos && r.photos.length > 0 ? r.photos : coverImage ? [coverImage] : [],
+            amenities: r.amenities,
+            comodidades: r.amenities,
+          };
+        });
 
-        if (isPerlaNegra) {
-          fetched = PERLA_NEGRA_ROOMS as any[];
-        } else if (isMyCampers) {
-          fetched = MY_CAMPERS_ROOMS as any[];
-        }
-
-        // Garantizar inventario dinámico de 6 unidades para las aplicaciones SaaS
-        if (fetched.length < 6) {
-          const defaultCatalog = [
-            {
-              id: "101",
-              name: "Apartamento Suite Vista al Mar",
-              nombre: "Apartamento Suite Vista al Mar",
-              category: "Suite Familiar",
-              description: "Espaciosa suite frente a la costa con balcón privado, cama King, aire acondicionado central y cocina equipada.",
-              price_per_night: 75,
-              capacity: 4,
-              beds_count: 2,
-              bed_type: "King Size",
-              amenities: ["wifi", "aire", "balcon", "vista_mar", "cocina_equipada", "tv_cable"]
-            },
-            {
-              id: "102",
-              name: "Habitación Matrimonial Executive",
-              nombre: "Habitación Matrimonial Executive",
-              category: "Matrimonial VIP",
-              description: "Diseñada para parejas buscando descanso absoluto con lencería de hilo de algodón, baño privado con ducha panorámica y frigobar.",
-              price_per_night: 55,
-              capacity: 2,
-              beds_count: 1,
-              bed_type: "Matrimonial",
-              amenities: ["wifi", "aire", "banio_privado", "nevera", "caja_fuerte"]
-            },
-            {
-              id: "103",
-              name: "Apartamento Dúplex Familiar",
-              nombre: "Apartamento Dúplex Familiar",
-              category: "Apartamento Completo",
-              description: "Dos niveles con capacidad hasta 6 personas, ideal para grupos y familias con sala de estar, comedor y terraza.",
-              price_per_night: 110,
-              capacity: 6,
-              beds_count: 3,
-              bed_type: "Queen + 2 Individuales",
-              amenities: ["wifi", "aire", "balcon", "cocina_equipada", "tv_cable"]
-            },
-            {
-              id: "104",
-              name: "Suite Presidencial Panorama Mar",
-              nombre: "Suite Presidencial Panorama Mar",
-              category: "Suite Premium VIP",
-              description: "Máximo confort costero con terraza panorámica de 180°, jacuzzi privado, área de estar y servicio preferencial.",
-              price_per_night: 140,
-              capacity: 4,
-              beds_count: 2,
-              bed_type: "King Size + Sofa Cama",
-              amenities: ["wifi", "aire", "jacuzzi", "vista_mar", "balcon", "tv_cable"]
-            },
-            {
-              id: "105",
-              name: "Habitación Doble Deluxe",
-              nombre: "Habitación Doble Deluxe",
-              category: "Doble Confort",
-              description: "Equipada con dos camas Queen, ambiente climatizado, escritorio de trabajo y vista directa a las áreas de descanso.",
-              price_per_night: 65,
-              capacity: 4,
-              beds_count: 2,
-              bed_type: "Queen Size",
-              amenities: ["wifi", "aire", "banio_privado", "tv_cable", "nevera"]
-            },
-            {
-              id: "106",
-              name: "Cabaña Familiar Vista al Jardín",
-              nombre: "Cabaña Familiar Vista al Jardín",
-              category: "Cabaña Privada",
-              description: "Ubicada entre áreas verdes con ambiente tranquilo, porche privado, hamacas y cocineta totalmente equipada.",
-              price_per_night: 95,
-              capacity: 5,
-              beds_count: 3,
-              bed_type: "Matrimonial + 2 Individuales",
-              amenities: ["wifi", "aire", "cocina_equipada", "estacionamiento", "tv_cable"]
-            }
-          ];
-
-          // Combinar registros manteniendo prioridad de los creados/modificados
-          const existingIds = new Set(fetched.map(r => String(r.id)));
-          defaultCatalog.forEach(item => {
-            if (!existingIds.has(item.id)) {
-              fetched.push(item as any);
-            }
-          });
+        // Solo usar catálogos demo heredados si esos tenants específicos no tienen habitaciones reales cargadas aún
+        if (fetched.length === 0) {
+          if (isPerlaNegra) {
+            fetched = PERLA_NEGRA_ROOMS as any[];
+          } else if (isMyCampers) {
+            fetched = MY_CAMPERS_ROOMS as any[];
+          }
         }
 
         const customPhotos = JSON.parse(localStorage.getItem("hdv_room_photos") || "{}");
+        const tenantGalleryFallback =
+          activeSaasProfile?.gallery_images && activeSaasProfile.gallery_images.length > 0
+            ? activeSaasProfile.gallery_images
+            : config.branding?.banner_url
+              ? [config.branding.banner_url]
+              : [];
 
         const updatedRooms = fetched.map((room, index) => {
           const numericId = String(room.id).replace(/\D/g, "");
-          const positionId = String(101 + index);
-          const simpleIndex = String(index + 1);
-
           const keysToTry = [
             room.id,
             String(room.id),
             numericId,
-            positionId,
-            simpleIndex,
             room.name,
             room.nombre,
             `r${numericId}`
@@ -624,11 +531,14 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
             (Array.isArray((room as any).galeria) && (room as any).galeria.length > 0 ? (room as any).galeria : null) ||
             [(room as any).foto_principal || (room as any).imagen_portada || room.cover_image || room.primary_image || room.image_url || (room as any).imagen || (room as any).foto].filter(p => p && !p.includes("unsplash"));
 
-          const fallbackTenantPhotos = isPerlaNegra
-            ? ["/images/perla-negra/room_1.jpg", "/images/perla-negra/room_2.jpg", "/images/perla-negra/room_3.jpg"]
-            : isMyCampers
-              ? ["/images/my-campers/camper_1.jpg", "/images/my-campers/camper_5.jpg", "/images/my-campers/camper_9.jpg"]
-              : ["/placeholder-hotel.jpg"];
+          const fallbackTenantPhotos =
+            tenantGalleryFallback.length > 0
+              ? tenantGalleryFallback
+              : isPerlaNegra
+                ? ["/images/perla-negra/room_1.jpg", "/images/perla-negra/room_2.jpg", "/images/perla-negra/room_3.jpg"]
+                : isMyCampers
+                  ? ["/images/my-campers/camper_1.jpg", "/images/my-campers/camper_5.jpg", "/images/my-campers/camper_9.jpg"]
+                  : ["/placeholder-hotel.jpg"];
 
           const finalPhotos =
             realPhotos && realPhotos.length > 0
@@ -652,26 +562,57 @@ export function SaaSTenantLandingPage({ config }: SaaSTenantLandingPageProps) {
     }
 
     loadRooms();
+    const handleTenantRoomSync = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail) {
+        const matchesTenant =
+          (detail.slug && config.slug && String(detail.slug).toLowerCase() === config.slug.toLowerCase()) ||
+          (detail.establishmentId && config.establishment_id && Number(detail.establishmentId) === Number(config.establishment_id)) ||
+          (detail.folio && config.folio && String(detail.folio).toUpperCase() === config.folio.toUpperCase());
+        if (!matchesTenant) return;
+      }
+      loadRooms();
+    };
     window.addEventListener("storage", loadRooms);
     window.addEventListener("hdv_custom_rooms_updated", loadRooms);
     window.addEventListener("hdv_room_photos_updated", loadRooms);
+    window.addEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleTenantRoomSync);
     return () => {
       window.removeEventListener("storage", loadRooms);
       window.removeEventListener("hdv_custom_rooms_updated", loadRooms);
       window.removeEventListener("hdv_room_photos_updated", loadRooms);
+      window.removeEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleTenantRoomSync);
     };
   }, [config, establishmentDetail]);
 
-  const bannerImage = config.branding?.banner_url || "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&auto=format&fit=crop";
+  const bannerImage =
+    establishmentDetail?.saas_profile?.primary_image ||
+    config.branding?.banner_url ||
+    "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&auto=format&fit=crop";
   const videoUrl = isApartoPosada ? (config.branding?.video_url || "/videos/aparto-posada-pool-hero.mp4") : config.branding?.video_url;
   const phone = isApartoPosada ? "" : (establishmentDetail?.phone || config.contact?.phone || "");
   const whatsapp = isApartoPosada ? "" : (establishmentDetail?.whatsapp || establishmentDetail?.phone || config.contact?.whatsapp || "");
   const cleanWhatsapp = whatsapp.replace(/[^0-9]/g, "");
 
-  const address = establishmentDetail?.address || (isMyCampers ? "Lomas de Cubiro, Municipio Jiménez, Estado Lara" : isPerlaNegra ? "Calle Principal Sector Playa Sur, Chichiriviche, Estado Falcón" : "Carretera Principal, Sector Tucacas / Morrocoy");
-  const description = establishmentDetail?.description || (isMyCampers ? "En My Campers Venezuela ofrecemos hospedajes únicos en campers acondicionados, cabañas alpinas y suites VIP rodeadas del clima fresco y paisajes panorámicos de Cubiro, Estado Lara." : `En ${config.name} nos esmeramos por ofrecer una atención cálida, personalizada y de primer nivel. Nuestras instalaciones combinan la tranquilidad natural con el confort moderno para que su única preocupación sea descansar.`);
-  const destName = establishmentDetail?.destinations?.name || establishmentDetail?.destination_name || (isMyCampers ? "Cubiro / Lomas de Cubiro" : isPerlaNegra ? "Chichiriviche / Morrocoy" : "Tucacas / Morrocoy");
-  const stateName = establishmentDetail?.destinations?.state || establishmentDetail?.state || (isMyCampers ? "Lara" : "Falcón");
+  const address =
+    establishmentDetail?.address ||
+    establishmentDetail?.saas_profile?.address ||
+    (isMyCampers ? "Lomas de Cubiro, Municipio Jiménez, Estado Lara" : isPerlaNegra ? "Calle Principal Sector Playa Sur, Chichiriviche, Estado Falcón" : "Venezuela");
+  const description =
+    establishmentDetail?.description ||
+    establishmentDetail?.saas_profile?.short_description ||
+    (isMyCampers ? "En My Campers Venezuela ofrecemos hospedajes únicos en campers acondicionados, cabañas alpinas y suites VIP rodeadas del clima fresco y paisajes panorámicos de Cubiro, Estado Lara." : `En ${config.name} nos esmeramos por ofrecer una atención cálida, personalizada y de primer nivel. Nuestras instalaciones combinan la tranquilidad natural con el confort moderno para que su única preocupación sea descansar.`);
+  const destName =
+    establishmentDetail?.saas_profile?.destination_name ||
+    establishmentDetail?.destinations?.name ||
+    establishmentDetail?.destination_name ||
+    establishmentDetail?.city ||
+    (isMyCampers ? "Cubiro / Lomas de Cubiro" : isPerlaNegra ? "Chichiriviche / Morrocoy" : "Venezuela");
+  const stateName =
+    establishmentDetail?.saas_profile?.state ||
+    establishmentDetail?.destinations?.state ||
+    establishmentDetail?.state ||
+    (isMyCampers ? "Lara" : isPerlaNegra ? "Falcón" : "Venezuela");
 
   const resolveCoordinates = () => {
     if (establishmentDetail?.latitude && establishmentDetail?.longitude) {

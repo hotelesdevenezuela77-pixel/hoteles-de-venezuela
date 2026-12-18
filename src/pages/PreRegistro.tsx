@@ -85,6 +85,12 @@ import {
   type SalesCountersState
 } from "../lib/salesDepartmentStore";
 import { ESTABLISHMENTS_MOCK } from "../lib/establishmentsMock";
+import {
+  extractSaaSSyncProfile,
+  isSaaSAccount,
+  resolveTenantRoomsStrictly,
+  syncPreRegistrationToAllDestinations,
+} from "../lib/saasTenantSync";
 import { PreRegistrationReceiptModal } from "../components/sales/PreRegistrationReceiptModal";
 import {
   DEFAULT_THEME_PARK_ZOO_METADATA,
@@ -597,24 +603,15 @@ export function PreRegistro() {
 
           if (foundRating === null && lookupSlug) {
             try {
-              const [{ data: estRatingRow }, { data: propRatingRow }] = await Promise.all([
-                supabase
-                  .from("establishments")
-                  .select("rating_avg")
-                  .eq("slug", lookupSlug)
-                  .maybeSingle(),
-                supabase
-                  .from("properties")
-                  .select("rating_avg")
-                  .eq("slug", lookupSlug)
-                  .maybeSingle()
-              ]);
+              const { data: estRatingRow } = await supabase
+                .from("establishments")
+                .select("rating_avg")
+                .eq("slug", lookupSlug)
+                .maybeSingle();
               const dbRating =
                 typeof estRatingRow?.rating_avg === "number" && estRatingRow.rating_avg > 0
                   ? estRatingRow.rating_avg
-                  : typeof propRatingRow?.rating_avg === "number" && propRatingRow.rating_avg > 0
-                    ? propRatingRow.rating_avg
-                    : null;
+                  : null;
               if (dbRating !== null) {
                 foundRating = Number(Math.min(5, Math.max(0, dbRating)).toFixed(1));
               }
@@ -661,18 +658,51 @@ export function PreRegistro() {
             ? resolvedReceipt.keyServicePills
             : officialTemplate?.keyServicePills || [];
         setPills(sanitizeKeyServicePills(resolvedPills));
-        setRealRoomsInventory(
-          Array.isArray(resolvedReceipt.realRooms)
-            ? resolvedReceipt.realRooms.map((rm) => ({
+
+        // Hidratar inventario real de habitaciones desde la única fuente de verdad (Supabase rooms + JSONB saas_sync + recibo)
+        let hydratedRooms = Array.isArray(resolvedReceipt.realRooms)
+          ? resolvedReceipt.realRooms.map((rm) => ({
+            name: rm.name,
+            capacity: rm.capacity || 2,
+            price_per_night: rm.price_per_night || 0,
+            size_m2: rm.size_m2,
+            beds_summary: rm.beds_summary || "",
+            amenities: rm.amenities || ""
+          }))
+          : [];
+        try {
+          const lookupSlugForRooms = resolvedReceipt.establishmentSlug || urlSlug || "";
+          let matchedDbRowForRooms: any = null;
+          if (lookupSlugForRooms) {
+            const { data: dbEstForRooms } = await supabase
+              .from("establishments")
+              .select("id, slug, facility_photos, membership_tier, has_reservations_enabled")
+              .eq("slug", lookupSlugForRooms)
+              .maybeSingle();
+            if (dbEstForRooms) matchedDbRowForRooms = dbEstForRooms;
+          }
+          const syncedRooms = await resolveTenantRoomsStrictly({
+            establishmentId: matchedDbRowForRooms?.id ?? resolvedReceipt.establishmentId ?? null,
+            slug: lookupSlugForRooms,
+            saasProfile: matchedDbRowForRooms
+              ? extractSaaSSyncProfile(matchedDbRowForRooms, [resolvedReceipt])
+              : null,
+            validatedReceipt: resolvedReceipt
+          });
+          if (syncedRooms.length > 0) {
+            hydratedRooms = syncedRooms.map((rm) => ({
               name: rm.name,
               capacity: rm.capacity || 2,
               price_per_night: rm.price_per_night || 0,
               size_m2: rm.size_m2,
-              beds_summary: rm.beds_summary || "",
-              amenities: rm.amenities || ""
-            }))
-            : []
-        );
+              beds_summary: rm.beds_summary || rm.description || "",
+              amenities: Array.isArray(rm.amenities)
+                ? rm.amenities.join(", ")
+                : String(rm.amenities || "")
+            }));
+          }
+        } catch { }
+        setRealRoomsInventory(hydratedRooms);
 
         const isInternalAgentLabel = (val?: string | null) => {
           const s = String(val || "").trim();
@@ -1494,38 +1524,10 @@ export function PreRegistro() {
         ? Array.from(new Set([...themeParkMeta.insignias_destacadas, ...sanitizedPills]))
         : buildConsolidatedServicesArray(sanitizedPills, effectiveBadgesToSave);
 
-      // 2. ACTUALIZACIÓN Y CONSOLIDACIÓN EN SUPABASE (`properties`, `establishments` y `establishment_images`) SIN DUPLICAR
+      // 2. PROPAGACIÓN GLOBAL UNIFICADA EN SUPABASE (PostgreSQL + JSONB) A LOS 3 DESTINOS:
+      //    (1) Directorio, (2) Página de Detalle y (3) Aplicación Web del cliente SaaS (aislada por tenant/folio/slug)
       let consolidatedDbId: number | string | null = existingEstId;
       try {
-        await supabase.from("properties").upsert(
-          {
-            service_category_id: serviceCategoryId,
-            subcategory_id: subcategoryId,
-            title: title.trim(),
-            slug,
-            destination_name: destinationName.trim(),
-            state: state.trim(),
-            city: city.trim(),
-            latitude: latitude ? parseFloat(latitude) : null,
-            longitude: longitude ? parseFloat(longitude) : null,
-            short_description: shortDescription.trim(),
-            base_price_from: effectiveBasePrice,
-            ...(isAdminSession && effectiveRatingAvg !== undefined ? { rating_avg: effectiveRatingAvg } : {}),
-            whatsapp_number: whatsappNumber.trim(),
-            primary_image: primaryImage,
-            has_power_plant: effectiveBadgesToSave.has_power_plant,
-            has_water_247: effectiveBadgesToSave.has_water_247,
-            has_starlink: effectiveBadgesToSave.has_starlink,
-            is_pet_friendly: effectiveBadgesToSave.is_pet_friendly,
-            has_hdv_seal: effectiveHdvSeal,
-            key_service_pills: sanitizedPills,
-            onboarding_status: onboardingStatus,
-            status: status,
-            features: initialFeatures
-          },
-          { onConflict: "slug" }
-        );
-
         const resolvedCanonicalDest = resolveCanonicalDestinationSlug(
           {
             destinationName: destinationName.trim(),
@@ -1553,63 +1555,66 @@ export function PreRegistro() {
         });
 
         const cleanContactPhone = whatsappNumber.trim();
-        const establishmentRecordPayload: Record<string, any> = {
-          name: title.trim(),
+        const isCurrentSaaS = isSaaSAccount({
+          modality,
+          plan_id: selectedPlanId,
+          membership_tier: resolvedTier,
+          folio: receipt.folio,
+        });
+
+        const syncRes = await syncPreRegistrationToAllDestinations({
+          establishmentId: existingMatch?.source === "supabase" ? existingMatch.id : existingEstId,
           slug,
-          description: shortDescription.trim(),
-          address: `${city.trim()}, ${state.trim()}`,
+          folio: receipt.folio,
+          isSaaS: isCurrentSaaS,
+          planId: selectedPlanId,
+          modality,
+          membershipTier: resolvedTier,
+          isFeatured: resolvedIsFeatured,
+          publishDirectly: effectivePublishDirectly,
+          hasHdvSeal: effectiveHdvSeal,
+          isAdminSession,
+          isThemeParkZoo: isThemeParkZooSelected,
+          ratingAvg: effectiveRatingAvg,
+          name: title.trim(),
+          shortDescription: shortDescription.trim(),
+          categoryName,
+          categoryId: matchedDbCategory?.id ?? null,
+          destinationName: destinationName.trim(),
+          destinationId: resolvedCanonicalDest.id ?? null,
           city: city.trim(),
           state: state.trim(),
-          phone: isThemeParkZooSelected ? (cleanContactPhone || null) : cleanContactPhone,
-          whatsapp: isThemeParkZooSelected ? (cleanContactPhone || null) : cleanContactPhone,
-          email: officialEmail.trim() || undefined,
-          website: officialWebsiteOrInstagram.trim() || undefined,
-          ...(isAdminSession && effectiveRatingAvg !== undefined ? { rating_avg: effectiveRatingAvg } : {}),
-          price_min: !isThemeParkZooSelected && effectiveBasePrice > 0 ? effectiveBasePrice : null,
-          base_price: !isThemeParkZooSelected && effectiveBasePrice > 0 ? effectiveBasePrice : null,
-          ...(isThemeParkZooSelected ? { price_level: "", hours: themeParkMeta.horario_referencial || "" } : {}),
-          is_featured: resolvedIsFeatured,
-          has_hdv_seal: effectiveHdvSeal,
-          membership_tier: resolvedTier,
-          status: effectivePublishDirectly ? "approved" : "pending",
-          services: JSON.stringify(consolidatedRealServices),
-          latitude: latitude ? parseFloat(latitude) : null,
-          longitude: longitude ? parseFloat(longitude) : null,
-          ...(resolvedCanonicalDest.id ? { destination_id: resolvedCanonicalDest.id } : {}),
-          ...(matchedDbCategory?.id ? { category_id: matchedDbCategory.id } : {})
-        };
+          address: `${city.trim()}, ${state.trim()}`,
+          whatsapp: cleanContactPhone,
+          phone: cleanContactPhone,
+          officialEmail: officialEmail.trim(),
+          officialWebsite: officialWebsiteOrInstagram.trim(),
+          latitude: latitude || null,
+          longitude: longitude || null,
+          basePriceFrom: effectiveBasePrice,
+          showOfficialPrices: showOfficialPrice && effectiveBasePrice > 0,
+          hours: isThemeParkZooSelected ? themeParkMeta.horario_referencial || "" : undefined,
+          primaryImage: allPhotosToSave[0] || "",
+          galleryImages: allPhotosToSave,
+          badges: effectiveBadgesToSave,
+          keyServicePills: sanitizedPills,
+          services: consolidatedRealServices,
+          rooms: realRoomsInventory.map((rm) => ({
+            name: rm.name,
+            beds_summary: rm.beds_summary || "",
+            description: rm.beds_summary || "",
+            capacity: rm.capacity || 2,
+            price_per_night: rm.price_per_night || 0,
+            size_m2: rm.size_m2,
+            amenities: rm.amenities || "",
+            is_active: true,
+          })),
+        });
 
-        if (existingMatch?.source === "supabase" && existingMatch.id) {
-          const { data: updatedEst } = await supabase
-            .from("establishments")
-            .update(establishmentRecordPayload)
-            .eq("id", existingMatch.id)
-            .select("id")
-            .maybeSingle();
-          if (updatedEst?.id) consolidatedDbId = updatedEst.id;
-        } else {
-          const { data: upsertedEst } = await supabase
-            .from("establishments")
-            .upsert(establishmentRecordPayload, { onConflict: "slug" })
-            .select("id")
-            .maybeSingle();
-          if (upsertedEst?.id) consolidatedDbId = upsertedEst.id;
+        if (syncRes.establishmentId) {
+          consolidatedDbId = syncRes.establishmentId;
         }
 
-        // Sincronizar galería de fotos reales en `establishment_images` para el registro único consolidado
-        if (consolidatedDbId && typeof consolidatedDbId === "number" && allPhotosToSave.length > 0) {
-          await supabase
-            .from("establishment_images")
-            .delete()
-            .eq("establishment_id", consolidatedDbId);
-          await supabase.from("establishment_images").insert(
-            allPhotosToSave.map((imgUrl, idx) => ({
-              establishment_id: consolidatedDbId,
-              image_url: imgUrl,
-              is_primary: idx === 0
-            }))
-          );
-        }
         // Persistir metadatos JSONB específicos de Zoológicos, Acuarios y Parques Temáticos
         if (isThemeParkZooSelected) {
           await saveThemeParkZooMetadata(
@@ -1625,48 +1630,8 @@ export function PreRegistro() {
             }
           );
         }
-
-        // Sincronizar habitaciones reales si se registraron unidades en el Pre-Registro
-        if (!isThemeParkZooSelected && consolidatedDbId && typeof consolidatedDbId === "number" && realRoomsInventory.length > 0) {
-          for (const rm of realRoomsInventory) {
-            await supabase.from("rooms").insert({
-              establishment_id: consolidatedDbId,
-              name: rm.name,
-              description: rm.beds_summary || "",
-              capacity: rm.capacity || 2,
-              price_per_night: rm.price_per_night || 0,
-              amenities: rm.amenities || "",
-              is_active: true
-            });
-          }
-        }
       } catch (err) {
         console.warn("Modo local activo al consolidar establecimiento:", err);
-      }
-
-      // Sincronizar habitaciones reales en almacenamiento local `hdv_custom_rooms` si se agregaron
-      if (realRoomsInventory.length > 0) {
-        try {
-          const localRoomsKey = "hdv_custom_rooms";
-          const existingLocalRooms: any[] = JSON.parse(localStorage.getItem(localRoomsKey) || "[]");
-          const estNumericId = typeof consolidatedDbId === "number" ? consolidatedDbId : existingMatch?.id || Date.now();
-          const newLocalRooms = realRoomsInventory.map((rm, idx) => ({
-            id: Date.now() + idx + 10,
-            establishment_id: estNumericId,
-            establishment_slug: slug,
-            name: rm.name,
-            description: rm.beds_summary || "",
-            beds_summary: rm.beds_summary || "",
-            capacity: rm.capacity || 2,
-            price_per_night: rm.price_per_night || 0,
-            amenities: rm.amenities || "",
-            is_active: true
-          }));
-          localStorage.setItem(
-            localRoomsKey,
-            JSON.stringify([...newLocalRooms, ...existingLocalRooms])
-          );
-        } catch { }
       }
 
       // 3. CONSOLIDACIÓN EN LOCALSTORAGE (`hdv_mock_establishments` y `hdv_prereg_<slug>`) SIN DUPLICAR TARJETAS
@@ -1853,6 +1818,81 @@ export function PreRegistro() {
         userId: user?.id || null,
         userEmail: user?.email || null
       });
+
+      // Propagación global automática para cuentas SaaS también al actualizar/enviar cambios desde /pre-registro
+      const draftResolvedTier =
+        modality === "fundadores_50"
+          ? "fundador"
+          : modality === "exclusivo_prestigio"
+            ? "diamante"
+            : currentPlanObj.tierKey;
+      const draftIsSaaS = isSaaSAccount({
+        modality,
+        plan_id: selectedPlanId,
+        membership_tier: draftResolvedTier,
+        folio: submittedReceipt.folio,
+      });
+      if (draftIsSaaS) {
+        const draftSanitizedPills = sanitizeKeyServicePills(pills, MAX_PILLS_COUNT);
+        const draftAllPhotos = Array.from(
+          new Set([safePrimaryImage, ...galleryImages].filter((u) => typeof u === "string" && u.trim().length > 0))
+        );
+        const draftServices = buildConsolidatedServicesArray(draftSanitizedPills, draftBadges);
+        const draftCanonicalDest = resolveCanonicalDestinationSlug(
+          {
+            destinationName: destinationName.trim(),
+            city: city.trim(),
+            state: state.trim(),
+            address: `${city.trim()}, ${state.trim()}`
+          },
+          catalogDestinations
+        );
+        await syncPreRegistrationToAllDestinations({
+          establishmentId: existingMatch?.source === "supabase" ? existingMatch.id : submittedReceipt.establishmentId ?? null,
+          slug,
+          folio: submittedReceipt.folio,
+          isSaaS: true,
+          planId: selectedPlanId,
+          modality,
+          membershipTier: draftResolvedTier,
+          isFeatured: modality !== "comercial_estandar" || selectedPlanId === "premium" || selectedPlanId === "gold",
+          publishDirectly: true,
+          hasHdvSeal: false,
+          isAdminSession,
+          isThemeParkZoo: isThemeParkZooSelected,
+          name: title.trim(),
+          shortDescription: shortDescription.trim(),
+          categoryName,
+          destinationName: destinationName.trim(),
+          destinationId: draftCanonicalDest.id ?? null,
+          city: city.trim(),
+          state: state.trim(),
+          address: `${city.trim()}, ${state.trim()}`,
+          whatsapp: whatsappNumber.trim(),
+          phone: whatsappNumber.trim(),
+          officialEmail: officialEmail.trim(),
+          officialWebsite: officialWebsiteOrInstagram.trim(),
+          latitude: latitude || null,
+          longitude: longitude || null,
+          basePriceFrom: effectiveBasePrice,
+          showOfficialPrices: showOfficialPrice && effectiveBasePrice > 0,
+          primaryImage: draftAllPhotos[0] || "",
+          galleryImages: draftAllPhotos,
+          badges: draftBadges,
+          keyServicePills: draftSanitizedPills,
+          services: draftServices,
+          rooms: realRoomsInventory.map((rm) => ({
+            name: rm.name,
+            beds_summary: rm.beds_summary || "",
+            description: rm.beds_summary || "",
+            capacity: rm.capacity || 2,
+            price_per_night: rm.price_per_night || 0,
+            size_m2: rm.size_m2,
+            amenities: rm.amenities || "",
+            is_active: true,
+          })),
+        }).catch(() => null);
+      }
 
       setProtectedFolio(submittedReceipt.folio);
       setClientWorkflowState("CLIENTE ENVIADO");

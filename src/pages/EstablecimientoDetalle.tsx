@@ -43,6 +43,12 @@ import {
 import { findMatchingGuiaEntityForEstablishment } from "@/lib/guiaEntitiesService";
 import { ClusterAuthorityCtaBlock, buildClusterSchemas } from "@/components/seo/ClusterAuthorityCtaBlock";
 import { EstablishmentV15DetailSections } from "@/components/establishment/EstablishmentV15DetailSections";
+import {
+  extractSaaSSyncProfile,
+  HDV_SAAS_SYNC_UPDATED_EVENT,
+  isSaaSAccount,
+  resolveTenantRoomsStrictly,
+} from "../lib/saasTenantSync";
 import { DirectWhatsAppReservationSection } from "@/components/establishment/DirectWhatsAppReservationSection";
 import { ZooAquariumPublicSection } from "@/components/zoo/ZooAquariumPublicSection";
 import {
@@ -617,15 +623,21 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
         if (dbData) {
           const tenantBranding = tenantConfigOverride?.branding;
           const tenantContact = tenantConfigOverride?.contact;
+          const saasSync = extractSaaSSyncProfile(dbData, getSalesReceipts());
 
-          const primaryImg = tenantBranding?.banner_url
-            || dbData.primary_image
-            || dbData.establishment_images?.find((img: any) => img.is_primary)?.image_url
-            || dbData.establishment_images?.[0]?.image_url
-            || dbData.image
-            || "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
+          const primaryImg =
+            saasSync?.primary_image ||
+            tenantBranding?.banner_url ||
+            dbData.primary_image ||
+            dbData.establishment_images?.find((img: any) => img.is_primary)?.image_url ||
+            dbData.establishment_images?.[0]?.image_url ||
+            dbData.image ||
+            "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80";
 
-          let allImages: string[] = (dbData.establishment_images?.map((img: any) => img?.image_url) || []).filter(Boolean);
+          let allImages: string[] = [
+            ...(saasSync?.gallery_images || []),
+            ...(dbData.establishment_images?.map((img: any) => img?.image_url) || [])
+          ].filter(Boolean);
           if (tenantBranding?.banner_url && !allImages.includes(tenantBranding.banner_url)) {
             allImages.unshift(tenantBranding.banner_url);
           }
@@ -648,16 +660,17 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           const validatedReceipt = getValidatedPreRegistrationForEstablishment({
             id: dbData.id,
             slug: dbData.slug || slug,
-            name: tenantConfigOverride?.name || dbData.name,
-            whatsapp: tenantContact?.whatsapp || dbData.whatsapp || dbData.phone
+            name: saasSync?.name || tenantConfigOverride?.name || dbData.name,
+            whatsapp: saasSync?.whatsapp || tenantContact?.whatsapp || dbData.whatsapp || dbData.phone
           });
 
           const matchedGuiaForCoords = findMatchingGuiaEntityForEstablishment(
             dbData.slug || slug,
             dbData.destinations?.slug || dbData.destination_slug,
-            validatedReceipt?.destinationName || dbData.destinations?.name || dbData.destination_name
+            saasSync?.destination_name || validatedReceipt?.destinationName || dbData.destinations?.name || dbData.destination_name
           );
           const resolvedCoords = resolveFirstValidCoordinates(
+            saasSync,
             dbData,
             preregOverride,
             validatedReceipt,
@@ -665,20 +678,25 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
             matchedGuiaForCoords
           );
 
+          const resolvedBasePrice =
+            saasSync && saasSync.base_price_from > 0
+              ? saasSync.base_price_from
+              : preregOverride?.base_price_from || validatedReceipt?.basePriceFrom || dbData.base_price || dbData.price_min || undefined;
+
           const mapped: EstablishmentDetail = {
             id: dbData.id,
             slug: dbData.slug,
-            name: validatedReceipt?.establishmentTitle || tenantConfigOverride?.name || dbData.name,
-            description: preregOverride?.short_description || validatedReceipt?.shortDescription || dbData.description || "",
-            address: dbData.address || "",
-            city: validatedReceipt?.city || dbData.city || "",
-            state: validatedReceipt?.state || dbData.state || "",
-            phone: validatedReceipt?.whatsappNumber || tenantContact?.phone || dbData.phone || "",
-            email: preregOverride?.official_email || validatedReceipt?.officialEmail || tenantContact?.email || dbData.email || "",
-            website: preregOverride?.official_website || validatedReceipt?.officialWebsite || tenantConfigOverride?.domain || dbData.website || "",
-            category_name: validatedReceipt?.categoryName || dbData.categories?.name || dbData.category_name || "Establecimiento",
+            name: saasSync?.name || validatedReceipt?.establishmentTitle || tenantConfigOverride?.name || dbData.name,
+            description: saasSync?.short_description || preregOverride?.short_description || validatedReceipt?.shortDescription || dbData.description || "",
+            address: saasSync?.address || dbData.address || "",
+            city: saasSync?.city || validatedReceipt?.city || dbData.city || "",
+            state: saasSync?.state || validatedReceipt?.state || dbData.state || "",
+            phone: saasSync?.phone || validatedReceipt?.whatsappNumber || tenantContact?.phone || dbData.phone || "",
+            email: saasSync?.official_email || preregOverride?.official_email || validatedReceipt?.officialEmail || tenantContact?.email || dbData.email || "",
+            website: saasSync?.official_website || preregOverride?.official_website || validatedReceipt?.officialWebsite || tenantConfigOverride?.domain || dbData.website || "",
+            category_name: saasSync?.category_name || validatedReceipt?.categoryName || dbData.categories?.name || dbData.category_name || "Establecimiento",
             category_slug: dbData.categories?.slug || "posadas",
-            destination_name: validatedReceipt?.destinationName || dbData.destinations?.name || dbData.destination_name || "Venezuela",
+            destination_name: saasSync?.destination_name || validatedReceipt?.destinationName || dbData.destinations?.name || dbData.destination_name || "Venezuela",
             destination_slug: dbData.destinations?.slug || "venezuela",
             primary_image: primaryImg,
             rating_avg:
@@ -697,61 +715,73 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 : 4.8),
             review_count: dbData.review_count || 0,
             price_level: dbData.price_level || "$$",
+            price_min: resolvedBasePrice,
+            base_price: resolvedBasePrice,
             is_featured: dbData.is_featured || false,
             services:
-              preregOverride?.key_service_pills
-                ? JSON.stringify(preregOverride.key_service_pills)
-                : validatedReceipt?.keyServicePills
-                ? JSON.stringify(validatedReceipt.keyServicePills)
-                : dbData.services || "[]",
+              saasSync && saasSync.services.length > 0
+                ? JSON.stringify(saasSync.services)
+                : preregOverride?.key_service_pills
+                  ? JSON.stringify(preregOverride.key_service_pills)
+                  : validatedReceipt?.keyServicePills
+                    ? JSON.stringify(validatedReceipt.keyServicePills)
+                    : dbData.services || "[]",
             membership_tier:
               String(dbData.slug || slug || "").toLowerCase().includes("waku-lodge") ||
               validatedReceipt?.modality === "exclusivo_prestigio"
                 ? "de prestigio"
                 : validatedReceipt?.modality === "fundadores_50"
                 ? "fundador"
-                : dbData.membership_tier || "basic",
+                : saasSync?.membership_tier || dbData.membership_tier || "basic",
             has_hdv_seal:
               typeof dbData.has_hdv_seal === "boolean"
                 ? dbData.has_hdv_seal
                 : validatedReceipt?.hasHdvSeal ??
                   validatedReceipt?.badges?.has_hdv_seal ??
+                  saasSync?.badges?.has_hdv_seal ??
                   preregOverride?.badges?.has_hdv_seal ??
                   false,
             has_power_plant:
+              saasSync?.badges?.has_power_plant ??
               preregOverride?.badges?.has_power_plant ??
               validatedReceipt?.badges?.has_power_plant ??
               dbData.has_power_plant,
             has_water_247:
+              saasSync?.badges?.has_water_247 ??
               preregOverride?.badges?.has_water_247 ??
               validatedReceipt?.badges?.has_water_247 ??
               dbData.has_water_247,
             has_starlink:
+              saasSync?.badges?.has_starlink ??
               preregOverride?.badges?.has_starlink ??
               validatedReceipt?.badges?.has_starlink ??
               dbData.has_starlink,
             is_pet_friendly:
+              saasSync?.badges?.is_pet_friendly ??
               preregOverride?.badges?.is_pet_friendly ??
               validatedReceipt?.badges?.is_pet_friendly ??
               dbData.is_pet_friendly,
             key_service_pills:
+              (saasSync && saasSync.key_service_pills.length > 0 ? saasSync.key_service_pills : null) ||
               preregOverride?.key_service_pills ||
               validatedReceipt?.keyServicePills ||
               dbData.key_service_pills,
             badges:
+              saasSync?.badges ||
               preregOverride?.badges ||
               validatedReceipt?.badges ||
               dbData.badges,
             features: dbData.features,
-            has_reservations_enabled: dbData.has_reservations_enabled || false,
+            has_reservations_enabled: Boolean(saasSync?.is_saas || dbData.has_reservations_enabled),
             images: allImages,
             latitude: resolvedCoords?.lat ?? undefined,
             longitude: resolvedCoords?.lng ?? undefined,
             hours: dbData.hours,
-            whatsapp: validatedReceipt?.whatsappNumber || tenantContact?.whatsapp || dbData.whatsapp,
+            whatsapp: saasSync?.whatsapp || validatedReceipt?.whatsappNumber || tenantContact?.whatsapp || dbData.whatsapp,
             status: dbData.status || "approved",
-            category_metadata: dbData.category_metadata || null
-          };
+            category_metadata: dbData.category_metadata || null,
+            ...(saasSync ? { saas_profile: saasSync, is_saas: saasSync.is_saas, folio: saasSync.folio, tenant_id: saasSync.tenant_id } : {})
+          } as EstablishmentDetail;
 
           setEstablishment(mapped);
           document.title = `${mapped.name} | Hoteles de Venezuela`;
@@ -770,78 +800,46 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
       fetchDetail();
     }
 
-    const handleCMSLiveUpdate = () => {
+    const handleCMSLiveUpdate = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.slug && slug && String(detail.slug).toLowerCase() !== String(slug).toLowerCase()) {
+        return; // Aislamiento multi-tenant estricto: ignorar actualizaciones de otros tenants
+      }
       fetchDetail();
     };
     if (typeof window !== "undefined") {
       window.addEventListener("hdv_tenant_config_updated", handleCMSLiveUpdate);
-      return () => window.removeEventListener("hdv_tenant_config_updated", handleCMSLiveUpdate);
+      window.addEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleCMSLiveUpdate);
+      return () => {
+        window.removeEventListener("hdv_tenant_config_updated", handleCMSLiveUpdate);
+        window.removeEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleCMSLiveUpdate);
+      };
     }
   }, [slug]);
 
-  // Load Rooms, Room Photos, and Categorized Area Photos ONLY for Pre-Registered Establishments
+  // Load Rooms, Room Photos, and Categorized Area Photos ONLY for Pre-Registered or Active SaaS Establishments
   useEffect(() => {
     if (!establishment?.id) return;
 
     async function fetchRoomsAndGalleries() {
-      // REGLA GATEKEEPER: Si el establecimiento aún NO ha pasado por /pre-registro,
+      const estAny = establishment as any;
+      // REGLA GATEKEEPER: Si el establecimiento aún NO ha pasado por /pre-registro NI es cuenta SaaS activa,
       // no cargar ni inyectar habitaciones de ejemplo.
-      if (!hasValidatedPreRegistration(establishment)) {
+      if (!hasValidatedPreRegistration(establishment) && !isSaaSAccount(estAny)) {
         setRooms([]);
         setRoomPhotos({});
         setAreaPhotos({});
         return;
       }
 
-      let dbRooms: any[] = [];
-      try {
-        const { data, error } = await supabase
-          .from("rooms")
-          .select("*")
-          .eq("establishment_id", establishment.id);
-        if (!error && data) dbRooms = data;
-      } catch (e) {
-        console.warn("Error querying rooms from Supabase:", e);
-      }
-
-      const localRoomsKey = "hdv_custom_rooms";
-      const localRooms = JSON.parse(localStorage.getItem(localRoomsKey) || "[]")
-        .filter((r: any) => Number(r.establishment_id) === Number(establishment.id) || r.establishment_slug === establishment.slug);
-
-      let preregRooms: any[] = [];
-      try {
-        const rawPrereg = localStorage.getItem(`hdv_prereg_${establishment.slug}`);
-        if (rawPrereg) {
-          const parsedPrereg = JSON.parse(rawPrereg);
-          if (Array.isArray(parsedPrereg?.real_rooms)) {
-            preregRooms = parsedPrereg.real_rooms;
-          }
-        }
-      } catch {}
-
       const validatedReceipt = getValidatedPreRegistrationForEstablishment(establishment);
-      const receiptRooms = Array.isArray(validatedReceipt?.realRooms)
-        ? validatedReceipt.realRooms
-        : [];
-
-      const combined = [...dbRooms, ...localRooms, ...preregRooms, ...receiptRooms];
-
-      // Filter active rooms and deduplicate by normalized room name/number (avoiding historical duplicate rows)
-      const activeRoomsRaw = combined.filter((r: any) => r && r.is_active !== false);
-      const uniqueRoomsMap = new Map<string, any>();
-      for (const rm of activeRoomsRaw) {
-        const normRoomKey = String(rm.name || rm.room_number || rm.id || "")
-          .normalize("NFD")
-          .replace(/[\u0300-\u036f]/g, "")
-          .toLowerCase()
-          .replace(/\s+/g, " ")
-          .trim();
-        if (!normRoomKey) continue;
-        // Conservar el registro más completo o reciente sin duplicar la unidad
-        uniqueRoomsMap.set(normRoomKey, { ...(uniqueRoomsMap.get(normRoomKey) || {}), ...rm });
-      }
-      const deduplicatedRooms = Array.from(uniqueRoomsMap.values()).slice(0, 8);
-      setRooms(deduplicatedRooms);
+      const strictlyIsolatedRooms = await resolveTenantRoomsStrictly({
+        establishmentId: establishment.id,
+        slug: establishment.slug,
+        saasProfile: estAny?.saas_profile || null,
+        validatedReceipt
+      });
+      setRooms(strictlyIsolatedRooms.slice(0, 50));
 
       // Load Room Photos (deduplicated and capped at 8 curated photos per room)
       const savedRoomPhotos = localStorage.getItem("hdv_room_photos");

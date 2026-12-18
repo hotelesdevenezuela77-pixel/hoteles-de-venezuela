@@ -16,6 +16,10 @@ import {
 import { getRealEstablishmentBadgesAndTags } from "../lib/amenitiesList";
 import { isZooOrAquarium } from "../types/zooAquarium";
 import {
+  extractSaaSSyncProfile,
+  HDV_SAAS_SYNC_UPDATED_EVENT,
+} from "../lib/saasTenantSync";
+import {
   Search, MapPin, ChevronDown, ChevronUp, X, Filter, Grid, List, Compass, Loader2,
   Wifi, Car, Waves, Wind, Palmtree, Zap, Droplets, Dog, Star, Sparkles, RotateCcw,
   ShieldCheck, Award, CreditCard, Coffee, Utensils, Bed, Users, Accessibility,
@@ -553,48 +557,70 @@ export function Establecimientos() {
 
         if (data && data.length > 0) {
           const mapped: Establishment[] = data.map((item: any) => {
-            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
-              || item.establishment_images?.[0]?.image_url
-              || "";
+            const saasSync = extractSaaSSyncProfile(item, syncedReceipts);
+            const primaryImg =
+              saasSync?.primary_image ||
+              item.establishment_images?.find((img: any) => img.is_primary)?.image_url ||
+              item.establishment_images?.[0]?.image_url ||
+              "";
 
             const resolvedDest = resolveCanonicalDestinationSlug(
               {
-                destinationName: item.destinations?.name || item.destination_name,
+                destinationName: saasSync?.destination_name || item.destinations?.name || item.destination_name,
                 destinationSlug: item.destinations?.slug || item.destination_slug,
-                city: item.city,
-                state: item.state,
-                address: item.address
+                city: saasSync?.city || item.city,
+                state: saasSync?.state || item.state,
+                address: saasSync?.address || item.address
               },
               catalogDestinations
             );
 
+            const syncedBasePrice =
+              saasSync && saasSync.base_price_from > 0
+                ? saasSync.base_price_from
+                : item.base_price ?? item.price_min ?? item.price;
+
+            const mergedServices =
+              saasSync && saasSync.services.length > 0
+                ? JSON.stringify(saasSync.services)
+                : item.services || "[]";
+
             return {
               id: item.id,
               slug: item.slug,
-              name: item.name,
-              description: item.description || "",
-              address: item.address || "",
-              city: item.city || "",
-              state: item.state || "",
-              phone: item.phone || "",
-              whatsapp: item.whatsapp || "",
-              website: item.website || "",
-              category_name: item.categories?.name || "Establecimiento",
+              name: saasSync?.name || item.name,
+              description: saasSync?.short_description || item.description || "",
+              address: saasSync?.address || item.address || "",
+              city: saasSync?.city || item.city || "",
+              state: saasSync?.state || item.state || "",
+              phone: saasSync?.phone || item.phone || "",
+              whatsapp: saasSync?.whatsapp || item.whatsapp || "",
+              website: saasSync?.official_website || item.website || "",
+              category_name: saasSync?.category_name || item.categories?.name || "Establecimiento",
               category_slug: item.categories?.slug || "",
-              destination_name: item.destinations?.name || resolvedDest.name || "",
+              destination_name: saasSync?.destination_name || item.destinations?.name || resolvedDest.name || "",
               destination_slug: item.destinations?.slug || resolvedDest.slug || "",
               primary_image: primaryImg,
               rating_avg: item.rating_avg || 0,
               review_count: item.review_count || 0,
               price_level: item.price_level || "",
-              price_min: item.price_min,
-              base_price: item.base_price,
-              price: item.price,
+              price_min: syncedBasePrice,
+              base_price: syncedBasePrice,
+              price: syncedBasePrice,
               is_featured: item.is_featured || false,
-              services: item.services || "[]",
-              membership_tier: item.membership_tier || "basic",
+              services: mergedServices,
+              membership_tier: saasSync?.membership_tier || item.membership_tier || "basic",
               has_hdv_seal: item.has_hdv_seal || false,
-              has_reservations_enabled: item.has_reservations_enabled || false,
+              has_power_plant: saasSync?.badges?.has_power_plant ?? item.has_power_plant,
+              has_water_247: saasSync?.badges?.has_water_247 ?? item.has_water_247,
+              has_starlink: saasSync?.badges?.has_starlink ?? item.has_starlink,
+              is_pet_friendly: saasSync?.badges?.is_pet_friendly ?? item.is_pet_friendly,
+              key_service_pills:
+                saasSync && saasSync.key_service_pills.length > 0
+                  ? saasSync.key_service_pills
+                  : item.key_service_pills,
+              badges: saasSync?.badges || item.badges,
+              has_reservations_enabled: Boolean(saasSync?.is_saas || item.has_reservations_enabled),
               is_ads_enabled: item.is_ads_enabled || false
             };
           });
@@ -642,6 +668,15 @@ export function Establecimientos() {
       }
     }
     fetchData();
+    const handleLiveSaaSSync = () => {
+      fetchData();
+    };
+    window.addEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleLiveSaaSSync);
+    window.addEventListener("hdv_sales_v13_updated", handleLiveSaaSSync);
+    return () => {
+      window.removeEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleLiveSaaSSync);
+      window.removeEventListener("hdv_sales_v13_updated", handleLiveSaaSSync);
+    };
   }, []);
 
   // Filter in-memory with 12-block logic

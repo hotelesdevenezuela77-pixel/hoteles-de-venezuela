@@ -10,6 +10,9 @@ import hostalEntre2AguasConfig from "./instances/hostal-entre-2-aguas/config.jso
 
 export interface TenantConfig {
   establishment_id: number;
+  tenant_id?: string;
+  folio?: string;
+  is_saas?: boolean;
   slug: string;
   name: string;
   template: "A" | "B";
@@ -42,9 +45,18 @@ export interface TenantConfig {
     email: string;
     instagram: string;
   };
+  saas_profile?: SaaSSyncProfilePayload | null;
 }
 
 import { supabase } from "../lib/supabase";
+import { syncSalesStateFromSupabase } from "../lib/salesDepartmentStore";
+import {
+  extractSaaSSyncProfile,
+  HDV_SAAS_SYNC_UPDATED_EVENT,
+  isSaaSAccount,
+  resolveCanonicalTenantId,
+  type SaaSSyncProfilePayload,
+} from "../lib/saasTenantSync";
 
 export const TENANTS_REGISTRY: Record<string, TenantConfig> = {
   "aparto-posada-del-mar": apartoPosadaConfig as TenantConfig,
@@ -138,11 +150,18 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       try {
         let activeTenantsList: TenantConfig[] = [];
 
-        // 1. Intentar consultar en base de datos de Supabase (tabla establishments y establishment_images)
-        try {
-          const { data: dbEsts, error: dbError } = await supabase
+        // 1. Consultar fuente única de verdad en Supabase (establishments + establishment_images + recibos sincronizados SaaS)
+        const [salesSyncRes, estRes] = await Promise.all([
+          syncSalesStateFromSupabase().catch(() => null),
+          supabase
             .from("establishments")
-            .select("id, slug, name, website, phone, whatsapp, email, instagram, facility_photos, establishment_images(image_url, is_primary)");
+            .select("id, slug, name, description, website, phone, whatsapp, email, instagram, city, state, address, latitude, longitude, services, membership_tier, has_hdv_seal, has_reservations_enabled, facility_photos, establishment_images(image_url, is_primary)")
+        ]);
+
+        const syncedReceipts = Array.isArray(salesSyncRes?.receipts) ? salesSyncRes.receipts : [];
+
+        try {
+          const { data: dbEsts, error: dbError } = estRes;
 
           if (!dbError && dbEsts && dbEsts.length > 0) {
             dbEsts.forEach((est: any) => {
@@ -152,19 +171,40 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
               const matchingStatic = TENANTS_REGISTRY[est.slug];
               const facilityPhotosObj = typeof est.facility_photos === "object" && est.facility_photos !== null ? est.facility_photos : {};
               const savedBranding = facilityPhotosObj.branding || facilityPhotosObj;
+              const saasProfile = extractSaaSSyncProfile(est, syncedReceipts);
+              const resolvedIsSaaS = Boolean(
+                saasProfile?.is_saas ||
+                  isSaaSAccount(est) ||
+                  matchingStatic
+              );
 
               const isAPM = est.slug === "aparto-posada-del-mar" || est.id === 2 || (est.name && est.name.toLowerCase().includes("aparto posada"));
               const logoUrlResolved = isAPM 
                 ? "/images/aparto-posada/logo.png" 
-                : (savedBranding.logo_url || facilityPhotosObj.logo_url || matchingStatic?.branding?.logo_url || "https://r2.hotelesdevenezuela.com/default/logo.png");
-              const bannerUrlResolved = savedBranding.banner_url || facilityPhotosObj.banner_url || bannerImgFromImages || matchingStatic?.branding?.banner_url || "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&auto=format&fit=crop";
+                : (savedBranding.logo_url || facilityPhotosObj.logo_url || matchingStatic?.branding?.logo_url || saasProfile?.primary_image || "https://r2.hotelesdevenezuela.com/default/logo.png");
+              const bannerUrlResolved =
+                saasProfile?.primary_image ||
+                savedBranding.banner_url ||
+                facilityPhotosObj.banner_url ||
+                bannerImgFromImages ||
+                matchingStatic?.branding?.banner_url ||
+                "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&auto=format&fit=crop";
 
+              const effectiveWebsite = saasProfile?.official_website || est.website || "";
               const mergedTenant: TenantConfig = {
                 establishment_id: est.id,
+                tenant_id: resolveCanonicalTenantId({
+                  tenantId: saasProfile?.tenant_id || est.tenant_id,
+                  slug: est.slug,
+                  folio: saasProfile?.folio || est.folio,
+                  establishmentId: est.id,
+                }),
+                folio: saasProfile?.folio || est.folio || "",
+                is_saas: resolvedIsSaaS,
                 slug: est.slug,
-                name: est.name || matchingStatic?.name || "Establecimiento",
+                name: saasProfile?.name || est.name || matchingStatic?.name || "Establecimiento",
                 template: matchingStatic?.template || "A",
-                domain: est.website ? est.website.replace(/^https?:\/\//, "").replace(/\/$/, "").split("/")[0] : matchingStatic?.domain || `${est.slug}.com`,
+                domain: effectiveWebsite ? effectiveWebsite.replace(/^https?:\/\//, "").replace(/\/$/, "").split("/")[0] : matchingStatic?.domain || `${est.slug}.com`,
                 branding: {
                   primary_color: savedBranding.primary_color || matchingStatic?.branding?.primary_color || "#00C8D4",
                   secondary_color: savedBranding.secondary_color || matchingStatic?.branding?.secondary_color || "#9B00CC",
@@ -181,16 +221,71 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
                   contacto: true
                 },
                 contact: {
-                  phone: est.phone || matchingStatic?.contact?.phone || "+58 412 000 0000",
-                  whatsapp: est.whatsapp || matchingStatic?.contact?.whatsapp || est.phone || "+58 412 000 0000",
-                  email: est.email || matchingStatic?.contact?.email || `contacto@${est.slug}.com`,
-                  instagram: est.instagram || matchingStatic?.contact?.instagram || `@${est.slug}`
-                }
+                  phone: saasProfile?.phone || est.phone || matchingStatic?.contact?.phone || "",
+                  whatsapp: saasProfile?.whatsapp || est.whatsapp || matchingStatic?.contact?.whatsapp || est.phone || "",
+                  email: saasProfile?.official_email || est.email || matchingStatic?.contact?.email || "",
+                  instagram: est.instagram || matchingStatic?.contact?.instagram || ""
+                },
+                saas_profile: saasProfile
               };
 
               activeTenantsList.push(mergedTenant);
             });
             console.log(`[Multi-tenant] ${activeTenantsList.length} establecimientos sincronizados desde Supabase DB.`);
+          }
+
+          // 1b. Incorporar clientes SaaS creados en /pre-registro (recibos sincronizados) que aún no tengan fila en establishments
+          for (const rc of syncedReceipts) {
+            const rcSlug = String(rc?.establishmentSlug || "").trim().toLowerCase();
+            if (!rcSlug) continue;
+            if (activeTenantsList.some((t) => t.slug.toLowerCase() === rcSlug)) continue;
+            const rcIsSaaS = isSaaSAccount({
+              modality: rc.modality,
+              plan_id: rc.planId,
+              folio: rc.folio,
+            });
+            if (!rcIsSaaS) continue;
+
+            const saasProfile = extractSaaSSyncProfile(null, [rc]);
+            activeTenantsList.push({
+              establishment_id: typeof rc.establishmentId === "number" ? rc.establishmentId : 0,
+              tenant_id: resolveCanonicalTenantId({
+                slug: rcSlug,
+                folio: rc.folio,
+                establishmentId: rc.establishmentId,
+              }),
+              folio: String(rc.folio || "").toUpperCase(),
+              is_saas: true,
+              slug: rcSlug,
+              name: rc.establishmentTitle || rcSlug,
+              template: "A",
+              domain: rc.officialWebsite
+                ? rc.officialWebsite.replace(/^https?:\/\//, "").replace(/\/$/, "").split("/")[0]
+                : `${rcSlug}.hotelesdevenezuela.com`,
+              branding: {
+                primary_color: "#00C8D4",
+                secondary_color: "#9B00CC",
+                accent_color: "#FF0096",
+                font_title: "Playfair Display",
+                font_body: "Montserrat",
+                logo_url: rc.primaryImage || "/images/logo-hdv-transparent.png",
+                banner_url: rc.primaryImage || "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1600&auto=format&fit=crop",
+              },
+              modules: {
+                reservas: true,
+                pos: false,
+                galeria: true,
+                contacto: true,
+                cms: true,
+              },
+              contact: {
+                phone: rc.whatsappNumber || "",
+                whatsapp: rc.whatsappNumber || "",
+                email: rc.officialEmail || "",
+                instagram: "",
+              },
+              saas_profile: saasProfile,
+            });
           }
         } catch (dbErr) {
           console.warn("[Multi-tenant] Falló consulta a Supabase (tabla establishments), usando respaldo local:", dbErr);
@@ -249,9 +344,29 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        // B. Detección por query parameter (útil en desarrollo local / vistas previas: ?tenant=slug)
+        // B. Detección por query parameter (?tenant=slug, ?tenant_id=..., ?folio=HDV-PR-..., ?establishment=...)
         const params = new URLSearchParams(window.location.search);
+        const rawQueryFolio = params.get("folio")?.trim().toUpperCase() || "";
+        const rawQueryTenantId = params.get("tenant_id")?.trim().toLowerCase() || "";
         const rawQuerySlug = params.get("tenant") || params.get("establishment");
+
+        if (rawQueryFolio || rawQueryTenantId) {
+          const matchedByKey = activeTenantsList.find(
+            (t) =>
+              (rawQueryFolio && String(t.folio || "").toUpperCase() === rawQueryFolio) ||
+              (rawQueryTenantId &&
+                (String(t.tenant_id || "").toLowerCase() === rawQueryTenantId ||
+                  t.slug.toLowerCase() === rawQueryTenantId ||
+                  `tenant:${t.slug.toLowerCase()}` === rawQueryTenantId))
+          );
+          if (matchedByKey) {
+            console.log(`[Multi-tenant] Cargando por folio/tenant_id exacto: ${matchedByKey.slug}`);
+            setConfig(matchedByKey);
+            setIsLoading(false);
+            return;
+          }
+        }
+
         if (rawQuerySlug) {
           const querySlug = rawQuerySlug.toLowerCase().trim();
 
@@ -420,17 +535,62 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
     resolveTenant();
   }, []);
 
-  // Escuchar cambios en vivo emitidos por el CMS
+  // Escuchar cambios en vivo emitidos por el CMS o por `/pre-registro` (con aislamiento estricto por tenant)
   useEffect(() => {
     const handleLiveUpdate = (e: any) => {
       const updated: TenantConfig = e.detail;
-      if (updated && config && (updated.establishment_id === config.establishment_id || updated.slug === config.slug)) {
-        setConfig(updated);
+      if (
+        updated &&
+        config &&
+        ((updated.establishment_id && updated.establishment_id === config.establishment_id) ||
+          (updated.slug && updated.slug.toLowerCase() === config.slug.toLowerCase()) ||
+          (updated.folio && config.folio && updated.folio.toUpperCase() === config.folio.toUpperCase()))
+      ) {
+        setConfig((prev) => (prev ? { ...prev, ...updated } : updated));
       }
     };
+    const handleSaaSSyncUpdate = (e: any) => {
+      const detail = e?.detail;
+      const profile: SaaSSyncProfilePayload | undefined = detail?.saasProfile;
+      if (!profile || !config) return;
+      const matchesTenant =
+        (detail.slug && config.slug && String(detail.slug).toLowerCase() === config.slug.toLowerCase()) ||
+        (detail.establishmentId && config.establishment_id && Number(detail.establishmentId) === Number(config.establishment_id)) ||
+        (detail.folio && config.folio && String(detail.folio).toUpperCase() === config.folio.toUpperCase());
+      if (!matchesTenant) return;
+
+      setConfig((prev) =>
+        prev
+          ? {
+              ...prev,
+              establishment_id: profile.establishment_id || prev.establishment_id,
+              tenant_id: profile.tenant_id || prev.tenant_id,
+              folio: profile.folio || prev.folio,
+              is_saas: profile.is_saas,
+              name: profile.name || prev.name,
+              branding: {
+                ...prev.branding,
+                ...(profile.primary_image ? { banner_url: profile.primary_image } : {}),
+              },
+              contact: {
+                ...prev.contact,
+                phone: profile.phone || prev.contact.phone,
+                whatsapp: profile.whatsapp || prev.contact.whatsapp,
+                email: profile.official_email || prev.contact.email,
+              },
+              saas_profile: profile,
+            }
+          : prev
+      );
+    };
+
     if (typeof window !== "undefined") {
       window.addEventListener("hdv_tenant_config_updated", handleLiveUpdate);
-      return () => window.removeEventListener("hdv_tenant_config_updated", handleLiveUpdate);
+      window.addEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleSaaSSyncUpdate);
+      return () => {
+        window.removeEventListener("hdv_tenant_config_updated", handleLiveUpdate);
+        window.removeEventListener(HDV_SAAS_SYNC_UPDATED_EVENT, handleSaaSSyncUpdate);
+      };
     }
   }, [config]);
 
