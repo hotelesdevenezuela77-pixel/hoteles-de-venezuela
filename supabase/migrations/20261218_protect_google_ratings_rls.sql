@@ -63,7 +63,9 @@ DECLARE
     'rating',
     'google_rating',
     'reviews_count',
-    'google_reviews_count'
+    'google_reviews_count',
+    'stars',
+    'star_rating'
   ];
 BEGIN
   -- Únicamente administradores estrictos o service_role pueden modificar calificaciones

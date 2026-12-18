@@ -4749,10 +4749,8 @@ export async function confirmPreloadedPreRegistration(
     shortDescription: input.shortDescription?.trim() || "",
     primaryImage: input.primaryImage.trim(),
     galleryImages: input.galleryImages || targetReceipt.galleryImages,
-    ratingAvg:
-      typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg)
-        ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
-        : targetReceipt.ratingAvg,
+    // Blindaje anti-autocalificación en enlace del cliente: preservar siempre la valoración verificada por HDV
+    ratingAvg: targetReceipt.ratingAvg,
     latitude: input.latitude ?? targetReceipt.latitude,
     longitude: input.longitude ?? targetReceipt.longitude,
     basePriceFrom: input.basePriceFrom,
@@ -4948,10 +4946,8 @@ export async function submitClientDraftPreRegistration(
     shortDescription: input.shortDescription?.trim() || "",
     primaryImage: input.primaryImage.trim(),
     galleryImages: input.galleryImages || targetReceipt.galleryImages,
-    ratingAvg:
-      typeof input.ratingAvg === "number" && Number.isFinite(input.ratingAvg)
-        ? Number(Math.min(5, Math.max(0, input.ratingAvg)).toFixed(1))
-        : targetReceipt.ratingAvg,
+    // Blindaje anti-autocalificación en enlace del cliente: preservar siempre la valoración verificada por HDV
+    ratingAvg: targetReceipt.ratingAvg,
     latitude: input.latitude ?? targetReceipt.latitude,
     longitude: input.longitude ?? targetReceipt.longitude,
     basePriceFrom: input.basePriceFrom,

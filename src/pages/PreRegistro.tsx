@@ -186,7 +186,18 @@ export function PreRegistro() {
     );
   }, []);
 
+  const hasClientFolioParam = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    const folioParam = (new URLSearchParams(window.location.search).get("folio") || "")
+      .trim()
+      .toUpperCase();
+    return /^HDV-PR-/i.test(folioParam);
+  }, []);
+
   const isClientInvitationMode = hasInvitationParams && !isAdminSession;
+  // Blindaje exclusivo del enlace del cliente (?folio=HDV-PR-... en modo validación/propietario):
+  // bloquea siempre cualquier edición o autocalificación de Valoración de Google sin afectar la creación interna ni /admin/pre-registros.
+  const isGoogleRatingLockedForClientLink = hasClientFolioParam || isClientInvitationMode;
   const userTouchedOriginRef = useRef<boolean>(false);
 
   // Estados del Formulario de Pre-Registro (Ficha Pública)
@@ -295,7 +306,7 @@ export function PreRegistro() {
   const [city, setCity] = useState<string>(() => (hasUrlPreloadOnInit ? "" : "Tucacas"));
   const [ratingAvg, setRatingAvg] = useState<number | null>(null);
   const [ratingAvgInput, setRatingAvgInput] = useState<string>("");
-  const canEditGoogleRating = isAdminSession && !isClientInvitationMode;
+  const canEditGoogleRating = !isGoogleRatingLockedForClientLink;
 
   useEffect(() => {
     const formatted =
@@ -1348,14 +1359,18 @@ export function PreRegistro() {
       const status = effectivePublishDirectly ? "ACTIVE" : "ACTIVE";
 
       const effectiveBasePrice = showOfficialPrice && basePriceFrom > 0 ? basePriceFrom : 0;
+      const allowRatingMutation = !isGoogleRatingLockedForClientLink;
       const effectiveRatingAvg =
-        typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0
-          ? Number(Math.min(5, Math.max(0, ratingAvg)).toFixed(1))
+        allowRatingMutation &&
+        typeof ratingAvg === "number" &&
+        Number.isFinite(ratingAvg) &&
+        ratingAvg > 0
+          ? Number(Math.min(5, Math.max(1, ratingAvg)).toFixed(1))
           : undefined;
 
       const sanitizedPills = sanitizeKeyServicePills(pills, MAX_PILLS_COUNT);
 
-      const payload: PreRegistrationPayload & Record<string, any> = {
+      const payload: Omit<PreRegistrationPayload, "rating_avg"> & { rating_avg?: number } & Record<string, any> = {
         service_category_id: serviceCategoryId,
         subcategory_id: subcategoryId,
         category_name: categoryName,
@@ -1365,7 +1380,7 @@ export function PreRegistro() {
         state,
         city,
         badges,
-        rating_avg: effectiveRatingAvg ?? 0,
+        ...(allowRatingMutation ? { rating_avg: effectiveRatingAvg ?? 0 } : {}),
         key_service_pills: sanitizedPills,
         short_description: shortDescription,
         base_price_from: effectiveBasePrice,
@@ -1408,7 +1423,6 @@ export function PreRegistro() {
           shortDescription: shortDescription.trim() || undefined,
           primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
           galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
-          ratingAvg: effectiveRatingAvg,
           latitude: latitude || undefined,
           longitude: longitude || undefined,
           basePriceFrom: effectiveBasePrice,
@@ -1438,7 +1452,7 @@ export function PreRegistro() {
           whatsappNumber: whatsappNumber.trim(),
           primaryImage: (primaryImage && primaryImage.trim().length > 0 ? primaryImage.trim() : (galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0)[0] || "")),
           galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
-          ratingAvg: effectiveRatingAvg,
+          ...(allowRatingMutation ? { ratingAvg: effectiveRatingAvg } : {}),
           basePriceFrom: effectiveBasePrice,
           origin: effectiveOrigin,
           ownerOrManagerName: ownerOrManagerName.trim() || undefined,
@@ -1593,9 +1607,9 @@ export function PreRegistro() {
           isFeatured: resolvedIsFeatured,
           publishDirectly: effectivePublishDirectly,
           hasHdvSeal: effectiveHdvSeal,
-          isAdminSession,
+          isAdminSession: allowRatingMutation && isAdminSession,
           isThemeParkZoo: isThemeParkZooSelected,
-          ratingAvg: isAdminSession ? (effectiveRatingAvg ?? null) : undefined,
+          ratingAvg: allowRatingMutation ? (effectiveRatingAvg ?? null) : undefined,
           name: title.trim(),
           shortDescription: shortDescription.trim(),
           categoryName,
@@ -1702,7 +1716,9 @@ export function PreRegistro() {
             image_url: url,
             is_primary: idx === 0
           })),
-          rating_avg: effectiveRatingAvg ?? 0,
+          rating_avg: allowRatingMutation
+            ? (effectiveRatingAvg ?? 0)
+            : (typeof receipt.ratingAvg === "number" && receipt.ratingAvg > 0 ? receipt.ratingAvg : 0),
           review_count: 0,
           price_level: "$$$",
           price_min: effectiveBasePrice > 0 ? effectiveBasePrice : null,
@@ -1820,10 +1836,6 @@ export function PreRegistro() {
         shortDescription: shortDescription.trim() || undefined,
         primaryImage: safePrimaryImage,
         galleryImages: galleryImages.filter((u) => typeof u === "string" && u.trim().length > 0),
-        ratingAvg:
-          typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0
-            ? Number(Math.min(5, Math.max(0, ratingAvg)).toFixed(1))
-            : undefined,
         latitude: latitude || undefined,
         longitude: longitude || undefined,
         basePriceFrom: effectiveBasePrice,
@@ -2939,25 +2951,35 @@ export function PreRegistro() {
                       </p>
                     </div>
                   ) : (
-                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-black text-slate-700">
-                          Valoración de Google
-                        </span>
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={
+                            typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0
+                              ? `${ratingAvg.toFixed(1)} / 5.0`
+                              : "Pendiente de verificación"
+                          }
+                          readOnly
+                          disabled
+                          aria-readonly="true"
+                          className="w-full px-3 py-2 rounded-lg bg-slate-100 border border-slate-200 text-xs font-black text-slate-600 cursor-not-allowed select-none"
+                        />
                         {typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0 ? (
-                          <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-lg shrink-0 font-black text-xs tabular-nums">
+                          <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-2 rounded-lg shrink-0 font-black text-xs tabular-nums">
                             <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
                             <span>{ratingAvg.toFixed(1)}</span>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-500 px-2.5 py-1 rounded-lg shrink-0 font-bold text-[11px]">
+                          <span className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-500 px-2.5 py-2 rounded-lg shrink-0 font-bold text-[11px]">
                             <Lock className="w-3 h-3 text-slate-400" />
-                            <span>Pendiente</span>
+                            <span>Bloqueado</span>
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-slate-500 font-semibold leading-snug">
-                        Verificada y actualizada únicamente por Hoteles de Venezuela
+                      <p className="text-[10px] text-slate-500 font-semibold leading-snug flex items-center gap-1">
+                        <Lock className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span>Verificada y actualizada únicamente por Hoteles de Venezuela</span>
                       </p>
                     </div>
                   )}
