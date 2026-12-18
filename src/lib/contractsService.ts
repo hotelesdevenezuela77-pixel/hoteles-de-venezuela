@@ -129,6 +129,7 @@ export interface ContractEmailHandoffPayload {
 }
 
 export const CONTRACT_EMAIL_HANDOFF_STORAGE_KEY = "hdv_contract_email_handoff_v1";
+const CONTRACTS_SITE_SETTINGS_KEY = "hdv_contracts_module_state_v1";
 const LOCAL_TEMPLATES_STORAGE_KEY = "hdv_admin_contract_templates_v1";
 const LOCAL_CONTRACTS_STORAGE_KEY = "hdv_admin_issued_contracts_v1";
 
@@ -583,41 +584,72 @@ function writeLocalIssuedContracts(list: IssuedContractRecord[]) {
   }
 }
 
+interface ContractsCloudState {
+  templates: ContractTemplateRecord[];
+  contracts: IssuedContractRecord[];
+  updatedAt: string;
+}
+
+async function readContractsStateFromSupabase(): Promise<ContractsCloudState | null> {
+  try {
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("setting_value")
+      .eq("setting_key", CONTRACTS_SITE_SETTINGS_KEY)
+      .maybeSingle();
+
+    if (error || !data?.setting_value) return null;
+    const parsed =
+      typeof data.setting_value === "string"
+        ? JSON.parse(data.setting_value)
+        : data.setting_value;
+    if (!parsed || typeof parsed !== "object") return null;
+
+    return {
+      templates:
+        Array.isArray(parsed.templates) && parsed.templates.length > 0
+          ? (parsed.templates as ContractTemplateRecord[])
+          : DEFAULT_CONTRACT_TEMPLATES,
+      contracts: Array.isArray(parsed.contracts)
+        ? (parsed.contracts as IssuedContractRecord[])
+        : [],
+      updatedAt: String(parsed.updatedAt || new Date().toISOString()),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function writeContractsStateToSupabase(
+  templates: ContractTemplateRecord[],
+  contracts: IssuedContractRecord[]
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error } = await supabase.from("site_settings").upsert(
+      {
+        setting_key: CONTRACTS_SITE_SETTINGS_KEY,
+        setting_value: JSON.stringify({
+          templates,
+          contracts: contracts.slice(0, 300),
+          updatedAt: new Date().toISOString(),
+        }),
+      },
+      { onConflict: "setting_key" }
+    );
+    return { ok: !error, error: error?.message };
+  } catch (err: any) {
+    return { ok: false, error: err?.message };
+  }
+}
+
 export async function fetchContractTemplates(): Promise<{
   templates: ContractTemplateRecord[];
   source: "supabase" | "local";
 }> {
-  try {
-    const { data, error } = await supabase
-      .from("contract_templates")
-      .select("*")
-      .eq("is_active", true)
-      .order("created_at", { ascending: true });
-
-    if (!error && Array.isArray(data) && data.length > 0) {
-      const normalized = (data as any[]).map((row) => ({
-        id: String(row.id),
-        slug: String(row.slug),
-        name: String(row.name),
-        category: (row.category === "servicios_saas" ? "servicios_saas" : "alianza_top50") as ContractCategory,
-        public_route: String(row.public_route || "/contrato-alianzas"),
-        effective_period: String(row.effective_period || "2026–2027"),
-        summary: String(row.summary || ""),
-        clauses_json: Array.isArray(row.clauses_json) ? (row.clauses_json as ContractClause[]) : [],
-        default_metadata: (row.default_metadata || {}) as {
-          plan_or_quota?: string;
-          capacity_limit?: string;
-        },
-        version: Number(row.version || 1),
-        is_active: Boolean(row.is_active ?? true),
-        updated_by_email: String(row.updated_by_email || ""),
-        updated_at: String(row.updated_at || new Date().toISOString()),
-      }));
-      writeLocalTemplates(normalized);
-      return { templates: normalized, source: "supabase" };
-    }
-  } catch {
-    // fallback limpio sin romper UI
+  const remote = await readContractsStateFromSupabase();
+  if (remote && remote.templates.length > 0) {
+    writeLocalTemplates(remote.templates);
+    return { templates: remote.templates, source: "supabase" };
   }
   return { templates: readLocalTemplates(), source: "local" };
 }
@@ -633,82 +665,39 @@ export async function saveMasterContractTemplate(
   }
 
   const nowIso = new Date().toISOString();
-  const nextLocal: ContractTemplateRecord = {
+  const nextTemplate: ContractTemplateRecord = {
     ...template,
     version: (template.version || 1) + 1,
     updated_by_email: normalizeAdminEmail(actorEmail),
     updated_at: nowIso,
   };
 
-  try {
-    const { data, error } = await supabase
-      .from("contract_templates")
-      .upsert(
-        {
-          slug: template.slug,
-          name: template.name,
-          category: template.category,
-          public_route: template.public_route,
-          effective_period: template.effective_period,
-          summary: template.summary,
-          clauses_json: template.clauses_json,
-          default_metadata: template.default_metadata,
-          is_active: true,
-          updated_by_email: normalizeAdminEmail(actorEmail),
-        },
-        { onConflict: "slug" }
-      )
-      .select("*")
-      .maybeSingle();
+  const remote = await readContractsStateFromSupabase();
+  const currentTemplates = remote?.templates || readLocalTemplates();
+  const currentContracts = remote?.contracts || readLocalIssuedContracts();
 
-    if (!error && data) {
-      const merged: ContractTemplateRecord = {
-        ...nextLocal,
-        id: String((data as any).id || nextLocal.id),
-        version: Number((data as any).version || nextLocal.version),
-        updated_at: String((data as any).updated_at || nowIso),
-      };
-      const all = readLocalTemplates().map((t) => (t.slug === merged.slug ? merged : t));
-      writeLocalTemplates(all);
-      return { saved: merged, persistedToSupabase: true };
-    }
+  const updatedTemplates = currentTemplates.some((t) => t.slug === nextTemplate.slug)
+    ? currentTemplates.map((t) => (t.slug === nextTemplate.slug ? nextTemplate : t))
+    : [...currentTemplates, nextTemplate];
 
-    const all = readLocalTemplates().map((t) => (t.slug === nextLocal.slug ? nextLocal : t));
-    writeLocalTemplates(all);
-    return {
-      saved: nextLocal,
-      persistedToSupabase: false,
-      error: error?.message,
-    };
-  } catch (err: any) {
-    const all = readLocalTemplates().map((t) => (t.slug === nextLocal.slug ? nextLocal : t));
-    writeLocalTemplates(all);
-    return {
-      saved: nextLocal,
-      persistedToSupabase: false,
-      error: err?.message,
-    };
-  }
+  writeLocalTemplates(updatedTemplates);
+  const persisted = await writeContractsStateToSupabase(updatedTemplates, currentContracts);
+
+  return {
+    saved: nextTemplate,
+    persistedToSupabase: persisted.ok,
+    error: persisted.error,
+  };
 }
 
 export async function fetchIssuedContracts(): Promise<{
   contracts: IssuedContractRecord[];
   source: "supabase" | "local";
 }> {
-  try {
-    const { data, error } = await supabase
-      .from("issued_contracts")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
-
-    if (!error && Array.isArray(data)) {
-      const normalized = data as IssuedContractRecord[];
-      writeLocalIssuedContracts(normalized);
-      return { contracts: normalized, source: "supabase" };
-    }
-  } catch {
-    // fallback limpio
+  const remote = await readContractsStateFromSupabase();
+  if (remote) {
+    writeLocalIssuedContracts(remote.contracts);
+    return { contracts: remote.contracts, source: "supabase" };
   }
   return { contracts: readLocalIssuedContracts(), source: "local" };
 }
@@ -750,7 +739,13 @@ export async function upsertIssuedContract(params: {
   const privateLink = buildContractPrivateLink(template, form);
   const renderedText = renderContractPlainText(template.name, clauses, form, contractCode);
 
-  const payload = {
+  const remote = await readContractsStateFromSupabase();
+  const currentTemplates = remote?.templates || readLocalTemplates();
+  const currentContracts = remote?.contracts || readLocalIssuedContracts();
+  const prevRecord = existingId ? currentContracts.find((c) => c.id === existingId) : null;
+
+  const saved: IssuedContractRecord = {
+    id: existingId || `ctr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     contract_code: contractCode,
     folio: form.folio.trim().toUpperCase() || "",
     financial_correlative: form.financialCorrelative.trim().toUpperCase() || "",
@@ -773,79 +768,25 @@ export async function upsertIssuedContract(params: {
     clauses_snapshot: clauses,
     rendered_text: renderedText,
     private_link: privateLink,
+    version: prevRecord ? (prevRecord.version || 1) + 1 : 1,
+    created_by_email: prevRecord?.created_by_email || cleanActor,
     last_edited_by_email: cleanActor,
     last_edited_at: nowIso,
-    sent_at: sentAt,
-    email_log_id: emailLogId,
+    sent_at: sentAt ?? prevRecord?.sent_at ?? null,
+    email_log_id: emailLogId ?? prevRecord?.email_log_id ?? null,
+    created_at: prevRecord?.created_at || nowIso,
+    updated_at: nowIso,
   };
 
-  try {
-    const query = existingId
-      ? supabase
-          .from("issued_contracts")
-          .update(payload)
-          .eq("id", existingId)
-          .select("*")
-          .maybeSingle()
-      : supabase
-          .from("issued_contracts")
-          .insert({
-            ...payload,
-            created_by_email: cleanActor,
-            version: 1,
-          })
-          .select("*")
-          .maybeSingle();
+  const nextContracts = [saved, ...currentContracts.filter((c) => c.id !== saved.id)];
+  writeLocalIssuedContracts(nextContracts);
+  const persisted = await writeContractsStateToSupabase(currentTemplates, nextContracts);
 
-    const { data, error } = await query;
-    if (!error && data) {
-      const saved = data as IssuedContractRecord;
-      const prev = readLocalIssuedContracts().filter((c) => c.id !== saved.id);
-      writeLocalIssuedContracts([saved, ...prev]);
-      return { saved, persistedToSupabase: true };
-    }
-
-    // Fallback local si la tabla aún no fue migrada en Supabase
-    const localList = readLocalIssuedContracts();
-    const prevRecord = existingId ? localList.find((c) => c.id === existingId) : null;
-    const localSaved: IssuedContractRecord = {
-      id: existingId || `local-ctr-${Date.now()}`,
-      ...payload,
-      version: prevRecord ? (prevRecord.version || 1) + 1 : 1,
-      created_by_email: prevRecord?.created_by_email || cleanActor,
-      created_at: prevRecord?.created_at || nowIso,
-      updated_at: nowIso,
-    };
-    writeLocalIssuedContracts([
-      localSaved,
-      ...localList.filter((c) => c.id !== localSaved.id),
-    ]);
-    return {
-      saved: localSaved,
-      persistedToSupabase: false,
-      error: error?.message,
-    };
-  } catch (err: any) {
-    const localList = readLocalIssuedContracts();
-    const prevRecord = existingId ? localList.find((c) => c.id === existingId) : null;
-    const localSaved: IssuedContractRecord = {
-      id: existingId || `local-ctr-${Date.now()}`,
-      ...payload,
-      version: prevRecord ? (prevRecord.version || 1) + 1 : 1,
-      created_by_email: prevRecord?.created_by_email || cleanActor,
-      created_at: prevRecord?.created_at || nowIso,
-      updated_at: nowIso,
-    };
-    writeLocalIssuedContracts([
-      localSaved,
-      ...localList.filter((c) => c.id !== localSaved.id),
-    ]);
-    return {
-      saved: localSaved,
-      persistedToSupabase: false,
-      error: err?.message,
-    };
-  }
+  return {
+    saved,
+    persistedToSupabase: persisted.ok,
+    error: persisted.error,
+  };
 }
 
 export async function updateIssuedContractStatus(
@@ -855,37 +796,26 @@ export async function updateIssuedContractStatus(
 ): Promise<{ persistedToSupabase: boolean }> {
   const nowIso = new Date().toISOString();
   const cleanActor = normalizeAdminEmail(actorEmail);
-  const patch: Record<string, unknown> = {
-    status,
-    last_edited_by_email: cleanActor,
-    last_edited_at: nowIso,
-  };
-  if (status === "enviado") {
-    patch.sent_at = nowIso;
-  }
+  const remote = await readContractsStateFromSupabase();
+  const currentTemplates = remote?.templates || readLocalTemplates();
+  const currentContracts = remote?.contracts || readLocalIssuedContracts();
 
-  try {
-    const { error } = await supabase.from("issued_contracts").update(patch).eq("id", id);
-    const local = readLocalIssuedContracts().map((c) =>
-      c.id === id
-        ? {
-            ...c,
-            status,
-            last_edited_by_email: cleanActor,
-            last_edited_at: nowIso,
-            sent_at: status === "enviado" ? nowIso : c.sent_at,
-          }
-        : c
-    );
-    writeLocalIssuedContracts(local);
-    return { persistedToSupabase: !error };
-  } catch {
-    const local = readLocalIssuedContracts().map((c) =>
-      c.id === id ? { ...c, status, last_edited_by_email: cleanActor, last_edited_at: nowIso } : c
-    );
-    writeLocalIssuedContracts(local);
-    return { persistedToSupabase: false };
-  }
+  const updatedContracts = currentContracts.map((c) =>
+    c.id === id
+      ? {
+          ...c,
+          status,
+          last_edited_by_email: cleanActor,
+          last_edited_at: nowIso,
+          updated_at: nowIso,
+          sent_at: status === "enviado" ? nowIso : c.sent_at,
+        }
+      : c
+  );
+
+  writeLocalIssuedContracts(updatedContracts);
+  const persisted = await writeContractsStateToSupabase(currentTemplates, updatedContracts);
+  return { persistedToSupabase: persisted.ok };
 }
 
 export async function deleteIssuedContract(
@@ -897,14 +827,14 @@ export async function deleteIssuedContract(
       "Permiso denegado: solo hotelesdevenezuela77@gmail.com y webmasterpro177@gmail.com pueden eliminar contratos emitidos."
     );
   }
-  try {
-    const { error } = await supabase.from("issued_contracts").delete().eq("id", id);
-    writeLocalIssuedContracts(readLocalIssuedContracts().filter((c) => c.id !== id));
-    return { persistedToSupabase: !error };
-  } catch {
-    writeLocalIssuedContracts(readLocalIssuedContracts().filter((c) => c.id !== id));
-    return { persistedToSupabase: false };
-  }
+  const remote = await readContractsStateFromSupabase();
+  const currentTemplates = remote?.templates || readLocalTemplates();
+  const currentContracts = remote?.contracts || readLocalIssuedContracts();
+  const nextContracts = currentContracts.filter((c) => c.id !== id);
+
+  writeLocalIssuedContracts(nextContracts);
+  const persisted = await writeContractsStateToSupabase(currentTemplates, nextContracts);
+  return { persistedToSupabase: persisted.ok };
 }
 
 export function stageContractEmailHandoff(payload: ContractEmailHandoffPayload) {

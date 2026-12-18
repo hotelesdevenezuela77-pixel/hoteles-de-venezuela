@@ -24,7 +24,10 @@ import {
 import { SeoHead } from "@/components/seo/SeoHead";
 import { CORPORATE_EMAILS } from "@/config/corporateEmails";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
-import { supabase } from "@/lib/supabase";
+import {
+  getReceiptByFolio,
+  syncSalesStateFromSupabase,
+} from "@/lib/salesDepartmentStore";
 
 const LEGAL_EFFECTIVE_PERIOD = "2026–2027";
 const COMPANY_VE_NAME = "Webmasterpro Entertainment Corporation, C.A.";
@@ -134,31 +137,48 @@ export function ContratoAlianzas() {
     setLookupLoading(true);
     setLookupFeedback(null);
     try {
-      const { data, error } = await supabase
-        .from("pre_registrations")
-        .select(
-          "folio, establishment_name, rif, registrant_name, destination_name, city, state_name, financial_folio"
-        )
-        .eq("folio", cleanFolio)
-        .maybeSingle();
+      const synced = await syncSalesStateFromSupabase().catch(() => null);
+      const receipts =
+        synced && Array.isArray(synced.receipts) && synced.receipts.length > 0
+          ? synced.receipts
+          : [];
+      const matched =
+        receipts.find((r) => String(r.folio || "").trim().toUpperCase() === cleanFolio) ||
+        getReceiptByFolio(cleanFolio);
 
-      if (error || !data) {
+      if (!matched) {
         setLookupFeedback(
-          `No se encontró el folio ${cleanFolio} en consulta directa. Puedes editar los campos manualmente.`
+          `No se encontró el folio ${cleanFolio} en los pre-registros sincronizados. Puedes editar los campos manualmente.`
         );
       } else {
-        if (data.establishment_name) setRazonSocial(String(data.establishment_name));
-        if (data.rif) setRif(String(data.rif));
-        if (data.registrant_name) setRepresentante(String(data.registrant_name));
-        const locParts = [data.city || data.destination_name, data.state_name]
-          .filter(Boolean)
-          .join(", ");
+        if (matched.establishmentTitle) setRazonSocial(String(matched.establishmentTitle));
+        const rawRif = String((matched as any).rif || "").trim();
+        if (rawRif) setRif(rawRif);
+        const rawContact = String(
+          (matched as any).contactPersonName ||
+            (matched.origin !== "agente_ventas" ? matched.registrantName : "") ||
+            ""
+        ).trim();
+        if (rawContact && !/agente\s+de\s+ventas|\bAG-/i.test(rawContact)) {
+          setRepresentante(rawContact.replace(/^Propietario\s*\/\s*Gerente:\s*/i, "").trim());
+        }
+        const locParts = Array.from(
+          new Set(
+            [matched.destinationName, matched.city, matched.state]
+              .map((v) => String(v || "").trim())
+              .filter(Boolean)
+          )
+        ).join(", ");
         if (locParts) setCiudad(locParts);
-        if (data.financial_folio) setCorrelativoExo(String(data.financial_folio));
+        if (matched.financialCorrelative) {
+          setCorrelativoExo(String(matched.financialCorrelative));
+        }
         setLookupFeedback(`Datos cargados automáticamente desde el folio ${cleanFolio}.`);
       }
     } catch {
-      setLookupFeedback("No se pudo consultar el folio en este momento. Completa los campos manualmente.");
+      setLookupFeedback(
+        "No se pudo consultar el folio en este momento. Completa los campos manualmente."
+      );
     } finally {
       setLookupLoading(false);
     }

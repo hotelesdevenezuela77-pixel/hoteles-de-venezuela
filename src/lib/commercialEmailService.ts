@@ -155,6 +155,7 @@ export interface ResendEmailStatusResult {
 }
 
 const LOCAL_EMAIL_DRAFTS_STORAGE_KEY = "hdv_commercial_email_drafts_v1";
+const EMAIL_DRAFTS_SITE_SETTINGS_KEY = "hdv_commercial_email_drafts_v1";
 
 function readLocalEmailDrafts(): EmailOutboundLog[] {
   if (typeof window === "undefined") return [];
@@ -174,6 +175,50 @@ function writeLocalEmailDrafts(drafts: EmailOutboundLog[]) {
     localStorage.setItem(LOCAL_EMAIL_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
   } catch {
     // ignore storage quota errors
+  }
+}
+
+async function readRemoteEmailDraftsFromSiteSettings(): Promise<EmailOutboundLog[] | null> {
+  try {
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("setting_value")
+      .eq("setting_key", EMAIL_DRAFTS_SITE_SETTINGS_KEY)
+      .maybeSingle();
+
+    if (error || !data?.setting_value) return null;
+    const parsed =
+      typeof data.setting_value === "string"
+        ? JSON.parse(data.setting_value)
+        : data.setting_value;
+    const list = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.drafts)
+        ? parsed.drafts
+        : [];
+    return list.map((d: any) => normalizeEmailOutboundLog({ ...d, status: "draft", local_only: false }));
+  } catch {
+    return null;
+  }
+}
+
+async function writeRemoteEmailDraftsToSiteSettings(
+  drafts: EmailOutboundLog[]
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error } = await supabase.from("site_settings").upsert(
+      {
+        setting_key: EMAIL_DRAFTS_SITE_SETTINGS_KEY,
+        setting_value: JSON.stringify({
+          drafts: drafts.slice(0, 100),
+          updatedAt: new Date().toISOString(),
+        }),
+      },
+      { onConflict: "setting_key" }
+    );
+    return { ok: !error, error: error?.message };
+  } catch (err: any) {
+    return { ok: false, error: err?.message };
   }
 }
 
@@ -240,97 +285,73 @@ export async function saveCommercialEmailDraft(
     updated_at: nowIso,
   };
 
-  const isLocalId = Boolean(input.draft_id && input.draft_id.startsWith("local-draft-"));
-
-  try {
-    const query =
-      input.draft_id && !isLocalId
-        ? supabase
-            .from("email_outbound_logs")
-            .update(rowPayload)
-            .eq("id", input.draft_id)
-            .eq("status", "draft")
-            .select("*")
-            .maybeSingle()
-        : supabase
-            .from("email_outbound_logs")
-            .insert(rowPayload)
-            .select("*")
-            .maybeSingle();
-
-    const { data, error } = await query;
-    if (!error && data) {
-      const normalized = normalizeEmailOutboundLog({ ...data, local_only: false });
-      // Limpiar si antes existía como borrador local
-      if (input.draft_id && isLocalId) {
-        writeLocalEmailDrafts(
-          readLocalEmailDrafts().filter((d) => d.id !== input.draft_id)
-        );
-      }
-      return { draft: normalized, persistedToSupabase: true };
-    }
-
-    // Fallback local transparente si la migración SQL aún no se ejecutó en Supabase
-    const localDraft = normalizeEmailOutboundLog({
-      id: input.draft_id || `local-draft-${Date.now()}`,
-      ...rowPayload,
-      created_at: nowIso,
-      sent_at: nowIso,
-      local_only: true,
-    });
-    const prev = readLocalEmailDrafts().filter((d) => d.id !== localDraft.id);
-    writeLocalEmailDrafts([localDraft, ...prev]);
-    return {
-      draft: localDraft,
-      persistedToSupabase: false,
-      error: error?.message,
-    };
-  } catch (err: any) {
-    const localDraft = normalizeEmailOutboundLog({
-      id: input.draft_id || `local-draft-${Date.now()}`,
-      ...rowPayload,
-      created_at: nowIso,
-      sent_at: nowIso,
-      local_only: true,
-    });
-    const prev = readLocalEmailDrafts().filter((d) => d.id !== localDraft.id);
-    writeLocalEmailDrafts([localDraft, ...prev]);
-    return {
-      draft: localDraft,
-      persistedToSupabase: false,
-      error: err?.message,
-    };
+  const remoteDrafts = (await readRemoteEmailDraftsFromSiteSettings()) || [];
+  const localDrafts = readLocalEmailDrafts();
+  const baseMap = new Map<string, EmailOutboundLog>();
+  for (const d of [...remoteDrafts, ...localDrafts]) {
+    if (!baseMap.has(d.id)) baseMap.set(d.id, d);
   }
+  const existingDraft = input.draft_id ? baseMap.get(input.draft_id) : null;
+
+  const savedDraft = normalizeEmailOutboundLog({
+    id: input.draft_id || `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    ...rowPayload,
+    created_at: existingDraft?.created_at || nowIso,
+    sent_at: nowIso,
+    local_only: false,
+  });
+
+  const nextDrafts = [
+    savedDraft,
+    ...Array.from(baseMap.values()).filter((d) => d.id !== savedDraft.id),
+  ];
+  writeLocalEmailDrafts(nextDrafts);
+
+  const persisted = await writeRemoteEmailDraftsToSiteSettings(nextDrafts);
+  return {
+    draft: savedDraft,
+    persistedToSupabase: persisted.ok,
+    error: persisted.error,
+  };
 }
 
 export async function deleteCommercialEmailDraft(
   draftId: string
 ): Promise<{ deletedFromSupabase: boolean }> {
-  const isLocalId = draftId.startsWith("local-draft-");
-  writeLocalEmailDrafts(readLocalEmailDrafts().filter((d) => d.id !== draftId));
-
-  if (isLocalId) {
-    return { deletedFromSupabase: false };
+  const remoteDrafts = (await readRemoteEmailDraftsFromSiteSettings()) || [];
+  const localDrafts = readLocalEmailDrafts();
+  const merged = new Map<string, EmailOutboundLog>();
+  for (const d of [...remoteDrafts, ...localDrafts]) {
+    if (d.id !== draftId) merged.set(d.id, d);
   }
+  const nextDrafts = Array.from(merged.values());
+  writeLocalEmailDrafts(nextDrafts);
 
-  try {
-    const { error } = await supabase
+  const persisted = await writeRemoteEmailDraftsToSiteSettings(nextDrafts);
+
+  // Si además existía un borrador nativo en email_outbound_logs con UUID válido, eliminarlo limpiamente
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draftId)) {
+    await supabase
       .from("email_outbound_logs")
       .delete()
       .eq("id", draftId)
       .eq("status", "draft");
-    return { deletedFromSupabase: !error };
-  } catch {
-    return { deletedFromSupabase: false };
   }
+
+  return { deletedFromSupabase: persisted.ok };
 }
 
 export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutboundLog[]> {
-  let { data, error } = await supabase
-    .from("email_outbound_logs")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const [outboundRes, remoteDrafts] = await Promise.all([
+    supabase
+      .from("email_outbound_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(limit),
+    readRemoteEmailDraftsFromSiteSettings(),
+  ]);
+
+  let { data, error } = outboundRes;
 
   // Respaldo transparente si la tabla en BD todavía ordena por sent_at (esquema previo)
   if (error && /created_at/i.test(error.message || "")) {
@@ -348,10 +369,21 @@ export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutbound
   }
 
   const remoteLogs = (data || []).map(normalizeEmailOutboundLog);
-  const remoteIds = new Set(remoteLogs.map((l) => l.id));
-  const localDrafts = readLocalEmailDrafts().filter((d) => !remoteIds.has(d.id));
+  const byId = new Map<string, EmailOutboundLog>();
+  for (const log of remoteLogs) {
+    byId.set(log.id, log);
+  }
+  const syncedDrafts = remoteDrafts || readLocalEmailDrafts();
+  if (remoteDrafts) {
+    writeLocalEmailDrafts(remoteDrafts);
+  }
+  for (const d of syncedDrafts) {
+    if (!byId.has(d.id)) {
+      byId.set(d.id, d);
+    }
+  }
 
-  return [...localDrafts, ...remoteLogs].sort((a, b) => {
+  return Array.from(byId.values()).sort((a, b) => {
     const ta = new Date(a.updated_at || a.created_at).getTime();
     const tb = new Date(b.updated_at || b.created_at).getTime();
     return tb - ta;
