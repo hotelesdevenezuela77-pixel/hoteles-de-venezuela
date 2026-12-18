@@ -370,18 +370,26 @@ export function EstablishmentCard({
               )}
             </div>
 
-            {/* Rating */}
-            <div className="flex items-center gap-2 mb-3">
-              <div className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border ${isPriority ? "bg-amber-500/10 border-amber-500/20 text-amber-300" : "bg-amber-50 text-amber-700 border border-amber-100"}`}>
-                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span className="font-extrabold text-xs">{establishment.rating_avg > 0 ? establishment.rating_avg.toFixed(1) : "Nuevo"}</span>
-              </div>
-              {establishment.review_count > 0 && (
-                <span className={`text-[11px] font-bold ${isPriority ? "text-gray-400" : "text-gray-400"}`}>
-                  ({establishment.review_count} reseña{establishment.review_count !== 1 ? "s" : ""})
+            {/* Rating — Valoración de Google */}
+            {establishment.rating_avg > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                <div
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border ${isPriority ? "bg-amber-500/10 border-amber-500/20 text-amber-300" : "bg-amber-50 text-amber-700 border border-amber-100"}`}
+                  title="Valoración de Google verificada por Hoteles de Venezuela"
+                >
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
+                  <span className="font-extrabold text-xs tabular-nums">{establishment.rating_avg.toFixed(1)}</span>
+                </div>
+                <span className={`text-[10px] font-bold ${isPriority ? "text-slate-300" : "text-slate-500"}`}>
+                  Valoración de Google
                 </span>
-              )}
-            </div>
+                {establishment.review_count > 0 && (
+                  <span className="text-[11px] font-bold text-gray-400">
+                    ({establishment.review_count} reseña{establishment.review_count !== 1 ? "s" : ""})
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Services/Amenities Reales */}
             {services.length > 0 && (
@@ -658,15 +666,23 @@ export function EstablishmentListItem({
 
               {/* Rating & Price */}
               <div className="flex flex-col items-end gap-1.5 shrink-0 self-start">
-                <div className={`flex items-center gap-1.5 px-3 py-1 rounded-xl border ${isPriority ? "bg-amber-500/10 border-amber-500/20 text-amber-300" : "bg-amber-50 text-amber-700 border border-amber-100"}`}>
-                  <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  <span className="font-black text-sm">{establishment.rating_avg > 0 ? establishment.rating_avg.toFixed(1) : "Nuevo"}</span>
-                  {establishment.review_count > 0 && (
-                    <span className={`text-[10px] font-bold ml-1 ${isPriority ? "text-amber-400" : "text-amber-600"}`}>
-                      ({establishment.review_count})
+                {establishment.rating_avg > 0 && (
+                  <div
+                    className={`flex items-center gap-1.5 px-3 py-1 rounded-xl border ${isPriority ? "bg-amber-500/10 border-amber-500/20 text-amber-300" : "bg-amber-50 text-amber-700 border border-amber-100"}`}
+                    title="Valoración de Google verificada por Hoteles de Venezuela"
+                  >
+                    <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
+                    <span className="font-black text-sm tabular-nums">{establishment.rating_avg.toFixed(1)}</span>
+                    <span className={`text-[10px] font-bold ${isPriority ? "text-slate-200" : "text-slate-600"}`}>
+                      Valoración de Google
                     </span>
-                  )}
-                </div>
+                    {establishment.review_count > 0 && (
+                      <span className={`text-[10px] font-bold ${isPriority ? "text-amber-400" : "text-amber-600"}`}>
+                        ({establishment.review_count})
+                      </span>
+                    )}
+                  </div>
+                )}
                 {realPrice !== null ? (
                   <div className={`text-[10px] font-bold ${isPriority ? "text-gray-300" : "text-gray-500"}`}>
                     Desde <span className={`text-xs font-black ${isPriority ? "text-[#00C8D4]" : "text-brand-magenta"}`}>${realPrice}</span> / noche

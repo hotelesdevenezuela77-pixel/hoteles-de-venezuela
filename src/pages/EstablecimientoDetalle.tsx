@@ -1194,14 +1194,19 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
               <MapPin className="w-4 h-4 text-[#00C8D4]" />
               <span>{establishment.destination_name || establishment.city}, Venezuela</span>
             </div>
-            <span className="text-slate-300">|</span>
-            <div className="flex items-center gap-1">
-              <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-              <span className="font-extrabold text-slate-900">{establishment.rating_avg > 0 ? establishment.rating_avg.toFixed(1) : "5.0"}</span>
-              {Number(establishment.review_count) > 0 && (
-                <span className="text-slate-500 font-semibold">({establishment.review_count} reseñas)</span>
-              )}
-            </div>
+            {establishment.rating_avg > 0 && (
+              <>
+                <span className="text-slate-300">|</span>
+                <div className="flex items-center gap-1.5" title="Valoración de Google verificada por Hoteles de Venezuela">
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
+                  <span className="font-extrabold text-slate-900 tabular-nums">{establishment.rating_avg.toFixed(1)}</span>
+                  <span className="text-[11px] font-bold text-slate-600">Valoración de Google</span>
+                  {Number(establishment.review_count) > 0 && (
+                    <span className="text-slate-500 font-semibold">({establishment.review_count} reseñas)</span>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -1267,15 +1272,21 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
 
             {/* Fila de Puntuación y Dirección */}
             <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600 pt-1">
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl">
-                <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
-                <span className="text-slate-900 font-bold">
-                  {establishment.rating_avg > 0 ? establishment.rating_avg.toFixed(1) : "5.0"}
-                </span>
-                {Number(establishment.review_count) > 0 && (
-                  <span className="text-slate-400">({establishment.review_count} reseñas)</span>
-                )}
-              </div>
+              {establishment.rating_avg > 0 && (
+                <div
+                  className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl"
+                  title="Valoración de Google verificada por Hoteles de Venezuela"
+                >
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-400 shrink-0" />
+                  <span className="text-slate-900 font-bold tabular-nums">
+                    {establishment.rating_avg.toFixed(1)}
+                  </span>
+                  <span className="text-slate-600 font-bold text-[11px]">Valoración de Google</span>
+                  {Number(establishment.review_count) > 0 && (
+                    <span className="text-slate-400">({establishment.review_count} reseñas)</span>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl">
                 <MapPin className="w-4 h-4 text-[#00C8D4]" />

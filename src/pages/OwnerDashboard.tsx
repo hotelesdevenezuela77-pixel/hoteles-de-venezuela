@@ -3712,8 +3712,8 @@ export function OwnerDashboard() {
           id: Date.now(),
           category_name: categoryObj?.name || "Establecimiento",
           destination_name: destinationObj?.name || "Venezuela",
-          rating_avg: 5.0,
-          review_count: 1,
+          rating_avg: 0,
+          review_count: 0,
           created_at: new Date().toISOString()
         };
         localStorage.setItem(localEstsKey, JSON.stringify([newMockEst, ...existing]));
@@ -3759,8 +3759,8 @@ export function OwnerDashboard() {
           services: JSON.stringify(formData.services),
           status: "pending",
           id: Date.now(),
-          rating_avg: 5.0,
-          review_count: 1,
+          rating_avg: 0,
+          review_count: 0,
           created_at: new Date().toISOString()
         };
         localStorage.setItem(localEstsKey, JSON.stringify([newMockEst, ...existing]));
@@ -5405,6 +5405,27 @@ export function OwnerDashboard() {
                           {est.phone && <p><span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider block">Contacto:</span> {est.phone}</p>}
                           {est.website && <p><span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider block">Sitio Web:</span> <a href={est.website} target="_blank" className="text-brand-turquesa underline">{est.website}</a></p>}
                         </div>
+
+                        {/* Valoración de Google (Solo Lectura) */}
+                        {Number(est.rating_avg) > 0 && (
+                          <div className="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 block">
+                                Valoración de Google
+                              </span>
+                              <span className="text-[10px] text-slate-500 font-medium block mt-0.5 leading-snug">
+                                Verificada y actualizada únicamente por Hoteles de Venezuela
+                              </span>
+                            </div>
+                            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 shrink-0">
+                              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                              <span className="text-xs font-black tabular-nums">{Number(est.rating_avg).toFixed(1)}</span>
+                              {Number(est.review_count) > 0 && (
+                                <span className="text-[10px] font-bold text-amber-700/80 tabular-nums">({est.review_count})</span>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
                         {/* Verification Status & Action Box */}
                         {est.status === "approved" ? (

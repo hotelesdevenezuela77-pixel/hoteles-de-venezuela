@@ -446,8 +446,8 @@ export function AddEstablishmentWizardModal({
           id: Date.now(),
           category_name: categories.find(c => c.id === categoryId)?.name || formData.accommodation_type,
           destination_name: destinations.find(d => d.id === parseInt(formData.destination_id))?.name || "Venezuela",
-          rating_avg: 5.0,
-          review_count: 1,
+          rating_avg: 0,
+          review_count: 0,
           created_at: new Date().toISOString(),
           wizard_data: formData
         };
@@ -779,10 +779,14 @@ export function AddEstablishmentWizardModal({
                     </div>
                   )}
                   <div className="space-y-4 pt-4 border-t border-slate-200">
-                    <h5 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Licencias, Categorización (Estrellas) & Certificaciones</h5>
+                    <h5 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Licencias, Valoración de Google & Certificaciones</h5>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div><label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">N° Licencia Turística / Registro</label><input type="text" placeholder="Ej: RTN-098234-VEN" value={formData.license_number} onChange={e => setFormData(prev => ({ ...prev, license_number: e.target.value }))} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold" /></div>
-                      <div><label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Categoría del Establecimiento (C00.3)</label><select value={formData.star_rating} onChange={e => setFormData(prev => ({ ...prev, star_rating: e.target.value }))} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold cursor-pointer"><option value="1 estrella">C00.3.1 - 1 estrella</option><option value="2 estrellas">C00.3.2 - 2 estrellas</option><option value="3 estrellas">C00.3.3 - 3 estrellas</option><option value="4 estrellas">C00.3.4 - 4 estrellas</option><option value="5 estrellas">C00.3.5 - 5 estrellas</option></select></div>
+                      <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
+                        <span className="block text-[10px] uppercase font-bold text-slate-500">Valoración de Google</span>
+                        <span className="block text-[11px] font-bold text-slate-700">Solo lectura · Pendiente de sincronización</span>
+                        <span className="block text-[10px] text-slate-500 leading-snug">Verificada y actualizada únicamente por Hoteles de Venezuela</span>
+                      </div>
                       {selectedType !== "boton3" && (
                         <div><label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">N° de Unidades Operativas (Tamaño)</label><input type="number" min={1} value={formData.operating_units} onChange={e => setFormData(prev => ({ ...prev, operating_units: e.target.value }))} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold" /></div>
                       )}

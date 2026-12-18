@@ -549,13 +549,17 @@ function RealHotelLandingCard({
             )}
           </div>
 
-          {/* Valoración y Tarifa Directa */}
+          {/* Valoración de Google y Tarifa Directa */}
           <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 z-10">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0e011f]/90 text-white text-xs font-extrabold border border-white/15">
-              <span className="w-4 h-4 rounded bg-[#FF0096] flex items-center justify-center">
+            <div
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0e011f]/90 text-white text-xs font-extrabold border border-white/15"
+              title="Valoración de Google verificada por Hoteles de Venezuela"
+            >
+              <span className="w-4 h-4 rounded bg-[#FF0096] flex items-center justify-center shrink-0">
                 <Star className="w-2.5 h-2.5 text-white fill-white" />
               </span>
-              <span>{hotel.rating_avg.toFixed(1)}</span>
+              <span className="tabular-nums">{hotel.rating_avg.toFixed(1)}</span>
+              <span className="text-[10px] font-bold text-white/85">Valoración de Google</span>
               <span className="text-white/75 font-medium text-[11px]">
                 ({hotel.review_count})
               </span>

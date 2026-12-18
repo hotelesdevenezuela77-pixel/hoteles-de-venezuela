@@ -1460,7 +1460,7 @@ export function PreRegistro() {
             longitude: longitude ? parseFloat(longitude) : null,
             short_description: shortDescription.trim(),
             base_price_from: effectiveBasePrice,
-            rating_avg: effectiveRatingAvg ?? null,
+            ...(isAdminSession && effectiveRatingAvg !== undefined ? { rating_avg: effectiveRatingAvg } : {}),
             whatsapp_number: whatsappNumber.trim(),
             primary_image: primaryImage,
             has_power_plant: effectiveBadgesToSave.has_power_plant,
@@ -1514,7 +1514,7 @@ export function PreRegistro() {
           whatsapp: isThemeParkZooSelected ? (cleanContactPhone || null) : cleanContactPhone,
           email: officialEmail.trim() || undefined,
           website: officialWebsiteOrInstagram.trim() || undefined,
-          ...(effectiveRatingAvg !== undefined ? { rating_avg: effectiveRatingAvg } : {}),
+          ...(isAdminSession && effectiveRatingAvg !== undefined ? { rating_avg: effectiveRatingAvg } : {}),
           price_min: !isThemeParkZooSelected && effectiveBasePrice > 0 ? effectiveBasePrice : null,
           base_price: !isThemeParkZooSelected && effectiveBasePrice > 0 ? effectiveBasePrice : null,
           ...(isThemeParkZooSelected ? { price_level: "", hours: themeParkMeta.horario_referencial || "" } : {}),
@@ -2767,41 +2767,32 @@ export function PreRegistro() {
                 )}
               </div>
 
-              {/* 5 & 8. Calificación y Precio Base */}
+              {/* 5 & 8. Valoración de Google (Solo Lectura) y Precio Base */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">
-                    5. Calificación / Rating
+                    5. Valoración de Google
                   </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max="5.0"
-                      placeholder="Ej. 4.6"
-                      value={ratingAvg ?? ""}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        if (raw.trim() === "") {
-                          setRatingAvg(null);
-                          return;
-                        }
-                        const parsed = parseFloat(raw);
-                        setRatingAvg(
-                          Number.isFinite(parsed) ? Math.min(5, Math.max(0, parsed)) : null
-                        );
-                      }}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-bold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
-                    />
-                    <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-2.5 rounded-xl shrink-0 font-black text-xs">
-                      <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
-                      <span>
-                        {typeof ratingAvg === "number" && Number.isFinite(ratingAvg)
-                          ? ratingAvg.toFixed(1)
-                          : "—"}
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-slate-700">
+                        Valoración de Google
                       </span>
+                      {typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0 ? (
+                        <div className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-lg shrink-0 font-black text-xs tabular-nums">
+                          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                          <span>{ratingAvg.toFixed(1)}</span>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 text-slate-500 px-2.5 py-1 rounded-lg shrink-0 font-bold text-[11px]">
+                          <Lock className="w-3 h-3 text-slate-400" />
+                          <span>Pendiente</span>
+                        </span>
+                      )}
                     </div>
+                    <p className="text-[10px] text-slate-500 font-semibold leading-snug">
+                      Verificada y actualizada únicamente por Hoteles de Venezuela
+                    </p>
                   </div>
                 </div>
 
@@ -3942,12 +3933,13 @@ export function PreRegistro() {
                     </div>
                   )}
 
-                  {/* Rating Top Right — Renderiza estrictamente el valor real asignado sin fallback fijo 4.9 */}
+                  {/* Rating Top Right — Valoración de Google (solo lectura, sin fallback fijo) */}
                   {typeof ratingAvg === "number" && Number.isFinite(ratingAvg) && ratingAvg > 0 && (
                     <div className="absolute top-3 right-3 z-20">
-                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0e011f]/80 backdrop-blur-md border border-white/20 text-white text-[10px] font-black shadow-md">
-                        <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-                        <span>{ratingAvg.toFixed(1)}</span>
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0e011f]/85 backdrop-blur-md border border-white/20 text-white text-[10px] font-black shadow-md">
+                        <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
+                        <span className="tabular-nums">{ratingAvg.toFixed(1)}</span>
+                        <span className="text-[9px] font-bold text-white/80">Valoración de Google</span>
                       </div>
                     </div>
                   )}

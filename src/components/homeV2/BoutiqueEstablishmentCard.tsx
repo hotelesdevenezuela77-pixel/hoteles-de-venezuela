@@ -78,8 +78,8 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
 
   return (
     <div className={`group rounded-3xl overflow-hidden transition-all duration-300 flex flex-col h-full relative ${isFeaturedCard
-        ? "bg-gradient-to-br from-[#0e011f] via-[#15062c] to-[#1a0533] text-white border border-[#9B00CC]/50 shadow-xl shadow-purple-950/30 hover:shadow-2xl hover:shadow-cyan-950/40"
-        : "bg-white border border-slate-200/80 text-slate-800 shadow-sm hover:shadow-2xl hover:shadow-cyan-950/10"
+      ? "bg-gradient-to-br from-[#0e011f] via-[#15062c] to-[#1a0533] text-white border border-[#9B00CC]/50 shadow-xl shadow-purple-950/30 hover:shadow-2xl hover:shadow-cyan-950/40"
+      : "bg-white border border-slate-200/80 text-slate-800 shadow-sm hover:shadow-2xl hover:shadow-cyan-950/10"
       }`}>
 
       {/* Contenedor Superior: Carrusel Integrado en Foto */}
@@ -141,13 +141,19 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
           )}
         </div>
 
-        {/* Rating Badge (Esquina Superior Derecha) */}
-        <div className="absolute top-3 right-3 z-20">
-          <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/80 backdrop-blur-md border border-white/20 text-white text-[10px] font-black shadow-md">
-            <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
-            <span>{establishment.rating_avg ? establishment.rating_avg.toFixed(1) : "4.8"}</span>
+        {/* Rating Badge — Valoración de Google (Esquina Superior Derecha) */}
+        {Number(establishment.rating_avg) > 0 && (
+          <div className="absolute top-3 right-3 z-20">
+            <div
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0e011f]/85 backdrop-blur-md border border-white/20 text-white text-[10px] font-black shadow-md"
+              title="Valoración de Google verificada por Hoteles de Venezuela"
+            >
+              <Star className="w-3 h-3 text-amber-400 fill-amber-400 shrink-0" />
+              <span className="tabular-nums">{Number(establishment.rating_avg).toFixed(1)}</span>
+              <span className="text-[9px] font-bold text-white/85">Valoración de Google</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Contenido Inferior de la Tarjeta */}
@@ -211,8 +217,8 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
                   key={pill}
                   title={pill}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold max-w-[140px] ${isFeaturedCard
-                      ? "bg-white/10 text-slate-200 border border-white/15"
-                      : "bg-slate-100 text-slate-700 border border-slate-200"
+                    ? "bg-white/10 text-slate-200 border border-white/15"
+                    : "bg-slate-100 text-slate-700 border border-slate-200"
                     }`}
                 >
                   <span className="truncate">{pill}</span>
@@ -222,8 +228,8 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
                 <span
                   title={displayPills.slice(6, 9).join(" · ")}
                   className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[9px] font-extrabold ${isFeaturedCard
-                      ? "bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30"
-                      : "bg-slate-200/80 text-slate-700 border border-slate-300"
+                    ? "bg-[#00C8D4]/20 text-[#00C8D4] border border-[#00C8D4]/30"
+                    : "bg-slate-200/80 text-slate-700 border border-slate-300"
                     }`}
                 >
                   +{displayPills.slice(0, 9).length - 6}
