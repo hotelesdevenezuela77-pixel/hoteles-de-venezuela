@@ -221,6 +221,8 @@ const Membresias = lazyNamed(() => import("./pages/Membresias"), "Membresias");
 const ReportarPago = lazyNamed(() => import("./pages/ReportarPago"), "ReportarPago");
 const Privacidad = lazyNamed(() => import("./pages/Privacidad"), "Privacidad");
 const Terminos = lazyNamed(() => import("./pages/Terminos"), "Terminos");
+const Contrato = lazyNamed(() => import("./pages/Contrato"), "Contrato");
+const ContratoAlianzas = lazyNamed(() => import("./pages/ContratoAlianzas"), "ContratoAlianzas");
 const AdminPagos = lazyNamed(() => import("./pages/admin/AdminPagos"), "AdminPagos");
 
 // Admin Sub-routed Panels
@@ -536,6 +538,9 @@ function App() {
             <Route path="/terminos" component={Terminos} />
             <Route path="/terminos-y-condiciones" component={Terminos} />
             <Route path="/condiciones" component={Terminos} />
+            <Route path="/contrato" component={Contrato} />
+            <Route path="/contrato-alianzas" component={ContratoAlianzas} />
+            <Route path="/alianza-prestigio-2027" component={ContratoAlianzas} />
             <Route path="/prestigio-2026" component={ExcelenciaLanding} />
             <Route path="/top-10-hoteles" component={Top10Hoteles} />
             <Route path="/los-10-mejores-hoteles" component={Top10Hoteles} />
