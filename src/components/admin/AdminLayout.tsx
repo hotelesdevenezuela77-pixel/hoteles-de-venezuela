@@ -213,6 +213,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       items: [
         { label: "Leads Capturados", href: "/admin/leads-capturados", icon: MessageSquare },
         { label: "Correo Comercial", href: "/admin/correo-comercial", icon: Mail },
+        { label: "Contratos Comerciales", href: "/admin/contratos", icon: FileText },
         { label: "Departamento de Ventas", href: "/admin/departamento-ventas", icon: Briefcase },
         { label: "Gestión Comercial", href: "/admin/comercial", icon: Briefcase },
         { label: "Influencers & Creadores", href: "/admin/influencers", icon: Sparkles },

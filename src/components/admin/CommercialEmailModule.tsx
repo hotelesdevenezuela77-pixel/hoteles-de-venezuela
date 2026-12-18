@@ -66,6 +66,7 @@ import {
   type ResendEmailStatusResult,
   sendCommercialEmail,
 } from "@/lib/commercialEmailService";
+import { consumeContractEmailHandoff } from "@/lib/contractsService";
 
 type StatusFilter = "all" | "sent" | "failed" | "queued";
 const DEFAULT_BCC_BACKUP_EMAIL = "hotelesdevenezuela77@gmail.com";
@@ -145,6 +146,24 @@ export function CommercialEmailModule() {
   const preRegDropdownRef = useRef<HTMLDivElement | null>(null);
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bodyCursorRef = useRef<{ start: number; end: number } | null>(null);
+
+  useEffect(() => {
+    const handoff = consumeContractEmailHandoff();
+    if (!handoff) return;
+    if (handoff.toEmail) setToEmail(handoff.toEmail);
+    if (handoff.folio) {
+      setFolio(handoff.folio);
+      setFolioWarning(null);
+    }
+    setSelectedTemplateKey("libre");
+    if (handoff.subject) setSubject(handoff.subject);
+    if (handoff.body) setBody(handoff.body);
+    setFeedback({
+      type: "success",
+      title: `Contrato ${handoff.contractCode} cargado en Correo Comercial`,
+      detail: `Se prellenó el borrador para ${handoff.establishmentName} (${handoff.templateName}) con su enlace privado. Revisa el destinatario y pulsa "Enviar Correo" para enviarlo y registrarlo en el historial.`,
+    });
+  }, []);
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {

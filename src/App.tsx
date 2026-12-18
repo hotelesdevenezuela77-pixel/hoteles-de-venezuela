@@ -241,6 +241,7 @@ const AdminParques = lazyNamed(() => import("./pages/admin/AdminParques"), "Admi
 const AdminSitios = lazyNamed(() => import("./pages/admin/AdminSitios"), "AdminSitios");
 const AdminTips = lazyNamed(() => import("./pages/admin/AdminTips"), "AdminTips");
 const AdminCotizaciones = lazyNamed(() => import("./pages/admin/AdminCotizaciones"), "AdminCotizaciones");
+const AdminContratos = lazyNamed(() => import("./pages/admin/AdminContratos"), "AdminContratos");
 const AdminTasas = lazyNamed(() => import("./pages/admin/AdminTasas"), "AdminTasas");
 const AdminContenido = lazyNamed(() => import("./pages/admin/AdminContenido"), "AdminContenido");
 const AdminSeoHome = lazyNamed(() => import("./pages/admin/AdminSeoHome"), "AdminSeoHome");
@@ -339,6 +340,7 @@ function AdminShell() {
         <Route path="/admin/config" component={AdminConfig} />
         <Route path="/admin/correos" component={AdminCorreos} />
         <Route path="/admin/correo-comercial" component={AdminCorreos} />
+        <Route path="/admin/contratos" component={AdminContratos} />
         <Route path="/admin/finanzas" component={AdminFinanzas} />
         <Route path="/admin/pagos" component={AdminPagos} />
         <Route path="/admin/solicitudes" component={AdminSolicitudes} />
