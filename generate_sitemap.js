@@ -362,6 +362,14 @@ async function generateSitemap() {
       "GUIA_ECOTURISMO",
       "Article + ItemList + BreadcrumbList"
     );
+    addUrlEntry(
+      "/reportajes/fauna-singular-de-venezuela",
+      "0.8",
+      "monthly",
+      today,
+      "REPORTAJE_TOP10",
+      "Article + ItemList + BreadcrumbList"
+    );
 
     try {
       const { data: editorialReportRows = [] } = await supabase

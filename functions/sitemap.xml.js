@@ -395,8 +395,9 @@ export async function buildDynamicSitemapXml(env) {
     addUrlEntry(route.url, "0.5", route.freq, today);
   }
 
-  // 3B. GUÍA EDITORIAL CANÓNICA DE AVES (respaldo directo si editorial_reports aún no está migrada)
+  // 3B. GUÍAS EDITORIALES CANÓNICAS SEMILLA (deduplicadas con `public.editorial_reports`)
   addUrlEntry("/ecoturismo/aves-de-venezuela-por-zona", "0.8", "monthly", today);
+  addUrlEntry("/reportajes/fauna-singular-de-venezuela", "0.8", "monthly", today);
 
   // 5-12. CONSULTAS EN TIEMPO REAL A SUPABASE
   const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows, guideRows, zooRows, editorialReportRows] =

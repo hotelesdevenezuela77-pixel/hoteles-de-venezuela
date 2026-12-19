@@ -895,6 +895,54 @@ async function resolveRouteSeo(pathname, env) {
       };
     }
 
+    // Fallback garantizado 200 OK para el reportaje de fauna singular antes de ejecutar SQL
+    if (cleanPath === "/reportajes/fauna-singular-de-venezuela") {
+      const canonical = `${BASE_URL}/reportajes/fauna-singular-de-venezuela`;
+      const faunaTitle =
+        "10 Animales Singulares de Venezuela: Del Chigüire a los Tepuyes | Hoteles de Venezuela";
+      const faunaDesc = clampDescription(
+        "Descubre 10 animales singulares y autóctonos de Venezuela —chigüire (capibara), jaguar, manatí, tonina, caimán del Orinoco y fauna de los tepuyes— con hábitat, conservación y hospedaje directo 0% comisiones."
+      );
+      return {
+        exists: true,
+        title: faunaTitle,
+        description: faunaDesc,
+        canonical,
+        ogImage: `${BASE_URL}/images/og-banner.jpg`,
+        ogType: "article",
+        prerender: {
+          h1: "10 animales singulares de Venezuela: del chigüire (capibara) a la fauna de los tepuyes",
+          summary: faunaDesc,
+          paragraphs: [faunaDesc],
+          links: [
+            { href: "/", label: "Inicio · Hoteles de Venezuela" },
+            { href: "/parques", label: "Parques Nacionales y Ecoturismo" },
+            { href: "/establecimientos", label: "Hoteles y Posadas (0% Comisiones)" }
+          ]
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: "10 animales singulares de Venezuela: del chigüire (capibara) a la fauna de los tepuyes",
+            description: faunaDesc,
+            image: [`${BASE_URL}/images/og-banner.jpg`],
+            inLanguage: "es-VE",
+            mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              { "@type": "ListItem", position: 2, name: "Ecoturismo", item: `${BASE_URL}/parques` },
+              { "@type": "ListItem", position: 3, name: "10 animales singulares de Venezuela", item: canonical }
+            ]
+          }
+        ]
+      };
+    }
+
     // Fallback garantizado 200 OK para la guía canónica de aves antes de ejecutar SQL
     if (cleanPath === "/ecoturismo/aves-de-venezuela-por-zona") {
       const canonical = `${BASE_URL}/ecoturismo/aves-de-venezuela-por-zona`;

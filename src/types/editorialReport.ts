@@ -123,9 +123,9 @@ export function getPublicMediaCdnBaseUrl(): string {
 
 /**
  * Resuelve la URL pública de imagen para cualquier ítem del reportaje:
- *   1. `image_url` (URL pública R2 guardada explícitamente)
- *   2. `${VITE_MEDIA_CDN_BASE_URL}/${image_key}` o `/media/${image_key}` si hay clave R2
- *   3. `fallback_image_path` (SVG local temporal en `/images/aves/...`)
+ *   1. `image_url` (URL pública R2 confirmada tras subir el .webp real)
+ *   2. `fallback_image_path` (SVG local temporal cuando `image_key` es solo slot reservado aún sin subir)
+ *   3. `${VITE_MEDIA_CDN_BASE_URL}/${image_key}` o `/media/${image_key}` si no existe fallback
  *   4. `/images/placeholder-hdv.svg`
  */
 export function resolveEditorialItemImageUrl(item: Partial<EditorialReportItem>): string {
@@ -134,17 +134,17 @@ export function resolveEditorialItemImageUrl(item: Partial<EditorialReportItem>)
     return explicitUrl;
   }
 
+  const fallback = String(item.fallback_image_path || "").trim();
+  if (fallback) {
+    return fallback;
+  }
+
   const key = String(item.image_key || "")
     .trim()
     .replace(/^\/+/, "");
   if (key) {
     const cdnBase = getPublicMediaCdnBaseUrl();
     return cdnBase ? `${cdnBase}/${key}` : `/media/${key}`;
-  }
-
-  const fallback = String(item.fallback_image_path || "").trim();
-  if (fallback) {
-    return fallback;
   }
 
   return "/images/placeholder-hdv.svg";

@@ -17,6 +17,11 @@ import {
   BIRD_MACRO_REGIONS,
   VENEZUELA_BIRDS_BY_ZONE,
 } from "@/data/avesVenezuela";
+import {
+  buildFaunaSingularSeedReportRecord,
+  FAUNA_SINGULAR_CANONICAL_PATH,
+  FAUNA_SINGULAR_SLUG,
+} from "@/data/faunaSingularVenezuela";
 import type {
   EditorialReportItem,
   EditorialReportRecord,
@@ -231,6 +236,23 @@ export function normalizeEditorialReportRow(raw: any): EditorialReportRecord {
   };
 }
 
+export function getDefaultSeedEditorialReports(): EditorialReportRecord[] {
+  return [buildAvesSeedReportRecord(), buildFaunaSingularSeedReportRecord()];
+}
+
+function mergeSeedReportsWithRemote(remote: EditorialReportRecord[]): EditorialReportRecord[] {
+  const bySlug = new Map<string, EditorialReportRecord>();
+  for (const rep of remote) {
+    bySlug.set(rep.slug, rep);
+  }
+  for (const seed of getDefaultSeedEditorialReports()) {
+    if (!bySlug.has(seed.slug)) {
+      bySlug.set(seed.slug, seed);
+    }
+  }
+  return Array.from(bySlug.values());
+}
+
 export async function fetchPublishedEditorialReportBySlug(
   slug: string
 ): Promise<EditorialReportRecord | null> {
@@ -258,6 +280,9 @@ export async function fetchPublishedEditorialReportBySlug(
 
   if (cleanSlug === "aves-de-venezuela-por-zona") {
     return buildAvesSeedReportRecord();
+  }
+  if (cleanSlug === FAUNA_SINGULAR_SLUG) {
+    return buildFaunaSingularSeedReportRecord();
   }
   return null;
 }
@@ -289,6 +314,9 @@ export async function fetchPublishedEditorialReportByCanonicalPath(
   if (cleanPath === AVES_CANONICAL_PATH) {
     return buildAvesSeedReportRecord();
   }
+  if (cleanPath === FAUNA_SINGULAR_CANONICAL_PATH) {
+    return buildFaunaSingularSeedReportRecord();
+  }
   return null;
 }
 
@@ -299,9 +327,9 @@ export async function fetchAdminEditorialReports(): Promise<{
 }> {
   if (isTableUnavailable(EDITORIAL_REPORTS_TABLE)) {
     return {
-      reports: [buildAvesSeedReportRecord()],
+      reports: getDefaultSeedEditorialReports(),
       tableReady: false,
-      error: "Tabla public.editorial_reports aún no aplicada en Supabase (mostrando semilla local).",
+      error: "Tabla public.editorial_reports aún no aplicada en Supabase (mostrando semillas locales).",
     };
   }
 
@@ -314,7 +342,7 @@ export async function fetchAdminEditorialReports(): Promise<{
     if (error) {
       const missing = markTableUnavailableIfMissing(EDITORIAL_REPORTS_TABLE, error);
       return {
-        reports: [buildAvesSeedReportRecord()],
+        reports: getDefaultSeedEditorialReports(),
         tableReady: !missing,
         error: error.message,
       };
@@ -322,13 +350,13 @@ export async function fetchAdminEditorialReports(): Promise<{
 
     const normalized = Array.isArray(data) ? data.map(normalizeEditorialReportRow) : [];
     return {
-      reports: normalized.length > 0 ? normalized : [buildAvesSeedReportRecord()],
+      reports: mergeSeedReportsWithRemote(normalized),
       tableReady: true,
     };
   } catch (err: any) {
     markTableUnavailableIfMissing(EDITORIAL_REPORTS_TABLE, err);
     return {
-      reports: [buildAvesSeedReportRecord()],
+      reports: getDefaultSeedEditorialReports(),
       tableReady: false,
       error: String(err?.message || "Error consultando public.editorial_reports"),
     };
