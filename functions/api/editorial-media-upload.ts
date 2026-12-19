@@ -19,12 +19,13 @@ import { verifyEditorialEditorRequest } from "../_lib/adminAccess";
 
 const DEFAULT_SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
 const ALLOWED_MIME_EXT: Record<string, string> = {
   "image/webp": "webp",
   "image/jpeg": "jpg",
   "image/jpg": "jpg",
+  "image/pjpeg": "jpg",
   "image/png": "png",
 };
 
@@ -119,6 +120,13 @@ export async function onRequestOptions(): Promise<Response> {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
+export async function onRequestGet(): Promise<Response> {
+  return jsonResponse(
+    { ok: false, error: "Método no permitido. Usa POST multipart/form-data para subir imágenes a R2." },
+    405
+  );
+}
+
 export async function onRequestPost(context: {
   request: Request;
   env: UploadEnv;
@@ -185,23 +193,16 @@ export async function onRequestPost(context: {
     );
   }
 
-  const declaredMime = String(file.type || "").toLowerCase().trim();
   const buffer = await file.arrayBuffer();
   const detectedMime = detectImageMimeFromBytes(new Uint8Array(buffer));
 
+  // Validación autoritativa por magic bytes reales (acepta .webp convertido o .jpg/.png directo sin falsos 415 de MIME de Windows)
   if (!detectedMime || !ALLOWED_MIME_EXT[detectedMime]) {
     return jsonResponse(
       {
         ok: false,
-        error: "Formato no permitido. Solo se aceptan imágenes reales WebP, JPG o PNG.",
+        error: `Formato de archivo no permitido (MIME declarado: ${file.type || "desconocido"}). Solo se aceptan imágenes reales WebP, JPG o PNG.`,
       },
-      415
-    );
-  }
-
-  if (declaredMime && !ALLOWED_MIME_EXT[declaredMime]) {
-    return jsonResponse(
-      { ok: false, error: `Tipo MIME no permitido: ${declaredMime}. Usa WebP, JPG o PNG.` },
       415
     );
   }

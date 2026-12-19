@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -85,6 +85,15 @@ export function AdminEditorialReports() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<{
+    target: string;
+    phase: "validating" | "optimizing" | "uploading" | "saving_db" | "success" | "error";
+    progressPct: number;
+    message: string;
+    detail?: string;
+  } | null>(null);
+  const itemFileInputRef = useRef<HTMLInputElement | null>(null);
+  const ogFileInputRef = useRef<HTMLInputElement | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -308,67 +317,212 @@ export function AdminEditorialReports() {
 
   const handleUploadItemImage = async (
     idx: number,
-    file: File | null | undefined
+    file: File | null | undefined,
+    inputEl?: HTMLInputElement | null
   ) => {
-    if (!file) return;
+    const targetKey = `item-${idx}`;
+    if (!file) {
+      if (inputEl) inputEl.value = "";
+      return;
+    }
     const item = activeReport.items[idx];
-    if (!item) return;
+    if (!item) {
+      if (inputEl) inputEl.value = "";
+      return;
+    }
 
-    setUploadingKey(`item-${idx}`);
+    setUploadingKey(targetKey);
     setFeedback(null);
+    setUploadStatus({
+      target: targetKey,
+      phase: "validating",
+      progressPct: 8,
+      message: `Preparando ${file.name} (${formatKb(file.size)})...`,
+    });
+
     try {
       const uploaded = await uploadEditorialReportImageToR2({
         file,
         reportSlug: activeReport.slug || "reportaje",
         itemSlug: item.slug || `item-${idx + 1}`,
+        onProgress: (ev) => {
+          setUploadStatus({
+            target: targetKey,
+            phase: ev.phase,
+            progressPct: ev.progressPct,
+            message: ev.label,
+          });
+        },
       });
 
-      updateItemAt(idx, (prev) => ({
-        ...prev,
-        image_key: uploaded.image_key,
-        image_url: uploaded.image_url,
-      }));
+      const nextItems = activeReport.items.map((it, i) =>
+        i === idx
+          ? {
+              ...it,
+              image_key: uploaded.image_key,
+              image_url: uploaded.image_url,
+            }
+          : it
+      );
+      const nextReport: EditorialReportRecord = {
+        ...activeReport,
+        items: nextItems,
+      };
+      setActiveReport(nextReport);
+
+      setUploadStatus({
+        target: targetKey,
+        phase: "saving_db",
+        progressPct: 96,
+        message: "Guardando image_key e image_url en public.editorial_reports...",
+      });
+
+      let persistedInDb = false;
+      let dbSaveErrMsg: string | null = null;
+      try {
+        const saved = await saveEditorialReport(nextReport);
+        setActiveReport(saved);
+        persistedInDb = true;
+        await qc.invalidateQueries({ queryKey: ["admin-editorial-reports"] });
+        await qc.invalidateQueries({ queryKey: ["editorial-report-canonical"] });
+        await qc.invalidateQueries({ queryKey: ["editorial-report-slug"] });
+      } catch (dbErr: any) {
+        dbSaveErrMsg = String(dbErr?.message || "No se pudo guardar en Supabase");
+      }
+
+      const sizeSummary = `${formatKb(uploaded.original_bytes)} → ${formatKb(uploaded.size_bytes)}${uploaded.converted_to_webp ? " (.webp)" : ""}`;
+      const detailText = persistedInDb
+        ? `Subida a R2 (${uploaded.image_key}) y guardada en editorial_reports (${sizeSummary}).`
+        : `Imagen subida a R2 (${uploaded.image_key}, ${sizeSummary}), pero no se pudo actualizar editorial_reports todavía: ${dbSaveErrMsg}`;
+
+      setUploadStatus({
+        target: targetKey,
+        phase: "success",
+        progressPct: 100,
+        message: persistedInDb
+          ? "Imagen subida a Cloudflare R2 y guardada en Supabase"
+          : "Imagen subida a Cloudflare R2 (pendiente guardar en BD)",
+        detail: detailText,
+      });
 
       setFeedback({
-        type: "success",
-        title: "Imagen optimizada y hospedada en Cloudflare R2",
-        detail: `${uploaded.image_key} (${formatKb(uploaded.original_bytes)} → ${formatKb(uploaded.size_bytes)}${uploaded.converted_to_webp ? " WebP" : ""}). Recuerda pulsar "Guardar" o "Publicar" para persistir el enlace en Supabase.`,
+        type: persistedInDb ? "success" : "warning",
+        title: persistedInDb
+          ? "Imagen optimizada en Cloudflare R2 y persistida en editorial_reports"
+          : "Imagen subida a R2, pero pendiente persistir en editorial_reports",
+        detail: detailText,
       });
     } catch (err: any) {
+      const errorMsg = String(
+        err?.message || "Error inesperado al subir la imagen a Cloudflare R2."
+      );
+      console.error("[AdminEditorialReports] Error subiendo imagen a R2:", err);
+      setUploadStatus({
+        target: targetKey,
+        phase: "error",
+        progressPct: 0,
+        message: "Falló la subida a Cloudflare R2",
+        detail: errorMsg,
+      });
       setFeedback({
         type: "error",
         title: "No se pudo subir la imagen a Cloudflare R2",
-        detail: err?.message || "Verifica el binding ASSETS_R2 y tu sesión editorial.",
+        detail: errorMsg,
       });
     } finally {
       setUploadingKey(null);
+      if (inputEl) {
+        inputEl.value = "";
+      }
+      if (itemFileInputRef.current) {
+        itemFileInputRef.current.value = "";
+      }
     }
   };
 
-  const handleUploadOgImage = async (file: File | null | undefined) => {
-    if (!file) return;
-    setUploadingKey("og-cover");
+  const handleUploadOgImage = async (
+    file: File | null | undefined,
+    inputEl?: HTMLInputElement | null
+  ) => {
+    const targetKey = "og-cover";
+    if (!file) {
+      if (inputEl) inputEl.value = "";
+      return;
+    }
+
+    setUploadingKey(targetKey);
     setFeedback(null);
+    setUploadStatus({
+      target: targetKey,
+      phase: "validating",
+      progressPct: 10,
+      message: `Preparando portada ${file.name}...`,
+    });
+
     try {
       const uploaded = await uploadEditorialReportImageToR2({
         file,
         reportSlug: activeReport.slug || "reportaje",
         itemSlug: "og-cover",
+        onProgress: (ev) => {
+          setUploadStatus({
+            target: targetKey,
+            phase: ev.phase,
+            progressPct: ev.progressPct,
+            message: ev.label,
+          });
+        },
       });
-      updateReportField("og_image_url", uploaded.image_url);
+      const nextReport: EditorialReportRecord = {
+        ...activeReport,
+        og_image_url: uploaded.image_url,
+      };
+      setActiveReport(nextReport);
+      try {
+        const saved = await saveEditorialReport(nextReport);
+        setActiveReport(saved);
+        await qc.invalidateQueries({ queryKey: ["admin-editorial-reports"] });
+      } catch {
+        // se puede guardar manualmente luego si la tabla aún no está lista
+      }
+
+      setUploadStatus({
+        target: targetKey,
+        phase: "success",
+        progressPct: 100,
+        message: "Portada Open Graph subida a Cloudflare R2",
+        detail: `${uploaded.image_url} (${formatKb(uploaded.size_bytes)})`,
+      });
       setFeedback({
         type: "success",
         title: "Portada Open Graph subida a Cloudflare R2",
         detail: `URL pública: ${uploaded.image_url} (${formatKb(uploaded.size_bytes)}).`,
       });
     } catch (err: any) {
+      const errorMsg = String(
+        err?.message || "Error al subir portada OG a Cloudflare R2."
+      );
+      console.error("[AdminEditorialReports] Error subiendo portada OG a R2:", err);
+      setUploadStatus({
+        target: targetKey,
+        phase: "error",
+        progressPct: 0,
+        message: "Falló la subida de portada OG a R2",
+        detail: errorMsg,
+      });
       setFeedback({
         type: "error",
         title: "Error subiendo portada OG a R2",
-        detail: err?.message || "Verifica el binding ASSETS_R2 en Cloudflare Pages.",
+        detail: errorMsg,
       });
     } finally {
       setUploadingKey(null);
+      if (inputEl) {
+        inputEl.value = "";
+      }
+      if (ogFileInputRef.current) {
+        ogFileInputRef.current.value = "";
+      }
     }
   };
 
@@ -793,16 +947,35 @@ export function AdminEditorialReports() {
                           )}
                           <span>Subir OG a R2</span>
                           <input
+                            ref={ogFileInputRef}
                             type="file"
-                            accept="image/webp,image/jpeg,image/png"
+                            accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png"
                             className="hidden"
+                            disabled={uploadingKey !== null}
                             onChange={(e) => {
-                              void handleUploadOgImage(e.target.files?.[0]);
-                              e.currentTarget.value = "";
+                              const inputEl = e.currentTarget;
+                              const selected = inputEl.files?.[0] ?? null;
+                              void handleUploadOgImage(selected, inputEl);
                             }}
                           />
                         </label>
                       </div>
+                      {uploadStatus && uploadStatus.target === "og-cover" && (
+                        <div
+                          className={`mt-2 p-2.5 rounded-xl border text-[11px] ${
+                            uploadStatus.phase === "error"
+                              ? "bg-rose-50 border-rose-200 text-rose-800"
+                              : uploadStatus.phase === "success"
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                                : "bg-cyan-50 border-cyan-200 text-cyan-900"
+                          }`}
+                        >
+                          <p className="font-extrabold">{uploadStatus.message}</p>
+                          {uploadStatus.detail && (
+                            <p className="mt-0.5 break-words">{uploadStatus.detail}</p>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -951,8 +1124,23 @@ export function AdminEditorialReports() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <label
-                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                          <input
+                            ref={itemFileInputRef}
+                            type="file"
+                            accept=".webp,.jpg,.jpeg,.png,image/webp,image/jpeg,image/png"
+                            className="hidden"
+                            disabled={uploadingKey !== null}
+                            onChange={(e) => {
+                              const inputEl = e.currentTarget;
+                              const selected = inputEl.files?.[0] ?? null;
+                              void handleUploadItemImage(selectedItemIdx, selected, inputEl);
+                            }}
+                          />
+                          <button
+                            type="button"
+                            disabled={uploadingKey !== null}
+                            onClick={() => itemFileInputRef.current?.click()}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-extrabold cursor-pointer shadow-xs disabled:opacity-60"
                             style={{
                               background: "linear-gradient(135deg, #FF0096 0%, #9B00CC 100%)",
                             }}
@@ -960,7 +1148,7 @@ export function AdminEditorialReports() {
                             {uploadingKey === `item-${selectedItemIdx}` ? (
                               <>
                                 <Loader2 className="w-4 h-4 animate-spin" />
-                                <span>Optimizando a WebP y subiendo a R2...</span>
+                                <span>Optimizando y subiendo a R2...</span>
                               </>
                             ) : (
                               <>
@@ -968,17 +1156,7 @@ export function AdminEditorialReports() {
                                 <span>Subir imagen a Cloudflare R2 (.webp)</span>
                               </>
                             )}
-                            <input
-                              type="file"
-                              accept="image/webp,image/jpeg,image/png"
-                              className="hidden"
-                              disabled={uploadingKey !== null}
-                              onChange={(e) => {
-                                void handleUploadItemImage(selectedItemIdx, e.target.files?.[0]);
-                                e.currentTarget.value = "";
-                              }}
-                            />
-                          </label>
+                          </button>
 
                           {activeItem.image_url && (
                             <button
@@ -995,6 +1173,59 @@ export function AdminEditorialReports() {
                             </button>
                           )}
                         </div>
+
+                        {/* Feedback visible en línea (progreso, éxito o error HTTP/CORS exacto) */}
+                        {uploadStatus && uploadStatus.target === `item-${selectedItemIdx}` && (
+                          <div
+                            role={uploadStatus.phase === "error" ? "alert" : "status"}
+                            className={`p-3 rounded-xl border text-xs space-y-1.5 ${
+                              uploadStatus.phase === "error"
+                                ? "bg-rose-50 border-rose-300 text-rose-900"
+                                : uploadStatus.phase === "success"
+                                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                                  : "bg-cyan-50 border-cyan-200 text-cyan-950"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-extrabold flex items-center gap-1.5">
+                                {uploadStatus.phase === "error" ? (
+                                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                                ) : uploadStatus.phase === "success" ? (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                ) : (
+                                  <Loader2 className="w-4 h-4 animate-spin text-[#00C8D4] shrink-0" />
+                                )}
+                                <span>{uploadStatus.message}</span>
+                              </span>
+                              {uploadStatus.phase !== "error" && (
+                                <span className="text-[11px] font-black tabular-nums">
+                                  {uploadStatus.progressPct}%
+                                </span>
+                              )}
+                            </div>
+
+                            {uploadStatus.phase !== "error" && (
+                              <div className="w-full h-1.5 rounded-full bg-white/80 overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-200"
+                                  style={{
+                                    width: `${uploadStatus.progressPct}%`,
+                                    background:
+                                      uploadStatus.phase === "success"
+                                        ? "#10b981"
+                                        : "linear-gradient(90deg, #FF0096 0%, #00C8D4 100%)",
+                                  }}
+                                />
+                              </div>
+                            )}
+
+                            {uploadStatus.detail && (
+                              <p className="text-[11px] leading-snug break-words opacity-95">
+                                {uploadStatus.detail}
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         {activeItem.image_key && (
                           <p className="text-[11px] font-mono text-slate-500 break-all">

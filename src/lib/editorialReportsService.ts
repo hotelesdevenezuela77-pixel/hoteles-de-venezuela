@@ -451,6 +451,12 @@ export async function deleteEditorialReport(id: string): Promise<void> {
   }
 }
 
+export interface R2UploadProgressEvent {
+  phase: "validating" | "optimizing" | "uploading";
+  progressPct: number;
+  label: string;
+}
+
 export interface R2UploadResult {
   image_key: string;
   image_url: string;
@@ -461,50 +467,150 @@ export interface R2UploadResult {
   original_bytes: number;
 }
 
+const CLIENT_ALLOWED_IMAGE_EXT = /\.(webp|jpe?g|png)$/i;
+const CLIENT_ALLOWED_IMAGE_MIME = new Set([
+  "image/webp",
+  "image/jpeg",
+  "image/jpg",
+  "image/pjpeg",
+  "image/png",
+]);
+const CLIENT_MAX_PRE_OPT_BYTES = 20 * 1024 * 1024; // 20 MB antes de compresión a WebP
+const WORKER_MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB tras compresión
+
 /**
- * Optimiza la imagen a WebP en cliente y la sube al Worker autenticado de Cloudflare R2
+ * Optimiza la imagen a WebP en cliente (con fallback a subida directa .jpg/.png)
+ * y la sube con progreso real (XHR) al Worker autenticado de Cloudflare R2
  * (`POST /api/editorial-media-upload`). Cero credenciales R2 en el frontend.
  */
 export async function uploadEditorialReportImageToR2(params: {
   file: File;
   reportSlug: string;
   itemSlug: string;
+  onProgress?: (event: R2UploadProgressEvent) => void;
 }): Promise<R2UploadResult> {
-  const { data: sessionData } = await supabase.auth.getSession();
-  const accessToken = sessionData?.session?.access_token;
-  if (!accessToken) {
-    throw new Error("Sesión expirada. Inicia sesión nuevamente para subir imágenes a Cloudflare R2.");
+  const { file, reportSlug, itemSlug, onProgress } = params;
+
+  onProgress?.({
+    phase: "validating",
+    progressPct: 8,
+    label: `Validando ${file.name}...`,
+  });
+
+  if (!file || file.size <= 0) {
+    throw new Error("El archivo seleccionado está vacío o no se pudo leer.");
   }
 
-  const optimized = await optimizeEditorialImageToWebp(params.file, params.itemSlug);
+  const mimeLower = String(file.type || "").toLowerCase().trim();
+  const hasAllowedMime = mimeLower !== "" && CLIENT_ALLOWED_IMAGE_MIME.has(mimeLower);
+  const hasAllowedExt = CLIENT_ALLOWED_IMAGE_EXT.test(file.name || "");
+
+  if (!hasAllowedMime && !hasAllowedExt) {
+    throw new Error(
+      `Formato no compatible (${file.type || file.name}). Selecciona una imagen WebP, JPG o PNG.`
+    );
+  }
+
+  if (file.size > CLIENT_MAX_PRE_OPT_BYTES) {
+    throw new Error(
+      `La imagen pesa ${(file.size / (1024 * 1024)).toFixed(1)} MB y supera el límite previo de 20 MB.`
+    );
+  }
+
+  const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (sessionErr || !accessToken) {
+    throw new Error(
+      "Tu sesión expiró o no tiene token JWT activo. Recarga o vuelve a iniciar sesión para subir imágenes a Cloudflare R2."
+    );
+  }
+
+  onProgress?.({
+    phase: "optimizing",
+    progressPct: 22,
+    label: "Optimizando y convirtiendo a .webp...",
+  });
+
+  const optimized = await optimizeEditorialImageToWebp(file, itemSlug);
+
+  if (optimized.file.size > WORKER_MAX_UPLOAD_BYTES) {
+    throw new Error(
+      `Tras optimizar, la imagen aún pesa ${(optimized.file.size / (1024 * 1024)).toFixed(1)} MB (máximo permitido en servidor: 10 MB).`
+    );
+  }
 
   const formData = new FormData();
   formData.append("file", optimized.file);
-  formData.append("report_slug", slugifyEditorialText(params.reportSlug || "general"));
-  formData.append("item_slug", slugifyEditorialText(params.itemSlug || "imagen"));
+  formData.append("report_slug", slugifyEditorialText(reportSlug || "general"));
+  formData.append("item_slug", slugifyEditorialText(itemSlug || "imagen"));
 
-  const response = await fetch("/api/editorial-media-upload", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: formData,
+  onProgress?.({
+    phase: "uploading",
+    progressPct: 35,
+    label: "Subiendo imagen a Cloudflare R2...",
   });
 
-  const rawText = await response.text();
+  const uploadResult = await new Promise<{ status: number; bodyText: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/editorial-media-upload", true);
+    xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+    xhr.timeout = 45_000;
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0) {
+        const pct = Math.min(95, Math.round(35 + (ev.loaded / ev.total) * 58));
+        onProgress?.({
+          phase: "uploading",
+          progressPct: pct,
+          label: `Subiendo a Cloudflare R2 (${Math.round((ev.loaded / ev.total) * 100)}%)...`,
+        });
+      }
+    };
+
+    xhr.onload = () => {
+      resolve({
+        status: xhr.status,
+        bodyText: xhr.responseText || "",
+      });
+    };
+
+    xhr.onerror = () => {
+      reject(
+        new Error(
+          "Error de red o CORS al contactar POST /api/editorial-media-upload. Verifica tu conexión o que el despliegue en Cloudflare Pages esté activo."
+        )
+      );
+    };
+
+    xhr.ontimeout = () => {
+      reject(
+        new Error(
+          "Tiempo de espera agotado (45s) subiendo la imagen a /api/editorial-media-upload."
+        )
+      );
+    };
+
+    xhr.send(formData);
+  });
+
   let parsed: Record<string, any> = {};
   try {
-    parsed = JSON.parse(rawText);
+    parsed = JSON.parse(uploadResult.bodyText);
   } catch {
+    const snippet = uploadResult.bodyText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+    if (uploadResult.status === 404 || uploadResult.status === 405) {
+      throw new Error(
+        `HTTP ${uploadResult.status}: El endpoint /api/editorial-media-upload no respondió como Cloudflare Pages Function (en desarrollo local 'vite dev' las Pages Functions no corren; prueba en producción/Cloudflare Pages o con 'wrangler pages dev').`
+      );
+    }
     throw new Error(
-      `Respuesta inesperada (HTTP ${response.status}) del endpoint /api/editorial-media-upload. Verifica que Cloudflare Pages Functions y el binding ASSETS_R2 estén activos.`
+      `HTTP ${uploadResult.status}: Respuesta no JSON desde /api/editorial-media-upload${snippet ? ` — "${snippet}"` : ""}.`
     );
   }
 
-  if (!response.ok || parsed.ok !== true) {
-    throw new Error(
-      String(parsed.error || `Error HTTP ${response.status} al subir la imagen a Cloudflare R2.`)
-    );
+  if (uploadResult.status < 200 || uploadResult.status >= 300 || parsed.ok !== true) {
+    const serverMsg = String(parsed.error || "Error desconocido en el Worker R2.");
+    throw new Error(`HTTP ${uploadResult.status}: ${serverMsg}`);
   }
 
   return {
