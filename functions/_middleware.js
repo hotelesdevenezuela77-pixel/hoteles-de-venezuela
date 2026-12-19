@@ -816,6 +816,134 @@ async function resolveRouteSeo(pathname, env) {
     };
   }
 
+  // Reportajes editoriales Top-10 (`/ecoturismo/aves-de-venezuela-por-zona` y `/reportajes/:slug`)
+  const reportMatch = cleanPath.match(/^\/reportajes\/([^/]+)$/);
+  if (cleanPath === "/ecoturismo/aves-de-venezuela-por-zona" || reportMatch) {
+    const queryPath = reportMatch
+      ? `editorial_reports?select=slug,canonical_path,title,subtitle,seo_title,seo_description,og_image_url,breadcrumb_section_label,breadcrumb_section_href,items,published_at,updated_at&slug=eq.${encodeURIComponent(reportMatch[1].toLowerCase())}&status=eq.published&limit=1`
+      : `editorial_reports?select=slug,canonical_path,title,subtitle,seo_title,seo_description,og_image_url,breadcrumb_section_label,breadcrumb_section_href,items,published_at,updated_at&canonical_path=eq.${encodeURIComponent(cleanPath)}&status=eq.published&limit=1`;
+
+    const repRows = await fetchSupabase(queryPath, env).catch(() => []);
+    const rep = repRows?.[0];
+
+    if (rep) {
+      const repCanonicalPath = `/${String(rep.canonical_path || cleanPath).replace(/^\/+|\/+$/g, "")}`;
+      if (reportMatch && repCanonicalPath !== cleanPath) {
+        return { exists: true, redirectTo: `${BASE_URL}${repCanonicalPath}` };
+      }
+      const canonical = `${BASE_URL}${repCanonicalPath}`;
+      const title = rep.seo_title || `${rep.title} | Hoteles de Venezuela`;
+      const desc = clampDescription(rep.seo_description || rep.subtitle || DEFAULT_DESC);
+      const ogImage = rep.og_image_url || `${BASE_URL}/images/og-banner.jpg`;
+      const items = Array.isArray(rep.items) ? rep.items : [];
+      return {
+        exists: true,
+        title,
+        description: desc,
+        canonical,
+        ogImage,
+        ogType: "article",
+        prerender: {
+          h1: rep.title,
+          summary: desc,
+          paragraphs: [rep.subtitle || desc],
+          links: [
+            { href: "/", label: "Inicio · Hoteles de Venezuela" },
+            { href: "/establecimientos", label: "Directorio de Alojamientos (0% Comisiones)" },
+            { href: "/parques", label: "Parques Nacionales y Ecoturismo" }
+          ]
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: rep.title,
+            description: desc,
+            image: [ogImage],
+            inLanguage: "es-VE",
+            datePublished: String(rep.published_at || "2026-12-19").slice(0, 10),
+            dateModified: String(rep.updated_at || "2026-12-19").slice(0, 10),
+            mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: rep.title,
+            numberOfItems: items.length,
+            itemListElement: items.map((it, idx) => ({
+              "@type": "ListItem",
+              position: Number(it?.order) || idx + 1,
+              name: it?.title || `Elemento #${idx + 1}`,
+              url: `${canonical}#ave-${it?.slug || idx + 1}`
+            }))
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              {
+                "@type": "ListItem",
+                position: 2,
+                name: rep.breadcrumb_section_label || "Reportajes",
+                item: `${BASE_URL}${rep.breadcrumb_section_href || "/parques"}`
+              },
+              { "@type": "ListItem", position: 3, name: rep.title, item: canonical }
+            ]
+          }
+        ]
+      };
+    }
+
+    // Fallback garantizado 200 OK para la guía canónica de aves antes de ejecutar SQL
+    if (cleanPath === "/ecoturismo/aves-de-venezuela-por-zona") {
+      const canonical = `${BASE_URL}/ecoturismo/aves-de-venezuela-por-zona`;
+      const avesTitle =
+        "Aves de Venezuela por Zona: Guía de 10 Especies y Aviturismo | Hoteles de Venezuela";
+      const avesDesc = clampDescription(
+        "Guía visual de 10 aves emblemáticas de Venezuela por región: hábitat, parques nacionales, rasgos de identificación, mejores horas de avistamiento y hoteles o posadas cercanas sin comisiones."
+      );
+      return {
+        exists: true,
+        title: avesTitle,
+        description: avesDesc,
+        canonical,
+        ogImage: `${BASE_URL}/images/og-banner.jpg`,
+        ogType: "article",
+        prerender: {
+          h1: "Aves de Venezuela por Zona",
+          summary: avesDesc,
+          paragraphs: [avesDesc],
+          links: [
+            { href: "/", label: "Inicio · Hoteles de Venezuela" },
+            { href: "/parques", label: "Parques Nacionales y Ecoturismo" },
+            { href: "/establecimientos", label: "Hoteles y Posadas (0% Comisiones)" }
+          ]
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: "Aves de Venezuela por Zona: Guía de 10 Especies Emblemáticas",
+            description: avesDesc,
+            image: [`${BASE_URL}/images/og-banner.jpg`],
+            inLanguage: "es-VE",
+            mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              { "@type": "ListItem", position: 2, name: "Ecoturismo", item: `${BASE_URL}/parques` },
+              { "@type": "ListItem", position: 3, name: "Aves de Venezuela por Zona", item: canonical }
+            ]
+          }
+        ]
+      };
+    }
+  }
+
   if (STATIC_PUBLIC_ROUTES.has(cleanPath)) {
     const canonical = `${BASE_URL}${cleanPath}`;
     if (cleanPath === "/hoteles-en-venezuela") {
@@ -1072,6 +1200,7 @@ export async function onRequest(context) {
 
     if (
       pathname.startsWith("/api/") ||
+      pathname.startsWith("/media/") ||
       pathname.includes("webhook") ||
       pathname === "/sitemap.xml" ||
       /\.[a-zA-Z0-9]{2,6}$/.test(pathname)
@@ -1122,6 +1251,7 @@ export async function onRequest(context) {
       "/buscar": "/establecimientos",
       "/explorar": "/establecimientos",
       "/parques-nacionales": "/parques",
+      "/aves-de-venezuela": "/ecoturismo/aves-de-venezuela-por-zona",
       "/zoologicos-y-acuarios": "/zoologicos-acuarios-parques-tematicos",
       "/sitios": "/sitios-turisticos",
       "/destinos/margarita": "/destinos/isla-de-margarita",

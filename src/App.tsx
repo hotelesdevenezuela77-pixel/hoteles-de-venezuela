@@ -289,6 +289,8 @@ const SitioDetalle = lazyNamed(() => import("./pages/SitioDetalle"), "SitioDetal
 const GuiaRutasIndex = lazyNamed(() => import("./pages/GuiaRutasIndex"), "GuiaRutasIndex");
 const GuiaDetallePage = lazyNamed(() => import("./pages/GuiaDetallePage"), "GuiaDetallePage");
 const AvesDeVenezuelaPorZona = lazyNamed(() => import("./pages/AvesDeVenezuelaPorZona"), "AvesDeVenezuelaPorZona");
+const EditorialReportPage = lazyNamed(() => import("./pages/EditorialReportPage"), "EditorialReportPage");
+const AdminEditorialReports = lazyNamed(() => import("./pages/admin/AdminEditorialReports"), "AdminEditorialReports");
 const ZoologicosYAcuarios = lazyNamed(() => import("./pages/ZoologicosYAcuarios"), "ZoologicosYAcuarios");
 const ExcelenciaLanding = lazyNamed(() => import("./pages/ExcelenciaLanding"), "ExcelenciaLanding");
 const Top10Hoteles = lazyNamed(() => import("./pages/Top10Hoteles"), "Top10Hoteles");
@@ -336,6 +338,7 @@ function AdminShell() {
         <Route path="/admin/destinos" component={AdminDestinos} />
         <Route path="/admin/reservas" component={AdminReservas} />
         <Route path="/admin/blog" component={AdminBlog} />
+        <Route path="/admin/marketing/reportajes" component={AdminEditorialReports} />
         <Route path="/admin/paquetes" component={AdminPaquetes} />
         <Route path="/admin/parques" component={AdminParques} />
         <Route path="/admin/sitios" component={AdminSitios} />
@@ -631,9 +634,10 @@ function App() {
             <Route path="/guia" component={GuiaRutasIndex} />
             <Route path="/guia/:slug" component={GuiaDetallePage} />
 
-            {/* Guía editorial SEO de Ecoturismo: Aves de Venezuela por Zona */}
+            {/* Guía editorial SEO de Ecoturismo: Aves de Venezuela por Zona + Reportajes Top-10 dinámicos */}
             <Route path="/ecoturismo/aves-de-venezuela-por-zona" component={AvesDeVenezuelaPorZona} />
             <Route path="/aves-de-venezuela" component={RedirectToAvesCanonical} />
+            <Route path="/reportajes/:slug" component={EditorialReportPage} />
 
             {/* Categoría nativa: Zoológicos, Acuarios y Parques Temáticos */}
             <Route path="/zoologicos-acuarios-parques-tematicos" component={ZoologicosYAcuarios} />

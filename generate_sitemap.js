@@ -353,7 +353,7 @@ async function generateSitemap() {
       );
     }
 
-    // 3B. GUÍAS EDITORIALES DE ECOTURISMO CANÓNICAS (Prioridad 0.8 · changefreq monthly)
+    // 3B. GUÍAS EDITORIALES Y REPORTAJES TOP-10 PUBLICADOS (Prioridad 0.8 · changefreq monthly)
     addUrlEntry(
       "/ecoturismo/aves-de-venezuela-por-zona",
       "0.8",
@@ -362,6 +362,31 @@ async function generateSitemap() {
       "GUIA_ECOTURISMO",
       "Article + ItemList + BreadcrumbList"
     );
+
+    try {
+      const { data: editorialReportRows = [] } = await supabase
+        .from("editorial_reports")
+        .select("slug, canonical_path, sitemap_priority, sitemap_changefreq, updated_at, published_at, created_at")
+        .eq("status", "published")
+        .order("updated_at", { ascending: false });
+
+      for (const rep of editorialReportRows || []) {
+        const targetPath =
+          (rep.canonical_path && String(rep.canonical_path).trim()) ||
+          (rep.slug ? `/reportajes/${String(rep.slug).trim()}` : "");
+        if (!targetPath) continue;
+        addUrlEntry(
+          targetPath,
+          String(rep.sitemap_priority || "0.8"),
+          String(rep.sitemap_changefreq || "monthly"),
+          formatLastMod(rep, today),
+          "REPORTAJE_TOP10",
+          "Article + ItemList + BreadcrumbList"
+        );
+      }
+    } catch {
+      // Si public.editorial_reports aún no ha sido creada, continuar sin interrumpir el sitemap
+    }
 
     // 4. PÁGINAS LEGALES Y ESTÁTICAS CANÓNICAS (Prioridad 0.5)
     const legalAndStaticRoutes = [

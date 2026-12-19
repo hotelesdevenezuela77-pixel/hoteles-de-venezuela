@@ -180,6 +180,7 @@ const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
   "/posadas",
   "/resorts",
   "/campamentos",
+  "/aves-de-venezuela",
 ]);
 
 function isExcludedPath(cleanPath) {
@@ -394,8 +395,11 @@ export async function buildDynamicSitemapXml(env) {
     addUrlEntry(route.url, "0.5", route.freq, today);
   }
 
-  // 5-11. CONSULTAS EN TIEMPO REAL A SUPABASE
-  const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows, guideRows, zooRows] =
+  // 3B. GUÍA EDITORIAL CANÓNICA DE AVES (respaldo directo si editorial_reports aún no está migrada)
+  addUrlEntry("/ecoturismo/aves-de-venezuela-por-zona", "0.8", "monthly", today);
+
+  // 5-12. CONSULTAS EN TIEMPO REAL A SUPABASE
+  const [destRows, blogRows, siteRows, parkRows, customRows, salesSettingsRows, guideRows, zooRows, editorialReportRows] =
     await Promise.all([
       fetchSupabaseTable("destinations?select=slug,updated_at,created_at&order=id.asc", env),
       fetchSupabaseTable("blog_posts?select=slug,updated_at,published_at,created_at&status=eq.published&order=id.asc", env),
@@ -405,6 +409,7 @@ export async function buildDynamicSitemapXml(env) {
       fetchSupabaseTable("site_settings?select=setting_value&setting_key=eq.hdv_sales_v13_state", env).catch(() => []),
       fetchSupabaseTable("expedition_guides?select=slug,updated_at,field_updated_at,expedition_recorded_at&status=eq.published&order=expedition_recorded_at.desc", env).catch(() => []),
       fetchSupabaseTable("establishments?select=slug,status,updated_at,created_at,categories!inner(slug)&status=eq.approved&categories.slug=in.(zoologicos-acuarios-parques-tematicos,zoologicos-y-acuarios)&order=id.asc", env).catch(() => []),
+      fetchSupabaseTable("editorial_reports?select=slug,canonical_path,sitemap_priority,sitemap_changefreq,updated_at,published_at,created_at&status=eq.published&order=updated_at.desc", env).catch(() => []),
     ]);
 
   for (const row of destRows || []) {
@@ -498,6 +503,20 @@ export async function buildDynamicSitemapXml(env) {
   for (const row of parkRows || []) {
     if (row.slug) {
       addUrlEntry(`/parque/${row.slug}`, "0.8", "weekly", formatLastMod(row, today));
+    }
+  }
+
+  for (const row of editorialReportRows || []) {
+    const targetPath =
+      (row.canonical_path && String(row.canonical_path).trim()) ||
+      (row.slug ? `/reportajes/${String(row.slug).trim()}` : "");
+    if (targetPath) {
+      addUrlEntry(
+        targetPath,
+        String(row.sitemap_priority || "0.8"),
+        String(row.sitemap_changefreq || "monthly"),
+        formatLastMod(row, today)
+      );
     }
   }
 

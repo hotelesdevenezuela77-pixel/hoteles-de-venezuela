@@ -50,13 +50,20 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const isRestrictedSandboxOwner = isRestrictedSandboxOwnerEmail(currentUserEmail);
 
   // Verificación Estricta de Administrador Master (Seguridad de la Matriz Central HDV)
-  // ÚNICAMENTE hotelesdevenezuela77@gmail.com y webmasterpro177@gmail.com
+  // ÚNICAMENTE hotelesdevenezuela77@gmail.com y webmasterpro177@gmail.com.
+  // Excepción estrictamente acotada: rol `marketing_seo` SOLO puede entrar a `/admin/marketing/reportajes`.
+  const isMarketingSeoRoute = currentPath === "/admin/marketing/reportajes";
   const isMasterAdmin = React.useMemo(() => {
     if (loading) return null; // pendiente de cargar auth
     if (!user) return false;
     if (isRestrictedSandboxOwner) return false;
-    return isStrictAdminUser(user, profile);
-  }, [user, profile, loading, isRestrictedSandboxOwner]);
+    if (isStrictAdminUser(user, profile)) return true;
+    const roleLower = String(profile?.role || "").trim().toLowerCase();
+    if (isMarketingSeoRoute && roleLower === "marketing_seo") {
+      return true;
+    }
+    return false;
+  }, [user, profile, loading, isRestrictedSandboxOwner, isMarketingSeoRoute]);
 
   // Redirección automática si el usuario no pertenece a los 2 correos administrativos autorizados:
   // Propietario -> /mis-negocios | Turista -> /panel-turista | Anónimo -> /hdv-acceso-llc2027
@@ -215,6 +222,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         { label: "Sitios Turísticos", href: "/admin/sitios", icon: MapPin },
         { label: "Parques Nacionales", href: "/admin/parques", icon: Globe },
         { label: "Link Hub", href: "/admin/linkhub", icon: Link2 },
+        { label: "Reportajes Top-10 (SEO)", href: "/admin/marketing/reportajes", icon: Layers },
         { label: "Blog Corporativo", href: "/admin/blog", icon: Newspaper },
       ]
     },

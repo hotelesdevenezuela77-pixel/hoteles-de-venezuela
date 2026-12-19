@@ -130,3 +130,93 @@ export async function verifyStrictAdminRequest(
     },
   };
 }
+
+export interface VerifiedEditorialEditor {
+  userId: string;
+  email: string;
+  role: "admin" | "marketing_seo";
+  viaServiceRole: boolean;
+}
+
+/**
+ * Verifica acceso editorial para CMS de Reportajes Top-10 y subida a Cloudflare R2.
+ * Autoriza ÚNICAMENTE:
+ *   1) service_role legítimo o los 2 correos admin estrictos, OR
+ *   2) usuario autenticado cuyo perfil en `public.user_profiles` tiene `role = 'marketing_seo'`.
+ */
+export async function verifyEditorialEditorRequest(
+  authHeader: string | null,
+  supabaseUrl: string,
+  anonKey: string,
+  serviceRoleKey?: string
+): Promise<{ editor?: VerifiedEditorialEditor; status?: number; error?: string }> {
+  const strictRes = await verifyStrictAdminRequest(
+    authHeader,
+    supabaseUrl,
+    anonKey,
+    serviceRoleKey
+  );
+
+  if (strictRes.admin) {
+    return {
+      editor: {
+        userId: strictRes.admin.userId,
+        email: strictRes.admin.email,
+        role: "admin",
+        viaServiceRole: strictRes.admin.viaServiceRole,
+      },
+    };
+  }
+
+  // Si falló por 401 (sin sesión o token inválido), devolver 401 directamente
+  if (strictRes.status === 401) {
+    return { status: 401, error: strictRes.error || "Sesión requerida." };
+  }
+
+  // Si tiene sesión válida pero no es uno de los 2 correos admin, verificar rol `marketing_seo` en user_profiles
+  const authCheck = await verifyAuthenticatedUserFromJwt(authHeader, supabaseUrl, anonKey);
+  if (!authCheck.user) {
+    return { status: authCheck.status || 401, error: authCheck.error || "Sesión inválida." };
+  }
+
+  const lookupKey = String(serviceRoleKey || "").trim() || anonKey;
+  const lookupAuth = String(serviceRoleKey || "").trim()
+    ? `Bearer ${String(serviceRoleKey).trim()}`
+    : String(authHeader || "");
+
+  try {
+    const profileRes = await fetch(
+      `${supabaseUrl}/rest/v1/user_profiles?select=role&user_id=eq.${encodeURIComponent(authCheck.user.userId)}&limit=1`,
+      {
+        method: "GET",
+        headers: {
+          apikey: lookupKey,
+          Authorization: lookupAuth,
+          Accept: "application/json",
+        },
+      }
+    );
+
+    if (profileRes.ok) {
+      const rows = (await profileRes.json()) as Array<{ role?: string | null }>;
+      const role = String(rows?.[0]?.role || "").trim().toLowerCase();
+      if (role === "marketing_seo") {
+        return {
+          editor: {
+            userId: authCheck.user.userId,
+            email: authCheck.user.email,
+            role: "marketing_seo",
+            viaServiceRole: false,
+          },
+        };
+      }
+    }
+  } catch {
+    // Si falla consulta de perfil, denegar por defecto (fail-closed)
+  }
+
+  return {
+    status: 403,
+    error: "Acceso denegado: requiere rol admin o marketing_seo.",
+  };
+}
