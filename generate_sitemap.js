@@ -137,6 +137,7 @@ const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
   "/posadas",
   "/resorts",
   "/campamentos",
+  "/aves-de-venezuela",
 ]);
 
 function isExcludedPath(cleanPath) {
@@ -351,6 +352,16 @@ async function generateSitemap() {
         "WebPage + BreadcrumbList"
       );
     }
+
+    // 3B. GUÍAS EDITORIALES DE ECOTURISMO CANÓNICAS (Prioridad 0.8 · changefreq monthly)
+    addUrlEntry(
+      "/ecoturismo/aves-de-venezuela-por-zona",
+      "0.8",
+      "monthly",
+      today,
+      "GUIA_ECOTURISMO",
+      "Article + ItemList + BreadcrumbList"
+    );
 
     // 4. PÁGINAS LEGALES Y ESTÁTICAS CANÓNICAS (Prioridad 0.5)
     const legalAndStaticRoutes = [

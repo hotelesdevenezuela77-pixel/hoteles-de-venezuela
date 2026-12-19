@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" width="800" height="520" role="img" aria-label="Flamenco del Caribe (Phoenicopterus ruber)">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fdf2f8"/>
+      <stop offset="100%" stop-color="#fce7f3"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF0096"/>
+      <stop offset="100%" stop-color="#9B00CC"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FF0096"/>
+      <stop offset="100%" stop-color="#00C8D4"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="520" fill="url(#bg)"/>
+  <circle cx="660" cy="110" r="150" fill="#FF0096" fill-opacity="0.10"/>
+  <circle cx="140" cy="420" r="180" fill="#00C8D4" fill-opacity="0.09"/>
+  <path d="M0 430 Q 220 370 430 415 T 800 390 L 800 520 L 0 520 Z" fill="#9B00CC" fill-opacity="0.07"/>
+  <g transform="translate(400,220)">
+    <circle cx="0" cy="0" r="118" fill="#ffffff" fill-opacity="0.88" stroke="#FF0096" stroke-opacity="0.25" stroke-width="2"/>
+    <path d="M-62 34 C -48 -18, -8 -54, 42 -58 C 52 -59, 64 -52, 74 -46 C 60 -40, 56 -30, 52 -16 C 46 8, 28 32, -2 46 C -26 56, -54 58, -80 68 C -72 54, -66 44, -62 34 Z" fill="url(#wing)"/>
+    <path d="M-36 22 C -14 -10, 16 -24, 44 -20 C 26 2, 4 22, -24 32 Z" fill="#ffffff" fill-opacity="0.28"/>
+    <polygon points="66,-49 92,-43 66,-35" fill="#00C8D4"/>
+    <circle cx="46" cy="-43" r="4.5" fill="#ffffff"/>
+    <circle cx="47" cy="-43" r="2" fill="#0e011f"/>
+  </g>
+  <rect x="44" y="34" width="224" height="32" rx="16" fill="#ffffff" fill-opacity="0.92" stroke="#FF0096" stroke-opacity="0.3"/>
+  <text x="156" y="55" text-anchor="middle" font-family="Montserrat, system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#1e293b" letter-spacing="1.1">GUÍA AVITURISMO HDV</text>
+  <rect x="0" y="512" width="800" height="8" fill="url(#bar)"/>
+  <text x="400" y="394" text-anchor="middle" font-family="Georgia, 'Playfair Display', serif" font-size="30" font-weight="700" fill="#0f172a">Flamenco del Caribe</text>
+  <text x="400" y="426" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="18" fill="#475569">Phoenicopterus ruber</text>
+  <text x="400" y="460" text-anchor="middle" font-family="Montserrat, system-ui, sans-serif" font-size="13" font-weight="700" fill="#FF0096" letter-spacing="1">MORROCOY · CUARE · COSTA</text>
+</svg>

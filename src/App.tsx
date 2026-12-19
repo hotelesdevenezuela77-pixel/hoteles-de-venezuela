@@ -288,6 +288,7 @@ const BlogDetalle = lazyNamed(() => import("./pages/BlogDetalle"), "BlogDetalle"
 const SitioDetalle = lazyNamed(() => import("./pages/SitioDetalle"), "SitioDetalle");
 const GuiaRutasIndex = lazyNamed(() => import("./pages/GuiaRutasIndex"), "GuiaRutasIndex");
 const GuiaDetallePage = lazyNamed(() => import("./pages/GuiaDetallePage"), "GuiaDetallePage");
+const AvesDeVenezuelaPorZona = lazyNamed(() => import("./pages/AvesDeVenezuelaPorZona"), "AvesDeVenezuelaPorZona");
 const ZoologicosYAcuarios = lazyNamed(() => import("./pages/ZoologicosYAcuarios"), "ZoologicosYAcuarios");
 const ExcelenciaLanding = lazyNamed(() => import("./pages/ExcelenciaLanding"), "ExcelenciaLanding");
 const Top10Hoteles = lazyNamed(() => import("./pages/Top10Hoteles"), "Top10Hoteles");
@@ -310,6 +311,14 @@ const AdminConversacionalIA = lazyWithRetry(() => import("./pages/admin/AdminCon
 
 // Importación de la arquitectura multi-tenant de los Nodos Cliente
 const TenantApp = lazyWithRetry(() => import("./tenants/TenantApp"));
+
+function RedirectToAvesCanonical() {
+  const [, setLocation] = useLocation();
+  useEffect(() => {
+    setLocation("/ecoturismo/aves-de-venezuela-por-zona", { replace: true });
+  }, [setLocation]);
+  return null;
+}
 
 function AdminShell() {
   return (
@@ -621,6 +630,10 @@ function App() {
             {/* Guías prácticas y fichas informativas (/guia y /guia/:slug) */}
             <Route path="/guia" component={GuiaRutasIndex} />
             <Route path="/guia/:slug" component={GuiaDetallePage} />
+
+            {/* Guía editorial SEO de Ecoturismo: Aves de Venezuela por Zona */}
+            <Route path="/ecoturismo/aves-de-venezuela-por-zona" component={AvesDeVenezuelaPorZona} />
+            <Route path="/aves-de-venezuela" component={RedirectToAvesCanonical} />
 
             {/* Categoría nativa: Zoológicos, Acuarios y Parques Temáticos */}
             <Route path="/zoologicos-acuarios-parques-tematicos" component={ZoologicosYAcuarios} />
