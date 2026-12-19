@@ -8,7 +8,16 @@ import { MainLayout } from "./components/layout/MainLayout";
 import { Home } from "./pages/Home";
 import { TENANTS_REGISTRY } from "./tenants/tenantContext";
 import { AdminLayout } from "./components/admin/AdminLayout";
-import { isStrictAdminUser } from "./config/adminAccess";
+import { isStrictAdminUser, resolveUserPrimaryRole } from "./config/adminAccess";
+import { isRestrictedSandboxOwnerEmail } from "./lib/ownerAccessPolicy";
+import { LiveLeadsProvider } from "./lib/liveLeadsContext";
+import { LiveLeadsToastPortal } from "./components/shared/LiveLeadsBell";
+import { QuickNotesFloat } from "./components/shared/QuickNotesFloat";
+import {
+  enqueueQuickNoteForAgenda,
+  type QuickNoteItem,
+} from "./lib/quickNotesAgendaBridge";
+import { syncQuickNotesToSupabase } from "./lib/quickNotesSync";
 import {
   attemptChunkRecoveryOnce,
   forceCleanReload,
@@ -375,7 +384,7 @@ function AdminShell() {
 }
 
 function App() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { user, profile, trackLocation } = useAuth();
 
   // 1. Detección y Enrutamiento Multi-tenant (SaaS Tenant Redirect)
@@ -485,9 +494,38 @@ function App() {
     return <Mantenimiento />;
   }
 
+  const handleSendQuickNoteToAgenda = (note: QuickNoteItem) => {
+    enqueueQuickNoteForAgenda(note);
+    const emailLower = String(user?.email || profile?.email || "").toLowerCase().trim();
+    const isSandboxOwner = isRestrictedSandboxOwnerEmail(emailLower);
+    const isAdminUser = !isSandboxOwner && isStrictAdminUser(user, profile);
+    const primaryRole = isAdminUser
+      ? "admin"
+      : isSandboxOwner
+        ? "owner"
+        : resolveUserPrimaryRole(user, profile);
+
+    const targetRoute =
+      primaryRole === "admin"
+        ? "/admin/agenda"
+        : primaryRole === "owner"
+          ? "/mis-negocios?tab=agenda"
+          : "/panel-turista?tab=calendario";
+
+    const currentFull =
+      typeof window !== "undefined"
+        ? window.location.pathname + window.location.search
+        : location;
+
+    if (currentFull !== targetRoute) {
+      setLocation(targetRoute);
+    }
+  };
+
   return (
     <AppErrorBoundary>
-      <MainLayout>
+      <LiveLeadsProvider>
+        <MainLayout>
         <Suspense fallback={
           <div className="min-h-[60vh] flex flex-col items-center justify-center bg-transparent">
             {/* Subtle loading spinner using official colors */}
@@ -601,7 +639,13 @@ function App() {
             <Route component={NotFound} />
           </Switch>
         </Suspense>
-      </MainLayout>
+        </MainLayout>
+        <QuickNotesFloat
+          onSendToAgenda={handleSendQuickNoteToAgenda}
+          onSyncNote={syncQuickNotesToSupabase}
+        />
+        <LiveLeadsToastPortal />
+      </LiveLeadsProvider>
     </AppErrorBoundary>
   );
 }

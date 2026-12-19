@@ -7,11 +7,12 @@ import {
   Building2, MapPin, Users, FileText, Package, BarChart3, Tag,
   Newspaper, Settings, Globe, ShieldCheck, DollarSign, ClipboardList,
   Sparkles, Bot, Network, Shield, Car, Compass, AlertTriangle, Ticket, LayoutDashboard,
-  Search, Bell, ChevronLeft, ChevronRight, X, ShieldAlert, Menu,
+  Search, ChevronLeft, ChevronRight, X, ShieldAlert, Menu,
   ArrowUpDown, Receipt, MessageSquare, Star, Mail, Link2, LogOut, ChevronDown,
   Calendar, TrendingUp, Activity, Edit3, Briefcase, HelpCircle, BookOpen, Cpu, LifeBuoy, Scale, Layers,
   ArrowRight, Pin, PinOff
 } from "lucide-react";
+import { LiveLeadsBell } from "@/components/shared/LiveLeadsBell";
 import { useBcvExchangeRate } from "@/hooks/useBcvExchangeRate";
 import {
   fetchRemotePinnedHrefs,
@@ -94,7 +95,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [operatorMenuOpen, setOperatorMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -105,7 +105,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const [tempBcvRate, setTempBcvRate] = useState(String(bcvRate));
   const [tempBcvSource, setTempBcvSource] = useState(bcvSource);
 
-  const notificationRef = useRef<HTMLDivElement>(null);
   const operatorMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mainContentRef = useRef<HTMLElement>(null);
@@ -118,19 +117,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     }
   }, [currentPath]);
 
-  // Alertas Simuladas en Tiempo Real
-  const [notifications, setNotifications] = useState([
-    { id: 1, type: "channel", text: "Nueva reserva vía Booking.com en Hesperia Isla Margarita", time: "Hace 2 min", read: false },
-    { id: 2, type: "payment", text: "Comisión mensual de $450 por verificar de Posada La Gotera", time: "Hace 15 min", read: false },
-    { id: 3, type: "kyc", text: "Socio 'Turismo Canaima C.A.' cargó documentos de registro mercantil", time: "Hace 1 hora", read: true },
-  ]);
-
   // Cerrar menús al hacer click afuera
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
-        setNotificationsOpen(false);
-      }
       if (operatorMenuRef.current && !operatorMenuRef.current.contains(event.target as Node)) {
         setOperatorMenuOpen(false);
       }
@@ -157,7 +146,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       }
       if (e.key === "Escape") {
         setSearchOpen(false);
-        setNotificationsOpen(false);
         setOperatorMenuOpen(false);
       }
     };
@@ -423,12 +411,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     await logout();
     setLocation("/login");
   };
-
-  const markAllRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-  };
-
-  const unreadCount = notifications.filter(n => !n.read).length;
 
   if (loading || isMasterAdmin === null) {
     return (
@@ -816,58 +798,13 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
               <Search className="w-4 h-4" style={{ color: CIAN }} />
             </button>
 
-            {/* Centro de Notificaciones Flotante */}
-            <div className="relative" ref={notificationRef}>
-              <button
-                onClick={() => setNotificationsOpen(!notificationsOpen)}
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/5 transition-all relative cursor-pointer flex items-center justify-center"
-              >
-                <Bell className="w-4 h-4" style={{ color: FUCSIA }} />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full animate-pulse border border-[#0e011f]"
-                    style={{ backgroundColor: CIAN }} />
-                )}
-              </button>
-
-              {/* Panel Desplegable de Notificaciones */}
-              {notificationsOpen && (
-                <div className="absolute right-0 mt-3 w-80 rounded-2xl border border-white/10 shadow-2xl p-4 z-40 bg-[#1a0533]">
-                  <div className="flex items-center justify-between mb-3 border-b border-white/5 pb-2">
-                    <span className="text-[10px] font-black uppercase text-white tracking-wider flex items-center gap-1.5">
-                      <Bell className="w-3.5 h-3.5" style={{ color: FUCSIA }} /> Alertas en Vivo
-                    </span>
-                    {unreadCount > 0 && (
-                      <button
-                        onClick={markAllRead}
-                        className="text-[10px] font-bold hover:underline cursor-pointer"
-                        style={{ color: CIAN }}
-                      >
-                        Marcar leído
-                      </button>
-                    )}
-                  </div>
-                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1 custom-admin-scrollbar">
-                    {notifications.map(n => (
-                      <div key={n.id} className={`p-2.5 rounded-xl border text-[11px] leading-relaxed transition-all ${n.read ? "bg-black/10 border-white/5 text-slate-400" : "bg-gradient-to-r from-pink-500/5 to-purple-500/5 border-pink-500/20 text-white"
-                        }`}>
-                        <div className="flex justify-between items-start gap-2">
-                          <span className="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider shrink-0"
-                            style={{
-                              backgroundColor: n.type === "channel" ? `${CIAN}15` : `${FUCSIA}15`,
-                              color: n.type === "channel" ? CIAN : FUCSIA,
-                              border: `1px solid ${n.type === "channel" ? CIAN : FUCSIA}25`
-                            }}>
-                            {n.type === "channel" ? "Channel" : "Pago"}
-                          </span>
-                          <span className="text-[9px] text-slate-500 font-bold shrink-0">{n.time}</span>
-                        </div>
-                        <p className="mt-1 font-semibold text-slate-200">{n.text}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* Campana / Ticker de Leads en Vivo (Supabase Realtime + RLS estricto) */}
+            <LiveLeadsBell
+              variant="dark"
+              onOpenChange={(open) => {
+                if (open) setOperatorMenuOpen(false);
+              }}
+            />
 
             {/* Datos del Operador con Menú Desplegable y Cerrar Sesión */}
             <div className="relative pl-3 border-l border-white/5" ref={operatorMenuRef}>
@@ -875,7 +812,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => {
                   setOperatorMenuOpen((prev) => !prev);
-                  setNotificationsOpen(false);
                 }}
                 className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 hover:bg-white/5 transition-colors cursor-pointer"
                 aria-haspopup="menu"

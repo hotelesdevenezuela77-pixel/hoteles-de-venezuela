@@ -4,6 +4,12 @@ import { isStrictAdminUser } from "@/config/adminAccess";
 import { useLocation } from "wouter";
 import { supabase } from "@/lib/supabase";
 import { AdminTabBar } from "@/components/admin/AdminTabBar";
+import {
+  consumePendingQuickNoteForAgenda,
+  formatQuickNoteAgendaDescription,
+  QUICK_NOTE_AGENDA_EVENT,
+  type QuickNoteItem,
+} from "@/lib/quickNotesAgendaBridge";
 import { 
   Calendar as CalendarIcon, 
   Clock, 
@@ -191,6 +197,31 @@ export function AdminAgenda() {
     setFormColor("#00C8D4");
     setModalOpen(true);
   };
+
+  // Recibir nota desde el widget global QuickNotesFloat ("Pasar a Agenda") sin alterar el calendario
+  useEffect(() => {
+    const openPrefilledFromQuickNote = (note: QuickNoteItem) => {
+      handleOpenAddModal(new Date());
+      setFormTitle(note.text);
+      setFormDescription(formatQuickNoteAgendaDescription(note));
+    };
+
+    const pending = consumePendingQuickNoteForAgenda();
+    if (pending) {
+      openPrefilledFromQuickNote(pending);
+    }
+
+    const handleQuickNoteEvent = (event: Event) => {
+      const custom = event as CustomEvent<QuickNoteItem>;
+      if (custom.detail?.text) {
+        consumePendingQuickNoteForAgenda();
+        openPrefilledFromQuickNote(custom.detail);
+      }
+    };
+
+    window.addEventListener(QUICK_NOTE_AGENDA_EVENT, handleQuickNoteEvent);
+    return () => window.removeEventListener(QUICK_NOTE_AGENDA_EVENT, handleQuickNoteEvent);
+  }, []);
 
   const handleOpenEditModal = (event: AgendaEvent, e: React.MouseEvent) => {
     e.stopPropagation();

@@ -4,6 +4,7 @@ import {
   Map, Menu, X, ChevronDown, ChevronRight, ArrowUpRight, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone, Compass, BookOpen
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
+import { LiveLeadsBell } from "../shared/LiveLeadsBell";
 import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
 import { isStrictAdminUser, resolveUserPrimaryRole } from "../../config/adminAccess";
 import { useQuery } from "@tanstack/react-query";
@@ -581,6 +582,16 @@ export function Navbar() {
           >
             <Sparkles className="w-3.5 h-3.5 text-white" />
           </Link>
+
+          {/* Campana de Leads en Vivo (solo roles admin y propietario; oculta para turista) */}
+          {user && (
+            <LiveLeadsBell
+              variant="light"
+              onOpenChange={(open) => {
+                if (open) setUserMenuOpen(false);
+              }}
+            />
+          )}
 
           {/* Autenticación */}
           {user ? (

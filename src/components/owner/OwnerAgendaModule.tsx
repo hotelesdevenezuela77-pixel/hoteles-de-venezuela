@@ -7,6 +7,12 @@ import {
   markTableUnavailableIfMissing,
   resolvePersistableEstablishmentId,
 } from "@/lib/ownerPersistence";
+import {
+  consumePendingQuickNoteForAgenda,
+  formatQuickNoteAgendaDescription,
+  QUICK_NOTE_AGENDA_EVENT,
+  type QuickNoteItem,
+} from "@/lib/quickNotesAgendaBridge";
 import { 
   Calendar as CalendarIcon, 
   Clock, 
@@ -198,6 +204,31 @@ export function OwnerAgendaModule({ establishmentId, establishmentName, establis
     setFormColor("#00C8D4");
     setModalOpen(true);
   };
+
+  // Recibir nota desde QuickNotesFloat ("Pasar a Agenda") sin reescribir el calendario drag & drop
+  useEffect(() => {
+    const openPrefilledFromQuickNote = (note: QuickNoteItem) => {
+      handleOpenAddModal(new Date());
+      setFormTitle(note.text);
+      setFormDescription(formatQuickNoteAgendaDescription(note));
+    };
+
+    const pending = consumePendingQuickNoteForAgenda();
+    if (pending) {
+      openPrefilledFromQuickNote(pending);
+    }
+
+    const handleQuickNoteEvent = (event: Event) => {
+      const custom = event as CustomEvent<QuickNoteItem>;
+      if (custom.detail?.text) {
+        consumePendingQuickNoteForAgenda();
+        openPrefilledFromQuickNote(custom.detail);
+      }
+    };
+
+    window.addEventListener(QUICK_NOTE_AGENDA_EVENT, handleQuickNoteEvent);
+    return () => window.removeEventListener(QUICK_NOTE_AGENDA_EVENT, handleQuickNoteEvent);
+  }, []);
 
   const handleOpenEditModal = (event: OwnerAgendaEvent, e: React.MouseEvent) => {
     e.stopPropagation();
