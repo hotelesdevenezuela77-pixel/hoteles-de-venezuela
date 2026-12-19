@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Cloud,
+  CloudOff,
   Copy,
   Edit3,
   ExternalLink,
@@ -31,6 +33,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/lib/auth";
+import { createClientUuid } from "@/lib/ownerPersistence";
 import {
   CORPORATE_EMAIL_DIRECTORY,
   CORPORATE_EMAILS,
@@ -114,10 +118,17 @@ function formatDateTimeVE(iso: string): string {
 
 export function CommercialEmailModule() {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const currentUserId = String(user?.id || "").trim() || null;
 
   // Estado del compositor
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
   const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const [draftSyncState, setDraftSyncState] = useState<
+    "idle" | "saving" | "synced" | "local_unsynced"
+  >("idle");
+  const [draftSyncError, setDraftSyncError] = useState<string | null>(null);
+  const [draftLastSavedAt, setDraftLastSavedAt] = useState<string | null>(null);
   const [toEmail, setToEmail] = useState("");
   const [fromEmail, setFromEmail] = useState("");
   const [includeBccBackup, setIncludeBccBackup] = useState(true);
@@ -155,10 +166,35 @@ export function CommercialEmailModule() {
   const preRegDropdownRef = useRef<HTMLDivElement | null>(null);
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bodyCursorRef = useRef<{ start: number; end: number } | null>(null);
+  const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSavedSnapshotRef = useRef<string>("");
+  const hasRestoredInitialDraftRef = useRef<boolean>(false);
+  const hadContractHandoffRef = useRef<boolean>(false);
+
+  const getActiveDraftStorageKey = () =>
+    `hdv_commercial_active_draft_id_v1_${currentUserId || "admin"}`;
+
+  const persistActiveDraftPointer = (draftId: string | null) => {
+    if (typeof window === "undefined") return;
+    try {
+      const key = getActiveDraftStorageKey();
+      if (draftId) {
+        window.localStorage.setItem(key, draftId);
+      } else {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // noop
+    }
+  };
 
   useEffect(() => {
     const handoff = consumeContractEmailHandoff();
     if (!handoff) return;
+    hadContractHandoffRef.current = true;
+    hasRestoredInitialDraftRef.current = true;
+    setActiveDraftId(null);
+    persistActiveDraftPointer(null);
     if (handoff.toEmail) setToEmail(handoff.toEmail);
     if (handoff.folio) {
       setFolio(handoff.folio);
@@ -626,59 +662,101 @@ export function CommercialEmailModule() {
     }
   };
 
+  const buildCurrentDraftSnapshot = () =>
+    JSON.stringify({
+      toEmail: toEmail.trim(),
+      fromEmail: fromEmail.trim(),
+      includeBccBackup,
+      bccEmails: bccEmails.trim(),
+      folio: folio.trim(),
+      selectedTemplateKey,
+      recipientRole,
+      subject: subject.trim(),
+      body,
+      includeSignature,
+    });
+
+  const buildCurrentDraftPayload = (draftIdOverride?: string | null) => {
+    const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
+    const activeRole = RECIPIENT_ROLE_OPTIONS.find((r) => r.key === recipientRole);
+    const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
+    const baseTemplateName = activeTemplate?.name || "Redacción libre";
+    const parsedBcc = includeBccBackup ? parseBccList(bccEmails) : [];
+    const derivedSlug =
+      selectedPreReg?.slug ||
+      (() => {
+        const urlInBody = extractPreRegistrationUrlFromBody(body);
+        if (!urlInBody) return null;
+        try {
+          return new URL(urlInBody).searchParams.get("slug");
+        } catch {
+          return null;
+        }
+      })();
+
+    return {
+      draft_id: draftIdOverride !== undefined ? draftIdOverride : activeDraftId,
+      user_id: currentUserId,
+      to_email: toEmail,
+      from_email: fromEmail.trim() || DEFAULT_COMMERCIAL_FROM_EMAIL,
+      bcc: parsedBcc,
+      bcc_backup_enabled: includeBccBackup,
+      subject,
+      body,
+      body_html: fullEmailPreviewHtml,
+      folio: validFolio,
+      slug: derivedSlug,
+      include_signature: includeSignature,
+      template_key: selectedTemplateKey,
+      template_name: activeRole ? `${baseTemplateName} · ${activeRole.shortLabel}` : baseTemplateName,
+      recipient_role: recipientRole,
+    };
+  };
+
+  const upsertDraftInQueryCache = (draft: EmailOutboundLog) => {
+    qc.setQueryData<EmailOutboundLog[]>(["email-outbound-logs"], (prev = []) => [
+      draft,
+      ...prev.filter((item) => item.id !== draft.id),
+    ]);
+  };
+
   const saveDraftMutation = useMutation({
     mutationFn: async () => {
-      const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
-      const activeRole = RECIPIENT_ROLE_OPTIONS.find((r) => r.key === recipientRole);
-      const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
-      const baseTemplateName = activeTemplate?.name || "Redacción libre";
-      const parsedBcc = includeBccBackup ? parseBccList(bccEmails) : [];
-      const derivedSlug =
-        selectedPreReg?.slug ||
-        (() => {
-          const urlInBody = extractPreRegistrationUrlFromBody(body);
-          if (!urlInBody) return null;
-          try {
-            return new URL(urlInBody).searchParams.get("slug");
-          } catch {
-            return null;
-          }
-        })();
-
-      return saveCommercialEmailDraft({
-        draft_id: activeDraftId,
-        to_email: toEmail,
-        from_email: fromEmail.trim() || DEFAULT_COMMERCIAL_FROM_EMAIL,
-        bcc: parsedBcc,
-        bcc_backup_enabled: includeBccBackup,
-        subject,
-        body,
-        body_html: fullEmailPreviewHtml,
-        folio: validFolio,
-        slug: derivedSlug,
-        include_signature: includeSignature,
-        template_key: selectedTemplateKey,
-        template_name: activeRole ? `${baseTemplateName} · ${activeRole.shortLabel}` : baseTemplateName,
-        recipient_role: recipientRole,
-      });
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      setDraftSyncState("saving");
+      const draftId = activeDraftId || createClientUuid();
+      if (!activeDraftId) {
+        setActiveDraftId(draftId);
+        persistActiveDraftPointer(draftId);
+      }
+      return saveCommercialEmailDraft(buildCurrentDraftPayload(draftId));
     },
     onSuccess: async (res) => {
       setActiveDraftId(res.draft.id);
-      await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
-      void qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
+      persistActiveDraftPointer(res.draft.id);
+      lastSavedSnapshotRef.current = buildCurrentDraftSnapshot();
+      setDraftSyncState(res.persistedToSupabase ? "synced" : "local_unsynced");
+      setDraftSyncError(res.persistedToSupabase ? null : res.error || "Error de red/BD");
+      setDraftLastSavedAt(res.draft.updated_at);
+      upsertDraftInQueryCache(res.draft);
       setFeedback({
         type: res.persistedToSupabase ? "success" : "warning",
         title: res.persistedToSupabase
-          ? "Borrador guardado en Supabase (email_outbound_logs)"
-          : "Borrador guardado localmente (pendiente migración SQL en Supabase)",
+          ? "Borrador guardado en Supabase (email_outbound_drafts)"
+          : "Guardado local / Sin sincronizar",
         detail: res.persistedToSupabase
           ? `Se guardó el borrador "${res.draft.subject}"${
               res.draft.recipient_email ? ` para ${res.draft.recipient_email}` : ""
-            }. Puedes retomarlo en cualquier momento desde la pestaña Borradores.`
-          : `Se guardó el borrador en respaldo local (${res.error || "status='draft' aún no habilitado en BD"}). Ejecuta supabase/migrations/20261218_email_outbound_drafts_support.sql en Supabase para sincronizarlo en la nube.`,
+            }. Puedes retomarlo en cualquier sesión desde Borradores.`
+          : `Falló la red o la base de datos (${res.error || "tabla email_outbound_drafts pendiente"}). Se guardó una copia segura en este navegador; cuando vuelva la conexión se sincronizará automáticamente.`,
       });
     },
     onError: (err: Error) => {
+      setDraftSyncState("local_unsynced");
+      setDraftSyncError(err.message || "Error al guardar el borrador");
       setFeedback({
         type: "error",
         title: "No se pudo guardar el borrador",
@@ -700,38 +778,78 @@ export function CommercialEmailModule() {
     saveDraftMutation.mutate();
   };
 
-  const handleLoadDraft = (draft: EmailOutboundLog) => {
+  const applyDraftToComposer = (draft: EmailOutboundLog, showFeedbackBanner: boolean) => {
     const meta = draft.metadata || draft.payload || {};
-    setActiveDraftId(draft.id);
-    setToEmail(draft.recipient_email || draft.to_email || "");
+    const nextTo = draft.recipient_email || draft.to_email || "";
     const sender = draft.sender_email || draft.from_email || "";
-    setFromEmail(sender && sender !== DEFAULT_COMMERCIAL_FROM_EMAIL ? sender : "");
-    setFolio(draft.folio || "");
-    setFolioWarning(null);
-    setSubject(draft.subject === "(Borrador sin asunto)" ? "" : draft.subject || "");
-    setBody(draft.body_text || meta.body || "");
-    if (meta.template_key) setSelectedTemplateKey(meta.template_key);
-    if (meta.recipient_role === "recepcion_general" || meta.recipient_role === "ventas_gerencia") {
-      setRecipientRole(meta.recipient_role);
+    const nextFrom = sender && sender !== DEFAULT_COMMERCIAL_FROM_EMAIL ? sender : "";
+    const nextFolio = draft.folio || "";
+    const nextSubject = draft.subject === "(Borrador sin asunto)" ? "" : draft.subject || "";
+    const nextBody = draft.body_text || meta.body || "";
+    const nextTemplateKey = meta.template_key || "libre";
+    const nextRole: RecipientRoleKey =
+      meta.recipient_role === "recepcion_general" || meta.recipient_role === "ventas_gerencia"
+        ? meta.recipient_role
+        : recipientRole;
+    const nextIncludeSig =
+      typeof meta.signature_included === "boolean" ? meta.signature_included : includeSignature;
+    const nextIncludeBcc =
+      typeof meta.bcc_backup_enabled === "boolean" ? meta.bcc_backup_enabled : includeBccBackup;
+    const nextBccStr =
+      Array.isArray(meta.bcc) && meta.bcc.length > 0 ? meta.bcc.join(", ") : bccEmails;
+
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
     }
-    if (typeof meta.signature_included === "boolean") {
-      setIncludeSignature(meta.signature_included);
-    }
-    if (typeof meta.bcc_backup_enabled === "boolean") {
-      setIncludeBccBackup(meta.bcc_backup_enabled);
-    }
-    if (Array.isArray(meta.bcc) && meta.bcc.length > 0) {
-      setBccEmails(meta.bcc.join(", "));
-    }
-    setSelectedLog(null);
-    setFeedback({
-      type: "success",
-      title: "Borrador cargado en el compositor",
-      detail: `Editando borrador "${draft.subject}". Puedes continuar modificándolo, guardarlo de nuevo o pulsar "Enviar Correo".`,
+
+    lastSavedSnapshotRef.current = JSON.stringify({
+      toEmail: nextTo.trim(),
+      fromEmail: nextFrom.trim(),
+      includeBccBackup: nextIncludeBcc,
+      bccEmails: nextBccStr.trim(),
+      folio: nextFolio.trim(),
+      selectedTemplateKey: nextTemplateKey,
+      recipientRole: nextRole,
+      subject: nextSubject.trim(),
+      body: nextBody,
+      includeSignature: nextIncludeSig,
     });
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+
+    setActiveDraftId(draft.id);
+    persistActiveDraftPointer(draft.id);
+    setToEmail(nextTo);
+    setFromEmail(nextFrom);
+    setFolio(nextFolio);
+    setFolioWarning(null);
+    setSubject(nextSubject);
+    setBody(nextBody);
+    setSelectedTemplateKey(nextTemplateKey);
+    setRecipientRole(nextRole);
+    setIncludeSignature(nextIncludeSig);
+    setIncludeBccBackup(nextIncludeBcc);
+    setBccEmails(nextBccStr);
+    setDraftSyncState(draft.local_only ? "local_unsynced" : "synced");
+    setDraftSyncError(draft.local_only ? "Pendiente de sincronización con Supabase" : null);
+    setDraftLastSavedAt(draft.updated_at || draft.created_at);
+    setSelectedLog(null);
+
+    if (showFeedbackBanner) {
+      setFeedback({
+        type: draft.local_only ? "warning" : "success",
+        title: draft.local_only
+          ? "Borrador local cargado (Sin sincronizar)"
+          : "Borrador cargado en el compositor",
+        detail: `Editando borrador "${draft.subject}". Los cambios se autoguardan automáticamente hasta que pulses "Enviar Correo".`,
+      });
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     }
+  };
+
+  const handleLoadDraft = (draft: EmailOutboundLog) => {
+    applyDraftToComposer(draft, true);
   };
 
   const handleDeleteDraft = async (draft: EmailOutboundLog) => {
@@ -747,7 +865,16 @@ export function CommercialEmailModule() {
     try {
       await deleteCommercialEmailDraft(draft.id);
       if (activeDraftId === draft.id) {
+        if (autosaveTimerRef.current) {
+          clearTimeout(autosaveTimerRef.current);
+          autosaveTimerRef.current = null;
+        }
         setActiveDraftId(null);
+        persistActiveDraftPointer(null);
+        setDraftSyncState("idle");
+        setDraftSyncError(null);
+        setDraftLastSavedAt(null);
+        lastSavedSnapshotRef.current = buildCurrentDraftSnapshot();
       }
       if (selectedLog?.id === draft.id) {
         setSelectedLog(null);
@@ -764,8 +891,55 @@ export function CommercialEmailModule() {
     }
   };
 
+  // Rehidratar automáticamente el último borrador activo al volver entre sesiones si el compositor está vacío
+  useEffect(() => {
+    if (loadingLogs || hasRestoredInitialDraftRef.current || hadContractHandoffRef.current) return;
+    hasRestoredInitialDraftRef.current = true;
+    if (toEmail.trim() || subject.trim() || body.trim()) return;
+    if (typeof window === "undefined") return;
+    try {
+      const savedDraftId = window.localStorage.getItem(getActiveDraftStorageKey());
+      if (!savedDraftId) return;
+      const match = logs.find((item) => item.status === "draft" && item.id === savedDraftId);
+      if (match) {
+        applyDraftToComposer(match, false);
+      } else {
+        persistActiveDraftPointer(null);
+      }
+    } catch {
+      // noop
+    }
+  }, [loadingLogs, logs]);
+
   const sendMutation = useMutation({
     mutationFn: async () => {
+      // Cancelar timer pendiente y asegurar el borrador antes de enviar para que nunca se pierda si falla el envío
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+        autosaveTimerRef.current = null;
+      }
+      const currentSnapshot = buildCurrentDraftSnapshot();
+      if (
+        (toEmail.trim() || subject.trim() || body.trim()) &&
+        currentSnapshot !== lastSavedSnapshotRef.current
+      ) {
+        const draftIdToPreserve = activeDraftId || createClientUuid();
+        if (!activeDraftId) {
+          setActiveDraftId(draftIdToPreserve);
+          persistActiveDraftPointer(draftIdToPreserve);
+        }
+        const preSave = await saveCommercialEmailDraft(
+          buildCurrentDraftPayload(draftIdToPreserve)
+        ).catch(() => null);
+        if (preSave) {
+          lastSavedSnapshotRef.current = currentSnapshot;
+          setDraftSyncState(preSave.persistedToSupabase ? "synced" : "local_unsynced");
+          setDraftSyncError(preSave.persistedToSupabase ? null : preSave.error || null);
+          setDraftLastSavedAt(preSave.draft.updated_at);
+          upsertDraftInQueryCache(preSave.draft);
+        }
+      }
+
       const activeTemplate = COMMERCIAL_EMAIL_TEMPLATES.find((t) => t.key === selectedTemplateKey);
       const activeRole = RECIPIENT_ROLE_OPTIONS.find((r) => r.key === recipientRole);
       const validFolio = isValidCommercialFolio(folio) ? normalizeCommercialFolio(folio) : null;
@@ -808,11 +982,16 @@ export function CommercialEmailModule() {
       }
 
       if (res.ok && isSentOrDeliveredStatus(res.status)) {
-        // Si este envío provino de un borrador guardado, eliminamos SOLO el borrador (nunca el registro enviado)
+        // Solo cuando el envío fue exitoso eliminamos el borrador (nunca si falló)
         if (activeDraftId) {
           await deleteCommercialEmailDraft(activeDraftId).catch(() => {});
           setActiveDraftId(null);
+          persistActiveDraftPointer(null);
         }
+        setDraftSyncState("idle");
+        setDraftSyncError(null);
+        setDraftLastSavedAt(null);
+        lastSavedSnapshotRef.current = "";
         await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
         await qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
         setFeedback({
@@ -846,16 +1025,18 @@ export function CommercialEmailModule() {
         setInsertLinkFeedback(null);
         bodyCursorRef.current = null;
       } else {
+        // Envío fallido: mantener el borrador y los campos del compositor 100% intactos
         await qc.invalidateQueries({ queryKey: ["email-outbound-logs"] });
         await qc.refetchQueries({ queryKey: ["email-outbound-logs"] });
         setFeedback({
           type: "error",
           title: persistedOk
-            ? "No se pudo enviar el correo (intento registrado en historial)"
-            : "No se pudo enviar ni registrar en email_outbound_logs",
-          detail:
+            ? "No se pudo enviar el correo (borrador conservado intacto)"
+            : "No se pudo enviar ni registrar en email_outbound_logs (borrador conservado)",
+          detail: `${
             res.error ||
-            "El envío falló. Verifica EMAIL_API_KEY y DEFAULT_FROM_EMAIL en Cloudflare Pages.",
+            "El envío falló. Verifica EMAIL_API_KEY y DEFAULT_FROM_EMAIL en Cloudflare Pages."
+          } Tu borrador permanece guardado sin perder cambios.`,
           providerId,
           fromUsed,
           persisted: persistedOk,
@@ -867,13 +1048,78 @@ export function CommercialEmailModule() {
       }
     },
     onError: (err: Error) => {
+      // Error de red/endpoint: conservar el borrador intacto para reintentar
       setFeedback({
         type: "error",
-        title: "Error al enviar el correo",
-        detail: err.message || "Ocurrió un error inesperado al contactar el endpoint de envío.",
+        title: "Error al enviar el correo (borrador conservado intacto)",
+        detail: `${
+          err.message || "Ocurrió un error inesperado al contactar el endpoint de envío."
+        } Tus cambios siguen guardados en el borrador.`,
       });
     },
   });
+
+  // Autoguardado con debounce (1200ms) haciendo UPSERT por (draft_id + user_id)
+  useEffect(() => {
+    const hasContent = Boolean(toEmail.trim() || subject.trim() || body.trim());
+    if (!hasContent || sendMutation.isPending) {
+      return;
+    }
+
+    const snapshot = buildCurrentDraftSnapshot();
+    if (snapshot === lastSavedSnapshotRef.current) {
+      return;
+    }
+
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+    }
+
+    autosaveTimerRef.current = setTimeout(() => {
+      autosaveTimerRef.current = null;
+      const draftId = activeDraftId || createClientUuid();
+      if (!activeDraftId) {
+        setActiveDraftId(draftId);
+        persistActiveDraftPointer(draftId);
+      }
+      setDraftSyncState("saving");
+      void (async () => {
+        try {
+          const res = await saveCommercialEmailDraft(buildCurrentDraftPayload(draftId));
+          lastSavedSnapshotRef.current = snapshot;
+          setActiveDraftId(res.draft.id);
+          persistActiveDraftPointer(res.draft.id);
+          setDraftSyncState(res.persistedToSupabase ? "synced" : "local_unsynced");
+          setDraftSyncError(res.persistedToSupabase ? null : res.error || "Sin conexión con BD");
+          setDraftLastSavedAt(res.draft.updated_at);
+          upsertDraftInQueryCache(res.draft);
+        } catch (err: any) {
+          setDraftSyncState("local_unsynced");
+          setDraftSyncError(String(err?.message || "Error de red al autoguardar"));
+        }
+      })();
+    }, 1200);
+
+    return () => {
+      if (autosaveTimerRef.current) {
+        clearTimeout(autosaveTimerRef.current);
+      }
+    };
+  }, [
+    toEmail,
+    fromEmail,
+    includeBccBackup,
+    bccEmails,
+    folio,
+    selectedTemplateKey,
+    recipientRole,
+    subject,
+    body,
+    includeSignature,
+    activeDraftId,
+    currentUserId,
+    sendMutation.isPending,
+  ]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1837,19 +2083,61 @@ export function CommercialEmailModule() {
                 </code>
                 .
               </p>
-              {activeDraftId && (
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-[11px] font-bold text-[#9B00CC]">
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Editando borrador guardado</span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveDraftId(null)}
-                    className="underline text-slate-600 hover:text-[#0e011f] cursor-pointer ml-1"
+              <div className="flex flex-wrap items-center gap-2">
+                {activeDraftId && (
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-[11px] font-bold text-[#9B00CC]">
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Editando borrador guardado</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveDraftId(null);
+                        persistActiveDraftPointer(null);
+                        setDraftSyncState("idle");
+                        lastSavedSnapshotRef.current = "";
+                      }}
+                      className="underline text-slate-600 hover:text-[#0e011f] cursor-pointer ml-1"
+                    >
+                      Guardar como nuevo
+                    </button>
+                  </div>
+                )}
+
+                {draftSyncState === "saving" && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-50 border border-cyan-200 text-[11px] font-bold text-cyan-800">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00C8D4]" />
+                    Autoguardando borrador...
+                  </span>
+                )}
+
+                {draftSyncState === "synced" && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+                    <Cloud className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>
+                      Sincronizado en Supabase
+                      {draftLastSavedAt ? ` · ${formatDateTimeVE(draftLastSavedAt)}` : ""}
+                    </span>
+                  </span>
+                )}
+
+                {draftSyncState === "local_unsynced" && (
+                  <div
+                    className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-800"
+                    title={draftSyncError || "Sin conexión con la base de datos"}
                   >
-                    Guardar como nuevo
-                  </button>
-                </div>
-              )}
+                    <CloudOff className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Guardado local / Sin sincronizar</span>
+                    <button
+                      type="button"
+                      onClick={handleSaveDraftClick}
+                      disabled={saveDraftMutation.isPending}
+                      className="underline text-[#FF0096] hover:opacity-80 cursor-pointer"
+                    >
+                      Reintentar
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <button
@@ -2104,10 +2392,18 @@ export function CommercialEmailModule() {
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {isDraft ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-50 text-[#9B00CC] border border-purple-200">
-                            <Edit3 className="w-3.5 h-3.5" />
-                            Borrador
-                          </span>
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-50 text-[#9B00CC] border border-purple-200">
+                              <Edit3 className="w-3.5 h-3.5" />
+                              Borrador
+                            </span>
+                            {log.local_only && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                                <CloudOff className="w-3 h-3 text-amber-600" />
+                                Guardado local / Sin sincronizar
+                              </span>
+                            )}
+                          </div>
                         ) : isSent ? (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <CheckCircle2 className="w-3.5 h-3.5" />

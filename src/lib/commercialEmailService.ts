@@ -1,5 +1,10 @@
 import { supabase } from "./supabase";
 import { isValidCommercialFolio, normalizeCommercialFolio } from "./commercialEmailTemplates";
+import {
+  createClientUuid,
+  isTableUnavailable,
+  markTableUnavailableIfMissing,
+} from "./ownerPersistence";
 
 export type EmailOutboundStatus = "sent" | "delivered" | "failed" | "queued" | "draft";
 
@@ -162,31 +167,161 @@ export interface ResendEmailStatusResult {
   error?: string;
 }
 
-const LOCAL_EMAIL_DRAFTS_STORAGE_KEY = "hdv_commercial_email_drafts_v1";
+const EMAIL_OUTBOUND_DRAFTS_TABLE = "email_outbound_drafts";
+const LOCAL_EMAIL_DRAFTS_FALLBACK_KEY = "hdv_commercial_email_drafts_fallback_v2";
+const LEGACY_LOCAL_EMAIL_DRAFTS_KEY = "hdv_commercial_email_drafts_v1";
 const EMAIL_DRAFTS_SITE_SETTINGS_KEY = "hdv_commercial_email_drafts_v1";
 
-function readLocalEmailDrafts(): EmailOutboundLog[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(LOCAL_EMAIL_DRAFTS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(normalizeEmailOutboundLog) : [];
-  } catch {
-    return [];
-  }
+function parseTimestampMs(iso?: string | null): number {
+  if (!iso) return 0;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function writeLocalEmailDrafts(drafts: EmailOutboundLog[]) {
+function normalizeEmailOutboundDraftRow(raw: any): EmailOutboundLog {
+  const meta: EmailOutboundPayload =
+    raw?.metadata && typeof raw.metadata === "object" ? raw.metadata : {};
+  const bccList = Array.isArray(raw?.bcc)
+    ? raw.bcc.map((item: unknown) => String(item).trim()).filter(Boolean)
+    : Array.isArray(meta.bcc)
+      ? meta.bcc
+      : [];
+
+  return normalizeEmailOutboundLog({
+    id: String(raw?.draft_id || raw?.id || ""),
+    recipient_email: String(raw?.recipient_email || ""),
+    sender_email: String(raw?.sender_email || "ventas@hotelesdevenezuela.com"),
+    subject: String(raw?.subject || "(Borrador sin asunto)"),
+    folio: raw?.folio ?? null,
+    slug: raw?.slug ?? meta.slug ?? null,
+    template_name: raw?.template_name ?? meta.template_name ?? "Redacción libre",
+    body_text: raw?.body_text ?? meta.body ?? "",
+    status: "draft",
+    created_by: raw?.user_id ?? raw?.created_by ?? null,
+    created_at: raw?.created_at || raw?.updated_at || new Date().toISOString(),
+    updated_at: raw?.updated_at || raw?.created_at || new Date().toISOString(),
+    metadata: {
+      ...meta,
+      body: raw?.body_text ?? meta.body ?? "",
+      body_html: raw?.body_html ?? meta.body_html ?? null,
+      slug: raw?.slug ?? meta.slug ?? null,
+      template_key: raw?.template_key ?? meta.template_key ?? "libre",
+      template_name: raw?.template_name ?? meta.template_name ?? "Redacción libre",
+      recipient_role: raw?.recipient_role ?? meta.recipient_role ?? null,
+      signature_included:
+        typeof raw?.include_signature === "boolean"
+          ? raw.include_signature
+          : meta.signature_included ?? true,
+      bcc: bccList,
+      bcc_backup_enabled:
+        typeof raw?.bcc_backup_enabled === "boolean"
+          ? raw.bcc_backup_enabled
+          : meta.bcc_backup_enabled ?? bccList.length > 0,
+    },
+    local_only: false,
+  });
+}
+
+function readLocalFallbackEmailDrafts(): EmailOutboundLog[] {
+  if (typeof window === "undefined") return [];
+  const merged = new Map<string, EmailOutboundLog>();
+  for (const key of [LOCAL_EMAIL_DRAFTS_FALLBACK_KEY, LEGACY_LOCAL_EMAIL_DRAFTS_KEY]) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) continue;
+      for (const item of parsed) {
+        const normalized = normalizeEmailOutboundLog({
+          ...item,
+          status: "draft",
+          local_only: true,
+        });
+        if (!normalized.id) continue;
+        const existing = merged.get(normalized.id);
+        if (
+          !existing ||
+          parseTimestampMs(normalized.updated_at) >= parseTimestampMs(existing.updated_at)
+        ) {
+          merged.set(normalized.id, normalized);
+        }
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+  }
+  return Array.from(merged.values());
+}
+
+function writeLocalFallbackEmailDrafts(drafts: EmailOutboundLog[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(LOCAL_EMAIL_DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
+    if (drafts.length === 0) {
+      localStorage.removeItem(LOCAL_EMAIL_DRAFTS_FALLBACK_KEY);
+    } else {
+      localStorage.setItem(
+        LOCAL_EMAIL_DRAFTS_FALLBACK_KEY,
+        JSON.stringify(drafts.map((d) => ({ ...d, status: "draft", local_only: true })))
+      );
+    }
   } catch {
     // ignore storage quota errors
   }
 }
 
-async function readRemoteEmailDraftsFromSiteSettings(): Promise<EmailOutboundLog[] | null> {
+function removeLocalFallbackEmailDraftById(draftId: string) {
+  if (typeof window === "undefined" || !draftId) return;
+  try {
+    const remaining = readLocalFallbackEmailDrafts().filter((d) => d.id !== draftId);
+    writeLocalFallbackEmailDrafts(remaining);
+    const legacyRaw = localStorage.getItem(LEGACY_LOCAL_EMAIL_DRAFTS_KEY);
+    if (legacyRaw) {
+      const parsed = JSON.parse(legacyRaw);
+      if (Array.isArray(parsed)) {
+        const nextLegacy = parsed.filter((d: any) => String(d?.id || "") !== draftId);
+        if (nextLegacy.length === 0) {
+          localStorage.removeItem(LEGACY_LOCAL_EMAIL_DRAFTS_KEY);
+        } else {
+          localStorage.setItem(LEGACY_LOCAL_EMAIL_DRAFTS_KEY, JSON.stringify(nextLegacy));
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function readRemoteEmailDraftsFromTable(): Promise<{
+  ok: boolean;
+  drafts: EmailOutboundLog[];
+  error?: string;
+}> {
+  if (isTableUnavailable(EMAIL_OUTBOUND_DRAFTS_TABLE)) {
+    return { ok: false, drafts: [], error: "Tabla email_outbound_drafts no disponible" };
+  }
+  try {
+    const { data, error } = await supabase
+      .from(EMAIL_OUTBOUND_DRAFTS_TABLE)
+      .select("*")
+      .order("updated_at", { ascending: false })
+      .limit(100);
+
+    if (error) {
+      markTableUnavailableIfMissing(EMAIL_OUTBOUND_DRAFTS_TABLE, error);
+      return { ok: false, drafts: [], error: error.message };
+    }
+
+    return {
+      ok: true,
+      drafts: Array.isArray(data) ? data.map(normalizeEmailOutboundDraftRow) : [],
+    };
+  } catch (err: any) {
+    markTableUnavailableIfMissing(EMAIL_OUTBOUND_DRAFTS_TABLE, err);
+    return { ok: false, drafts: [], error: String(err?.message || "Error de red") };
+  }
+}
+
+async function readLegacyRemoteEmailDraftsFromSiteSettings(): Promise<EmailOutboundLog[] | null> {
   try {
     const { data, error } = await supabase
       .from("site_settings")
@@ -210,28 +345,29 @@ async function readRemoteEmailDraftsFromSiteSettings(): Promise<EmailOutboundLog
   }
 }
 
-async function writeRemoteEmailDraftsToSiteSettings(
-  drafts: EmailOutboundLog[]
-): Promise<{ ok: boolean; error?: string }> {
+async function removeDraftFromLegacySiteSettings(draftId: string): Promise<void> {
   try {
-    const { error } = await supabase.from("site_settings").upsert(
+    const legacy = await readLegacyRemoteEmailDraftsFromSiteSettings();
+    if (!legacy || !legacy.some((d) => d.id === draftId)) return;
+    const next = legacy.filter((d) => d.id !== draftId);
+    await supabase.from("site_settings").upsert(
       {
         setting_key: EMAIL_DRAFTS_SITE_SETTINGS_KEY,
         setting_value: JSON.stringify({
-          drafts: drafts.slice(0, 100),
+          drafts: next.slice(0, 100),
           updatedAt: new Date().toISOString(),
         }),
       },
       { onConflict: "setting_key" }
     );
-    return { ok: !error, error: error?.message };
-  } catch (err: any) {
-    return { ok: false, error: err?.message };
+  } catch {
+    // non-fatal legacy cleanup
   }
 }
 
 export interface SaveCommercialEmailDraftInput {
   draft_id?: string | null;
+  user_id?: string | null;
   to_email: string;
   from_email?: string;
   bcc?: string[];
@@ -250,6 +386,7 @@ export interface SaveCommercialEmailDraftInput {
 export interface SaveCommercialEmailDraftResult {
   draft: EmailOutboundLog;
   persistedToSupabase: boolean;
+  syncStorage: "supabase" | "local_fallback";
   error?: string;
 }
 
@@ -264,6 +401,20 @@ export async function saveCommercialEmailDraft(
     ? normalizeCommercialFolio(input.folio)
     : null;
   const cleanSlug = input.slug?.trim() || null;
+  const draftId = String(input.draft_id || "").trim() || createClientUuid();
+  const cleanBcc = Array.isArray(input.bcc)
+    ? input.bcc.map((b) => b.trim()).filter(Boolean)
+    : [];
+
+  let resolvedUserId = String(input.user_id || "").trim();
+  if (!resolvedUserId) {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      resolvedUserId = String(sessionData?.session?.user?.id || "").trim();
+    } catch {
+      resolvedUserId = "";
+    }
+  }
 
   const metadata: EmailOutboundPayload = {
     body: input.body,
@@ -273,80 +424,136 @@ export async function saveCommercialEmailDraft(
     template_name: input.template_name || "Redacción libre",
     recipient_role: input.recipient_role || null,
     signature_included: input.include_signature,
-    bcc: input.bcc || [],
+    bcc: cleanBcc,
     bcc_backup_enabled: Boolean(input.bcc_backup_enabled),
   };
 
-  const rowPayload: Record<string, unknown> = {
+  let dbError: string | undefined;
+
+  // 1. Persistencia primaria atómica: UPSERT en public.email_outbound_drafts por (draft_id, user_id)
+  if (resolvedUserId && !isTableUnavailable(EMAIL_OUTBOUND_DRAFTS_TABLE)) {
+    try {
+      const upsertRow = {
+        draft_id: draftId,
+        user_id: resolvedUserId,
+        recipient_email: cleanRecipient,
+        sender_email: cleanSender,
+        subject: cleanSubject,
+        body_text: input.body,
+        body_html: input.body_html || null,
+        folio: cleanFolio,
+        slug: cleanSlug,
+        template_key: input.template_key || "libre",
+        template_name: input.template_name || "Redacción libre",
+        recipient_role: input.recipient_role || null,
+        include_signature: Boolean(input.include_signature),
+        bcc: cleanBcc,
+        bcc_backup_enabled: Boolean(input.bcc_backup_enabled),
+        metadata,
+        updated_at: nowIso,
+      };
+
+      const { data, error } = await supabase
+        .from(EMAIL_OUTBOUND_DRAFTS_TABLE)
+        .upsert(upsertRow, { onConflict: "draft_id,user_id" })
+        .select("*")
+        .maybeSingle();
+
+      if (!error && data) {
+        // Éxito en BD: limpiar cualquier copia local pendiente de este borrador
+        removeLocalFallbackEmailDraftById(draftId);
+        return {
+          draft: normalizeEmailOutboundDraftRow(data),
+          persistedToSupabase: true,
+          syncStorage: "supabase",
+        };
+      }
+
+      if (error) {
+        markTableUnavailableIfMissing(EMAIL_OUTBOUND_DRAFTS_TABLE, error);
+        dbError = error.message || "Error al guardar borrador en Supabase";
+      }
+    } catch (err: any) {
+      markTableUnavailableIfMissing(EMAIL_OUTBOUND_DRAFTS_TABLE, err);
+      dbError = String(err?.message || "Error de red al guardar borrador");
+    }
+  } else if (!resolvedUserId) {
+    dbError = "Sesión sin user_id activo para sincronizar en Supabase";
+  } else {
+    dbError = "Tabla public.email_outbound_drafts pendiente de migración en Supabase";
+  }
+
+  // 2. Fallback en localStorage SOLO cuando falla la red o la base de datos
+  const existingLocal = readLocalFallbackEmailDrafts();
+  const prevLocal = existingLocal.find((d) => d.id === draftId);
+  const localDraft = normalizeEmailOutboundLog({
+    id: draftId,
     recipient_email: cleanRecipient,
     sender_email: cleanSender,
-    to_email: cleanRecipient,
-    from_email: cleanSender,
     subject: cleanSubject,
     folio: cleanFolio,
     slug: cleanSlug,
     template_name: input.template_name || "Redacción libre",
     body_text: input.body,
     status: "draft",
-    metadata,
-    payload: metadata,
+    created_by: resolvedUserId || null,
+    created_at: prevLocal?.created_at || nowIso,
     updated_at: nowIso,
-  };
-
-  const remoteDrafts = (await readRemoteEmailDraftsFromSiteSettings()) || [];
-  const localDrafts = readLocalEmailDrafts();
-  const baseMap = new Map<string, EmailOutboundLog>();
-  for (const d of [...remoteDrafts, ...localDrafts]) {
-    if (!baseMap.has(d.id)) baseMap.set(d.id, d);
-  }
-  const existingDraft = input.draft_id ? baseMap.get(input.draft_id) : null;
-
-  const savedDraft = normalizeEmailOutboundLog({
-    id: input.draft_id || `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    ...rowPayload,
-    created_at: existingDraft?.created_at || nowIso,
-    sent_at: nowIso,
-    local_only: false,
+    metadata,
+    local_only: true,
   });
 
-  const nextDrafts = [
-    savedDraft,
-    ...Array.from(baseMap.values()).filter((d) => d.id !== savedDraft.id),
-  ];
-  writeLocalEmailDrafts(nextDrafts);
+  writeLocalFallbackEmailDrafts([
+    localDraft,
+    ...existingLocal.filter((d) => d.id !== draftId),
+  ]);
 
-  const persisted = await writeRemoteEmailDraftsToSiteSettings(nextDrafts);
   return {
-    draft: savedDraft,
-    persistedToSupabase: persisted.ok,
-    error: persisted.error,
+    draft: localDraft,
+    persistedToSupabase: false,
+    syncStorage: "local_fallback",
+    error: dbError,
   };
 }
 
 export async function deleteCommercialEmailDraft(
   draftId: string
 ): Promise<{ deletedFromSupabase: boolean }> {
-  const remoteDrafts = (await readRemoteEmailDraftsFromSiteSettings()) || [];
-  const localDrafts = readLocalEmailDrafts();
-  const merged = new Map<string, EmailOutboundLog>();
-  for (const d of [...remoteDrafts, ...localDrafts]) {
-    if (d.id !== draftId) merged.set(d.id, d);
-  }
-  const nextDrafts = Array.from(merged.values());
-  writeLocalEmailDrafts(nextDrafts);
+  removeLocalFallbackEmailDraftById(draftId);
 
-  const persisted = await writeRemoteEmailDraftsToSiteSettings(nextDrafts);
+  let deletedRemote = false;
+
+  if (!isTableUnavailable(EMAIL_OUTBOUND_DRAFTS_TABLE)) {
+    try {
+      const { error } = await supabase
+        .from(EMAIL_OUTBOUND_DRAFTS_TABLE)
+        .delete()
+        .eq("draft_id", draftId);
+      if (!error) {
+        deletedRemote = true;
+      } else {
+        markTableUnavailableIfMissing(EMAIL_OUTBOUND_DRAFTS_TABLE, error);
+      }
+    } catch (err) {
+      markTableUnavailableIfMissing(EMAIL_OUTBOUND_DRAFTS_TABLE, err);
+    }
+  }
+
+  await removeDraftFromLegacySiteSettings(draftId);
 
   // Si además existía un borrador nativo en email_outbound_logs con UUID válido, eliminarlo limpiamente
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draftId)) {
-    await supabase
+    const { error: logDelErr } = await supabase
       .from("email_outbound_logs")
       .delete()
       .eq("id", draftId)
       .eq("status", "draft");
+    if (!logDelErr) {
+      deletedRemote = true;
+    }
   }
 
-  return { deletedFromSupabase: persisted.ok };
+  return { deletedFromSupabase: deletedRemote };
 }
 
 async function fetchEmailOutboundLogsViaAdminApi(limit: number): Promise<{
@@ -416,13 +623,14 @@ async function fetchEmailOutboundLogsViaAdminApi(limit: number): Promise<{
 }
 
 export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutboundLog[]> {
-  const [outboundRes, remoteDrafts] = await Promise.all([
+  const [outboundRes, tableDraftsRes, legacySiteDrafts] = await Promise.all([
     supabase
       .from("email_outbound_logs")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(limit),
-    readRemoteEmailDraftsFromSiteSettings(),
+    readRemoteEmailDraftsFromTable(),
+    readLegacyRemoteEmailDraftsFromSiteSettings(),
   ]);
 
   let { data, error } = outboundRes;
@@ -465,22 +673,74 @@ export async function fetchEmailOutboundLogs(limit = 150): Promise<EmailOutbound
   }
 
   const byId = new Map<string, EmailOutboundLog>();
+  const upsertNewer = (candidate: EmailOutboundLog) => {
+    if (!candidate.id) return;
+    const existing = byId.get(candidate.id);
+    if (!existing) {
+      byId.set(candidate.id, candidate);
+      return;
+    }
+    // Nunca reemplazar un correo ya enviado por un borrador; entre borradores conservar el más reciente
+    if (existing.status !== "draft" && candidate.status === "draft") return;
+    if (existing.status === "draft" && candidate.status !== "draft") {
+      byId.set(candidate.id, candidate);
+      return;
+    }
+    if (parseTimestampMs(candidate.updated_at) > parseTimestampMs(existing.updated_at)) {
+      byId.set(candidate.id, candidate);
+    }
+  };
+
   for (const log of remoteLogs) {
-    byId.set(log.id, log);
+    upsertNewer(log);
   }
-  const syncedDrafts = remoteDrafts || readLocalEmailDrafts();
-  if (remoteDrafts) {
-    writeLocalEmailDrafts(remoteDrafts);
+  for (const d of tableDraftsRes.drafts) {
+    upsertNewer(d);
   }
-  for (const d of syncedDrafts) {
-    if (!byId.has(d.id)) {
-      byId.set(d.id, d);
+  for (const d of legacySiteDrafts || []) {
+    upsertNewer(d);
+  }
+
+  // Reintentar sincronizar borradores pendientes en localStorage cuando la tabla remota ya está disponible,
+  // sin sobrescribir jamás borradores más recientes en ninguna dirección
+  const localFallbackDrafts = readLocalFallbackEmailDrafts();
+  for (const localDraft of localFallbackDrafts) {
+    const existing = byId.get(localDraft.id);
+    const localIsNewer =
+      !existing ||
+      parseTimestampMs(localDraft.updated_at) > parseTimestampMs(existing.updated_at);
+
+    if (tableDraftsRes.ok && localIsNewer) {
+      const meta = localDraft.metadata || localDraft.payload || {};
+      const synced = await saveCommercialEmailDraft({
+        draft_id: localDraft.id,
+        to_email: localDraft.recipient_email || localDraft.to_email || "",
+        from_email: localDraft.sender_email || localDraft.from_email || undefined,
+        bcc: Array.isArray(meta.bcc) ? meta.bcc : [],
+        bcc_backup_enabled: Boolean(meta.bcc_backup_enabled),
+        subject: localDraft.subject === "(Borrador sin asunto)" ? "" : localDraft.subject || "",
+        body: localDraft.body_text || meta.body || "",
+        body_html: meta.body_html || undefined,
+        folio: localDraft.folio,
+        slug: localDraft.slug,
+        include_signature: meta.signature_included ?? true,
+        template_key: meta.template_key || "libre",
+        template_name: localDraft.template_name || meta.template_name || "Redacción libre",
+        recipient_role: meta.recipient_role || null,
+      });
+      upsertNewer(synced.draft);
+    } else if (tableDraftsRes.ok && !localIsNewer) {
+      // La versión remota es más reciente o igual: limpiar copia local obsoleta
+      removeLocalFallbackEmailDraftById(localDraft.id);
+    } else {
+      // Sin red o tabla aún no disponible: conservar copia local visible con bandera local_only
+      upsertNewer({ ...localDraft, local_only: true });
     }
   }
 
   return Array.from(byId.values()).sort((a, b) => {
-    const ta = new Date(a.updated_at || a.created_at).getTime();
-    const tb = new Date(b.updated_at || b.created_at).getTime();
+    const ta = parseTimestampMs(a.updated_at || a.created_at);
+    const tb = parseTimestampMs(b.updated_at || b.created_at);
     return tb - ta;
   });
 }

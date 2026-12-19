@@ -92,19 +92,72 @@ function getDefaultPosition(): FloatingPosition {
   );
 }
 
-function readStoredNotes(userId: string): QuickNoteItem[] {
-  if (typeof window === "undefined") return [];
+interface StoredNotesEnvelope {
+  checklist: QuickNoteItem[];
+  updatedAt: string | null;
+  dirty: boolean;
+}
+
+function parseIsoMs(iso?: string | null): number {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function getItemFreshnessMs(item: QuickNoteItem): number {
+  return Math.max(
+    parseIsoMs(item.updated_at),
+    parseIsoMs(item.sent_to_agenda_at),
+    parseIsoMs(item.created_at)
+  );
+}
+
+function readStoredNotesEnvelope(userId: string): StoredNotesEnvelope {
+  if (typeof window === "undefined") {
+    return { checklist: [], updatedAt: null, dirty: false };
+  }
   try {
     const raw = window.localStorage.getItem(getNotesStorageKey(userId));
-    if (!raw) return [];
+    if (!raw) return { checklist: [], updatedAt: null, dirty: false };
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item: any): item is QuickNoteItem =>
-        Boolean(item) && typeof item.id === "string" && typeof item.text === "string"
-    );
+
+    // Retrocompatibilidad con formato de arreglo plano previo
+    if (Array.isArray(parsed)) {
+      const checklist = parsed.filter(
+        (item: any): item is QuickNoteItem =>
+          Boolean(item) && typeof item.id === "string" && typeof item.text === "string"
+      );
+      const maxMs = checklist.reduce((acc, it) => Math.max(acc, getItemFreshnessMs(it)), 0);
+      return {
+        checklist,
+        updatedAt: maxMs > 0 ? new Date(maxMs).toISOString() : null,
+        dirty: checklist.length > 0,
+      };
+    }
+
+    if (parsed && Array.isArray(parsed.checklist)) {
+      const checklist = parsed.checklist.filter(
+        (item: any): item is QuickNoteItem =>
+          Boolean(item) && typeof item.id === "string" && typeof item.text === "string"
+      );
+      return {
+        checklist,
+        updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
+        dirty: Boolean(parsed.dirty),
+      };
+    }
+    return { checklist: [], updatedAt: null, dirty: false };
   } catch {
-    return [];
+    return { checklist: [], updatedAt: null, dirty: false };
+  }
+}
+
+function writeStoredNotesEnvelope(userId: string, envelope: StoredNotesEnvelope) {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    window.localStorage.setItem(getNotesStorageKey(userId), JSON.stringify(envelope));
+  } catch {
+    // Ignorar errores de cuota
   }
 }
 
@@ -133,16 +186,28 @@ function readStoredPosition(userId: string): FloatingPosition {
   return getDefaultPosition();
 }
 
-function mergeNoteLists(localList: QuickNoteItem[], remoteList: QuickNoteItem[]): QuickNoteItem[] {
+/**
+ * Fusiona listas local y remota respetando siempre la versión más reciente por ítem
+ * (nunca sobrescribe notas más recientes con datos antiguos al iniciar sesión).
+ */
+function mergeNotesPreservingNewest(
+  localList: QuickNoteItem[],
+  remoteList: QuickNoteItem[]
+): QuickNoteItem[] {
   const byId = new Map<string, QuickNoteItem>();
   for (const item of remoteList) {
     byId.set(item.id, item);
   }
-  for (const item of localList) {
-    byId.set(item.id, item);
+  for (const localItem of localList) {
+    const remoteItem = byId.get(localItem.id);
+    if (!remoteItem) {
+      byId.set(localItem.id, localItem);
+    } else if (getItemFreshnessMs(localItem) >= getItemFreshnessMs(remoteItem)) {
+      byId.set(localItem.id, localItem);
+    }
   }
-  return Array.from(byId.values()).sort((a, b) =>
-    String(b.created_at || "").localeCompare(String(a.created_at || ""))
+  return Array.from(byId.values()).sort(
+    (a, b) => parseIsoMs(b.created_at) - parseIsoMs(a.created_at)
   );
 }
 
@@ -220,7 +285,7 @@ export function QuickNotesFloat({
     [userId]
   );
 
-  // Hidratación por usuario (localStorage + lectura opcional remota sin sobrescribir cambios locales)
+  // Hidratación segura por usuario: compara timestamps local vs Supabase para nunca sobrescribir notas más recientes
   useEffect(() => {
     if (!userId) {
       hydratedUserRef.current = null;
@@ -231,52 +296,112 @@ export function QuickNotesFloat({
 
     let cancelled = false;
     skipNextSyncRef.current = true;
-    const localNotes = readStoredNotes(userId);
+    const localEnv = readStoredNotesEnvelope(userId);
     const localPos = readStoredPosition(userId);
-    setItems(localNotes);
+    setItems(localEnv.checklist);
     setPosition(localPos);
-    setSyncState("local");
+    setSyncState(localEnv.dirty ? "local" : "synced");
     hydratedUserRef.current = userId;
 
     void (async () => {
-      const remoteNotes = await fetchRemoteQuickNotes(userId);
-      if (cancelled || remoteNotes === null) return;
-      if (remoteNotes.length > 0) {
-        skipNextSyncRef.current = true;
-        setItems((prev) => {
-          const merged = mergeNoteLists(prev, remoteNotes);
-          try {
-            window.localStorage.setItem(getNotesStorageKey(userId), JSON.stringify(merged));
-          } catch {
-            // noop
-          }
-          return merged;
-        });
+      const remoteSnap = await fetchRemoteQuickNotes(userId);
+      if (cancelled) return;
+
+      if (remoteSnap === null) {
+        // Tabla no disponible o sin red: conservar estado local marcado como Guardado local / Sin sincronizar
+        setSyncState("local");
+        return;
       }
-      setSyncState("synced");
+
+      const localMs = parseIsoMs(localEnv.updatedAt);
+      const remoteMs = parseIsoMs(remoteSnap.updatedAt);
+
+      // Caso 1: remoto es estrictamente más reciente y no hay cambios locales sin sincronizar
+      if (!localEnv.dirty && remoteMs > localMs) {
+        skipNextSyncRef.current = true;
+        setItems(remoteSnap.checklist);
+        writeStoredNotesEnvelope(userId, {
+          checklist: remoteSnap.checklist,
+          updatedAt: remoteSnap.updatedAt || new Date().toISOString(),
+          dirty: false,
+        });
+        setSyncState("synced");
+        return;
+      }
+
+      // Caso 2: existen cambios locales más recientes o pendientes -> fusionar conservando los más recientes y subir a Supabase
+      const merged = mergeNotesPreservingNewest(localEnv.checklist, remoteSnap.checklist);
+      const needsPushToRemote =
+        localEnv.dirty ||
+        localMs > remoteMs ||
+        JSON.stringify(merged) !== JSON.stringify(remoteSnap.checklist);
+
+      skipNextSyncRef.current = true;
+      setItems(merged);
+
+      if (needsPushToRemote && onSyncNote && merged.length > 0) {
+        setSyncState("syncing");
+        const pushTimestamp = new Date().toISOString();
+        try {
+          const result = await onSyncNote({
+            userId,
+            checklist: merged,
+            updatedAt: pushTimestamp,
+          });
+          if (cancelled) return;
+          const didSync =
+            result === true ||
+            (typeof result === "object" && result !== null && result.synced === true);
+          writeStoredNotesEnvelope(userId, {
+            checklist: merged,
+            updatedAt: pushTimestamp,
+            dirty: !didSync,
+          });
+          setSyncState(didSync ? "synced" : "local");
+        } catch {
+          if (cancelled) return;
+          writeStoredNotesEnvelope(userId, {
+            checklist: merged,
+            updatedAt: localEnv.updatedAt || new Date().toISOString(),
+            dirty: true,
+          });
+          setSyncState("local");
+        }
+      } else {
+        writeStoredNotesEnvelope(userId, {
+          checklist: merged,
+          updatedAt: remoteSnap.updatedAt || localEnv.updatedAt || new Date().toISOString(),
+          dirty: false,
+        });
+        setSyncState("synced");
+      }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, onSyncNote]);
 
   // Guardar en localStorage y disparar onSyncNote opcional con debounce
   useEffect(() => {
     if (!userId || hydratedUserRef.current !== userId) return;
-
-    try {
-      window.localStorage.setItem(getNotesStorageKey(userId), JSON.stringify(items));
-    } catch {
-      // Ignorar errores de almacenamiento
-    }
 
     if (skipNextSyncRef.current) {
       skipNextSyncRef.current = false;
       return;
     }
 
-    if (!onSyncNote) return;
+    const mutationIso = new Date().toISOString();
+    writeStoredNotesEnvelope(userId, {
+      checklist: items,
+      updatedAt: mutationIso,
+      dirty: true,
+    });
+
+    if (!onSyncNote) {
+      setSyncState("local");
+      return;
+    }
 
     if (syncTimerRef.current) {
       clearTimeout(syncTimerRef.current);
@@ -289,13 +414,23 @@ export function QuickNotesFloat({
           const result = await onSyncNote({
             userId,
             checklist: items,
-            updatedAt: new Date().toISOString(),
+            updatedAt: mutationIso,
           });
           const didSync =
             result === true ||
             (typeof result === "object" && result !== null && result.synced === true);
+          writeStoredNotesEnvelope(userId, {
+            checklist: items,
+            updatedAt: mutationIso,
+            dirty: !didSync,
+          });
           setSyncState(didSync ? "synced" : "local");
         } catch {
+          writeStoredNotesEnvelope(userId, {
+            checklist: items,
+            updatedAt: mutationIso,
+            dirty: true,
+          });
           setSyncState("local");
         }
       })();
@@ -438,21 +573,26 @@ export function QuickNotesFloat({
   const handleAddItem = () => {
     const trimmed = draftText.trim();
     if (!trimmed) return;
+    const nowIso = new Date().toISOString();
     const newItem: QuickNoteItem = {
       id: createClientUuid(),
       text: trimmed,
       completed: false,
       ruta_origen: cleanCurrentRoute,
-      created_at: new Date().toISOString(),
+      created_at: nowIso,
+      updated_at: nowIso,
     };
     setItems((prev) => [newItem, ...prev]);
     setDraftText("");
   };
 
   const handleToggleItem = (id: string) => {
+    const nowIso = new Date().toISOString();
     setItems((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, completed: !item.completed } : item
+        item.id === id
+          ? { ...item, completed: !item.completed, updated_at: nowIso }
+          : item
       )
     );
   };
@@ -467,7 +607,11 @@ export function QuickNotesFloat({
 
   const handleTransferToAgenda = (note: QuickNoteItem) => {
     const nowIso = new Date().toISOString();
-    const updatedNote: QuickNoteItem = { ...note, sent_to_agenda_at: nowIso };
+    const updatedNote: QuickNoteItem = {
+      ...note,
+      sent_to_agenda_at: nowIso,
+      updated_at: nowIso,
+    };
     setItems((prev) =>
       prev.map((item) => (item.id === note.id ? updatedNote : item))
     );
@@ -593,8 +737,8 @@ export function QuickNotesFloat({
                     </>
                   ) : (
                     <>
-                      <CloudOff className="w-3 h-3 text-slate-400" />
-                      <span>Guardado local</span>
+                      <CloudOff className="w-3 h-3 text-amber-500" />
+                      <span className="text-amber-700">Guardado local / Sin sincronizar</span>
                     </>
                   )}
                 </div>

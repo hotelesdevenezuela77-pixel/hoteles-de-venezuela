@@ -11,6 +11,7 @@ export interface QuickNoteItem {
   completed: boolean;
   ruta_origen: string;
   created_at: string;
+  updated_at?: string;
   sent_to_agenda_at?: string;
 }
 

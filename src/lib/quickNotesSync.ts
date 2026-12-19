@@ -15,6 +15,11 @@ import type { QuickNoteItem } from "./quickNotesAgendaBridge";
 
 export const QUICK_NOTES_TABLE = "admin_quick_notes";
 
+export interface QuickNotesRemoteSnapshot {
+  checklist: QuickNoteItem[];
+  updatedAt: string | null;
+}
+
 export interface QuickNotesSyncPayload {
   userId: string;
   checklist: QuickNoteItem[];
@@ -41,12 +46,12 @@ function isPermissionOrRlsError(error: any): boolean {
 }
 
 /**
- * Lee el checklist JSONB guardado en `public.admin_quick_notes` para el usuario.
+ * Lee el checklist JSONB y su `updated_at` guardados en `public.admin_quick_notes` para el usuario.
  * Retorna `null` si la tabla aún no existe o el usuario no tiene permiso remoto.
  */
 export async function fetchRemoteQuickNotes(
   userId: string
-): Promise<QuickNoteItem[] | null> {
+): Promise<QuickNotesRemoteSnapshot | null> {
   const cleanUserId = String(userId || "").trim();
   if (!cleanUserId || isTableUnavailable(QUICK_NOTES_TABLE)) {
     return null;
@@ -55,7 +60,7 @@ export async function fetchRemoteQuickNotes(
   try {
     const { data, error } = await supabase
       .from(QUICK_NOTES_TABLE)
-      .select("checklist")
+      .select("checklist, updated_at")
       .eq("user_id", cleanUserId)
       .maybeSingle();
 
@@ -64,23 +69,41 @@ export async function fetchRemoteQuickNotes(
       return null;
     }
 
-    const rawList = (data as any)?.checklist;
-    if (!Array.isArray(rawList)) {
-      return [];
+    if (!data) {
+      return { checklist: [], updatedAt: null };
     }
 
-    return rawList
+    const rawList = (data as any)?.checklist;
+    const remoteUpdatedAt =
+      typeof (data as any)?.updated_at === "string" ? (data as any).updated_at : null;
+    if (!Array.isArray(rawList)) {
+      return { checklist: [], updatedAt: remoteUpdatedAt };
+    }
+
+    const checklist = rawList
       .filter((item: any) => item && typeof item.text === "string" && item.text.trim().length > 0)
-      .map((item: any) => ({
-        id: String(item.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
-        text: String(item.text).trim(),
-        completed: Boolean(item.completed),
-        ruta_origen: typeof item.ruta_origen === "string" && item.ruta_origen.trim() ? item.ruta_origen : "/",
-        created_at: typeof item.created_at === "string" ? item.created_at : new Date().toISOString(),
-        ...(typeof item.sent_to_agenda_at === "string"
-          ? { sent_to_agenda_at: item.sent_to_agenda_at }
-          : {}),
-      }));
+      .map((item: any) => {
+        const createdAt =
+          typeof item.created_at === "string" ? item.created_at : new Date().toISOString();
+        const updatedAt =
+          typeof item.updated_at === "string" ? item.updated_at : createdAt;
+        return {
+          id: String(item.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
+          text: String(item.text).trim(),
+          completed: Boolean(item.completed),
+          ruta_origen:
+            typeof item.ruta_origen === "string" && item.ruta_origen.trim()
+              ? item.ruta_origen
+              : "/",
+          created_at: createdAt,
+          updated_at: updatedAt,
+          ...(typeof item.sent_to_agenda_at === "string"
+            ? { sent_to_agenda_at: item.sent_to_agenda_at }
+            : {}),
+        };
+      });
+
+    return { checklist, updatedAt: remoteUpdatedAt };
   } catch (err) {
     markTableUnavailableIfMissing(QUICK_NOTES_TABLE, err);
     return null;
