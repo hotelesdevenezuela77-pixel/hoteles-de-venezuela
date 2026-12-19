@@ -306,6 +306,29 @@ export async function fetchPublishedEditorialReportByCanonicalPath(
       } else if (data) {
         return normalizeEditorialReportRow(data);
       }
+
+      // Fallback por slug conocido si canonical_path difiere en formato
+      const fallbackSlug =
+        cleanPath === AVES_CANONICAL_PATH
+          ? "aves-de-venezuela-por-zona"
+          : cleanPath === FAUNA_SINGULAR_CANONICAL_PATH
+            ? FAUNA_SINGULAR_SLUG
+            : "";
+
+      if (fallbackSlug && !error) {
+        const { data: slugData, error: slugErr } = await supabase
+          .from(EDITORIAL_REPORTS_TABLE)
+          .select("*")
+          .eq("slug", fallbackSlug)
+          .eq("status", "published")
+          .maybeSingle();
+
+        if (slugErr) {
+          markTableUnavailableIfMissing(EDITORIAL_REPORTS_TABLE, slugErr);
+        } else if (slugData) {
+          return normalizeEditorialReportRow(slugData);
+        }
+      }
     } catch (err) {
       markTableUnavailableIfMissing(EDITORIAL_REPORTS_TABLE, err);
     }

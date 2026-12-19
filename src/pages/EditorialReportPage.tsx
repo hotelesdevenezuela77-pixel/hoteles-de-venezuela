@@ -23,7 +23,8 @@ export function EditorialReportPage() {
     queryKey: ["editorial-report-slug", slug],
     queryFn: () => fetchPublishedEditorialReportBySlug(slug),
     enabled: Boolean(slug),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   // Si el reportaje tiene una ruta canónica dedicada distinta (ej. /ecoturismo/aves-de-venezuela-por-zona), redirigir limpiamente

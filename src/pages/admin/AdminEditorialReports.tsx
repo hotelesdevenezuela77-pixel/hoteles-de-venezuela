@@ -238,6 +238,8 @@ export function AdminEditorialReports() {
         reports: nextReports,
       };
     });
+    void qc.invalidateQueries({ queryKey: ["editorial-report-canonical"] });
+    void qc.invalidateQueries({ queryKey: ["editorial-report-slug"] });
   };
 
   const handleSave = async (targetStatus?: EditorialReportStatus) => {

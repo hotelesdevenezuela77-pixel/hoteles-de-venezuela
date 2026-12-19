@@ -53,23 +53,21 @@ function renderEditorialIcon(iconKey: EditorialIconKey | string | undefined, cla
 function ReportCardImage({ item }: { item: EditorialReportItem }) {
   const primarySrc = resolveEditorialItemImageUrl(item);
   const fallbackSrc = item.fallback_image_path || "/images/placeholder-hdv.svg";
-  const [src, setSrc] = useState<string>(primarySrc);
-
-  React.useEffect(() => {
-    setSrc(primarySrc);
-  }, [primarySrc]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const activeSrc = failedSrc === primarySrc ? fallbackSrc : primarySrc;
 
   return (
     <img
-      src={src}
+      key={activeSrc}
+      src={activeSrc}
       alt={item.image_alt || `${item.title} — Hoteles de Venezuela`}
       width={800}
       height={520}
       loading="lazy"
       decoding="async"
       onError={() => {
-        if (src !== fallbackSrc) {
-          setSrc(fallbackSrc);
+        if (activeSrc !== fallbackSrc) {
+          setFailedSrc(primarySrc);
         }
       }}
       className="w-full h-full object-cover"
