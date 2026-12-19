@@ -68,7 +68,8 @@ export function AdminEditorialReports() {
   } = useQuery({
     queryKey: ["admin-editorial-reports"],
     queryFn: fetchAdminEditorialReports,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const reports = queryResult?.reports || [buildAvesSeedReportRecord()];
@@ -216,6 +217,29 @@ export function AdminEditorialReports() {
     setSelectedItemIdx((prev) => Math.max(0, Math.min(prev, activeReport.items.length - 2)));
   };
 
+  const syncSavedReportIntoListCache = (saved: EditorialReportRecord) => {
+    qc.setQueryData<{
+      reports: EditorialReportRecord[];
+      tableReady: boolean;
+      error?: string;
+    }>(["admin-editorial-reports"], (prev) => {
+      if (!prev) return prev;
+      const exists = prev.reports.some(
+        (r) => (saved.id && r.id === saved.id) || r.slug === saved.slug
+      );
+      const nextReports = exists
+        ? prev.reports.map((r) =>
+            (saved.id && r.id === saved.id) || r.slug === saved.slug ? saved : r
+          )
+        : [saved, ...prev.reports];
+      return {
+        ...prev,
+        tableReady: true,
+        reports: nextReports,
+      };
+    });
+  };
+
   const handleSave = async (targetStatus?: EditorialReportStatus) => {
     setFeedback(null);
     setSaving(true);
@@ -226,7 +250,9 @@ export function AdminEditorialReports() {
       };
       const saved = await saveEditorialReport(toSave);
       setActiveReport(saved);
+      syncSavedReportIntoListCache(saved);
       await qc.invalidateQueries({ queryKey: ["admin-editorial-reports"] });
+      void qc.refetchQueries({ queryKey: ["admin-editorial-reports"] });
       await qc.invalidateQueries({ queryKey: ["editorial-report-canonical"] });
       await qc.invalidateQueries({ queryKey: ["editorial-report-slug"] });
       setFeedback({
@@ -382,8 +408,10 @@ export function AdminEditorialReports() {
       try {
         const saved = await saveEditorialReport(nextReport);
         setActiveReport(saved);
+        syncSavedReportIntoListCache(saved);
         persistedInDb = true;
         await qc.invalidateQueries({ queryKey: ["admin-editorial-reports"] });
+        void qc.refetchQueries({ queryKey: ["admin-editorial-reports"] });
         await qc.invalidateQueries({ queryKey: ["editorial-report-canonical"] });
         await qc.invalidateQueries({ queryKey: ["editorial-report-slug"] });
       } catch (dbErr: any) {
@@ -710,7 +738,10 @@ export function AdminEditorialReports() {
                   const isCurrent =
                     (activeReport.id && rep.id === activeReport.id) ||
                     rep.slug === activeReport.slug;
-                  const r2Count = rep.items.filter((i) => Boolean(i.image_url)).length;
+                  const effectiveRep = isCurrent ? activeReport : rep;
+                  const r2Count = effectiveRep.items.filter((i) =>
+                    Boolean(i.image_url && String(i.image_url).trim().length > 0)
+                  ).length;
                   return (
                     <button
                       key={rep.id || rep.slug}
@@ -718,6 +749,7 @@ export function AdminEditorialReports() {
                       onClick={() => {
                         setActiveReport(rep);
                         setSelectedItemIdx(0);
+                        setUploadStatus(null);
                         setFeedback(null);
                       }}
                       className={`w-full text-left p-4 transition-colors cursor-pointer ${
@@ -727,28 +759,33 @@ export function AdminEditorialReports() {
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                            rep.status === "published"
+                            effectiveRep.status === "published"
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                              : rep.status === "archived"
+                              : effectiveRep.status === "archived"
                                 ? "bg-slate-100 text-slate-600 border border-slate-200"
                                 : "bg-amber-50 text-amber-800 border border-amber-200"
                           }`}
                         >
-                          {rep.status === "published"
+                          {effectiveRep.status === "published"
                             ? "Publicado"
-                            : rep.status === "archived"
+                            : effectiveRep.status === "archived"
                               ? "Archivado"
                               : "Borrador"}
                         </span>
-                        <span className="text-[10px] font-bold text-slate-400">
-                          {rep.items.length} ítems · {r2Count} R2
+                        <span
+                          className={`text-[10px] font-bold ${
+                            r2Count > 0 ? "text-emerald-700" : "text-slate-400"
+                          }`}
+                          title={`${r2Count} de ${effectiveRep.items.length} ítems de este reportaje tienen foto real hospedada en Cloudflare R2`}
+                        >
+                          {effectiveRep.items.length} ítems · {r2Count} R2
                         </span>
                       </div>
                       <p className="text-sm font-black text-[#0f172a] mt-1.5 line-clamp-1">
-                        {rep.title}
+                        {effectiveRep.title}
                       </p>
                       <p className="text-[11px] font-mono text-slate-500 mt-0.5 truncate">
-                        {rep.canonical_path}
+                        {effectiveRep.canonical_path}
                       </p>
                     </button>
                   );
