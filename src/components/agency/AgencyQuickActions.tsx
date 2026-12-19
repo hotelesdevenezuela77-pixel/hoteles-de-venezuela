@@ -15,53 +15,55 @@ export const AgencyQuickActions: React.FC<AgencyQuickActionsProps> = ({
   onOpenPaySupplierModal
 }) => {
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-4xl px-4">
-      <div className="rounded-2xl bg-[#0e011f]/95 border border-[#00C8D4]/30 shadow-2xl shadow-[#00C8D4]/20 p-2.5 backdrop-blur-xl grid grid-cols-2 sm:grid-cols-4 gap-2">
-        
+    <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {/* 1. Nueva Cotización / Reserva */}
         <button
+          type="button"
           onClick={onOpenNewQuoteModal}
-          className="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#00C8D4] to-[#9B00CC] text-white font-extrabold text-xs shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all"
+          className="flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-[#FF0096] to-[#9B00CC] hover:opacity-95 text-white font-extrabold text-xs shadow-sm transition-all cursor-pointer"
         >
-          <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
-            <Ticket className="w-4 h-4 text-white" />
+          <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+            <Ticket className="w-3.5 h-3.5 text-white" />
           </div>
           <span className="truncate">Nueva Cotización</span>
         </button>
 
         {/* 2. Diseñar Itinerario */}
         <button
+          type="button"
           onClick={onNavigateItinerary}
-          className="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#9B00CC] to-[#FF0096] text-white font-extrabold text-xs shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all"
+          className="flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl bg-[#00C8D4] hover:bg-[#00b5c0] text-white font-extrabold text-xs shadow-sm transition-all cursor-pointer"
         >
-          <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center">
-            <Compass className="w-4 h-4 text-white" />
+          <div className="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
+            <Compass className="w-3.5 h-3.5 text-white" />
           </div>
           <span className="truncate">Diseñar Itinerario</span>
         </button>
 
-        {/* 3. Emitir Voucher / Contrato */}
+        {/* 3. Emitir Voucher QR */}
         <button
+          type="button"
           onClick={onEmitVoucher}
-          className="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-slate-900 border border-[#00C8D4]/40 text-[#00C8D4] font-extrabold text-xs shadow-lg hover:bg-[#00C8D4]/10 hover:scale-[1.02] active:scale-[0.98] transition-all"
+          className="flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl bg-slate-50 hover:bg-purple-50 border border-slate-200 hover:border-[#9B00CC]/40 text-[#0f172a] font-extrabold text-xs transition-all cursor-pointer"
         >
-          <div className="w-6 h-6 rounded-lg bg-[#00C8D4]/20 flex items-center justify-center">
-            <FileCheck className="w-4 h-4 text-[#00C8D4]" />
+          <div className="w-6 h-6 rounded-lg bg-[#9B00CC] flex items-center justify-center shrink-0">
+            <FileCheck className="w-3.5 h-3.5 text-white" />
           </div>
           <span className="truncate">Emitir Voucher QR</span>
         </button>
 
         {/* 4. Registrar Pago a Proveedor */}
         <button
+          type="button"
           onClick={onOpenPaySupplierModal}
-          className="flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-slate-900 border border-amber-500/40 text-amber-300 font-extrabold text-xs shadow-lg hover:bg-amber-950/60 hover:scale-[1.02] active:scale-[0.98] transition-all"
+          className="flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-[#0f172a] font-extrabold text-xs transition-all cursor-pointer"
         >
-          <div className="w-6 h-6 rounded-lg bg-amber-500/20 flex items-center justify-center">
-            <Wallet className="w-4 h-4 text-amber-400" />
+          <div className="w-6 h-6 rounded-lg bg-amber-500 flex items-center justify-center shrink-0">
+            <Wallet className="w-3.5 h-3.5 text-white" />
           </div>
           <span className="truncate">Pago Proveedor</span>
         </button>
-
       </div>
     </div>
   );
