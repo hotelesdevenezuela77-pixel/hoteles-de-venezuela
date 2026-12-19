@@ -170,8 +170,8 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
     }
   };
 
-  const renderSidebarNavigation = (compact: boolean) => (
-    <div className="flex flex-col h-full">
+  const renderSidebarNavigation = (compact: boolean, isDrawer = false) => (
+    <div className={isDrawer ? "flex flex-col min-h-full" : "min-w-0"}>
       {/* Cabecera corporativa degradada alineada al OwnerDashboard de Hoteles */}
       <div
         className={`${compact ? "p-3.5" : "p-5"} text-white text-left relative overflow-hidden shrink-0`}
@@ -241,10 +241,12 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
         )}
       </div>
 
-      {/* Lista de módulos */}
+      {/* Lista de módulos — sin recortes y con resguardo inferior para widgets flotantes */}
       <nav
         aria-label="Módulos del Panel de Agencia / DMC"
-        className={`flex-1 overflow-y-auto overscroll-contain ${compact ? "p-2 space-y-1.5" : "p-3 space-y-1"}`}
+        className={`${compact ? "p-2 space-y-1.5" : "p-3 space-y-1"} ${
+          onSwitchToTraditionalDashboard ? "pb-3" : "pb-20"
+        }`}
       >
         {!compact && (
           <p className="px-3 pt-1 pb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-400 text-left">
@@ -302,9 +304,9 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
         })}
       </nav>
 
-      {/* Pie del sidebar: acceso rápido a Dashboard Matriz */}
+      {/* Pie del sidebar: acceso rápido a Dashboard Matriz + resguardo inferior para widgets flotantes */}
       {onSwitchToTraditionalDashboard && (
-        <div className={`${compact ? "p-2" : "p-3"} border-t border-slate-100 shrink-0`}>
+        <div className={`${compact ? "p-2 pb-20" : "p-3 pb-20"} border-t border-slate-100 shrink-0`}>
           <button
             type="button"
             onClick={onSwitchToTraditionalDashboard}
@@ -322,7 +324,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#1e293b] font-sans pb-14">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#1e293b] font-sans pb-20">
       {/* Mobile Drawer Overlay (< lg) */}
       {mobileDrawerOpen && (
         <div
@@ -330,10 +332,10 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
           onClick={() => setMobileDrawerOpen(false)}
         >
           <aside
-            className="w-[292px] max-w-[85vw] h-full bg-white shadow-2xl overflow-hidden flex flex-col"
+            className="w-[292px] max-w-[85vw] h-full bg-white shadow-2xl overflow-y-auto overflow-x-hidden overscroll-contain hdv-owner-sidebar-scroll"
             onClick={(e) => e.stopPropagation()}
           >
-            {renderSidebarNavigation(false)}
+            {renderSidebarNavigation(false, true)}
           </aside>
         </div>
       )}
@@ -341,9 +343,9 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
       {/* Contenedor Principal — Separado del Navbar superior y del Footer global */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5">
         <div className="flex flex-col lg:flex-row items-start gap-6">
-          {/* Desktop Left Sidebar Independiente & Colapsable */}
+          {/* Desktop Left Sidebar Independiente & Colapsable — idéntico comportamiento scroll a OwnerDashboard */}
           <aside
-            className={`hidden lg:flex flex-col shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] rounded-[28px] bg-white border border-slate-200/85 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.14)] overflow-hidden transition-all duration-200 hdv-owner-sidebar-scroll ${
+            className={`hidden lg:block shrink-0 z-30 rounded-[28px] bg-white border border-slate-200/85 shadow-[0_20px_50px_-24px_rgba(15,23,42,0.14)] overflow-y-auto overflow-x-hidden transition-[width] duration-200 hdv-owner-sidebar-frame hdv-owner-sidebar-scroll ${
               sidebarCollapsed ? "w-[80px]" : "w-[276px] xl:w-[292px]"
             }`}
           >
