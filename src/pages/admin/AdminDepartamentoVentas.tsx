@@ -52,7 +52,9 @@ import { getRealEstablishmentBadgesAndTags } from "@/lib/amenitiesList";
 import {
   buildPreloadedClientReviewUrl,
   createOrUpdatePreloadedInvitation,
+  deletePreRegistrationPermanently,
   ensureWakuLodgePreloadedInvitation,
+  findLinkedEstablishmentForPreRegistration,
   getSalesCounters,
   getSalesReceipts,
   isReceiptSuspendedForDelinquency,
@@ -73,6 +75,7 @@ import {
   verifyPreRegistrationByAdmin,
   type ClientWorkflowStatus,
   type FinancialStatus,
+  type LinkedEstablishmentSummary,
   type MembershipModality,
   type SalesCountersState,
   type SalesPreRegistrationReceipt
@@ -137,6 +140,17 @@ export function AdminDepartamentoVentas() {
   const [isUploadingEditPhoto, setIsUploadingEditPhoto] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [editSyncToast, setEditSyncToast] = useState<string | null>(null);
+
+  // Estados del Modal de Eliminación Definitiva con Doble Confirmación (Solo Admin Estricto)
+  const canDeleteAsStrictAdmin = isStrictAdminUser(user, profile);
+  const [deletingTarget, setDeletingTarget] = useState<SalesPreRegistrationReceipt | null>(null);
+  const [deleteLinkedEstInfo, setDeleteLinkedEstInfo] = useState<LinkedEstablishmentSummary | null>(null);
+  const [loadingLinkedEstInfo, setLoadingLinkedEstInfo] = useState(false);
+  const [deleteAlsoEstablishment, setDeleteAlsoEstablishment] = useState(true);
+  const [deleteConfirmFolioInput, setDeleteConfirmFolioInput] = useState("");
+  const [deleteConfirmChecked, setDeleteConfirmChecked] = useState(false);
+  const [isDeletingRecord, setIsDeletingRecord] = useState(false);
+  const [deleteErrorMsg, setDeleteErrorMsg] = useState<string | null>(null);
 
   const EDIT_MAX_PILL_CHARS = 24;
   const DEFAULT_EDIT_PILL_SUGGESTIONS = [
@@ -751,6 +765,101 @@ export function AdminDepartamentoVentas() {
         setSelectedReceipt(res.receipt);
       }
     } finally {
+      setBusyActionFolio(null);
+    }
+  };
+
+  const openDeleteModal = (receipt: SalesPreRegistrationReceipt) => {
+    if (!canDeleteAsStrictAdmin) return;
+    setDeletingTarget(receipt);
+    setDeleteLinkedEstInfo(null);
+    setDeleteAlsoEstablishment(true);
+    setDeleteConfirmFolioInput("");
+    setDeleteConfirmChecked(false);
+    setDeleteErrorMsg(null);
+    setLoadingLinkedEstInfo(true);
+
+    findLinkedEstablishmentForPreRegistration(receipt)
+      .then((linked) => {
+        setDeleteLinkedEstInfo(linked);
+      })
+      .catch(() => {
+        setDeleteLinkedEstInfo(null);
+      })
+      .finally(() => {
+        setLoadingLinkedEstInfo(false);
+      });
+  };
+
+  const closeDeleteModal = () => {
+    if (isDeletingRecord) return;
+    setDeletingTarget(null);
+    setDeleteLinkedEstInfo(null);
+    setDeleteConfirmFolioInput("");
+    setDeleteConfirmChecked(false);
+    setDeleteErrorMsg(null);
+  };
+
+  const handleConfirmPermanentDelete = async () => {
+    if (!deletingTarget || !canDeleteAsStrictAdmin) return;
+    if (
+      deleteConfirmFolioInput.trim().toUpperCase() !==
+      deletingTarget.folio.trim().toUpperCase()
+    ) {
+      setDeleteErrorMsg(
+        `Debes escribir exactamente el folio "${deletingTarget.folio}" para confirmar.`
+      );
+      return;
+    }
+    if (!deleteConfirmChecked) {
+      setDeleteErrorMsg(
+        "Debes marcar la casilla de confirmación irreversible antes de eliminar."
+      );
+      return;
+    }
+
+    setDeleteErrorMsg(null);
+    setIsDeletingRecord(true);
+    setBusyActionFolio(deletingTarget.folio);
+    try {
+      const result = await deletePreRegistrationPermanently({
+        folio: deletingTarget.folio,
+        deleteLinkedEstablishment: deleteAlsoEstablishment,
+        adminEmail: user?.email || null,
+      });
+
+      setCounters(getSalesCounters());
+      setReceipts(getSalesReceipts());
+      if (selectedReceipt?.folio === deletingTarget.folio) {
+        setSelectedReceipt(null);
+      }
+      if (editingReceipt?.folio === deletingTarget.folio) {
+        setEditingReceipt(null);
+      }
+
+      const deletedLabel = result.deletedEstablishmentId
+        ? `Pre-registro ${result.deletedFolio} y ficha vinculada #${result.deletedEstablishmentId} eliminados de Supabase.`
+        : `Pre-registro ${result.deletedFolio} eliminado definitivamente de Supabase.`;
+      const warningSuffix =
+        result.warnings.length > 0
+          ? ` (Avisos: ${result.warnings.join(" | ")})`
+          : "";
+
+      setDeletingTarget(null);
+      setDeleteLinkedEstInfo(null);
+      setDeleteConfirmFolioInput("");
+      setDeleteConfirmChecked(false);
+      setEditSyncToast(`${deletedLabel}${warningSuffix}`);
+      window.setTimeout(() => setEditSyncToast(null), 6500);
+    } catch (err: any) {
+      setDeleteErrorMsg(
+        String(
+          err?.message ||
+            "No se pudo completar la eliminación en Supabase. Revisa consola o permisos."
+        )
+      );
+    } finally {
+      setIsDeletingRecord(false);
       setBusyActionFolio(null);
     }
   };
@@ -2035,6 +2144,20 @@ export function AdminDepartamentoVentas() {
                             <Building2 className="w-3.5 h-3.5" />
                             <span>Ficha</span>
                           </a>
+
+                          {/* 7. Eliminar Pre-Registro Definitivamente (Solo Admin Estricto · Doble Confirmación) */}
+                          {canDeleteAsStrictAdmin && (
+                            <button
+                              type="button"
+                              disabled={busyActionFolio === r.folio}
+                              onClick={() => openDeleteModal(r)}
+                              className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 hover:border-rose-600 text-[10px] font-black inline-flex items-center gap-1 shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+                              title="Eliminar este pre-registro definitivamente (Solo Admin Estricto · Doble confirmación)"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Eliminar</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -2718,6 +2841,191 @@ export function AdminDepartamentoVentas() {
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {/* Modal de Eliminación Definitiva con Doble Confirmación (Solo Admin Estricto) */}
+      {deletingTarget && canDeleteAsStrictAdmin && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-start sm:items-center justify-center p-4 pt-16 sm:pt-6 bg-[#0e011f]/85 backdrop-blur-md overflow-y-auto"
+          onClick={closeDeleteModal}
+        >
+          <div
+            className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border-2 border-rose-300 overflow-hidden my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Cabecera */}
+            <div className="bg-gradient-to-r from-[#0e011f] via-[#1a0533] to-[#2b0926] text-white p-5 sm:p-6 border-b-4 border-rose-500 relative">
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                disabled={isDeletingRecord}
+                className="absolute top-4 right-4 w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40"
+                title="Cancelar y cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="pr-10">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider mb-2">
+                  <Trash2 className="w-3 h-3" />
+                  <span>Eliminación Definitiva · Solo Admin Estricto</span>
+                </span>
+                <h2
+                  className="text-xl font-bold text-white leading-snug"
+                  style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                >
+                  Confirmar eliminación de Pre-Registro
+                </h2>
+                <p className="text-xs text-slate-300 mt-1">
+                  Doble confirmación obligatoria para proteger el historial real de pre-registros.
+                </p>
+              </div>
+            </div>
+
+            {/* Cuerpo */}
+            <div className="p-5 sm:p-6 space-y-4">
+              {/* Ficha resumen del registro objetivo */}
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5 text-left">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-black text-rose-700 bg-rose-100 border border-rose-200 px-2.5 py-0.5 rounded-lg">
+                    {deletingTarget.folio}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {deletingTarget.destinationName || deletingTarget.city || "Venezuela"}
+                  </span>
+                </div>
+                <p className="text-sm font-black text-[#0f172a]">
+                  {deletingTarget.establishmentTitle}
+                </p>
+                <p className="text-[11px] font-mono text-slate-500">
+                  Slug: {deletingTarget.establishmentSlug || "—"}
+                </p>
+              </div>
+
+              {/* Detección de ficha vinculada en public.establishments y cleanup de llaves foráneas */}
+              <div className="rounded-2xl bg-amber-50/90 border border-amber-200 p-4 space-y-2.5 text-left">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-950 leading-relaxed space-y-1">
+                    {loadingLinkedEstInfo ? (
+                      <p className="font-bold flex items-center gap-1.5">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-600" />
+                        Verificando ficha vinculada en <code>public.establishments</code>...
+                      </p>
+                    ) : deleteLinkedEstInfo ? (
+                      <>
+                        <p className="font-extrabold">
+                          Se detectó una ficha vinculada en <code>public.establishments</code>:
+                        </p>
+                        <p className="font-mono text-[11px] bg-white/80 border border-amber-200 rounded-lg px-2.5 py-1 text-slate-800">
+                          ID #{deleteLinkedEstInfo.id} · {deleteLinkedEstInfo.name} ({deleteLinkedEstInfo.slug})
+                        </p>
+                      </>
+                    ) : (
+                      <p className="font-semibold">
+                        No se encontró una fila adicional en <code>public.establishments</code> para este folio. Se eliminará el pre-registro de <code>site_settings</code> y sus referencias comerciales asociadas.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {deleteLinkedEstInfo && (
+                  <label className="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={deleteAlsoEstablishment}
+                      onChange={(e) => setDeleteAlsoEstablishment(e.target.checked)}
+                      disabled={isDeletingRecord}
+                      className="mt-0.5 w-4 h-4 rounded border-amber-400 text-rose-600 focus:ring-rose-500"
+                    />
+                    <span className="text-[11px] font-bold text-amber-950 leading-snug">
+                      Eliminar también la ficha #{deleteLinkedEstInfo.id} en{" "}
+                      <code>public.establishments</code> haciendo limpieza previa segura de tablas
+                      hijas (<code>establishment_images</code>, <code>rooms</code>,{" "}
+                      <code>bookings</code>, <code>reviews</code>, <code>whatsapp_leads</code>, etc.)
+                      para evitar errores de llave foránea.
+                    </span>
+                  </label>
+                )}
+              </div>
+
+              {/* Paso 1: Casilla de confirmación irreversible */}
+              <label className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-rose-50/70 border border-rose-200 cursor-pointer select-none text-left">
+                <input
+                  type="checkbox"
+                  checked={deleteConfirmChecked}
+                  onChange={(e) => setDeleteConfirmChecked(e.target.checked)}
+                  disabled={isDeletingRecord}
+                  className="mt-0.5 w-4 h-4 rounded border-rose-400 text-rose-600 focus:ring-rose-500"
+                />
+                <span className="text-xs font-bold text-rose-900 leading-snug">
+                  Paso 1: Entiendo que esta eliminación es permanente, removerá el folio del panel y
+                  no afecta los registros forenses inmutables (<code>security_audit_logs</code>).
+                </span>
+              </label>
+
+              {/* Paso 2: Escribir el folio exacto */}
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-extrabold text-[#0f172a]">
+                  Paso 2: Escribe el folio exacto{" "}
+                  <span className="font-mono text-rose-700 select-all">{deletingTarget.folio}</span>{" "}
+                  para habilitar el borrado:
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmFolioInput}
+                  onChange={(e) => setDeleteConfirmFolioInput(e.target.value)}
+                  disabled={isDeletingRecord}
+                  placeholder={deletingTarget.folio}
+                  autoComplete="off"
+                  className="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-rose-500 focus:outline-none font-mono text-sm font-bold text-[#0f172a] bg-white"
+                />
+              </div>
+
+              {deleteErrorMsg && (
+                <div className="rounded-xl bg-rose-100 border border-rose-300 px-3.5 py-2.5 text-xs font-bold text-rose-900 flex items-start gap-2 text-left">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{deleteErrorMsg}</span>
+                </div>
+              )}
+
+              {/* Botones de acción */}
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={closeDeleteModal}
+                  disabled={isDeletingRecord}
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPermanentDelete}
+                  disabled={
+                    isDeletingRecord ||
+                    !deleteConfirmChecked ||
+                    deleteConfirmFolioInput.trim().toUpperCase() !==
+                      deletingTarget.folio.trim().toUpperCase()
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                >
+                  {isDeletingRecord ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Eliminando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-4 h-4" />
+                      <span>Eliminar Definitivamente</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { logActivity } from "./activityLogger";
 import { ESTABLISHMENTS_MOCK } from "./establishmentsMock";
+import { isAuthorizedAdminEmail } from "../config/adminAccess";
 
 /**
  * Límite oficial de pills / etiquetas secundarias de servicios clave en Pre-Registro y Ficha.
@@ -1510,12 +1511,64 @@ const STORAGE_KEYS = {
   ZERO_INIT_FLAG: "hdv_sales_fin_v13_zero_init_done",
   COUNTERS: "hdv_sales_v13_counters",
   RECEIPTS: "hdv_sales_v13_receipts",
+  DELETED_FOLIOS: "hdv_sales_v13_deleted_folios",
   FINANCE_PAYMENTS: "hdv_mock_membership_payments",
   FINANCE_EXPENSES: "hdv_mock_expenses",
   FINANCE_QUOTES: "hdv_mock_quotes",
   WHATSAPP_LEADS: "hdv_mock_whatsapp_leads",
   COMMERCIAL_PROSPECTS: "hdv_mock_commercial_prospects"
 };
+
+export function getDeletedSalesFolios(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.DELETED_FOLIOS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(
+        parsed
+          .map((f) => String(f || "").trim().toUpperCase())
+          .filter(Boolean)
+      )
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveDeletedSalesFolios(folios: string[]): string[] {
+  const unique = Array.from(
+    new Set(
+      folios
+        .map((f) => String(f || "").trim().toUpperCase())
+        .filter(Boolean)
+    )
+  ).slice(-500);
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(STORAGE_KEYS.DELETED_FOLIOS, JSON.stringify(unique));
+    } catch { }
+  }
+  return unique;
+}
+
+function buildSalesV13StatePayload(
+  counters: SalesCountersState,
+  receipts: SalesPreRegistrationReceipt[],
+  deletedFolios?: string[]
+): string {
+  const mergedDeleted = saveDeletedSalesFolios([
+    ...getDeletedSalesFolios(),
+    ...(deletedFolios || []),
+  ]);
+  return JSON.stringify({
+    counters,
+    receipts: receipts.slice(0, 500),
+    deletedFolios: mergedDeleted,
+  });
+}
 
 function pad4(num: number): string {
   return String(Math.max(1, num)).padStart(4, "0");
@@ -2049,9 +2102,17 @@ export async function syncSalesStateFromSupabase(): Promise<{
       const remoteReceipts: SalesPreRegistrationReceipt[] = Array.isArray(parsed.receipts)
         ? parsed.receipts
         : [];
+      const remoteDeletedFolios: string[] = Array.isArray(parsed.deletedFolios)
+        ? parsed.deletedFolios.map((f: any) => String(f || "").trim().toUpperCase()).filter(Boolean)
+        : [];
+      const allDeletedFolios = saveDeletedSalesFolios([
+        ...getDeletedSalesFolios(),
+        ...remoteDeletedFolios,
+      ]);
+      const deletedFolioSet = new Set(allDeletedFolios);
 
       // Combinar comprobantes remotos (Supabase) y locales priorizando el registro más reciente
-      // (en caso de empate o ausencia de marca de edición, prevalece Supabase para no revertir normalizaciones ni cambios de Gerencia)
+      // y excluyendo definitivamente cualquier folio eliminado por administración (tombstone anti-resurrección).
       const getReceiptFreshnessMs = (rec: SalesPreRegistrationReceipt): number => {
         const candidates = [
           rec.updatedAtIso,
@@ -2067,8 +2128,14 @@ export async function syncSalesStateFromSupabase(): Promise<{
       };
 
       const mergedMap = new Map<string, SalesPreRegistrationReceipt>();
-      for (const r of remoteReceipts) mergedMap.set(r.folio, r);
+      for (const r of remoteReceipts) {
+        const folioKey = String(r?.folio || "").trim().toUpperCase();
+        if (!folioKey || deletedFolioSet.has(folioKey)) continue;
+        mergedMap.set(r.folio, r);
+      }
       for (const r of localReceipts) {
+        const folioKey = String(r?.folio || "").trim().toUpperCase();
+        if (!folioKey || deletedFolioSet.has(folioKey)) continue;
         const existingRemote = mergedMap.get(r.folio);
         if (!existingRemote) {
           mergedMap.set(r.folio, r);
@@ -2116,10 +2183,11 @@ export async function syncSalesStateFromSupabase(): Promise<{
             await supabase.from("site_settings").upsert(
               {
                 setting_key: "hdv_sales_v13_state",
-                setting_value: JSON.stringify({
-                  counters: mergedCounters,
-                  receipts: mergedReceipts.slice(0, 500)
-                })
+                setting_value: buildSalesV13StatePayload(
+                  mergedCounters,
+                  mergedReceipts,
+                  allDeletedFolios
+                )
               },
               { onConflict: "setting_key" }
             );
@@ -2695,10 +2763,7 @@ export async function processSalesPreRegistration(
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters: updatedCounters,
-          receipts: updatedReceipts.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(updatedCounters, updatedReceipts)
       },
       { onConflict: "setting_key" }
     );
@@ -3191,7 +3256,7 @@ export async function suspendEstablishmentForDelinquency(params: {
       await supabase.from("site_settings").upsert(
         {
           setting_key: "hdv_sales_v13_state",
-          setting_value: JSON.stringify({ counters, receipts: updatedReceipts.slice(0, 500) }),
+          setting_value: buildSalesV13StatePayload(counters, updatedReceipts),
         },
         { onConflict: "setting_key" }
       );
@@ -3355,7 +3420,7 @@ export async function republishEstablishmentAfterPayment(params: {
       await supabase.from("site_settings").upsert(
         {
           setting_key: "hdv_sales_v13_state",
-          setting_value: JSON.stringify({ counters, receipts: updatedReceipts.slice(0, 500) }),
+          setting_value: buildSalesV13StatePayload(counters, updatedReceipts),
         },
         { onConflict: "setting_key" }
       );
@@ -3486,7 +3551,7 @@ export async function updateReceiptFinancialStatus(
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({ counters, receipts: updated.slice(0, 500) })
+        setting_value: buildSalesV13StatePayload(counters, updated)
       },
       { onConflict: "setting_key" }
     );
@@ -3730,10 +3795,7 @@ export async function updateSalesPreRegistrationReceipt(
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters,
-          receipts: updatedList.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(counters, updatedList)
       },
       { onConflict: "setting_key" }
     );
@@ -4395,10 +4457,7 @@ export async function createOrUpdatePreloadedInvitation(
       await supabase.from("site_settings").upsert(
         {
           setting_key: "hdv_sales_v13_state",
-          setting_value: JSON.stringify({
-            counters: updatedCounters,
-            receipts: updatedReceipts.slice(0, 500)
-          })
+          setting_value: buildSalesV13StatePayload(updatedCounters, updatedReceipts)
         },
         { onConflict: "setting_key" }
       );
@@ -4539,10 +4598,7 @@ export async function createOrUpdatePreloadedInvitation(
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters: updatedCounters,
-          receipts: updatedReceipts.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(updatedCounters, updatedReceipts)
       },
       { onConflict: "setting_key" }
     );
@@ -4819,10 +4875,7 @@ export async function confirmPreloadedPreRegistration(
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters: updatedCounters,
-          receipts: updatedReceipts.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(updatedCounters, updatedReceipts)
       },
       { onConflict: "setting_key" }
     );
@@ -4993,10 +5046,7 @@ export async function submitClientDraftPreRegistration(
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters: latestCounters,
-          receipts: updatedReceipts.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(latestCounters, updatedReceipts)
       },
       { onConflict: "setting_key" }
     );
@@ -5105,10 +5155,7 @@ export async function verifyPreRegistrationByAdmin(params: {
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters: updatedCounters,
-          receipts: updatedReceipts.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(updatedCounters, updatedReceipts)
       },
       { onConflict: "setting_key" }
     );
@@ -5189,10 +5236,7 @@ export async function togglePreRegistrationHdvSeal(params: {
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters,
-          receipts: updatedReceipts.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(counters, updatedReceipts)
       },
       { onConflict: "setting_key" }
     );
@@ -5302,10 +5346,7 @@ export async function revertPreRegistrationToAgentPending(params: {
     await supabase.from("site_settings").upsert(
       {
         setting_key: "hdv_sales_v13_state",
-        setting_value: JSON.stringify({
-          counters: updatedCounters,
-          receipts: updatedReceipts.slice(0, 500)
-        })
+        setting_value: buildSalesV13StatePayload(updatedCounters, updatedReceipts)
       },
       { onConflict: "setting_key" }
     );
@@ -5394,4 +5435,419 @@ export async function ensureWakuLodgePreloadedInvitation(): Promise<SalesPreRegi
     modality: "exclusivo_prestigio",
     planId: wakuTemplate.planId
   });
+}
+
+export interface LinkedEstablishmentSummary {
+  id: number;
+  name: string;
+  slug: string;
+  status: string | null;
+}
+
+/**
+ * Busca si un Pre-Registro tiene una ficha vinculada en `public.establishments`
+ * (por `establishmentId` real o por `slug` canónico) para mostrarlo con transparencia
+ * en el modal de doble confirmación antes de eliminar.
+ */
+export async function findLinkedEstablishmentForPreRegistration(
+  receipt: Pick<
+    SalesPreRegistrationReceipt,
+    "folio" | "establishmentId" | "establishmentSlug" | "establishmentTitle"
+  >
+): Promise<LinkedEstablishmentSummary | null> {
+  const numericId =
+    typeof receipt.establishmentId === "number" &&
+    receipt.establishmentId > 0 &&
+    receipt.establishmentId < 900000
+      ? receipt.establishmentId
+      : null;
+
+  if (numericId) {
+    const { data } = await supabase
+      .from("establishments")
+      .select("id, name, slug, status")
+      .eq("id", numericId)
+      .maybeSingle();
+    if (data?.id) {
+      return {
+        id: Number(data.id),
+        name: String(data.name || receipt.establishmentTitle),
+        slug: String(data.slug || receipt.establishmentSlug || ""),
+        status: data.status ? String(data.status) : null,
+      };
+    }
+  }
+
+  const slugCandidates = Array.from(
+    new Set(
+      [
+        receipt.establishmentSlug,
+        resolveConsistentEstablishmentSlug(
+          receipt.establishmentSlug,
+          receipt.establishmentTitle,
+          receipt.folio
+        ),
+      ]
+        .map((s) => String(s || "").trim().toLowerCase())
+        .filter(Boolean)
+    )
+  );
+
+  for (const candidate of slugCandidates) {
+    const { data } = await supabase
+      .from("establishments")
+      .select("id, name, slug, status")
+      .eq("slug", candidate)
+      .maybeSingle();
+    if (data?.id) {
+      return {
+        id: Number(data.id),
+        name: String(data.name || receipt.establishmentTitle),
+        slug: String(data.slug || candidate),
+        status: data.status ? String(data.status) : null,
+      };
+    }
+  }
+
+  return null;
+}
+
+export interface DeletePreRegistrationResult {
+  ok: boolean;
+  deletedFolio: string;
+  deletedEstablishmentId: number | null;
+  cleanedTables: string[];
+  warnings: string[];
+}
+
+/**
+ * Eliminación definitiva de un Pre-Registro individual (EXCLUSIVO ADMIN ESTRICTO).
+ * - Remueve el folio de `public.site_settings` (`hdv_sales_v13_state`) y lo registra en
+ *   `deletedFolios` (tombstone anti-resurrección frente a cachés locales antiguos).
+ * - Limpia referencias comerciales/financieras del folio (`membership_payments`, `quotes`,
+ *   `whatsapp_leads`, `commercial_prospects`, `properties`/`property_units`).
+ * - Si `deleteLinkedEstablishment = true` y existe fila vinculada en `public.establishments`,
+ *   realiza pre-cleanup ordenado de tablas hijas (`establishment_images`, `rooms`, `bookings`,
+ *   `reviews`, `discount_codes`, `establishment_calendar_events`, `pos_charges`,
+ *   `hotel_finance_transactions`, desvincula `support_tickets`) antes de borrar `establishments`
+ *   para evitar errores de llave foránea (`23503`).
+ * - Respeta intacta la inmutabilidad forense de `public.security_audit_logs` (`SEALED NO-DELETE`).
+ */
+export async function deletePreRegistrationPermanently(params: {
+  folio: string;
+  deleteLinkedEstablishment?: boolean;
+  adminEmail?: string | null;
+}): Promise<DeletePreRegistrationResult> {
+  const cleanFolio = String(params.folio || "").trim();
+  const folioUpper = cleanFolio.toUpperCase();
+  if (!folioUpper) {
+    throw new Error("Folio inválido para eliminación.");
+  }
+
+  // 1. Verificación estricta de sesión administrativa real en Supabase
+  const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
+  const sessionEmail = String(
+    sessionData?.session?.user?.email || params.adminEmail || ""
+  )
+    .trim()
+    .toLowerCase();
+
+  if (sessionErr || !sessionData?.session || !isAuthorizedAdminEmail(sessionEmail)) {
+    throw new Error(
+      "Acción bloqueada: solo administradores estrictos autorizados pueden eliminar pre-registros."
+    );
+  }
+
+  // 2. Sincronizar estado vigente desde Supabase antes de mutar para evitar sobrescrituras concurrentes
+  const synced = await syncSalesStateFromSupabase().catch(() => null);
+  const currentReceipts = Array.isArray(synced?.receipts)
+    ? synced!.receipts
+    : getSalesReceipts();
+  const currentCounters = synced?.counters || getSalesCounters();
+
+  const targetReceipt = currentReceipts.find(
+    (r) => String(r.folio || "").trim().toUpperCase() === folioUpper
+  );
+
+  if (!targetReceipt) {
+    throw new Error(`No se encontró el pre-registro con folio ${cleanFolio}.`);
+  }
+
+  const targetSlug = String(
+    targetReceipt.establishmentSlug ||
+      resolveConsistentEstablishmentSlug(
+        targetReceipt.establishmentSlug,
+        targetReceipt.establishmentTitle,
+        targetReceipt.folio
+      )
+  )
+    .trim()
+    .toLowerCase();
+
+  const cleanedTables: string[] = [];
+  const warnings: string[] = [];
+  let deletedEstablishmentId: number | null = null;
+
+  // Helper seguro para cleanup previo de tablas hijas (ignora solo si tabla/columna opcional no existe)
+  const runSafeCleanup = async (
+    tableLabel: string,
+    operation: () => PromiseLike<{ error: any }>
+  ) => {
+    try {
+      const { error } = await operation();
+      if (!error) {
+        if (!cleanedTables.includes(tableLabel)) cleanedTables.push(tableLabel);
+        return;
+      }
+      const code = String(error?.code || "");
+      const msg = String(error?.message || "");
+      const isMissingTableOrCol =
+        code === "42P01" ||
+        code === "42703" ||
+        code === "PGRST205" ||
+        code === "PGRST204" ||
+        /does not exist|Could not find the table/i.test(msg);
+      if (!isMissingTableOrCol) {
+        warnings.push(`${tableLabel}: ${msg || code}`);
+      }
+    } catch (err: any) {
+      warnings.push(`${tableLabel}: ${String(err?.message || err)}`);
+    }
+  };
+
+  // 3. Limpiar referencias comerciales/financieras asociadas a este folio en Supabase
+  await runSafeCleanup("membership_payments", () =>
+    supabase
+      .from("membership_payments")
+      .delete()
+      .ilike("payment_reference", `%${cleanFolio}%`)
+  );
+
+  if (targetReceipt.invoiceNumber) {
+    await runSafeCleanup("quotes", () =>
+      supabase
+        .from("quotes")
+        .delete()
+        .eq("quote_number", targetReceipt.invoiceNumber as string)
+    );
+  }
+  await runSafeCleanup("quotes", () =>
+    supabase.from("quotes").delete().ilike("notes", `%${cleanFolio}%`)
+  );
+
+  await runSafeCleanup("whatsapp_leads", () =>
+    supabase.from("whatsapp_leads").delete().ilike("notes", `%${cleanFolio}%`)
+  );
+
+  await runSafeCleanup("commercial_prospects", () =>
+    supabase
+      .from("commercial_prospects")
+      .delete()
+      .ilike("notes", `%${cleanFolio}%`)
+  );
+  await runSafeCleanup("commercial_prospects", () =>
+    supabase
+      .from("commercial_prospects")
+      .delete()
+      .eq("contract_url", `/verificar-registro/${cleanFolio}`)
+  );
+
+  // 4. Si se solicitó eliminar también la ficha vinculada en `public.establishments`,
+  //    limpiar tablas dependientes en orden seguro para evitar error 23503 (foreign_key_violation)
+  if (params.deleteLinkedEstablishment !== false) {
+    const linkedEst = await findLinkedEstablishmentForPreRegistration(targetReceipt);
+    if (linkedEst?.id) {
+      const estId = linkedEst.id;
+
+      // Tablas hijas con FK hacia establishments(id) que pueden no tener ON DELETE CASCADE en esquemas previos
+      await runSafeCleanup("establishment_images", () =>
+        supabase.from("establishment_images").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("rooms", () =>
+        supabase.from("rooms").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("bookings", () =>
+        supabase.from("bookings").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("reviews", () =>
+        supabase.from("reviews").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("discount_codes", () =>
+        supabase.from("discount_codes").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("establishment_calendar_events", () =>
+        supabase.from("establishment_calendar_events").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("pos_charges", () =>
+        supabase.from("pos_charges").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("hotel_finance_transactions", () =>
+        supabase.from("hotel_finance_transactions").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("support_tickets", () =>
+        supabase
+          .from("support_tickets")
+          .update({ establishment_id: null })
+          .eq("establishment_id", estId)
+      );
+      await runSafeCleanup("whatsapp_leads", () =>
+        supabase.from("whatsapp_leads").delete().eq("establishment_id", estId)
+      );
+      await runSafeCleanup("membership_payments", () =>
+        supabase
+          .from("membership_payments")
+          .delete()
+          .eq("establishment_id", String(estId))
+      );
+      if (targetSlug) {
+        await runSafeCleanup("membership_payments", () =>
+          supabase
+            .from("membership_payments")
+            .delete()
+            .eq("establishment_id", targetSlug)
+        );
+      }
+
+      const { error: estDeleteError } = await supabase
+        .from("establishments")
+        .delete()
+        .eq("id", estId);
+
+      if (estDeleteError) {
+        throw new Error(
+          `No se pudo eliminar la ficha vinculada #${estId} en public.establishments (${estDeleteError.code || "DB"}): ${estDeleteError.message}`
+        );
+      }
+      deletedEstablishmentId = estId;
+      cleanedTables.push("establishments");
+    }
+
+    // Limpiar copia opcional en `properties` / `property_units` si existe con ese slug
+    if (targetSlug) {
+      try {
+        const { data: propRow } = await supabase
+          .from("properties")
+          .select("id")
+          .eq("slug", targetSlug)
+          .maybeSingle();
+        if (propRow?.id) {
+          await runSafeCleanup("property_units", () =>
+            supabase.from("property_units").delete().eq("property_id", propRow.id)
+          );
+          await runSafeCleanup("properties", () =>
+            supabase.from("properties").delete().eq("id", propRow.id)
+          );
+        }
+      } catch {
+        // Tabla `properties` opcional
+      }
+    }
+  }
+
+  // 5. Remover el pre-registro de `hdv_sales_v13_state` en Supabase (`public.site_settings`)
+  //    y sellar el folio en `deletedFolios` para impedir su resurrección desde cachés locales.
+  const remainingReceipts = currentReceipts.filter(
+    (r) => String(r.folio || "").trim().toUpperCase() !== folioUpper
+  );
+  const updatedCounters: SalesCountersState = {
+    ...currentCounters,
+    // Mantener contadores correlativos históricos monotónicos para no reutilizar folios ya emitidos
+    preRegCounter: Math.max(currentCounters.preRegCounter, remainingReceipts.length),
+    foundersCounter: computeUnifiedExoneratedQuotaCount(remainingReceipts, 0),
+    exoneratedCounter: Math.max(
+      currentCounters.exoneratedCounter,
+      remainingReceipts.filter((r) => r.financialStatus === "exonerado").length
+    ),
+    invoiceCounter: Math.max(
+      currentCounters.invoiceCounter,
+      remainingReceipts.filter((r) => r.invoiceNumber !== null).length
+    ),
+  };
+
+  const nextDeletedFolios = saveDeletedSalesFolios([
+    ...getDeletedSalesFolios(),
+    folioUpper,
+  ]);
+  const serializedState = buildSalesV13StatePayload(
+    updatedCounters,
+    remainingReceipts,
+    nextDeletedFolios
+  );
+
+  const { error: settingsError } = await supabase.from("site_settings").upsert(
+    {
+      setting_key: "hdv_sales_v13_state",
+      setting_value: serializedState,
+    },
+    { onConflict: "setting_key" }
+  );
+
+  if (settingsError) {
+    throw new Error(
+      `No se pudo guardar la eliminación en Supabase (public.site_settings): ${settingsError.message}`
+    );
+  }
+  cleanedTables.push("site_settings");
+
+  // 6. Sincronizar localStorage sin dejar rastros huérfanos del folio eliminado
+  if (typeof window !== "undefined") {
+    localStorage.setItem(STORAGE_KEYS.COUNTERS, JSON.stringify(updatedCounters));
+    localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(remainingReceipts));
+
+    const filterLocalArray = (key: string, matcher: (row: any) => boolean) => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return;
+        localStorage.setItem(key, JSON.stringify(arr.filter((row) => !matcher(row))));
+      } catch { }
+    };
+
+    filterLocalArray(STORAGE_KEYS.FINANCE_PAYMENTS, (p) => {
+      const ref = String(p?.payment_reference || p?.folio_preregistro || "").toUpperCase();
+      return ref.includes(folioUpper);
+    });
+    filterLocalArray(STORAGE_KEYS.FINANCE_QUOTES, (q) => {
+      const num = String(q?.quote_number || q?.quoteNumber || "").toUpperCase();
+      const notes = String(q?.notes || q?.title || "").toUpperCase();
+      return (
+        (Boolean(targetReceipt.invoiceNumber) &&
+          num === String(targetReceipt.invoiceNumber).toUpperCase()) ||
+        notes.includes(folioUpper)
+      );
+    });
+    filterLocalArray(STORAGE_KEYS.WHATSAPP_LEADS, (l) => {
+      const text = `${l?.notes || ""} ${l?.interest || ""}`.toUpperCase();
+      return text.includes(folioUpper);
+    });
+    filterLocalArray(STORAGE_KEYS.COMMERCIAL_PROSPECTS, (c) => {
+      const text = `${c?.notes || ""} ${c?.contract_url || ""} ${c?.contractUrl || ""}`.toUpperCase();
+      return text.includes(folioUpper);
+    });
+
+    window.dispatchEvent(new Event("hdv_sales_v13_updated"));
+  }
+
+  // 7. Dejar registro auditable no destructivo de la eliminación
+  try {
+    await logActivity(
+      sessionData?.session?.user?.id || null,
+      sessionEmail,
+      "DELETE_PREREGISTRATION",
+      `Eliminación definitiva de pre-registro ${cleanFolio} (${targetReceipt.establishmentTitle}, slug: ${targetSlug}${
+        deletedEstablishmentId ? `, ficha establishments #${deletedEstablishmentId}` : ""
+      }). Tablas limpiadas: ${cleanedTables.join(", ")}${
+        warnings.length > 0 ? ` | Avisos: ${warnings.join(" ; ")}` : ""
+      }`
+    );
+  } catch { }
+
+  return {
+    ok: true,
+    deletedFolio: cleanFolio,
+    deletedEstablishmentId,
+    cleanedTables,
+    warnings,
+  };
 }
