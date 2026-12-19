@@ -693,7 +693,7 @@ export function CustomPageViewer() {
                   <span className="text-[10px] font-black text-[#FF0096] uppercase tracking-wider block">INVENTARIO MULTICANAL</span>
                   <h3 className="text-base font-bold text-slate-900 font-serif">Channel Manager & PMS Sync</h3>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Sincronización automatizada de disponibilidad, tarifas y calendarios entre Booking, Airbnb y la central directa sin comisiones.
+                    Sincronización de disponibilidad, tarifas y calendarios mediante enlaces iCal estándar junto a tu central directa sin comisiones.
                   </p>
                 </div>
                 <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-slate-500">

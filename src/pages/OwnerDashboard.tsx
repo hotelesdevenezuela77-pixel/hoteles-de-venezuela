@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import type { ICalSyncConfig, ICalSyncLog } from "@/types/modules";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "../lib/auth";
 import { isStrictAdminUser } from "../config/adminAccess";
@@ -295,9 +296,41 @@ function getReservationSourceMeta(source?: string | null): { label: string; badg
     return { label: "Airbnb", badgeClass: "bg-[#FF0096] text-white" };
   }
   if (s === "ota" || s.includes("canal") || s.includes("expedia")) {
-    return { label: "Canal Sincronizado", badgeClass: "bg-[#9B00CC] text-white" };
+    return { label: "Canal Externo", badgeClass: "bg-[#9B00CC] text-white" };
   }
   return { label: "Web / Ficha", badgeClass: "bg-slate-500 text-white" };
+}
+
+function isValidExternalChannelUrl(url?: string | null): boolean {
+  const raw = String(url || "").trim();
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isExternalChannelSynced(config: ICalSyncConfig): boolean {
+  if (!String(config.sync_name || "").trim()) return false;
+  if (!isValidExternalChannelUrl(config.sync_url)) return false;
+  if (!config.last_synced_at) return false;
+  const ts = Date.parse(String(config.last_synced_at));
+  return Number.isFinite(ts) && ts > 0;
+}
+
+function formatExternalSyncTimestamp(iso?: string | null): string {
+  if (!iso) return "Sin sincronización registrada";
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return "Sin sincronización registrada";
+  return dt.toLocaleString("es-VE", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function calculateNightsBetween(startStr: string, endStr: string): number {
@@ -1234,9 +1267,10 @@ export function OwnerDashboard() {
   const [invoices, setInvoices] = useState<any[]>([]);
   const [liquidations, setLiquidations] = useState<any[]>([]);
 
-  // OTA Channel Manager sync state
+  // Real External Channel Manager (iCal) state loaded strictly from Supabase (zero mock channels)
+  const [icalChannels, setIcalChannels] = useState<ICalSyncConfig[]>([]);
   const [otaSyncing, setOtaSyncing] = useState(false);
-  const [otaLogs, setOtaLogs] = useState<any[]>([]);
+  const [otaLogs, setOtaLogs] = useState<Array<ICalSyncLog & { channel_name: string }>>([]);
 
   // Guest reviews list state
   const [reviews, setReviews] = useState<any[]>([]);
@@ -2232,6 +2266,73 @@ export function OwnerDashboard() {
       }));
       setInvoices(mappedInvoices);
 
+      // 6b. Fetch real external iCal channel integrations & sync logs from Supabase (zero hardcoded OTAs)
+      try {
+        const { data: icalData, error: icalError } = await supabase
+          .from("ical_sync_configs")
+          .select("*")
+          .in("establishment_id", queryEstIds)
+          .order("created_at", { ascending: false });
+
+        if (!icalError && Array.isArray(icalData) && icalData.length > 0) {
+          const validConfigs: ICalSyncConfig[] = icalData
+            .filter(
+              (cfg: any) =>
+                Boolean(String(cfg?.sync_name || "").trim()) &&
+                isValidExternalChannelUrl(cfg?.sync_url)
+            )
+            .map((cfg: any) => ({
+              id: String(cfg.id),
+              establishment_id: mapDbEstIdToTargetId(cfg.establishment_id),
+              room_id: Number(cfg.room_id || 0),
+              sync_url: String(cfg.sync_url).trim(),
+              sync_name: String(cfg.sync_name).trim(),
+              direction:
+                cfg.direction === "export" || cfg.direction === "both" ? cfg.direction : "import",
+              last_synced_at: cfg.last_synced_at ? String(cfg.last_synced_at) : null,
+              created_at: String(cfg.created_at || new Date().toISOString()),
+            }));
+
+          setIcalChannels(validConfigs);
+
+          const configIds = validConfigs.map((c) => c.id);
+          const channelNameById = new Map(validConfigs.map((c) => [c.id, c.sync_name]));
+          if (configIds.length > 0) {
+            const { data: logsData, error: logsErr } = await supabase
+              .from("ical_sync_logs")
+              .select("*")
+              .in("config_id", configIds)
+              .order("created_at", { ascending: false })
+              .limit(30);
+
+            if (!logsErr && Array.isArray(logsData)) {
+              setOtaLogs(
+                logsData.map((log: any) => ({
+                  id: String(log.id),
+                  config_id: String(log.config_id),
+                  status: log.status === "failed" ? "failed" : "success",
+                  error_message: log.error_message ? String(log.error_message) : null,
+                  items_processed: Number(log.items_processed || 0),
+                  created_at: String(log.created_at || new Date().toISOString()),
+                  channel_name: channelNameById.get(String(log.config_id)) || "Canal iCal",
+                }))
+              );
+            } else {
+              setOtaLogs([]);
+            }
+          } else {
+            setOtaLogs([]);
+          }
+        } else {
+          setIcalChannels([]);
+          setOtaLogs([]);
+        }
+      } catch (icalErr) {
+        console.warn("Error fetching real ical_sync_configs:", icalErr);
+        setIcalChannels([]);
+        setOtaLogs([]);
+      }
+
       // 7. Liquidations report aligned strictly to 0% commissions model (100% net for establishment)
       const confirmedRevenue = combinedRes
         .filter(r => r.status === "confirmed")
@@ -3111,7 +3212,15 @@ export function OwnerDashboard() {
       window.dispatchEvent(new CustomEvent("hdv_reservations_updated"));
     }
 
-    alert(`Actualización masiva programada con éxito:\n\nAcción: ${bulkAction === "rate" ? `Modificar tarifa a $${bulkRate} USD` : bulkAction === "lock" ? "Bloquear fechas (En mantenimiento)" : "Desbloquear fechas"}\nPeriodo: Del ${bulkStart} al ${bulkEnd}\n\nLos canales de venta vinculados (Airbnb/Booking.com) han sido sincronizados.`);
+    const syncedForCurrentEst = icalChannels.filter(
+      (ch) => Number(ch.establishment_id) === estId && isExternalChannelSynced(ch)
+    );
+    const channelSummary =
+      syncedForCurrentEst.length > 0
+        ? `Canales externos conectados y sincronizados: ${syncedForCurrentEst.map((c) => c.sync_name).join(", ")}.`
+        : "Sin canales externos conectados: el cambio fue guardado directamente en tu calendario local de Hoteles de Venezuela (0% comisiones).";
+
+    alert(`Actualización guardada en Hoteles de Venezuela:\n\nAcción: ${bulkAction === "rate" ? `Modificar tarifa a $${bulkRate} USD` : bulkAction === "lock" ? "Bloquear fechas (En mantenimiento)" : "Desbloquear fechas"}\nPeriodo: Del ${bulkStart} al ${bulkEnd}\n\n${channelSummary}`);
     setBulkRate("");
     setBulkStart("");
     setBulkEnd("");
@@ -3433,18 +3542,14 @@ export function OwnerDashboard() {
     alert("Respuesta guardada con éxito en la plataforma.");
   };
 
-  // OTA Sincronizador handler
-  const handleSyncOTAs = () => {
+  // Refrescar estado real de canales externos iCal desde Supabase (sin simulaciones ni datos mock)
+  const handleSyncOTAs = async () => {
     setOtaSyncing(true);
-    setTimeout(() => {
+    try {
+      await fetchDashboardData();
+    } finally {
       setOtaSyncing(false);
-      setOtaLogs([
-        { id: 1, channel: "Booking.com", status: "success", timestamp: "Justo ahora" },
-        { id: 2, channel: "Airbnb", status: "success", timestamp: "Justo ahora" },
-        { id: 3, channel: "Expedia", status: "success", timestamp: "Justo ahora" }
-      ]);
-      alert("Sincronización de tarifas e inventario completada de forma segura con Booking.com, Airbnb y Expedia.");
-    }, 1500);
+    }
   };
 
   // Reply lead with Script helper
@@ -4157,6 +4262,20 @@ export function OwnerDashboard() {
   const establishmentReservations = (reservations || []).filter(
     r => !activeEstablishment?.id || Number(r.establishment_id) === Number(activeEstablishment.id)
   );
+  // Canales externos iCal reales de este establecimiento (cargados exclusivamente desde Supabase `ical_sync_configs`)
+  const establishmentIcalChannels = (icalChannels || []).filter(
+    (ch) =>
+      Boolean(activeEstablishment?.id) &&
+      Number(ch.establishment_id) === Number(activeEstablishment.id) &&
+      Boolean(String(ch.sync_name || "").trim()) &&
+      isValidExternalChannelUrl(ch.sync_url)
+  );
+  const syncedExternalChannels = establishmentIcalChannels.filter(isExternalChannelSynced);
+  const establishmentOtaLogs = (() => {
+    const allowedIds = new Set(establishmentIcalChannels.map((c) => String(c.id)));
+    if (allowedIds.size === 0) return [];
+    return otaLogs.filter((log) => allowedIds.has(String(log.config_id)));
+  })();
   const establishmentLeads = (leads || []).filter((l) => {
     if (!activeEstablishment?.id && !activeEstablishment?.slug) return true;
     const sameId =
@@ -5661,7 +5780,7 @@ export function OwnerDashboard() {
                   <div>
                     <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Bandeja de Solicitudes Recibidas & Reservas Confirmadas</h3>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Centraliza reservas entrantes desde tu ficha web, WhatsApp y canales sincronizados, además de tus <strong>reservas manuales de recepción o teléfono</strong> (0% comisiones).
+                      Centraliza reservas entrantes desde tu ficha web, WhatsApp{syncedExternalChannels.length > 0 ? " y canales externos sincronizados" : ""}, además de tus <strong>reservas manuales de recepción o teléfono</strong> (0% comisiones).
                     </p>
                   </div>
                 </div>
@@ -5901,23 +6020,78 @@ export function OwnerDashboard() {
                         type="submit"
                         className="w-full sm:w-auto px-6 py-2.5 bg-brand-turquesa hover:bg-brand-turquesa/90 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-colors cursor-pointer"
                       >
-                        Aplicar en Canales y Guardar
+                        {syncedExternalChannels.length > 0
+                          ? "Aplicar en Canales y Guardar"
+                          : bulkAction === "rate"
+                          ? "Guardar tarifa"
+                          : bulkAction === "lock"
+                          ? "Guardar bloqueo de fechas"
+                          : "Desbloquear fechas"}
                       </button>
                     </form>
                   </div>
 
-                  {/* Sync logs */}
-                  <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-sm text-left">
-                    <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-3">Canales de Reserva Conectados</h4>
-                    <div className="space-y-3">
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="font-bold text-slate-400">Booking.com</span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
-                      </div>
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="font-bold text-slate-400">Airbnb</span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs"><Check className="w-3 h-3 text-white" /> Sincronizado</span>
-                      </div>
+                  {/* Canales externos conectados (datos reales desde Supabase `ical_sync_configs`, cero mocks) */}
+                  <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-sm text-left flex flex-col justify-between gap-4">
+                    <div>
+                      <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-3">
+                        Canales de Reserva Conectados
+                      </h4>
+
+                      {establishmentIcalChannels.length === 0 ? (
+                        <div className="rounded-2xl bg-slate-50 border border-dashed border-slate-200 p-4 space-y-2.5">
+                          <div className="flex items-center gap-2 text-xs font-extrabold text-slate-600">
+                            <Globe className="w-4 h-4 text-slate-400 shrink-0" />
+                            <span>Sin canales externos conectados</span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 leading-relaxed">
+                            Tus tarifas y disponibilidad operan directamente en Hoteles de Venezuela (0% comisiones). Conecta calendarios iCal externos solo si lo necesitas.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTab("marketing");
+                              setMarketingSubTab("channel-manager");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-cyan-50 text-[#0f172a] border border-slate-200 hover:border-[#00C8D4] text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer"
+                          >
+                            <RefreshCw className="w-3 h-3 text-[#00C8D4]" />
+                            <span>Configurar en Channel Manager</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          {establishmentIcalChannels.map((ch) => {
+                            const synced = isExternalChannelSynced(ch);
+                            return (
+                              <div
+                                key={ch.id}
+                                className="flex justify-between items-start gap-2 text-xs pb-2.5 border-b border-slate-100 last:border-b-0 last:pb-0"
+                              >
+                                <div className="min-w-0">
+                                  <span className="font-bold text-slate-700 block truncate">
+                                    {ch.sync_name}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 block truncate">
+                                    {synced
+                                      ? `Última sync: ${formatExternalSyncTimestamp(ch.last_synced_at)}`
+                                      : "URL configurada · Sin sincronización confirmada"}
+                                  </span>
+                                </div>
+                                {synced ? (
+                                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black inline-flex items-center gap-1 shadow-2xs shrink-0">
+                                    <Check className="w-3 h-3 text-white" /> Sincronizado
+                                  </span>
+                                ) : (
+                                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-black inline-flex items-center gap-1 shrink-0">
+                                    <Clock className="w-3 h-3 text-amber-600" /> Pendiente
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -7285,55 +7459,133 @@ export function OwnerDashboard() {
             {/* CHANNEL MANAGER SUB-TAB */}
             {marketingSubTab === "channel-manager" && (
               <div className="space-y-6">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">OTA Channel Manager & Distribución</h3>
+                <div className="flex flex-wrap justify-between items-center gap-3">
+                  <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">
+                    Channel Manager iCal & Distribución
+                  </h3>
                   <button
+                    type="button"
                     onClick={handleSyncOTAs}
-                    disabled={otaSyncing}
-                    className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-md cursor-pointer uppercase font-sans tracking-wide"
+                    disabled={otaSyncing || establishmentIcalChannels.length === 0}
+                    className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 shadow-md cursor-pointer uppercase font-sans tracking-wide disabled:opacity-45 disabled:cursor-not-allowed"
+                    title={
+                      establishmentIcalChannels.length === 0
+                        ? "No hay canales externos iCal configurados para este establecimiento"
+                        : "Consultar estado actualizado de tus canales iCal en Supabase"
+                    }
                   >
                     <RefreshCw className={`w-4 h-4 ${otaSyncing ? "animate-spin" : ""}`} />
-                    <span>{otaSyncing ? "Sincronizando..." : "Sincronizar Canales"}</span>
+                    <span>
+                      {otaSyncing
+                        ? "Actualizando..."
+                        : establishmentIcalChannels.length === 0
+                        ? "Sin canales configurados"
+                        : "Actualizar Estado de Canales"}
+                    </span>
                   </button>
                 </div>
 
                 <div className="bg-[#0e011f] border border-white/5 rounded-3xl p-6 text-white grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-                  <div className="md:col-span-2 space-y-2">
-                    <span className="px-2.5 py-0.5 bg-brand-turquesa text-white rounded-full text-[9px] font-black uppercase tracking-wider">Channel Manager Activo</span>
-                    <h4 className="text-xl font-black font-serif">Conexión de Calendarios Bidireccional</h4>
+                  <div className="md:col-span-2 space-y-2 text-left">
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider inline-block ${
+                        syncedExternalChannels.length > 0
+                          ? "bg-emerald-500 text-white"
+                          : "bg-white/15 text-slate-200 border border-white/20"
+                      }`}
+                    >
+                      {syncedExternalChannels.length > 0
+                        ? `${syncedExternalChannels.length} Canal(es) Sincronizado(s)`
+                        : "Sin canales externos conectados"}
+                    </span>
+                    <h4 className="text-xl font-black font-serif">
+                      Conexión de Calendarios iCal
+                    </h4>
                     <p className="text-xs text-gray-300 leading-relaxed">
-                      Sincronice sus tarifas base y el inventario disponible en tiempo real con canales mundiales a través del formato estándar iCal.
+                      {establishmentIcalChannels.length > 0
+                        ? "Mostrando únicamente integraciones reales registradas en Supabase (ical_sync_configs) para este establecimiento."
+                        : "Este establecimiento aún no posee enlaces iCal externos registrados en base de datos. Todas tus reservas se gestionan directamente en Hoteles de Venezuela (0% comisiones)."}
                     </p>
                   </div>
-                  <div className="md:col-span-1 flex justify-center gap-4">
-                    <div className="px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-center">
-                      <span className="text-xs font-black tracking-wide text-brand-magenta block">BOOKING</span>
-                      <span className="text-[9px] text-green-400 mt-1 block">CONECTADO</span>
-                    </div>
-                    <div className="px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-center">
-                      <span className="text-xs font-black tracking-wide text-brand-turquesa block">AIRBNB</span>
-                      <span className="text-[9px] text-green-400 mt-1 block">CONECTADO</span>
-                    </div>
+                  <div className="md:col-span-1 flex flex-wrap justify-center md:justify-end gap-3">
+                    {establishmentIcalChannels.length === 0 ? (
+                      <div className="px-4 py-3.5 bg-white/5 border border-white/10 rounded-2xl text-center w-full sm:w-auto">
+                        <span className="text-xs font-black tracking-wide text-slate-200 block">
+                          0 CANALES EXTERNOS
+                        </span>
+                        <span className="text-[10px] text-slate-400 mt-1 block">
+                          Solo canal directo HDV activo
+                        </span>
+                      </div>
+                    ) : (
+                      establishmentIcalChannels.map((ch) => {
+                        const synced = isExternalChannelSynced(ch);
+                        return (
+                          <div
+                            key={ch.id}
+                            className="px-4 py-3 bg-white/5 border border-white/10 rounded-2xl text-center min-w-[125px]"
+                          >
+                            <span className="text-xs font-black tracking-wide text-[#00C8D4] block truncate max-w-[150px]">
+                              {ch.sync_name}
+                            </span>
+                            <span
+                              className={`text-[9px] font-bold mt-1 block uppercase ${
+                                synced ? "text-emerald-400" : "text-amber-300"
+                              }`}
+                            >
+                              {synced ? "SINCRONIZADO" : "PENDIENTE DE SYNC"}
+                            </span>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
 
-                {/* Logs list */}
-                <div className="space-y-4">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-gray-400">Historial Reciente de Sincronización</h4>
+                {/* Historial real desde `public.ical_sync_logs` */}
+                <div className="space-y-4 text-left">
+                  <h4 className="text-xs font-black uppercase tracking-wider text-gray-400">
+                    Historial Reciente de Sincronización
+                  </h4>
                   <div className="bg-white border border-gray-200 rounded-3xl shadow-sm overflow-hidden">
-                    <div className="divide-y divide-gray-100">
-                      {otaLogs.map(log => (
-                        <div key={log.id} className="p-4 flex justify-between items-center text-xs">
-                          <div>
-                            <span className="font-bold text-slate-400 block">{log.channel}</span>
-                            <span className="text-[10px] text-gray-400 font-semibold">{log.timestamp}</span>
+                    {establishmentOtaLogs.length === 0 ? (
+                      <div className="p-8 text-center space-y-1.5">
+                        <p className="text-xs font-bold text-slate-600">
+                          Sin registros de sincronización externa
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          Cuando conectes un calendario iCal real en Supabase, aquí verás cada ejecución verificada con su fecha y resultado.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-gray-100">
+                        {establishmentOtaLogs.map((log) => (
+                          <div key={log.id} className="p-4 flex justify-between items-center gap-3 text-xs">
+                            <div className="min-w-0">
+                              <span className="font-bold text-slate-700 block truncate">
+                                {log.channel_name}
+                              </span>
+                              <span className="text-[10px] text-gray-400 font-semibold block">
+                                {formatExternalSyncTimestamp(log.created_at)}
+                                {log.items_processed > 0 ? ` · ${log.items_processed} eventos` : ""}
+                              </span>
+                              {log.error_message && (
+                                <span className="text-[10px] text-rose-600 font-medium block mt-0.5">
+                                  {log.error_message}
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-2xs shrink-0 ${
+                                log.status === "success" ? "bg-emerald-500" : "bg-rose-500"
+                              }`}
+                            >
+                              {log.status === "success" ? "Exitoso" : "Error"}
+                            </span>
                           </div>
-                          <span className="px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-white shadow-2xs">
-                            Exitoso
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -7647,9 +7899,12 @@ export function OwnerDashboard() {
                   >
                     <option value="manual">Directa / Manual (Teléfono / Recepción)</option>
                     <option value="whatsapp">WhatsApp Directo</option>
-                    <option value="booking">Booking.com (Canal Sincronizado)</option>
-                    <option value="airbnb">Airbnb (Canal Sincronizado)</option>
-                    <option value="ota">Otro Canal Sincronizado</option>
+                    {syncedExternalChannels.map((ch) => (
+                      <option key={ch.id} value="ota">
+                        {ch.sync_name} (Sincronizado)
+                      </option>
+                    ))}
+                    <option value="ota">Otro canal externo (registro manual)</option>
                   </select>
                 </div>
               </div>
