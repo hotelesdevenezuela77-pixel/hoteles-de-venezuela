@@ -370,6 +370,14 @@ async function generateSitemap() {
       "REPORTAJE_TOP10",
       "Article + ItemList + BreadcrumbList"
     );
+    addUrlEntry(
+      "/reportajes/10-posadas-exclusivas-en-venezuela",
+      "0.8",
+      "monthly",
+      today,
+      "REPORTAJE_TOP10",
+      "Article + ItemList + BreadcrumbList"
+    );
 
     try {
       const { data: editorialReportRows = [] } = await supabase

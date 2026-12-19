@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { SeoHead } from "@/components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock } from "@/components/seo/ClusterAuthorityCtaBlock";
+import { TopEditorialReportsBlock } from "@/components/editorial/TopEditorialReportsBlock";
 import {
   resolveAbsoluteCanonicalUrl,
   resolveAbsoluteMediaUrl,
@@ -687,6 +688,17 @@ export function EditorialReportTemplate({
               </div>
             </div>
           </section>
+        )}
+
+        {/* Otros Reportajes Top-10 publicados (enlazado interno editorial + R2) */}
+        {!isPreviewMode && (
+          <div className="mt-12">
+            <TopEditorialReportsBlock
+              variant="compact"
+              excludeSlug={report.slug}
+              limit={3}
+            />
+          </div>
         )}
 
         {/* Retorno limpio al Home (/) dentro del clúster SEO */}

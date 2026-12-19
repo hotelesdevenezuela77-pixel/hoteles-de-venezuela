@@ -240,6 +240,7 @@ export function AdminEditorialReports() {
     });
     void qc.invalidateQueries({ queryKey: ["editorial-report-canonical"] });
     void qc.invalidateQueries({ queryKey: ["editorial-report-slug"] });
+    void qc.invalidateQueries({ queryKey: ["published-editorial-reports-block"] });
   };
 
   const handleSave = async (targetStatus?: EditorialReportStatus) => {

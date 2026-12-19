@@ -161,3 +161,47 @@ export function resolveAbsoluteMediaUrl(pathOrUrl?: string | null): string {
   if (/^https?:\/\//i.test(raw)) return raw;
   return `https://hotelesdevenezuela.com${raw.startsWith("/") ? raw : `/${raw}`}`;
 }
+
+/**
+ * Resuelve la imagen de portada para una tarjeta de Reportaje Top-10:
+ *   1. `og_image_url` personalizada si fue subida a R2 / editorial-reports
+ *   2. Primera `item.image_url` real hospedada en Cloudflare R2 dentro de `items`
+ *   3. Primera `item.fallback_image_path` específica (distinta del placeholder genérico)
+ *   4. `og_image_url` o `/images/placeholder-hdv.svg`
+ */
+export function resolveEditorialReportCoverUrl(report: Partial<EditorialReportRecord>): {
+  primaryUrl: string;
+  fallbackUrl: string;
+  r2Count: number;
+} {
+  const items = Array.isArray(report.items) ? report.items : [];
+  const r2Items = items.filter((item) => Boolean(item?.image_url && String(item.image_url).trim()));
+  const firstR2Url = r2Items.length > 0 ? String(r2Items[0].image_url).trim() : "";
+
+  const ogRaw = String(report.og_image_url || "").trim();
+  const isCustomR2Og =
+    Boolean(ogRaw) &&
+    (/\.r2\.dev\//i.test(ogRaw) ||
+      /\/media\/editorial-reports\//i.test(ogRaw) ||
+      /\/editorial-reports\//i.test(ogRaw));
+
+  const firstSpecificFallback =
+    items
+      .map((item) => String(item?.fallback_image_path || "").trim())
+      .find((p) => Boolean(p) && p !== "/images/placeholder-hdv.svg") || "";
+
+  const fallbackUrl =
+    firstSpecificFallback ||
+    (ogRaw && ogRaw !== "/images/placeholder-hdv.svg" ? ogRaw : "") ||
+    "/images/placeholder-hdv.svg";
+
+  const primaryUrl = isCustomR2Og
+    ? ogRaw
+    : firstR2Url || fallbackUrl;
+
+  return {
+    primaryUrl,
+    fallbackUrl,
+    r2Count: r2Items.length,
+  };
+}

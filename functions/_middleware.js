@@ -895,6 +895,54 @@ async function resolveRouteSeo(pathname, env) {
       };
     }
 
+    // Fallback garantizado 200 OK para el reportaje de 10 posadas exclusivas antes de ejecutar SQL
+    if (cleanPath === "/reportajes/10-posadas-exclusivas-en-venezuela") {
+      const canonical = `${BASE_URL}/reportajes/10-posadas-exclusivas-en-venezuela`;
+      const posadasTitle =
+        "10 posadas exclusivas en Venezuela: escapadas boutique, diseño y alta gastronomía";
+      const posadasDesc = clampDescription(
+        "Curaduría editorial de Hoteles de Venezuela con 10 posadas exclusivas y lodges boutique en Los Roques, Canaima, Morrocoy, Margarita, Mérida, Lara y El Hatillo. Diseño, alta gastronomía y trato directo 0 % comisiones."
+      );
+      return {
+        exists: true,
+        title: posadasTitle,
+        description: posadasDesc,
+        canonical,
+        ogImage: `${BASE_URL}/images/og-banner.jpg`,
+        ogType: "article",
+        prerender: {
+          h1: posadasTitle,
+          summary: posadasDesc,
+          paragraphs: [posadasDesc],
+          links: [
+            { href: "/", label: "Inicio · Hoteles de Venezuela" },
+            { href: "/establecimientos", label: "Hoteles y Posadas (0% Comisiones)" },
+            { href: "/destinos", label: "Explorar Destinos de Venezuela" }
+          ]
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: posadasTitle,
+            description: posadasDesc,
+            image: [`${BASE_URL}/images/og-banner.jpg`],
+            inLanguage: "es-VE",
+            mainEntityOfPage: { "@type": "WebPage", "@id": canonical }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              { "@type": "ListItem", position: 2, name: "Alojamientos", item: `${BASE_URL}/establecimientos` },
+              { "@type": "ListItem", position: 3, name: "10 posadas exclusivas en Venezuela", item: canonical }
+            ]
+          }
+        ]
+      };
+    }
+
     // Fallback garantizado 200 OK para el reportaje de fauna singular antes de ejecutar SQL
     if (cleanPath === "/reportajes/fauna-singular-de-venezuela") {
       const canonical = `${BASE_URL}/reportajes/fauna-singular-de-venezuela`;

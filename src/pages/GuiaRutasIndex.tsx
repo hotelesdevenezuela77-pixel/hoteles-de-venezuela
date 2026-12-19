@@ -9,6 +9,7 @@ import {
   type ExpeditionGuideRecord,
 } from "@/types/expeditionGuide";
 import { ExpeditionGuideCard } from "@/components/guides/ExpeditionGuideCard";
+import { TopEditorialReportsBlock } from "@/components/editorial/TopEditorialReportsBlock";
 
 export function GuiaRutasIndex() {
   const [guides, setGuides] = useState<ExpeditionGuideRecord[]>([]);
@@ -180,6 +181,11 @@ export function GuiaRutasIndex() {
             ))}
           </div>
         )}
+
+        {/* Bloque de Reportajes Top-10 publicados */}
+        <div className="pt-4">
+          <TopEditorialReportsBlock variant="compact" limit={3} />
+        </div>
       </div>
     </div>
   );

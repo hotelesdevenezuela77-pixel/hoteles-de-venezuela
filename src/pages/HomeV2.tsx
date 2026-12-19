@@ -28,6 +28,7 @@ import { InteractiveDestinationsGallery } from "../components/homeV2/Interactive
 import { AnimatedReviewsSection } from "../components/home/AnimatedReviewsSection";
 import { DirectBookingAuthorityBanner } from "../components/homeV2/DirectBookingAuthorityBanner";
 import { B2BOwnerBannerV2 } from "../components/homeV2/B2BOwnerBannerV2";
+import { TopEditorialReportsBlock } from "../components/editorial/TopEditorialReportsBlock";
 import { SeoHead } from "../components/seo/SeoHead";
 
 import {
@@ -937,6 +938,9 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
           </div>
         </div>
       </section>
+
+      {/* 9B. REPORTAJES TOP-10 DE VENEZUELA (Alimentado desde public.editorial_reports + R2) */}
+      <TopEditorialReportsBlock variant="home" limit={6} />
 
       {/* 10. DESCUBRE VENEZUELA: TIPS DE VIAJE & REPORTAJES (Consejos de Turismo & Guías) */}
       <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 space-y-10">

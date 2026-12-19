@@ -22,6 +22,11 @@ import {
   FAUNA_SINGULAR_CANONICAL_PATH,
   FAUNA_SINGULAR_SLUG,
 } from "@/data/faunaSingularVenezuela";
+import {
+  buildPosadasExclusivasSeedReportRecord,
+  POSADAS_EXCLUSIVAS_CANONICAL_PATH,
+  POSADAS_EXCLUSIVAS_SLUG,
+} from "@/data/posadasExclusivasVenezuela";
 import type {
   EditorialReportItem,
   EditorialReportRecord,
@@ -237,7 +242,11 @@ export function normalizeEditorialReportRow(raw: any): EditorialReportRecord {
 }
 
 export function getDefaultSeedEditorialReports(): EditorialReportRecord[] {
-  return [buildAvesSeedReportRecord(), buildFaunaSingularSeedReportRecord()];
+  return [
+    buildAvesSeedReportRecord(),
+    buildFaunaSingularSeedReportRecord(),
+    buildPosadasExclusivasSeedReportRecord(),
+  ];
 }
 
 function mergeSeedReportsWithRemote(remote: EditorialReportRecord[]): EditorialReportRecord[] {
@@ -284,6 +293,9 @@ export async function fetchPublishedEditorialReportBySlug(
   if (cleanSlug === FAUNA_SINGULAR_SLUG) {
     return buildFaunaSingularSeedReportRecord();
   }
+  if (cleanSlug === POSADAS_EXCLUSIVAS_SLUG) {
+    return buildPosadasExclusivasSeedReportRecord();
+  }
   return null;
 }
 
@@ -313,7 +325,9 @@ export async function fetchPublishedEditorialReportByCanonicalPath(
           ? "aves-de-venezuela-por-zona"
           : cleanPath === FAUNA_SINGULAR_CANONICAL_PATH
             ? FAUNA_SINGULAR_SLUG
-            : "";
+            : cleanPath === POSADAS_EXCLUSIVAS_CANONICAL_PATH
+              ? POSADAS_EXCLUSIVAS_SLUG
+              : "";
 
       if (fallbackSlug && !error) {
         const { data: slugData, error: slugErr } = await supabase
@@ -340,7 +354,57 @@ export async function fetchPublishedEditorialReportByCanonicalPath(
   if (cleanPath === FAUNA_SINGULAR_CANONICAL_PATH) {
     return buildFaunaSingularSeedReportRecord();
   }
+  if (cleanPath === POSADAS_EXCLUSIVAS_CANONICAL_PATH) {
+    return buildPosadasExclusivasSeedReportRecord();
+  }
   return null;
+}
+
+export async function fetchPublishedEditorialReports(
+  limit = 12
+): Promise<EditorialReportRecord[]> {
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
+  const publishedSeeds = getDefaultSeedEditorialReports().filter(
+    (seed) => seed.status === "published"
+  );
+
+  if (isTableUnavailable(EDITORIAL_REPORTS_TABLE)) {
+    return publishedSeeds.slice(0, safeLimit);
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from(EDITORIAL_REPORTS_TABLE)
+      .select("*")
+      .eq("status", "published")
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .order("updated_at", { ascending: false })
+      .limit(safeLimit);
+
+    if (error) {
+      markTableUnavailableIfMissing(EDITORIAL_REPORTS_TABLE, error);
+      return publishedSeeds.slice(0, safeLimit);
+    }
+
+    const remote = Array.isArray(data)
+      ? data.map(normalizeEditorialReportRow).filter((rep) => rep.status === "published")
+      : [];
+
+    const bySlug = new Map<string, EditorialReportRecord>();
+    for (const rep of remote) {
+      bySlug.set(rep.slug, rep);
+    }
+    for (const seed of publishedSeeds) {
+      if (!bySlug.has(seed.slug)) {
+        bySlug.set(seed.slug, seed);
+      }
+    }
+
+    return Array.from(bySlug.values()).slice(0, safeLimit);
+  } catch (err) {
+    markTableUnavailableIfMissing(EDITORIAL_REPORTS_TABLE, err);
+    return publishedSeeds.slice(0, safeLimit);
+  }
 }
 
 export async function fetchAdminEditorialReports(): Promise<{
