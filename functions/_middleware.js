@@ -1,3 +1,5 @@
+import { GUIAS_SEED_META } from "./_guias_seed_meta.js";
+
 const SUPABASE_URL = "https://ghgetcznlrilgocwigmj.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0ycztlhClHILzkaEml6gyw_rADY60GR";
 const BASE_URL = "https://hotelesdevenezuela.com";
@@ -564,11 +566,80 @@ async function resolveRouteSeo(pathname, env) {
   const guideMatch = cleanPath.match(/^\/guia\/([^/]+)$/);
   if (guideMatch) {
     const slug = decodeURIComponent(guideMatch[1]).replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
+    const slugKey = slug.toLowerCase();
     const rows = await querySupabase(
       `expedition_guides?select=slug,title,one_line_summary,expedition_recorded_at,field_updated_at,updated_at,destination_slug,destination_name,state_name,distance_km,guide_data,route_data&slug=eq.${encodeURIComponent(slug)}&status=eq.published&limit=1`,
       env
     );
-    if (!rows || rows.length === 0) return { exists: false };
+    if (!rows || rows.length === 0) {
+      // Fallback canónico a las 107 fichas estructuradas de src/data/guiasSeed.ts (evita 404 falsos en Googlebot)
+      const seedGuide = GUIAS_SEED_META[slugKey];
+      if (!seedGuide) return { exists: false };
+
+      const canonical = `${BASE_URL}/guia/${seedGuide.slug}`;
+      const geoLabel = [seedGuide.ciudad, seedGuide.estado].filter(Boolean).join(", ");
+      const title = `${seedGuide.titulo}${geoLabel ? ` (${geoLabel})` : ""} | Guía de Viaje · Hoteles de Venezuela`;
+      const desc = clampDescription(
+        seedGuide.extracto_corto ||
+          `Guía práctica sobre ${seedGuide.titulo}${geoLabel ? ` en ${geoLabel}` : ""}: ubicación, acceso, servicios y alojamientos cercanos sin comisiones en Venezuela.`
+      );
+      const seedLinks = [
+        { href: "/", label: "Inicio · Hoteles de Venezuela" },
+        { href: "/guia", label: "Guía Práctica de Rutas y Destinos" },
+        { href: "/hoteles-en-venezuela", label: "Hoteles en Venezuela" },
+        { href: "/establecimientos", label: "Alojamientos 0% Comisiones" }
+      ];
+      if (seedGuide.destino_slug) {
+        seedLinks.push({
+          href: `/destinos/${seedGuide.destino_slug}`,
+          label: `Destino ${seedGuide.destino || seedGuide.ciudad || seedGuide.destino_slug}`
+        });
+      }
+
+      return {
+        exists: true,
+        title,
+        description: desc,
+        canonical,
+        ogImage: DEFAULT_OG_IMAGE,
+        ogType: "article",
+        prerender: {
+          h1: seedGuide.titulo,
+          summary: desc,
+          paragraphs: [
+            geoLabel ? `${seedGuide.categoria} en ${geoLabel}, Venezuela.` : `${seedGuide.categoria} en Venezuela.`,
+            seedGuide.enfoque_viajero || ""
+          ].filter(Boolean),
+          links: seedLinks
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: seedGuide.titulo,
+            description: desc,
+            image: DEFAULT_OG_IMAGE,
+            datePublished: seedGuide.updated_at || "2026-12-16",
+            dateModified: seedGuide.updated_at || "2026-12-16",
+            mainEntityOfPage: canonical,
+            publisher: {
+              "@type": "Organization",
+              name: "Hoteles de Venezuela",
+              url: `${BASE_URL}/`
+            }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              { "@type": "ListItem", position: 2, name: "Guía de Rutas", item: `${BASE_URL}/guia` },
+              { "@type": "ListItem", position: 3, name: seedGuide.titulo, item: canonical }
+            ]
+          }
+        ]
+      };
+    }
     const guide = rows[0];
     const canonical = `${BASE_URL}/guia/${guide.slug}`;
     const title = `${guide.title} | Guía Práctica de Rutas · Hoteles de Venezuela`;
@@ -1220,15 +1291,49 @@ async function resolveRouteSeo(pathname, env) {
       };
     }
 
-    const title = `${cleanPath.replace(/^\//, "").replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase())} | Hoteles de Venezuela`;
+    const routeDisplayName = cleanPath
+      .replace(/^\//, "")
+      .replace(/-/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    const title = `${routeDisplayName} | Hoteles de Venezuela`;
+    const staticDesc = clampDescription(
+      `${routeDisplayName} en Hoteles de Venezuela. Directorio oficial y guía turística de alojamientos en Venezuela con trato directo y 0% comisiones.`
+    );
     return {
       exists: true,
       title,
-      description: clampDescription(DEFAULT_DESC),
+      description: staticDesc,
       canonical,
       ogImage: DEFAULT_OG_IMAGE,
       ogType: "website",
-      schemas: []
+      prerender: {
+        h1: `${routeDisplayName} — Hoteles de Venezuela`,
+        summary: staticDesc,
+        paragraphs: [staticDesc],
+        links: [
+          { href: "/", label: "Inicio · Hoteles de Venezuela" },
+          { href: "/hoteles-en-venezuela", label: "Hoteles en Venezuela" },
+          { href: "/establecimientos", label: "Alojamientos Directos" },
+          { href: "/guia", label: "Guía Práctica de Rutas" }
+        ]
+      },
+      schemas: [
+        {
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: title,
+          description: staticDesc,
+          url: canonical
+        },
+        {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+            { "@type": "ListItem", position: 2, name: routeDisplayName, item: canonical }
+          ]
+        }
+      ]
     };
   }
 
@@ -1241,14 +1346,52 @@ async function resolveRouteSeo(pathname, env) {
     if (customRows && customRows.length > 0) {
       const page = customRows[0];
       const pageImg = page.featured_image || page.image_url || DEFAULT_OG_IMAGE;
+      const pageCanonical = `${BASE_URL}${cleanPath}`;
+      const pageDesc = clampDescription(
+        page.meta_description ||
+          `${page.title}. Guía turística y reservas directas 0% comisiones en Hoteles de Venezuela.`
+      );
       return {
         exists: true,
         title: `${page.title} | Hoteles de Venezuela`,
-        description: clampDescription(page.meta_description || DEFAULT_DESC),
-        canonical: `${BASE_URL}${cleanPath}`,
+        description: pageDesc,
+        canonical: pageCanonical,
         ogImage: pageImg,
-        ogType: "website",
-        schemas: []
+        ogType: "article",
+        prerender: {
+          h1: page.title,
+          summary: pageDesc,
+          paragraphs: [pageDesc],
+          links: [
+            { href: "/", label: "Inicio · Hoteles de Venezuela" },
+            { href: "/hoteles-en-venezuela", label: "Hoteles en Venezuela" },
+            { href: "/establecimientos", label: "Alojamientos 0% Comisiones" },
+            { href: "/destinos", label: "Destinos de Venezuela" }
+          ]
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: page.title,
+            description: pageDesc,
+            image: pageImg,
+            mainEntityOfPage: pageCanonical,
+            publisher: {
+              "@type": "Organization",
+              name: "Hoteles de Venezuela",
+              url: `${BASE_URL}/`
+            }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              { "@type": "ListItem", position: 2, name: page.title, item: pageCanonical }
+            ]
+          }
+        ]
       };
     }
   }
@@ -1272,6 +1415,7 @@ export async function onRequest(context) {
     const isMainPlatformHost =
       cleanHost === "hotelesdevenezuela.com" ||
       cleanHost === "hoteles-de-venezuela.pages.dev" ||
+      cleanHost.endsWith(".hoteles-de-venezuela.pages.dev") ||
       cleanHost === "localhost" ||
       cleanHost === "127.0.0.1";
 

@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import fs from "fs";
 import path from "path";
+import ts from "typescript";
 
 const supabaseUrl =
   process.env.VITE_SUPABASE_URL || "https://ghgetcznlrilgocwigmj.supabase.co";
@@ -117,6 +118,9 @@ const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
   "/parques-nacionales",
   "/destinos/margarita",
   "/destino/margarita",
+  "/destinos/multiestado",
+  "/destino/multiestado",
+  "/los-10-mejores-parques-nacionales-de-venezuela-para-explorar-en-2025",
   "/establecimiento/hoteles-de-venezuela",
   "/establecimiento/hotel-la-pedregosa",
   "/establecimiento/i-e-m-q-f-emergencias-medicas-24-horas-mniccc52",
@@ -624,29 +628,67 @@ async function generateSitemap() {
     }
 
     // 11. GUÍAS INFORMATIVAS Y FICHAS /guia/:slug (Lotes semilla en src/data/guiasSeed.ts + expediciones publicadas)
+    //     Genera además `functions/_guias_seed_meta.js` para que Cloudflare Edge devuelva 200 OK + SEO único por ficha.
     let guiaSeedCount = 0;
+    const guiasEdgeMetaMap = {};
     try {
       const guiasSeedPath = path.resolve(process.cwd(), "src", "data", "guiasSeed.ts");
       if (fs.existsSync(guiasSeedPath)) {
         const guiasSource = fs.readFileSync(guiasSeedPath, "utf8");
-        const slugMatches = guiasSource.matchAll(/^\s*slug:\s*["']([^"']+)["']/gm);
-        for (const match of slugMatches) {
-          const guiaSlug = (match[1] || "").trim().replace(/^\/+|\/+$/g, "");
+        const transpiled = ts.transpileModule(guiasSource, {
+          compilerOptions: {
+            module: ts.ModuleKind.CommonJS,
+            target: ts.ScriptTarget.ES2020,
+          },
+        });
+        const modExports = {};
+        const mod = { exports: modExports };
+        const evaluator = new Function("exports", "module", "require", transpiled.outputText);
+        evaluator(modExports, mod, () => ({}));
+        const seedEntries = Array.isArray(mod.exports?.GUIAS_ENTITIES_SEED)
+          ? mod.exports.GUIAS_ENTITIES_SEED
+          : [];
+
+        for (const item of seedEntries) {
+          const guiaSlug = String(item?.slug || "")
+            .trim()
+            .replace(/^\/+|\/+$/g, "")
+            .toLowerCase();
           if (!guiaSlug) continue;
           guiaSeedCount++;
+          const datos = item?.datos_guia && typeof item.datos_guia === "object" ? item.datos_guia : {};
+          guiasEdgeMetaMap[guiaSlug] = {
+            slug: guiaSlug,
+            titulo: String(item?.titulo || guiaSlug).trim(),
+            categoria: String(item?.categoria || "Guía de Viaje").trim(),
+            destino: String(item?.destino || item?.ciudad || "").trim(),
+            ciudad: String(item?.ciudad || "").trim(),
+            estado: String(item?.estado || "").trim(),
+            destino_slug: String(datos?.destino_slug || "").trim(),
+            extracto_corto: String(datos?.extracto_corto || "").replace(/\s+/g, " ").trim(),
+            enfoque_viajero: String(datos?.enfoque_viajero || "").replace(/\s+/g, " ").trim().slice(0, 260),
+            updated_at: String(item?.updated_at || today).slice(0, 10),
+          };
           addUrlEntry(
             `/guia/${guiaSlug}`,
             "0.8",
             "weekly",
-            today,
+            String(item?.updated_at || today).slice(0, 10),
             "GUIA_INFORMATIVA",
             "Article + BreadcrumbList"
           );
         }
+
+        const edgeMetaPath = path.resolve(process.cwd(), "functions", "_guias_seed_meta.js");
+        const edgeMetaContent =
+          `// Archivo generado automáticamente por generate_sitemap.js desde src/data/guiasSeed.ts (${guiaSeedCount} fichas)\n` +
+          `// No editar manualmente: se regenera en cada build para que Cloudflare Edge sirva 200 OK y SEO único por /guia/:slug.\n` +
+          `export const GUIAS_SEED_META = ${JSON.stringify(guiasEdgeMetaMap, null, 2)};\n`;
+        fs.writeFileSync(edgeMetaPath, edgeMetaContent, "utf8");
       }
     } catch (guiaErr) {
       console.warn(
-        "Aviso leyendo src/data/guiasSeed.ts para sitemap:",
+        "Aviso leyendo src/data/guiasSeed.ts para sitemap y Edge meta:",
         guiaErr?.message || guiaErr
       );
     }
