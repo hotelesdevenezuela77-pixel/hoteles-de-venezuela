@@ -207,7 +207,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
               className="py-5 font-mono font-black text-[9px] sm:text-[11px] tracking-[0.25em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#00C8D4] via-white to-[#FF0096] writing-mode-vertical rotate-180 flex items-center gap-3 drop-shadow-[0_0_8px_rgba(0,200,212,0.35)] opacity-85"
             >
               <span className="text-[#00C8D4] text-[10px]">✦</span>
-              <span>WEB ACTIVA • 0% COMISIONES •</span>
+              <span>PRE-LANZAMIENTO • 0% COMISIONES •</span>
             </div>
           ))}
         </div>
@@ -222,7 +222,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
               className="py-5 font-mono font-black text-[9px] sm:text-[11px] tracking-[0.25em] uppercase text-transparent bg-clip-text bg-gradient-to-b from-[#FF0096] via-white to-[#00C8D4] writing-mode-vertical flex items-center gap-3 drop-shadow-[0_0_8px_rgba(255,0,150,0.35)] opacity-85"
             >
               <span className="text-[#FF0096] text-[10px]">✦</span>
-              <span>WEB ACTIVA • 0% COMISIONES •</span>
+              <span>PRE-LANZAMIENTO • 0% COMISIONES •</span>
             </div>
           ))}
         </div>
@@ -257,7 +257,7 @@ export function HeroSectionV2({ onSearch }: HeroSectionV2Props) {
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-[#00C8D4]"></span>
                 </span>
                 <span className="text-xs sm:text-sm font-black uppercase tracking-[0.2em] text-[#00C8D4] drop-shadow">
-                  PLATAFORMA WEB ACTIVA • RESERVAS DIRECTAS SIN COMISIONES
+                  PRE-LANZAMIENTO OFICIAL · SELECCIÓN 2027 · RESERVAS DIRECTAS 0% COMISIONES
                 </span>
               </div>
             </div>

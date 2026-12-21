@@ -22,6 +22,7 @@ import { DESTINOS_MOCK } from "../lib/destinosMock";
 import { EstablishmentCard } from "../components/layout/EstablishmentCard";
 import type { Establishment } from "../components/layout/EstablishmentCard";
 import { AnimatedReviewsSection } from "../components/home/AnimatedReviewsSection";
+import { PreLaunchVerificationNotice } from "../components/homeV2/PreLaunchVerificationNotice";
 import { SeoHead } from "../components/seo/SeoHead";
 import {
   Search,
@@ -1495,6 +1496,9 @@ export function Home({ isMainHome = false }: { isMainHome?: boolean }) {
           </div>
         </div>
       )}
+
+      {/* Aviso Legal / Verificación Corporativa (Pre-lanzamiento 2027) */}
+      <PreLaunchVerificationNotice />
 
     </div>
   );

@@ -28,6 +28,7 @@ import { InteractiveDestinationsGallery } from "../components/homeV2/Interactive
 import { AnimatedReviewsSection } from "../components/home/AnimatedReviewsSection";
 import { DirectBookingAuthorityBanner } from "../components/homeV2/DirectBookingAuthorityBanner";
 import { B2BOwnerBannerV2 } from "../components/homeV2/B2BOwnerBannerV2";
+import { PreLaunchVerificationNotice } from "../components/homeV2/PreLaunchVerificationNotice";
 import { TopEditorialReportsBlock } from "../components/editorial/TopEditorialReportsBlock";
 import { SeoHead } from "../components/seo/SeoHead";
 
@@ -1051,6 +1052,9 @@ export function HomeV2({ isMainHome = false }: { isMainHome?: boolean }) {
 
       {/* 12. Optimización B2B - Propietarios (Sección F) */}
       <B2BOwnerBannerV2 />
+
+      {/* 13. Aviso Legal / Verificación Corporativa (Pre-lanzamiento 2027 — justo antes del Footer) */}
+      <PreLaunchVerificationNotice />
 
     </div>
   );
