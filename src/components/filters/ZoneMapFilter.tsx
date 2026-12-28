@@ -437,7 +437,7 @@ export function InteractiveZoneMapView({
                     isVerifiedHdv={selectedPinSeals.isVerifiedHdv}
                     excellenceAward={selectedPinSeals.excellenceAward}
                     size="sm"
-                    className="absolute -bottom-2 -right-2 scale-75 origin-bottom-right"
+                    className="absolute -bottom-2 -right-2"
                   />
                 </div>
 

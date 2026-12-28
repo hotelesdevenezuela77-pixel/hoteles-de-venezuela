@@ -144,12 +144,12 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
           className="absolute top-3 left-3 z-30 max-w-[65%]"
         />
 
-        {/* Emblemas Circulares Oficiales (Esquina Inferior Derecha: Verificado HDV + Certificado de Excelencia 2027) */}
+        {/* Emblemas Oficiales Transparentes (Esquina Inferior Derecha: Verificado HDV + Certificado de Excelencia 2027) */}
         <EstablishmentSealsOverlay
           isVerifiedHdv={isVerifiedHdv}
           excellenceAward={excellenceAward}
           size="md"
-          className="absolute bottom-2.5 right-2.5"
+          className="absolute bottom-2 right-2"
         />
 
         {/* Rating Badge — Valoración de Google (Esquina Superior Derecha) */}

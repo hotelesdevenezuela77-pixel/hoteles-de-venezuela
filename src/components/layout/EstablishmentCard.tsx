@@ -240,7 +240,7 @@ export function EstablishmentCard({
               isVerifiedHdv={isVerifiedHdv}
               excellenceAward={excellenceAward}
               size="md"
-              className="absolute bottom-2.5 right-2.5"
+              className="absolute bottom-2 right-2"
             />
 
             {/* Compare Checkbox */}
@@ -546,7 +546,7 @@ export function EstablishmentListItem({
             isVerifiedHdv={isVerifiedHdv}
             excellenceAward={excellenceAward}
             size="md"
-            className="absolute bottom-2.5 right-2.5"
+            className="absolute bottom-2 right-2"
           />
 
           {/* Compare Checkbox */}

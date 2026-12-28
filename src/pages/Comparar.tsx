@@ -314,13 +314,13 @@ export function Comparar() {
                               <div className="flex flex-col gap-1.5">
                                 {seals.isVerifiedHdv && (
                                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-50 border border-cyan-200 text-cyan-800 text-[9px] font-black uppercase tracking-wider rounded-lg w-fit">
-                                    <img src={VERIFIED_HDV_SEAL_IMAGE_URL} alt="Sello Verificado HDV" className="w-4 h-4 object-contain" />
+                                    <img src={VERIFIED_HDV_SEAL_IMAGE_URL} alt="Sello Verificado HDV" className="w-6 h-6 object-contain shrink-0" />
                                     <span>Verificado HDV</span>
                                   </span>
                                 )}
                                 {seals.excellenceAward && (
                                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-300 text-amber-800 text-[9px] font-black uppercase tracking-wider rounded-lg w-fit">
-                                    <img src={EXCELLENCE_SEAL_IMAGE_SM_URL} alt="Certificado de Excelencia 2027" className="w-4 h-4 object-contain" />
+                                    <img src={EXCELLENCE_SEAL_IMAGE_SM_URL} alt="Certificado de Excelencia 2027" className="w-6 h-6 object-contain shrink-0" />
                                     <span>Certificado Excelencia {seals.excellenceAward.edition}</span>
                                   </span>
                                 )}

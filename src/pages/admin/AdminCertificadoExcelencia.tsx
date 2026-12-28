@@ -317,11 +317,11 @@ export function AdminCertificadoExcelencia() {
       >
         <div className="flex flex-col lg:flex-row items-center gap-6 justify-between relative z-10">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-2 shadow-2xl border-2 border-amber-300/80 shrink-0 flex items-center justify-center">
+            <div className="w-28 h-28 sm:w-32 sm:h-32 shrink-0 flex items-center justify-center">
               <img
                 src={EXCELLENCE_SEAL_IMAGE_URL}
                 alt="Certificado de Excelencia 2027 — Premio a la Excelencia Hoteles de Venezuela"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain drop-shadow-[0_6px_16px_rgba(14,1,31,0.55)]"
               />
             </div>
 
@@ -456,7 +456,7 @@ export function AdminCertificadoExcelencia() {
           <img
             src={EXCELLENCE_SEAL_IMAGE_URL}
             alt="Certificado de Excelencia 2027"
-            className="w-14 h-14 object-contain shrink-0 bg-white rounded-xl p-1 border border-amber-200"
+            className="w-16 h-16 object-contain shrink-0"
           />
           <div>
             <p className="text-xs font-black uppercase tracking-wider text-[#FF0096]">
@@ -556,7 +556,7 @@ export function AdminCertificadoExcelencia() {
                       <img
                         src={EXCELLENCE_SEAL_IMAGE_URL}
                         alt="Certificado de Excelencia"
-                        className="w-9 h-9 object-contain bg-white rounded-full p-0.5 absolute -bottom-1 -right-1 shadow-md border border-amber-300"
+                        className="w-11 h-11 object-contain absolute -bottom-1.5 -right-1.5 drop-shadow-md pointer-events-none"
                       />
                     )}
                   </div>
@@ -698,7 +698,7 @@ export function AdminCertificadoExcelencia() {
                 <img
                   src={EXCELLENCE_SEAL_IMAGE_URL}
                   alt="Certificado de Excelencia 2027"
-                  className="w-12 h-12 object-contain bg-white rounded-xl p-1 shrink-0"
+                  className="w-14 h-14 object-contain shrink-0 drop-shadow-md"
                 />
                 <div>
                   <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#00C8D4]">

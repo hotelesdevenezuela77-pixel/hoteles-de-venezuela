@@ -1471,19 +1471,15 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                   </div>
                 </div>
                 {isVerifiedHdv && (
-                  <div
-                    className="w-14 h-14 rounded-full bg-white/95 p-1 shadow-lg ring-2 ring-white/80 shrink-0"
+                  <img
+                    src={VERIFIED_HDV_SEAL_IMAGE_URL}
+                    alt="Sello de Verificado Hoteles de Venezuela"
                     title="Establecimiento Verificado Oficial · Sello HDV"
-                  >
-                    <img
-                      src={VERIFIED_HDV_SEAL_IMAGE_URL}
-                      alt="Sello de Verificado Hoteles de Venezuela"
-                      className="w-full h-full object-contain rounded-full"
-                      loading="lazy"
-                      width={56}
-                      height={56}
-                    />
-                  </div>
+                    className="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0 drop-shadow-[0_6px_14px_rgba(14,1,31,0.35)] select-none pointer-events-none"
+                    loading="lazy"
+                    width={80}
+                    height={80}
+                  />
                 )}
               </div>
 
