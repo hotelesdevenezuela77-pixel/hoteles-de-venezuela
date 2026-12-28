@@ -3,8 +3,11 @@ import { Link } from "wouter";
 import { supabase } from "../lib/supabase";
 import {
   filterPublicEstablishmentsByPreRegistration,
+  getSalesReceipts,
   syncSalesStateFromSupabase,
 } from "../lib/salesDepartmentStore";
+import { useExcellenceSeals, EXCELLENCE_SEAL_IMAGE_SM_URL } from "@/lib/excellenceSealStore";
+import { resolveEstablishmentSeals, VERIFIED_HDV_SEAL_IMAGE_URL } from "@/lib/establishmentSeals";
 import {
   ArrowLeft, Star, MapPin, Sparkles, Check, X,
   Trash2, Phone, Globe, ShieldCheck, DollarSign
@@ -34,6 +37,7 @@ interface ComparedEstablishment {
 export function Comparar() {
   const [comparedHotels, setComparedHotels] = useState<ComparedEstablishment[]>([]);
   const [loading, setLoading] = useState(false);
+  const excellenceSeals = useExcellenceSeals();
 
   const loadComparedHotels = async () => {
     try {
@@ -296,21 +300,37 @@ export function Comparar() {
                       ))}
                     </tr>
 
-                    {/* Sello de Calidad HDV Row */}
+                    {/* Sello de Calidad HDV & Certificado de Excelencia Row */}
                     <tr className="hover:bg-gray-50/30">
-                      <td className="p-5 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Garantía de Calidad</td>
-                      {comparedHotels.map(hotel => (
-                        <td key={hotel.id} className="p-5 border-l border-gray-100">
-                          {hotel.has_hdv_seal ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 text-[9px] font-black uppercase tracking-wider rounded-lg">
-                              <img src="/images/sello-hdv.png" alt="Sello HDV" className="w-4 h-4 object-contain" />
-                              <span>Sello de Oro HDV</span>
-                            </span>
-                          ) : (
-                            <span className="text-gray-400 font-medium">Estándar</span>
-                          )}
-                        </td>
-                      ))}
+                      <td className="p-5 font-bold text-gray-400 uppercase tracking-wider text-[10px]">Garantía y Distinciones</td>
+                      {comparedHotels.map(hotel => {
+                        const seals = resolveEstablishmentSeals(hotel, {
+                          excellenceConfig: excellenceSeals,
+                          salesReceipts: getSalesReceipts(),
+                        });
+                        return (
+                          <td key={hotel.id} className="p-5 border-l border-gray-100">
+                            {seals.hasAnySeal ? (
+                              <div className="flex flex-col gap-1.5">
+                                {seals.isVerifiedHdv && (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-cyan-50 border border-cyan-200 text-cyan-800 text-[9px] font-black uppercase tracking-wider rounded-lg w-fit">
+                                    <img src={VERIFIED_HDV_SEAL_IMAGE_URL} alt="Sello Verificado HDV" className="w-4 h-4 object-contain" />
+                                    <span>Verificado HDV</span>
+                                  </span>
+                                )}
+                                {seals.excellenceAward && (
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-300 text-amber-800 text-[9px] font-black uppercase tracking-wider rounded-lg w-fit">
+                                    <img src={EXCELLENCE_SEAL_IMAGE_SM_URL} alt="Certificado de Excelencia 2027" className="w-4 h-4 object-contain" />
+                                    <span>Certificado Excelencia {seals.excellenceAward.edition}</span>
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-gray-400 font-medium">Estándar</span>
+                            )}
+                          </td>
+                        );
+                      })}
                       {Array.from({ length: 3 - comparedHotels.length }).map((_, idx) => (
                         <td key={`empty-${idx}`} className="p-5 border-l border-gray-100"></td>
                       ))}

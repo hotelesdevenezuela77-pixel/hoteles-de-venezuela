@@ -16,6 +16,11 @@ import {
   mapPublishedReceiptToPublicEstablishment,
   syncSalesStateFromSupabase
 } from "../lib/salesDepartmentStore";
+import { useEstablishmentSeals } from "@/lib/establishmentSeals";
+import {
+  EstablishmentSealsOverlay,
+  EstablishmentSealsPills,
+} from "@/components/shared/ExcellenceSealBadge";
 
 interface Establishment {
   id: number;
@@ -148,6 +153,7 @@ export function InteractiveMap() {
 
   // Selección de negocio
   const [selectedEst, setSelectedEst] = useState<Establishment | null>(null);
+  const selectedSeals = useEstablishmentSeals(selectedEst);
 
   // Referencias del Mapa Leaflet
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -191,8 +197,8 @@ export function InteractiveMap() {
 
         if (estsRes.data) {
           const mapped: Establishment[] = estsRes.data.map((item: any) => {
-            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url 
-              || item.establishment_images?.[0]?.image_url 
+            const primaryImg = item.establishment_images?.find((img: any) => img.is_primary)?.image_url
+              || item.establishment_images?.[0]?.image_url
               || "";
 
             return {
@@ -285,7 +291,7 @@ export function InteractiveMap() {
     if (est.latitude && est.longitude) {
       return [est.latitude, est.longitude];
     }
-    
+
     // Fallback 1: Coordenadas del destino desde base de datos
     if (est.dest_latitude && est.dest_longitude) {
       return [
@@ -330,8 +336,8 @@ export function InteractiveMap() {
     const unique = new Map<string, { name: string; state: string }>();
     establishments.forEach(est => {
       if (est.destination_slug && est.destination_name) {
-        unique.set(est.destination_slug, { 
-          name: est.destination_name, 
+        unique.set(est.destination_slug, {
+          name: est.destination_name,
           state: est.address ? est.address.split(",").pop()?.trim() || "" : ""
         });
       }
@@ -344,9 +350,9 @@ export function InteractiveMap() {
     return establishments.filter(est => {
       const matchesCategory = filterCategory === "all" || est.category_slug === filterCategory;
       const matchesDestination = filterDestination === "all" || est.destination_slug === filterDestination;
-      
+
       const query = searchQuery.toLowerCase();
-      const matchesQuery = !query || 
+      const matchesQuery = !query ||
         est.name.toLowerCase().includes(query) ||
         est.description.toLowerCase().includes(query) ||
         est.address.toLowerCase().includes(query) ||
@@ -376,7 +382,7 @@ export function InteractiveMap() {
       const markerIcon = createMarkerIcon(conf.color);
 
       const marker = L.marker(coords, { icon: markerIcon });
-      
+
       // Popup simple en hover/click
       marker.bindPopup(`
         <div style="font-family: sans-serif; font-size: 11px; padding: 2px;">
@@ -406,7 +412,7 @@ export function InteractiveMap() {
     // Ajustar límites de cámara si hay marcadores
     if (validCoordinatesList.length > 0) {
       const bounds = L.latLngBounds(validCoordinatesList);
-      
+
       // Si es el primer renderizado, centramos. O si se cambiaron los filtros.
       if (!isInitialCenteringDone.current) {
         map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
@@ -427,7 +433,7 @@ export function InteractiveMap() {
     const map = mapInstanceRef.current;
     if (coords && map) {
       map.setView(coords, 14, { animate: true });
-      
+
       // Buscar marcador correspondiente para abrir su popup
       if (markersGroupRef.current) {
         markersGroupRef.current.eachLayer((layer: any) => {
@@ -459,7 +465,7 @@ export function InteractiveMap() {
 
   return (
     <div className="min-h-screen bg-gray-50/20 flex flex-col">
-      
+
       {/* Header Banner */}
       <div className="relative overflow-hidden py-10 bg-gradient-to-br from-brand-purple-dark via-brand-purple-deep to-black text-white text-center">
         <div className="absolute top-0 left-1/4 w-[400px] h-[200px] bg-brand-magenta/10 rounded-full blur-[100px] pointer-events-none"></div>
@@ -482,7 +488,7 @@ export function InteractiveMap() {
       {/* Control Filters Bar */}
       <div className="max-w-7xl mx-auto w-full px-6 -mt-6 relative z-20">
         <div className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xl shadow-gray-200/30 flex flex-col md:flex-row gap-4 items-center justify-between">
-          
+
           {/* Search Input */}
           <div className="relative w-full md:flex-1">
             <Search className="absolute left-4 top-3 text-gray-400 w-4.5 h-4.5" />
@@ -496,7 +502,7 @@ export function InteractiveMap() {
           </div>
 
           <div className="flex flex-wrap gap-3 w-full md:w-auto justify-end">
-            
+
             {/* Category Dropdown */}
             <select
               value={filterCategory}
@@ -546,11 +552,11 @@ export function InteractiveMap() {
 
       {/* Main Content Layout */}
       <div className="max-w-7xl mx-auto w-full px-6 py-8 flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
         {/* Left Map Container */}
         <div className="lg:col-span-2 order-2 lg:order-1 flex flex-col">
           <div className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-md flex-1 min-h-[450px] md:min-h-[550px] relative z-10 flex flex-col">
-            
+
             {/* Map Header */}
             <div className="px-5 py-3 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -563,8 +569,8 @@ export function InteractiveMap() {
             </div>
 
             {/* Div del Mapa Leaflet */}
-            <div 
-              ref={mapContainerRef} 
+            <div
+              ref={mapContainerRef}
               className="flex-1 w-full"
               style={{ minHeight: "400px" }}
             />
@@ -573,38 +579,45 @@ export function InteractiveMap() {
 
         {/* Right Sidebar Detail / List */}
         <div className="order-1 lg:order-2 flex flex-col">
-          
+
           {/* Card Detalle de Establecimiento Seleccionado */}
           {selectedEst ? (
             <div className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-lg sticky top-20 flex flex-col animate-in slide-in-from-right-4 duration-200">
-              
+
               {/* Card Photo / Icon header */}
               {selectedEst.primary_image ? (
                 <div className="relative h-44 bg-gray-100 shrink-0">
-                  <img 
-                    src={selectedEst.primary_image} 
+                  <img
+                    src={selectedEst.primary_image}
                     alt={selectedEst.name}
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                  
-                  <button 
+
+                  <button
                     onClick={() => setSelectedEst(null)}
-                    className="absolute top-3 right-3 w-8 h-8 bg-white/90 rounded-full flex items-center justify-center text-gray-700 shadow-md hover:bg-white active:scale-95 transition-all cursor-pointer"
+                    className="absolute top-3 right-3 w-8 h-8 bg-white/90 rounded-full flex items-center justify-center text-gray-700 shadow-md hover:bg-white active:scale-95 transition-all cursor-pointer z-30"
                   >
                     <X className="w-4 h-4" />
                   </button>
+
+                  <EstablishmentSealsOverlay
+                    isVerifiedHdv={selectedSeals.isVerifiedHdv}
+                    excellenceAward={selectedSeals.excellenceAward}
+                    size="sm"
+                    className="absolute top-3 left-3"
+                  />
 
                   <div className="absolute bottom-3 left-4 right-4">
                     <h3 className="font-black text-white text-lg leading-tight drop-shadow-md">{selectedEst.name}</h3>
                   </div>
                 </div>
               ) : (
-                <div 
-                  className="px-5 py-5 text-white relative flex items-center gap-3 shrink-0" 
+                <div
+                  className="px-5 py-5 text-white relative flex items-center gap-3 shrink-0"
                   style={{ background: `linear-gradient(135deg, ${getCategoryConfig(selectedEst.category_slug).color}, #00C8D4)` }}
                 >
-                  <button 
+                  <button
                     onClick={() => setSelectedEst(null)}
                     className="absolute top-3 right-3 w-8 h-8 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center text-white active:scale-95 transition-all cursor-pointer"
                   >
@@ -627,10 +640,10 @@ export function InteractiveMap() {
               {/* Card Body */}
               <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                 <div className="space-y-3">
-                  
+
                   {/* Badges row */}
                   <div className="flex flex-wrap gap-2">
-                    <span 
+                    <span
                       className="px-2.5 py-0.5 text-white text-[9px] font-black uppercase tracking-wider rounded-full"
                       style={{ backgroundColor: getCategoryConfig(selectedEst.category_slug).color }}
                     >
@@ -641,6 +654,12 @@ export function InteractiveMap() {
                       {selectedEst.destination_name || "Venezuela"}
                     </span>
                   </div>
+
+                  <EstablishmentSealsPills
+                    isVerifiedHdv={selectedSeals.isVerifiedHdv}
+                    excellenceAward={selectedSeals.excellenceAward}
+                    verifiedLabel="VERIFICADO HDV"
+                  />
 
                   {/* Rating Stars */}
                   <div className="flex items-center gap-2">
@@ -666,7 +685,7 @@ export function InteractiveMap() {
                   <div className="flex gap-2">
                     {(selectedEst.whatsapp || selectedEst.phone) ? (
                       <div className="flex-1">
-                        <TrackedWhatsAppButton 
+                        <TrackedWhatsAppButton
                           whatsappNumber={selectedEst.whatsapp || selectedEst.phone}
                           establishmentId={selectedEst.id}
                           establishmentName={selectedEst.name}
@@ -690,12 +709,12 @@ export function InteractiveMap() {
           ) : (
             // Listado de Negocios en Vista Lateral
             <div className="bg-white border border-gray-200 rounded-3xl overflow-hidden shadow-md flex-1 flex flex-col max-h-[550px] sticky top-20">
-              
+
               {/* List Header */}
               <div className="bg-gradient-to-r from-brand-purple-dark to-brand-purple-deep px-5 py-4 text-white shrink-0">
                 <h3 className="font-extrabold text-sm tracking-wide">Lista de Establecimientos</h3>
                 <p className="text-[10px] text-white/70 mt-0.5">
-                  {filteredEstablishments.length > 0 
+                  {filteredEstablishments.length > 0
                     ? "Haz clic en uno para centrarlo en el mapa"
                     : "No se encontraron resultados para tu búsqueda"
                   }
@@ -720,7 +739,7 @@ export function InteractiveMap() {
                         onClick={() => handleEstSelectFromList(est)}
                         className="w-full px-5 py-3.5 text-left hover:bg-gray-50/50 flex items-start gap-3 transition-colors border-none bg-transparent cursor-pointer group"
                       >
-                        <div 
+                        <div
                           className="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
                           style={{ backgroundColor: conf.color }}
                         >

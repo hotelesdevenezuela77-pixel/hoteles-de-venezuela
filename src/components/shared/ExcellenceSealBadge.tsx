@@ -5,6 +5,7 @@ import {
   EXCELLENCE_SEAL_IMAGE_URL,
   type ExcellenceSealAward,
 } from "@/lib/excellenceSealStore";
+import { VERIFIED_HDV_SEAL_IMAGE_URL } from "@/lib/establishmentSeals";
 
 interface ExcellenceSealBadgeProps {
   award: ExcellenceSealAward;
@@ -44,7 +45,7 @@ export function ExcellenceSealBadge({
   if (variant === "card-emblem") {
     return (
       <div
-        className={`relative rounded-full bg-white/95 p-1 shadow-[0_6px_18px_rgba(14,1,31,0.35)] ring-2 ring-amber-400/80 pointer-events-none select-none ${className}`}
+        className={`relative rounded-full bg-white/95 p-1 shadow-[0_6px_18px_rgba(14,1,31,0.38)] ring-2 ring-amber-400/85 pointer-events-none select-none shrink-0 ${className}`}
         title={`Certificado de Excelencia ${edition} — Hoteles de Venezuela`}
       >
         <img
@@ -110,6 +111,104 @@ export function ExcellenceSealBadge({
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+interface EstablishmentSealsOverlayProps {
+  isVerifiedHdv: boolean;
+  excellenceAward: ExcellenceSealAward | null;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}
+
+/**
+ * Contenedor unificado de emblemas circulares oficiales (Sello Verificado HDV + Certificado de Excelencia 2027)
+ * con z-index elevado y contraste garantizado sobre fotografías de tarjetas, mapas y fichas.
+ */
+export function EstablishmentSealsOverlay({
+  isVerifiedHdv,
+  excellenceAward,
+  size = "md",
+  className = "",
+}: EstablishmentSealsOverlayProps) {
+  if (!isVerifiedHdv && !excellenceAward) return null;
+
+  const verifiedSize =
+    size === "sm"
+      ? "w-10 h-10"
+      : size === "lg"
+        ? "w-14 h-14"
+        : "w-12 h-12";
+  const excellenceSize =
+    size === "sm"
+      ? "w-11 h-11"
+      : size === "lg"
+        ? "w-16 h-16"
+        : "w-14 h-14";
+
+  return (
+    <div
+      className={`flex items-end gap-1.5 pointer-events-none select-none z-30 ${className}`}
+    >
+      {isVerifiedHdv && (
+        <div
+          className={`${verifiedSize} rounded-full bg-white/95 p-0.5 shadow-[0_6px_16px_rgba(14,1,31,0.35)] ring-2 ring-[#00C8D4]/85 shrink-0`}
+          title="Establecimiento Verificado Oficial · Sello HDV"
+        >
+          <img
+            src={VERIFIED_HDV_SEAL_IMAGE_URL}
+            alt="Sello de Verificado Hoteles de Venezuela"
+            className="w-full h-full object-contain rounded-full"
+            loading="lazy"
+            width={56}
+            height={56}
+          />
+        </div>
+      )}
+      {excellenceAward && (
+        <ExcellenceSealBadge
+          award={excellenceAward}
+          variant="card-emblem"
+          className={excellenceSize}
+        />
+      )}
+    </div>
+  );
+}
+
+interface EstablishmentSealsPillsProps {
+  isVerifiedHdv: boolean;
+  excellenceAward: ExcellenceSealAward | null;
+  verifiedLabel?: string;
+  className?: string;
+}
+
+/**
+ * Etiquetas compactas unificadas (RECOMENDADO HDV + EXCELENCIA 2027) para cabeceras de tarjeta,
+ * comparador, mapa interactivo y ficha pública.
+ */
+export function EstablishmentSealsPills({
+  isVerifiedHdv,
+  excellenceAward,
+  verifiedLabel = "RECOMENDADO HDV",
+  className = "",
+}: EstablishmentSealsPillsProps) {
+  if (!isVerifiedHdv && !excellenceAward) return null;
+
+  return (
+    <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
+      {isVerifiedHdv && (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide bg-[#FF0096] text-white shadow-md">
+          <span className="w-3.5 h-3.5 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-2.5 h-2.5 text-white stroke-[2.5]" />
+          </span>
+          <span>{verifiedLabel}</span>
+        </span>
+      )}
+      {excellenceAward && (
+        <ExcellenceSealBadge award={excellenceAward} variant="card-pill" />
+      )}
     </div>
   );
 }

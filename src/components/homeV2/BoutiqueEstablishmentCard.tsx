@@ -11,10 +11,12 @@ import {
   useFeaturedCardExceptions,
 } from "@/lib/featuredCardPolicy";
 import {
-  getExcellenceSealAward,
-  useExcellenceSeals,
-} from "@/lib/excellenceSealStore";
-import { ExcellenceSealBadge } from "@/components/shared/ExcellenceSealBadge";
+  useEstablishmentSeals,
+} from "@/lib/establishmentSeals";
+import {
+  EstablishmentSealsOverlay,
+  EstablishmentSealsPills,
+} from "@/components/shared/ExcellenceSealBadge";
 import { TrackedWhatsAppButton } from "../layout/TrackedWhatsAppButton";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 
@@ -77,8 +79,7 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
   // - rating <= 4.4: ficha normal/blanca por defecto (salvo excepción explícita)
   // - rating >= 4.5: habilitada para estilo destacado según lógica del catálogo/destacados
   const featuredExceptions = useFeaturedCardExceptions();
-  const excellenceSeals = useExcellenceSeals();
-  const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
+  const { isVerifiedHdv, excellenceAward } = useEstablishmentSeals(establishment);
   const isFeaturedCard = shouldRenderFeaturedCardStyle(establishment, {
     exceptions: featuredExceptions,
   });
@@ -124,7 +125,7 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
             </button>
 
             {/* Puntos (Dots) del carrusel */}
-            <div className="absolute bottom-2.5 left-0 right-0 flex items-center justify-center gap-1 z-20">
+            <div className="absolute bottom-2.5 left-3 flex items-center gap-1 z-20">
               {images.map((_, idx) => (
                 <span
                   key={idx}
@@ -136,29 +137,20 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
           </>
         )}
 
-        {/* Top Badges (Esquina Superior Izquierda: Sello HDV y/o Certificado de Excelencia 2027) */}
-        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-20 max-w-[65%]">
-          {establishment.has_hdv_seal && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-[#FF0096] text-white shadow-md">
-              <div className="w-3.5 h-3.5 rounded-full bg-white/20 flex items-center justify-center">
-                <ShieldCheck className="w-2.5 h-2.5 text-white stroke-[2.5]" />
-              </div>
-              <span>RECOMENDADO HDV</span>
-            </span>
-          )}
-          {excellenceAward && (
-            <ExcellenceSealBadge award={excellenceAward} variant="card-pill" />
-          )}
-        </div>
+        {/* Top Badges (Esquina Superior Izquierda: Sello Verificado HDV y/o Certificado de Excelencia 2027) */}
+        <EstablishmentSealsPills
+          isVerifiedHdv={isVerifiedHdv}
+          excellenceAward={excellenceAward}
+          className="absolute top-3 left-3 z-30 max-w-[65%]"
+        />
 
-        {/* Emblema Oficial Certificado de Excelencia 2027 (Esquina Inferior Derecha) */}
-        {excellenceAward && (
-          <ExcellenceSealBadge
-            award={excellenceAward}
-            variant="card-emblem"
-            className="absolute bottom-2.5 right-2.5 w-14 h-14 z-20"
-          />
-        )}
+        {/* Emblemas Circulares Oficiales (Esquina Inferior Derecha: Verificado HDV + Certificado de Excelencia 2027) */}
+        <EstablishmentSealsOverlay
+          isVerifiedHdv={isVerifiedHdv}
+          excellenceAward={excellenceAward}
+          size="md"
+          className="absolute bottom-2.5 right-2.5"
+        />
 
         {/* Rating Badge — Valoración de Google (Esquina Superior Derecha) */}
         {Number(establishment.rating_avg) > 0 && (

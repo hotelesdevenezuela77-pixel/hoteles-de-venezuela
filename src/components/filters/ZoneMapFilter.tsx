@@ -7,6 +7,11 @@ import {
 import type { Establishment } from "../layout/EstablishmentCard";
 import { getRealEstablishmentPrice } from "../layout/EstablishmentCard";
 import { matchesDestinationFilter } from "../../lib/salesDepartmentStore";
+import { useEstablishmentSeals } from "@/lib/establishmentSeals";
+import {
+  EstablishmentSealsOverlay,
+  EstablishmentSealsPills,
+} from "@/components/shared/ExcellenceSealBadge";
 
 export interface ZoneRegion {
   id: string;
@@ -243,6 +248,7 @@ export function InteractiveZoneMapView({
 }) {
   const [selectedPin, setSelectedPin] = useState<{ est: Establishment; price: number | null } | null>(null);
   const [mapMode, setMapMode] = useState<"satelite" | "noche">("satelite");
+  const selectedPinSeals = useEstablishmentSeals(selectedPin?.est);
 
 
   // Filtrar según zona activa si existe
@@ -421,17 +427,31 @@ export function InteractiveZoneMapView({
               </button>
 
               <div className="flex gap-3">
-                <img
-                  src={selectedPin.est.primary_image || "https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=400"}
-                  alt={selectedPin.est.name}
-                  className="w-20 h-20 rounded-xl object-cover shrink-0 border border-slate-700"
-                />
+                <div className="relative w-20 h-20 shrink-0">
+                  <img
+                    src={selectedPin.est.primary_image || "https://images.unsplash.com/photo-1566665797739-1674de7a421a?w=400"}
+                    alt={selectedPin.est.name}
+                    className="w-20 h-20 rounded-xl object-cover border border-slate-700"
+                  />
+                  <EstablishmentSealsOverlay
+                    isVerifiedHdv={selectedPinSeals.isVerifiedHdv}
+                    excellenceAward={selectedPinSeals.excellenceAward}
+                    size="sm"
+                    className="absolute -bottom-2 -right-2 scale-75 origin-bottom-right"
+                  />
+                </div>
 
                 <div className="min-w-0 flex-1">
                   <span className="px-2 py-0.5 bg-[#00C8D4]/20 text-[#00C8D4] rounded-md text-[9px] font-black uppercase tracking-wider inline-block mb-1">
                     {selectedPin.est.category_name || "Hospedaje"}
                   </span>
                   <h4 className="text-xs font-black text-white truncate">{selectedPin.est.name}</h4>
+                  <EstablishmentSealsPills
+                    isVerifiedHdv={selectedPinSeals.isVerifiedHdv}
+                    excellenceAward={selectedPinSeals.excellenceAward}
+                    verifiedLabel="VERIFICADO"
+                    className="mt-1"
+                  />
                   <div className="flex items-center gap-1 text-[10px] text-slate-300 mt-0.5">
                     <MapPin className="w-3 h-3 text-[#00C8D4]" />
                     <span className="truncate">{selectedPin.est.address || selectedPin.est.destination_name || "Venezuela"}</span>

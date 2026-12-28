@@ -36,11 +36,11 @@ import {
   isRestrictedSandboxOwnerEmail
 } from "../lib/ownerAccessPolicy";
 import { SeoHead } from "@/components/seo/SeoHead";
+import { useEstablishmentSeals, VERIFIED_HDV_SEAL_IMAGE_URL } from "@/lib/establishmentSeals";
 import {
-  getExcellenceSealAward,
-  useExcellenceSeals,
-} from "@/lib/excellenceSealStore";
-import { ExcellenceSealBadge } from "@/components/shared/ExcellenceSealBadge";
+  ExcellenceSealBadge,
+  EstablishmentSealsPills,
+} from "@/components/shared/ExcellenceSealBadge";
 import {
   LocationMapBlock,
   resolveFirstValidCoordinates,
@@ -163,7 +163,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
   const [isFavorite, setIsFavorite] = useState(false);
   const [hasTrackedView, setHasTrackedView] = useState(false);
   const [surroundings, setSurroundings] = useState<any[]>([]);
-  const excellenceSeals = useExcellenceSeals();
+  const { isVerifiedHdv, excellenceAward } = useEstablishmentSeals(establishment);
 
   // Room Inventory & Area Photo Galleries States
   const [rooms, setRooms] = useState<any[]>([]);
@@ -1276,8 +1276,13 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
                 "Disfruta de una estadía inolvidable con atención personalizada, instalaciones verificadas y contacto directo por WhatsApp sin comisiones ni intermediarios en la plataforma oficial Hoteles de Venezuela."}
             </p>
 
-            {/* Fila de Puntuación y Dirección */}
-            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600 pt-1">
+            {/* Fila de Puntuación, Sellos Oficiales y Dirección */}
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600 pt-1">
+              <EstablishmentSealsPills
+                isVerifiedHdv={isVerifiedHdv}
+                excellenceAward={excellenceAward}
+                verifiedLabel="VERIFICADO HDV"
+              />
               {establishment.rating_avg > 0 && (
                 <div
                   className="flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl"
@@ -1440,29 +1445,46 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           {/* Columna Derecha (5 cols): Tarjeta Sólida Azul Turquesa (#00C8D4) idéntica al Segundo Print */}
           <div className="lg:col-span-5">
             <div className="bg-gradient-to-br from-[#00C8D4] to-[#009fb0] rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-[#00C8D4]/20 relative overflow-hidden">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0">
-                  <ShieldCheck className="w-6 h-6 text-white" />
+              <div className="flex items-center justify-between gap-3 mb-6">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shrink-0">
+                    <ShieldCheck className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="text-left min-w-0">
+                    <span className="text-[10px] uppercase tracking-[0.2em] text-white/85 font-bold block">
+                      {isZooAquariumCategory
+                        ? "FICHA DE FAUNA Y CONSERVACIÓN HDV"
+                        : isCreatorCategory
+                          ? "PERFIL OFICIAL VERIFICADO HDV"
+                          : "FICHA VERIFICADA HDV"}
+                    </span>
+                    <h3
+                      className="text-lg sm:text-xl font-bold !text-white leading-tight"
+                      style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
+                    >
+                      {isZooAquariumCategory
+                        ? "Estado & Datos de Visita"
+                        : isCreatorCategory
+                          ? "Alcance & Estándares"
+                          : "Garantía & Estándares"}
+                    </h3>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-white/85 font-bold block">
-                    {isZooAquariumCategory
-                      ? "FICHA DE FAUNA Y CONSERVACIÓN HDV"
-                      : isCreatorCategory
-                        ? "PERFIL OFICIAL VERIFICADO HDV"
-                        : "FICHA VERIFICADA HDV"}
-                  </span>
-                  <h3
-                    className="text-lg sm:text-xl font-bold !text-white leading-tight"
-                    style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
+                {isVerifiedHdv && (
+                  <div
+                    className="w-14 h-14 rounded-full bg-white/95 p-1 shadow-lg ring-2 ring-white/80 shrink-0"
+                    title="Establecimiento Verificado Oficial · Sello HDV"
                   >
-                    {isZooAquariumCategory
-                      ? "Estado & Datos de Visita"
-                      : isCreatorCategory
-                        ? "Alcance & Estándares"
-                        : "Garantía & Estándares"}
-                  </h3>
-                </div>
+                    <img
+                      src={VERIFIED_HDV_SEAL_IMAGE_URL}
+                      alt="Sello de Verificado Hoteles de Venezuela"
+                      className="w-full h-full object-contain rounded-full"
+                      loading="lazy"
+                      width={56}
+                      height={56}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3.5">
@@ -1579,15 +1601,11 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
       </section>
 
       {/* ── Distinción Oficial: Certificado de Excelencia 2027 (si el establecimiento fue galardonado en /admin/certificado-excelencia) ── */}
-      {(() => {
-        const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
-        if (!excellenceAward) return null;
-        return (
-          <div className="max-w-7xl mx-auto px-6 relative z-20 mb-10">
-            <ExcellenceSealBadge award={excellenceAward} variant="detail-showcase" />
-          </div>
-        );
-      })()}
+      {excellenceAward && (
+        <div className="max-w-7xl mx-auto px-6 relative z-20 mb-10">
+          <ExcellenceSealBadge award={excellenceAward} variant="detail-showcase" />
+        </div>
+      )}
 
       {/* ── Showcase de Galería Fotográfica Modernizada (50% Visor Completo Izquierda / 50% Mosaico de Miniaturas Derecha) ── */}
       <div className="max-w-7xl mx-auto px-6 relative z-20 mb-12">

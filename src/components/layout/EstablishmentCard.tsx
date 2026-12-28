@@ -6,11 +6,8 @@ import {
   shouldRenderFeaturedCardStyle,
   useFeaturedCardExceptions,
 } from "@/lib/featuredCardPolicy";
-import {
-  getExcellenceSealAward,
-  useExcellenceSeals,
-} from "@/lib/excellenceSealStore";
-import { ExcellenceSealBadge } from "@/components/shared/ExcellenceSealBadge";
+import { useEstablishmentSeals } from "@/lib/establishmentSeals";
+import { EstablishmentSealsOverlay } from "@/components/shared/ExcellenceSealBadge";
 import { optimizeImageUrl } from "@/lib/utils";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 import {
@@ -169,8 +166,7 @@ export function EstablishmentCard({
     : realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
   const realPrice = isThemeParkZoo ? null : getRealEstablishmentPrice(establishment);
   const featuredExceptions = useFeaturedCardExceptions();
-  const excellenceSeals = useExcellenceSeals();
-  const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
+  const { isVerifiedHdv, excellenceAward } = useEstablishmentSeals(establishment);
   const isPriority = shouldRenderFeaturedCardStyle(establishment, {
     isPriority: isPriorityProp,
     exceptions: featuredExceptions,
@@ -240,27 +236,12 @@ export function EstablishmentCard({
             </div>
 
             {/* Sellos Oficiales HDV (Verificado y/o Certificado de Excelencia 2027) */}
-            {(establishment.has_hdv_seal || excellenceAward) && (
-              <div className="absolute bottom-2.5 right-2.5 flex items-end gap-1.5 z-10 pointer-events-none">
-                {establishment.has_hdv_seal && (
-                  <img
-                    src="/images/sello-hdv.png"
-                    alt="Sello de Calidad Hoteles de Venezuela"
-                    className="w-12 h-12 object-contain drop-shadow-md"
-                    loading="lazy"
-                    width="48"
-                    height="48"
-                  />
-                )}
-                {excellenceAward && (
-                  <ExcellenceSealBadge
-                    award={excellenceAward}
-                    variant="card-emblem"
-                    className="w-14 h-14"
-                  />
-                )}
-              </div>
-            )}
+            <EstablishmentSealsOverlay
+              isVerifiedHdv={isVerifiedHdv}
+              excellenceAward={excellenceAward}
+              size="md"
+              className="absolute bottom-2.5 right-2.5"
+            />
 
             {/* Compare Checkbox */}
             {onCompareToggle && (
@@ -516,8 +497,7 @@ export function EstablishmentListItem({
     : realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
   const realPrice = isThemeParkZoo ? null : getRealEstablishmentPrice(establishment);
   const featuredExceptions = useFeaturedCardExceptions();
-  const excellenceSeals = useExcellenceSeals();
-  const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
+  const { isVerifiedHdv, excellenceAward } = useEstablishmentSeals(establishment);
   const isPriority = shouldRenderFeaturedCardStyle(establishment, {
     isPriority: isPriorityProp,
     exceptions: featuredExceptions,
@@ -562,27 +542,12 @@ export function EstablishmentListItem({
           </div>
 
           {/* Sellos Oficiales HDV (Vista Lista) */}
-          {(establishment.has_hdv_seal || excellenceAward) && (
-            <div className="absolute bottom-2.5 right-2.5 flex items-end gap-1.5 z-10 pointer-events-none">
-              {establishment.has_hdv_seal && (
-                <img
-                  src="/images/sello-hdv.png"
-                  alt="Sello de Calidad Hoteles de Venezuela"
-                  className="w-11 h-11 object-contain drop-shadow-md"
-                  loading="lazy"
-                  width="44"
-                  height="44"
-                />
-              )}
-              {excellenceAward && (
-                <ExcellenceSealBadge
-                  award={excellenceAward}
-                  variant="card-emblem"
-                  className="w-13 h-13"
-                />
-              )}
-            </div>
-          )}
+          <EstablishmentSealsOverlay
+            isVerifiedHdv={isVerifiedHdv}
+            excellenceAward={excellenceAward}
+            size="md"
+            className="absolute bottom-2.5 right-2.5"
+          />
 
           {/* Compare Checkbox */}
           {onCompareToggle && (

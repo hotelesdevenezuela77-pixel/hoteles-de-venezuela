@@ -37,7 +37,7 @@ export interface ExcellenceSealsConfig {
 }
 
 export interface ExcellenceSealCandidate {
-  id?: number | null;
+  id?: string | number | null;
   slug?: string | null;
   name?: string | null;
   establishmentTitle?: string | null;

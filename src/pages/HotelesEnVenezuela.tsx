@@ -43,6 +43,11 @@ import {
 } from "../lib/salesDepartmentStore";
 import { SeoHead } from "../components/seo/SeoHead";
 import { ClusterAuthorityCtaBlock } from "../components/seo/ClusterAuthorityCtaBlock";
+import { useEstablishmentSeals } from "@/lib/establishmentSeals";
+import {
+  EstablishmentSealsOverlay,
+  EstablishmentSealsPills,
+} from "@/components/shared/ExcellenceSealBadge";
 
 // ============================================================================
 // CONSTANTES DE IMÁGENES REALES SUPABASE STORAGE CDN
@@ -468,6 +473,8 @@ function RealHotelLandingCard({
         : `Desde Bs. ${Math.round(hotel.realPriceUsd * bcvRate).toLocaleString("es-VE")}`
       : "Tarifa directa a consultar";
 
+  const { isVerifiedHdv, excellenceAward } = useEstablishmentSeals(hotel);
+
   const handlePrevImg = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -537,17 +544,25 @@ function RealHotelLandingCard({
           )}
 
           {/* Badges Superiores */}
-          <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-10">
+          <div className="absolute top-3 left-3 right-3 flex items-start justify-between gap-2 z-20">
             <span className="px-3 py-1 rounded-full bg-[#0e011f]/85 text-white text-[10px] font-extrabold uppercase tracking-wider border border-white/15 backdrop-blur-sm">
               {hotel.category_name} · {hotel.destination_name}
             </span>
-            {hotel.has_hdv_seal && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#00C8D4] text-white text-[10px] font-extrabold uppercase tracking-wider shadow">
-                <ShieldCheck className="w-3 h-3 text-white" />
-                Sello HDV
-              </span>
-            )}
+            <EstablishmentSealsPills
+              isVerifiedHdv={isVerifiedHdv}
+              excellenceAward={excellenceAward}
+              verifiedLabel="Sello HDV"
+              className="justify-end"
+            />
           </div>
+
+          {/* Emblemas Circulares Oficiales (Verificado HDV y/o Certificado de Excelencia 2027) */}
+          <EstablishmentSealsOverlay
+            isVerifiedHdv={isVerifiedHdv}
+            excellenceAward={excellenceAward}
+            size="sm"
+            className="absolute bottom-14 left-3"
+          />
 
           {/* Valoración de Google y Tarifa Directa */}
           <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 z-10">
