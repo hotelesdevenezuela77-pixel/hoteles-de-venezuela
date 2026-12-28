@@ -122,8 +122,10 @@ const NON_CANONICAL_OR_REDIRECT_PATHS = new Set([
   "/destino/multiestado",
   "/los-10-mejores-parques-nacionales-de-venezuela-para-explorar-en-2025",
   "/establecimiento/hoteles-de-venezuela",
+  "/establecimiento/hoteles-de-venezuela-mms6ywba",
   "/establecimiento/hotel-la-pedregosa",
   "/establecimiento/i-e-m-q-f-emergencias-medicas-24-horas-mniccc52",
+  "/alianza-prestigio-2027",
   "/top-10-hoteles",
   "/mejores-hoteles-venezuela",
   "/sobre-nosotros",
@@ -321,6 +323,7 @@ async function generateSitemap() {
       { url: "/blog", freq: "daily" },
       { url: "/sitios-turisticos", freq: "weekly" },
       { url: "/parques", freq: "weekly" },
+      { url: "/zoologicos-acuarios-parques-tematicos", freq: "weekly" },
       { url: "/mapa", freq: "weekly" },
       { url: "/paquetes", freq: "weekly" },
       { url: "/prestigio-2026", freq: "weekly" },
@@ -415,6 +418,8 @@ async function generateSitemap() {
       { url: "/reportar-pago", freq: "monthly" },
       { url: "/privacidad", freq: "monthly" },
       { url: "/terminos", freq: "monthly" },
+      { url: "/contrato", freq: "monthly" },
+      { url: "/contrato-alianzas", freq: "monthly" },
       { url: "/links", freq: "monthly" },
     ];
     for (const route of legalAndStaticRoutes) {
@@ -512,16 +517,26 @@ async function generateSitemap() {
       );
     }
 
-    // 6b. FICHAS DE ESTABLECIMIENTOS APROBADOS EN `establishments` (descartando copias colisionadas con Pre-Registro)
+    // 6b. EXCEPCIÓN NATIVA EN `establishments`: solo Zoológicos, Acuarios y Parques Temáticos aprobados
+    // (sin incluir hoteles no habilitados en hdv_sales_v13_state que Edge/React marcan como 404 + noindex).
     const { data: estRows = [] } = await supabase
       .from("establishments")
-      .select("*")
+      .select("*, categories(name, slug)")
       .eq("status", "approved")
       .order("id", { ascending: true });
 
     const seenEstNames = new Set(preRegNames);
+    let publicZooOnlyCount = 0;
     for (const row of estRows || []) {
       if (!row.slug || row.slug.includes("aura-croce")) continue;
+      const catSlug = String(row.categories?.slug || "").toLowerCase();
+      const catName = String(row.categories?.name || "").toLowerCase();
+      const isPublicZooOrThemePark =
+        catSlug === "zoologicos-acuarios-parques-tematicos" ||
+        catSlug === "zoologicos-y-acuarios" ||
+        /zoologic|acuario|parque\s*(acuatic|tematic)/i.test(`${catSlug} ${catName}`);
+      if (!isPublicZooOrThemePark) continue;
+
       const rowRawSlug = slugifyGeoText(row.slug);
       const rowCanonSlug = resolveConsistentEstablishmentSlug(row.slug, row.name);
       const rowNormName = normalizeEstablishmentName(row.name);
@@ -534,6 +549,7 @@ async function generateSitemap() {
         continue;
       }
       if (rowNormName) seenEstNames.add(rowNormName);
+      publicZooOnlyCount++;
 
       addUrlEntry(
         `/establecimiento/${row.slug}`,
@@ -541,7 +557,7 @@ async function generateSitemap() {
         "weekly",
         formatLastMod(row, today),
         "FICHA_ESTABLECIMIENTO",
-        "LodgingBusiness + BreadcrumbList"
+        "TouristAttraction + BreadcrumbList"
       );
     }
 
@@ -792,7 +808,7 @@ async function generateSitemap() {
     console.log(`   • Destinos Geográficos (Supabase)          : ${(destRows || []).length} URLs  | Priority: 0.9 | TouristDestination + BreadcrumbList`);
     console.log(`   • Reportajes de Blog (Supabase)            : ${(blogRows || []).length} URLs | Priority: 0.8 | BlogPosting + BreadcrumbList`);
     console.log(`   • Sitios Turísticos Emblemáticos (Supabase): ${(siteRows || []).length} URLs   | Priority: 0.8 | TouristAttraction + BreadcrumbList`);
-    console.log(`   • Fichas de Hoteles y Posadas (Supabase)   : ${(estRows || []).length} URLs + ${publishedPreRegCount} Pre-Registros Públicos | Priority: 0.8 | LodgingBusiness + BreadcrumbList`);
+    console.log(`   • Fichas de Hoteles y Posadas (Supabase)   : ${publishedPreRegCount} Pre-Registros Públicos + ${publicZooOnlyCount} Parques/Zoológicos | Priority: 0.8 | LodgingBusiness + BreadcrumbList`);
     console.log(`   • Parques Nacionales (Supabase)            : ${(parkRows || []).length} URLs  | Priority: 0.8 | TouristAttraction + BreadcrumbList`);
     console.log(`   • Landing Pages Satélite / Custom Pages    : ${(customRows || []).length} URLs  | Priority: 0.8 | Article + BreadcrumbList`);
     console.log(`   • Guías Informativas (/guia/:slug Lotes)   : ${guiaSeedCount} URLs | Priority: 0.8 | Article + BreadcrumbList`);

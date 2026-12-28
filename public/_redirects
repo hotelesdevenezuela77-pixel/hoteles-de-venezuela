@@ -34,6 +34,15 @@
 /destino/margarita /destinos/isla-de-margarita 301
 /destinos/multiestado /destinos 301
 /destino/multiestado /destinos 301
+/destinos/gran-sabana /guia/gran-sabana-bolivar-guia-de-ruta 301
+/destino/gran-sabana /guia/gran-sabana-bolivar-guia-de-ruta 301
+/destinos/guarico /guia/guarico-llanos-centrales-guia 301
+/destino/guarico /guia/guarico-llanos-centrales-guia 301
+/destinos/san-cristobal /guia/san-cristobal-tachira-guia-de-viaje 301
+/destino/san-cristobal /guia/san-cristobal-tachira-guia-de-viaje 301
+/destinos/sucre /destinos/mochima 301
+/destino/sucre /destinos/mochima 301
+/alianza-prestigio-2027 /contrato-alianzas 301
 /destino/:slug /destinos/:slug 301
 /parque/parque-nacional-:slug /parque/:slug 301
 /blog/morrocoy-guia-definitiva-cayos /blog/guia-morrocoy-cayos-posadas-lanchas-tucacas-chichiriviche 301

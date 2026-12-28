@@ -5621,7 +5621,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/el-valle-del-espiritu-santo-pampatar-margarita",
         },
       ],
-      destino_slug: "margarita",
+      destino_slug: "isla-de-margarita",
     },
   },
 
@@ -5754,7 +5754,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/merida-sierra-nevada-guia-de-viaje",
         },
       ],
-      destino_slug: "san-cristobal",
+      destino_slug: "",
     },
   },
 
@@ -5820,7 +5820,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/cumana-sucre-guia-de-viaje",
         },
       ],
-      destino_slug: "sucre",
+      destino_slug: "mochima",
     },
   },
 
@@ -6087,7 +6087,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/apure-llanos-venezolanos-guia",
         },
       ],
-      destino_slug: "guarico",
+      destino_slug: "",
     },
   },
 
@@ -6221,7 +6221,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/isla-de-coche-nueva-esparta-guia",
         },
       ],
-      destino_slug: "margarita",
+      destino_slug: "isla-de-margarita",
     },
   },
 
@@ -6354,7 +6354,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/juan-griego-isla-de-margarita-guia",
         },
       ],
-      destino_slug: "margarita",
+      destino_slug: "isla-de-margarita",
     },
   },
 
@@ -6487,7 +6487,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/carupano-peninsula-de-paria-sucre",
         },
       ],
-      destino_slug: "sucre",
+      destino_slug: "mochima",
     },
   },
 
@@ -6554,7 +6554,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/juan-griego-isla-de-margarita-guia",
         },
       ],
-      destino_slug: "margarita",
+      destino_slug: "isla-de-margarita",
     },
   },
 
@@ -6687,7 +6687,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/isla-de-margarita-nueva-esparta-guia",
         },
       ],
-      destino_slug: "margarita",
+      destino_slug: "isla-de-margarita",
     },
   },
 
@@ -6821,7 +6821,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/apure-llanos-venezolanos-guia",
         },
       ],
-      destino_slug: "guarico",
+      destino_slug: "",
     },
   },
 
@@ -6888,7 +6888,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/playa-medina-peninsula-de-paria-sucre",
         },
       ],
-      destino_slug: "sucre",
+      destino_slug: "mochima",
     },
   },
 
@@ -6955,7 +6955,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/parque-nacional-mochima-sucre-anzoategui",
         },
       ],
-      destino_slug: "sucre",
+      destino_slug: "mochima",
     },
   },
 
@@ -7152,7 +7152,7 @@ export const GUIAS_ENTITIES_SEED: GuiaEntity[] = [
           url: "/guia/ciudad-guayana-puerto-ordaz-bolivar-guia",
         },
       ],
-      destino_slug: "gran-sabana",
+      destino_slug: "canaima",
     },
   },
 

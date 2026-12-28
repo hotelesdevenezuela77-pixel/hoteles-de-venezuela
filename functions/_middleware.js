@@ -33,6 +33,7 @@ const STATIC_PUBLIC_ROUTES = new Set([
   "/quienes-somos",
   "/contactos",
   "/contrato",
+  "/contrato-alianzas",
   "/viaje-ia",
   "/soporte"
 ]);
@@ -537,7 +538,7 @@ async function resolveRouteSeo(pathname, env) {
         links: [
           { href: "/", label: "Inicio · Hoteles de Venezuela" },
           { href: "/destinos", label: "Todos los Destinos" },
-          { href: `/establecimientos?destination=${slug}`, label: `Alojamientos en ${cleanDestName}` },
+          { href: "/establecimientos", label: `Alojamientos en ${cleanDestName}` },
           { href: "/hoteles-en-venezuela", label: "Hoteles en Venezuela" }
         ]
       },
@@ -894,7 +895,7 @@ async function resolveRouteSeo(pathname, env) {
       ? `editorial_reports?select=slug,canonical_path,title,subtitle,seo_title,seo_description,og_image_url,breadcrumb_section_label,breadcrumb_section_href,items,published_at,updated_at&slug=eq.${encodeURIComponent(reportMatch[1].toLowerCase())}&status=eq.published&limit=1`
       : `editorial_reports?select=slug,canonical_path,title,subtitle,seo_title,seo_description,og_image_url,breadcrumb_section_label,breadcrumb_section_href,items,published_at,updated_at&canonical_path=eq.${encodeURIComponent(cleanPath)}&status=eq.published&limit=1`;
 
-    const repRows = await fetchSupabase(queryPath, env).catch(() => []);
+    const repRows = (await querySupabase(queryPath, env)) || [];
     const rep = repRows?.[0];
 
     if (rep) {
@@ -1249,6 +1250,51 @@ async function resolveRouteSeo(pathname, env) {
       };
     }
 
+    if (cleanPath === "/contrato-alianzas") {
+      const contratoAlianzasTitle = "Contrato de Alianza Comercial — Top 50 Fundadores / Prestigio 2027 | Hoteles de Venezuela";
+      const contratoAlianzasDesc = clampDescription(
+        "Marco contractual oficial de Alianza Comercial Colección Prestigio 2027 / Top 50 Fundadores de Hoteles de Venezuela: 0% comisiones en reservas directas, vigencia 2026-2027 y condiciones operativas."
+      );
+      return {
+        exists: true,
+        title: contratoAlianzasTitle,
+        description: contratoAlianzasDesc,
+        canonical,
+        ogImage: DEFAULT_OG_IMAGE,
+        ogType: "website",
+        prerender: {
+          h1: "Contrato de Alianza Comercial — Top 50 Fundadores / Prestigio 2027",
+          summary: contratoAlianzasDesc,
+          paragraphs: [
+            "Documento contractual oficial de Hoteles de Venezuela (Webmasterpro Entertainment Corporation, C.A. RIF J-40505778-5 y Hoteles de Venezuela LLC) para establecimientos integrantes de la Colección Prestigio 2027 con 0% comisiones en trato directo."
+          ],
+          links: [
+            { href: "/", label: "Inicio · Hoteles de Venezuela" },
+            { href: "/contrato", label: "Contrato General de Servicios" },
+            { href: "/50-fundadores", label: "Programa 50 Fundadores" },
+            { href: "/membresias", label: "Membresías 0% Comisiones" }
+          ]
+        },
+        schemas: [
+          {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: contratoAlianzasTitle,
+            description: contratoAlianzasDesc,
+            url: canonical
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Inicio", item: `${BASE_URL}/` },
+              { "@type": "ListItem", position: 2, name: "Contrato de Alianzas", item: canonical }
+            ]
+          }
+        ]
+      };
+    }
+
     if (cleanPath === "/guia") {
       const guiaTitle = "Guía Práctica de Rutas y Destinos de Campo | Hoteles de Venezuela";
       const guiaDesc = clampDescription(
@@ -1403,14 +1449,9 @@ export async function onRequest(context) {
   try {
     const { request, next, env } = context;
     const url = new URL(request.url);
-
-    if (url.hostname === "www.hotelesdevenezuela.com") {
-      url.hostname = "hotelesdevenezuela.com";
-      return Response.redirect(url.toString(), 301);
-    }
+    const isWwwHost = url.hostname === "www.hotelesdevenezuela.com";
 
     const pathname = url.pathname;
-    const cleanPathname = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
     const cleanHost = url.hostname.toLowerCase().replace(/^www\./, "").trim();
     const isMainPlatformHost =
       cleanHost === "hotelesdevenezuela.com" ||
@@ -1424,6 +1465,19 @@ export async function onRequest(context) {
     if (!isMainPlatformHost) {
       return next();
     }
+
+    // Normalizar caracteres Unicode invisibles y barra final en un solo salto (incluyendo www -> apex)
+    let decodedPath = pathname;
+    try {
+      decodedPath = decodeURIComponent(pathname);
+    } catch {
+      // mantener pathname original
+    }
+    const hasInvisibleChars = /[\u200B-\u200D\uFEFF]/.test(decodedPath);
+    const sanitizedPath = hasInvisibleChars
+      ? decodedPath.replace(/[\u200B-\u200D\uFEFF]/g, "")
+      : pathname;
+    const cleanPathname = sanitizedPath === "/" ? "/" : sanitizedPath.replace(/\/+$/, "") || "/";
 
     // Redirecciones 301 de sitemaps heredados (WordPress/Yoast/RankMath) evaluadas ANTES del bypass de extensiones .xml
     const LEGACY_SITEMAP_PATHS = new Set([
@@ -1439,18 +1493,19 @@ export async function onRequest(context) {
     }
 
     if (
-      pathname.startsWith("/api/") ||
-      pathname.startsWith("/media/") ||
-      pathname.includes("webhook") ||
-      pathname === "/sitemap.xml" ||
-      /\.[a-zA-Z0-9]{2,6}$/.test(pathname)
+      !isWwwHost &&
+      (pathname.startsWith("/api/") ||
+        pathname.startsWith("/media/") ||
+        pathname.includes("webhook") ||
+        pathname === "/sitemap.xml" ||
+        /\.[a-zA-Z0-9]{2,6}$/.test(pathname))
     ) {
       return next();
     }
 
     // Rutas SPA privadas o de invitación con query params (ej. /pre-registro?folio=...&slug=...):
     // servir siempre index.html fresco sin caché obsoleta y marcar noindex, nofollow para buscadores.
-    if (isPrivateAppOrAdminRoute(cleanPathname)) {
+    if (!isWwwHost && isPrivateAppOrAdminRoute(cleanPathname)) {
       const spaResponse = await next();
       const contentType = spaResponse.headers.get("Content-Type") || "";
       if (contentType.includes("text/html")) {
@@ -1473,31 +1528,27 @@ export async function onRequest(context) {
       return spaResponse;
     }
 
-    // Limpiar caracteres Unicode invisibles en URL (ej. /destinos/maturin%E2%80%8B -> /destinos/maturin)
-    let decodedPath = pathname;
-    try {
-      decodedPath = decodeURIComponent(pathname);
-    } catch {
-      // mantener pathname original
-    }
-    if (/[\u200B-\u200D\uFEFF]/.test(decodedPath)) {
-      const sanitized = decodedPath.replace(/[\u200B-\u200D\uFEFF]/g, "").replace(/\/+$/, "") || "/";
-      url.pathname = sanitized;
-      return Response.redirect(url.toString(), 301);
-    }
-
-    // Redirecciones 301 permanentes de un solo salto (evaluadas antes del recorte de barra final)
+    // Redirecciones 301 permanentes de un solo salto (evaluadas junto a www, caracteres invisibles y barra final)
     const LEGACY_REDIRECTS = {
       "/buscar": "/establecimientos",
       "/explorar": "/establecimientos",
       "/parques-nacionales": "/parques",
       "/aves-de-venezuela": "/ecoturismo/aves-de-venezuela-por-zona",
       "/zoologicos-y-acuarios": "/zoologicos-acuarios-parques-tematicos",
+      "/alianza-prestigio-2027": "/contrato-alianzas",
       "/sitios": "/sitios-turisticos",
       "/destinos/margarita": "/destinos/isla-de-margarita",
       "/destino/margarita": "/destinos/isla-de-margarita",
       "/destinos/multiestado": "/destinos",
       "/destino/multiestado": "/destinos",
+      "/destinos/gran-sabana": "/guia/gran-sabana-bolivar-guia-de-ruta",
+      "/destino/gran-sabana": "/guia/gran-sabana-bolivar-guia-de-ruta",
+      "/destinos/guarico": "/guia/guarico-llanos-centrales-guia",
+      "/destino/guarico": "/guia/guarico-llanos-centrales-guia",
+      "/destinos/san-cristobal": "/guia/san-cristobal-tachira-guia-de-viaje",
+      "/destino/san-cristobal": "/guia/san-cristobal-tachira-guia-de-viaje",
+      "/destinos/sucre": "/destinos/mochima",
+      "/destino/sucre": "/destinos/mochima",
       "/hoteles": "/hoteles-en-venezuela",
       "/directorio": "/hoteles-en-venezuela",
       "/posadas": "/hoteles-en-venezuela",
@@ -1532,32 +1583,34 @@ export async function onRequest(context) {
       "/establecimiento/hoteles-de-venezuela": "/",
       "/establecimiento/hoteles-de-venezuela-mms6ywba": "/"
     };
-    if (LEGACY_REDIRECTS[cleanPathname]) {
-      url.pathname = LEGACY_REDIRECTS[cleanPathname];
-      return Response.redirect(url.toString(), 301);
-    }
 
-    const legacyDestMatch = cleanPathname.match(/^\/destino\/([^/]+)$/);
-    if (legacyDestMatch) {
-      const rawDest = legacyDestMatch[1];
-      if (rawDest === "multiestado") {
-        url.pathname = "/destinos";
+    let targetPathname = cleanPathname;
+    if (LEGACY_REDIRECTS[targetPathname]) {
+      targetPathname = LEGACY_REDIRECTS[targetPathname];
+    } else {
+      const legacyDestMatch = targetPathname.match(/^\/destino\/([^/]+)$/);
+      if (legacyDestMatch) {
+        const rawDest = legacyDestMatch[1];
+        if (rawDest === "multiestado") {
+          targetPathname = "/destinos";
+        } else {
+          const destSlug = rawDest === "margarita" ? "isla-de-margarita" : rawDest;
+          targetPathname = `/destinos/${destSlug}`;
+        }
       } else {
-        const destSlug = rawDest === "margarita" ? "isla-de-margarita" : rawDest;
-        url.pathname = `/destinos/${destSlug}`;
+        const legacyParkMatch = targetPathname.match(/^\/parque\/parque-nacional-([^/]+)$/);
+        if (legacyParkMatch) {
+          targetPathname = `/parque/${legacyParkMatch[1]}`;
+        }
       }
-      return Response.redirect(url.toString(), 301);
     }
 
-    const legacyParkMatch = cleanPathname.match(/^\/parque\/parque-nacional-([^/]+)$/);
-    if (legacyParkMatch) {
-      url.pathname = `/parque/${legacyParkMatch[1]}`;
-      return Response.redirect(url.toString(), 301);
-    }
-
-    if (pathname.length > 1 && pathname.endsWith("/")) {
-      url.pathname = cleanPathname;
-      return Response.redirect(url.toString(), 301);
+    const hasTrailingSlash = pathname.length > 1 && pathname.endsWith("/");
+    if (isWwwHost || hasInvisibleChars || hasTrailingSlash || targetPathname !== cleanPathname) {
+      const redirectUrl = new URL(url.toString());
+      if (isWwwHost) redirectUrl.hostname = "hotelesdevenezuela.com";
+      redirectUrl.pathname = targetPathname;
+      return Response.redirect(redirectUrl.toString(), 301);
     }
 
     const seoData = await resolveRouteSeo(cleanPathname, env);
@@ -1580,7 +1633,11 @@ export async function onRequest(context) {
     const isParameterizedCatalogSearch =
       cleanPathname === "/establecimientos" &&
       SEARCH_PARAM_KEYS.some((k) => url.searchParams.has(k));
-    const shouldNoindex = !seoData.exists || isParameterizedCatalogSearch;
+    const hasPrivateFolioOrTenantParam =
+      url.searchParams.has("folio") ||
+      url.searchParams.has("tenant") ||
+      url.searchParams.has("tenant_id");
+    const shouldNoindex = !seoData.exists || isParameterizedCatalogSearch || hasPrivateFolioOrTenantParam;
 
     const statusCode = seoData.exists ? 200 : 404;
     const canonicalHref = isParameterizedCatalogSearch

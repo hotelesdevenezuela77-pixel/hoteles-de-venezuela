@@ -992,7 +992,7 @@ export const GUIAS_SEED_META = {
     "destino": "Isla de Margarita",
     "ciudad": "Juan Griego",
     "estado": "Nueva Esparta",
-    "destino_slug": "margarita",
+    "destino_slug": "isla-de-margarita",
     "extracto_corto": "Localidad costera del norte de la Isla de Margarita famosa por su bahía, su ambiente tradicional y algunos de los atardeceres más fotografiados del Caribe venezolano.",
     "enfoque_viajero": "Parejas, viajeros de playa, fotografía de atardeceres y recorridos por el norte de Margarita",
     "updated_at": "2026-12-16"
@@ -1016,7 +1016,7 @@ export const GUIAS_SEED_META = {
     "destino": "San Antonio del Táchira",
     "ciudad": "San Antonio del Táchira",
     "estado": "Táchira",
-    "destino_slug": "san-cristobal",
+    "destino_slug": "",
     "extracto_corto": "Ciudad fronteriza del estado Táchira con clima cálido a templado y papel estratégico como corredor de tránsito terrestre y comercial hacia los Andes venezolanos.",
     "enfoque_viajero": "Viajeros en tránsito terrestre, comercio regional y conexiones hacia San Cristóbal",
     "updated_at": "2026-12-16"
@@ -1028,7 +1028,7 @@ export const GUIAS_SEED_META = {
     "destino": "Río Caribe / Paria",
     "ciudad": "Río Caribe",
     "estado": "Sucre",
-    "destino_slug": "sucre",
+    "destino_slug": "mochima",
     "extracto_corto": "Pintoresco pueblo costero en la Península de Paria del estado Sucre, valorado por su arquitectura tradicional, tradición cacaotera, puerto pesquero y cercanía con playas tranquilas.",
     "enfoque_viajero": "Parejas, viajeros culturales, amantes del cacao y escapadas de playa con ritmo pausado",
     "updated_at": "2026-12-16"
@@ -1076,7 +1076,7 @@ export const GUIAS_SEED_META = {
     "destino": "San Juan de los Morros",
     "ciudad": "San Juan de los Morros",
     "estado": "Guárico",
-    "destino_slug": "guarico",
+    "destino_slug": "",
     "extracto_corto": "Capital del estado Guárico y puerta de entrada a los llanos centrales, distinguida por las singulares formaciones rocosas de los Morros de San Juan.",
     "enfoque_viajero": "Viajeros por carretera hacia el sur, senderismo ligero, fotografía y rutas llaneras",
     "updated_at": "2026-12-16"
@@ -1100,7 +1100,7 @@ export const GUIAS_SEED_META = {
     "destino": "Isla de Margarita",
     "ciudad": "El Yaque",
     "estado": "Nueva Esparta",
-    "destino_slug": "margarita",
+    "destino_slug": "isla-de-margarita",
     "extracto_corto": "Reconocida playa del sur de la Isla de Margarita, famosa internacionalmente por sus condiciones constantes de viento para kitesurf y windsurf, aguas bajas y cercanía al aeropuerto.",
     "enfoque_viajero": "Deportistas náuticos, viajeros jóvenes, familias y escapadas cerca del aeropuerto insular",
     "updated_at": "2026-12-16"
@@ -1124,7 +1124,7 @@ export const GUIAS_SEED_META = {
     "destino": "Isla de Margarita",
     "ciudad": "Playa El Agua",
     "estado": "Nueva Esparta",
-    "destino_slug": "margarita",
+    "destino_slug": "isla-de-margarita",
     "extracto_corto": "Una de las playas más extensas y conocidas de la Isla de Margarita, destacada por su franja de arena clara, cocoteros, oleaje abierto y oferta de servicios frente al mar.",
     "enfoque_viajero": "Familias, grupos, turistas vacacionales y viajeros de playa en Margarita",
     "updated_at": "2026-12-16"
@@ -1148,7 +1148,7 @@ export const GUIAS_SEED_META = {
     "destino": "Península de Paria",
     "ciudad": "Río Caribe",
     "estado": "Sucre",
-    "destino_slug": "sucre",
+    "destino_slug": "mochima",
     "extracto_corto": "Emblemática bahía de aguas verdes y un denso palmar en la Península de Paria, estado Sucre, valorada por su entorno natural protegido y ambiente tranquilo.",
     "enfoque_viajero": "Parejas, familias, fotografía de playa y viajeros que recorren la Península de Paria",
     "updated_at": "2026-12-16"
@@ -1160,7 +1160,7 @@ export const GUIAS_SEED_META = {
     "destino": "Isla de Margarita",
     "ciudad": "Isla de Margarita",
     "estado": "Nueva Esparta",
-    "destino_slug": "margarita",
+    "destino_slug": "isla-de-margarita",
     "extracto_corto": "Parque nacional en la Isla de Margarita que conecta la parte oriental con la Península de Macanao, famoso por sus paseos en peñero por canales de manglares y su extensa playa de arena de conchas.",
     "enfoque_viajero": "Familias, amantes de la naturaleza, paseos en lancha por manglares y viajeros en Margarita",
     "updated_at": "2026-12-16"
@@ -1184,7 +1184,7 @@ export const GUIAS_SEED_META = {
     "destino": "Isla de Margarita",
     "ciudad": "Playa Parguito",
     "estado": "Nueva Esparta",
-    "destino_slug": "margarita",
+    "destino_slug": "isla-de-margarita",
     "extracto_corto": "Playa de oleaje constante ubicada justo al sur de Playa El Agua en la Isla de Margarita, preferida por surfistas, viajeros jóvenes y quienes buscan un ambiente animado frente al mar.",
     "enfoque_viajero": "Surfistas, grupos de amigos y viajeros de playa en el noreste de Margarita",
     "updated_at": "2026-12-16"
@@ -1208,7 +1208,7 @@ export const GUIAS_SEED_META = {
     "destino": "Calabozo",
     "ciudad": "Calabozo",
     "estado": "Guárico",
-    "destino_slug": "guarico",
+    "destino_slug": "",
     "extracto_corto": "Histórica ciudad llanera en el estado Guárico, destacada por su casco colonial, su actividad agrícola, el embalse de Guárico y su posición estratégica en la ruta hacia Apure.",
     "enfoque_viajero": "Viajeros por carretera hacia Apure, turismo histórico y cultura de los llanos centrales",
     "updated_at": "2026-12-16"
@@ -1220,7 +1220,7 @@ export const GUIAS_SEED_META = {
     "destino": "Península de Paria / Sucre",
     "ciudad": "El Morro de Puerto Santo",
     "estado": "Sucre",
-    "destino_slug": "sucre",
+    "destino_slug": "mochima",
     "extracto_corto": "Localidad costera tradicional entre Carúpano y Río Caribe en el estado Sucre, reconocida por sus dos bahías de agua calmada, su istmo y su ambiente pesquero auténtico.",
     "enfoque_viajero": "Viajeros de playa, familias y quienes recorren la ruta costera hacia la Península de Paria",
     "updated_at": "2026-12-16"
@@ -1232,7 +1232,7 @@ export const GUIAS_SEED_META = {
     "destino": "Araya / Cumaná",
     "ciudad": "Araya",
     "estado": "Sucre",
-    "destino_slug": "sucre",
+    "destino_slug": "mochima",
     "extracto_corto": "Península árida y soleada frente a Cumaná en el estado Sucre, famosa por sus históricas salinas, los restos de la fortaleza colonial de Santiago de León de Araya y playas de agua clara.",
     "enfoque_viajero": "Amantes de la historia, fotografía de paisaje árido-costero y escapadas de día desde Cumaná",
     "updated_at": "2026-12-16"
@@ -1268,7 +1268,7 @@ export const GUIAS_SEED_META = {
     "destino": "Upata / Bolívar",
     "ciudad": "Upata",
     "estado": "Bolívar",
-    "destino_slug": "gran-sabana",
+    "destino_slug": "canaima",
     "extracto_corto": "Ciudad del estado Bolívar conocida como la Villa del Yocoima, ubicada estratégicamente sobre la Troncal 10 en el trayecto que une Ciudad Guayana con la Gran Sabana.",
     "enfoque_viajero": "Viajeros por carretera hacia la Gran Sabana y paradas de abastecimiento en el sur",
     "updated_at": "2026-12-16"
