@@ -21,10 +21,10 @@ import React, {
 } from "react";
 import { supabase } from "./supabase";
 import { useAuth } from "./auth";
-import { isStrictAdminUser, resolveUserPrimaryRole } from "@/config/adminAccess";
+import { isStrictAdminUser } from "@/config/adminAccess";
 import { isRestrictedSandboxOwnerEmail } from "./ownerAccessPolicy";
 
-export type LiveLeadRole = "admin" | "owner";
+export type LiveLeadRole = "admin";
 export type LiveRealtimeStatus = "idle" | "connecting" | "live" | "standby";
 
 export interface LiveLeadAlertItem {
@@ -156,13 +156,12 @@ export function LiveLeadsProvider({ children }: { children: React.ReactNode }) {
 
   const role: LiveLeadRole | null = useMemo(() => {
     if (authLoading || !userId) return null;
+    // La campana global de Leads en Vivo es EXCLUSIVA para administradores estrictos (/admin/*).
+    // Los propietarios usan su propia campana aislada (OwnerNotificationsBell) en /mis-negocios;
+    // turistas y visitantes permanecen 100% excluidos.
     if (!isSandboxOwner && isStrictAdminUser(user, profile)) {
       return "admin";
     }
-    if (isSandboxOwner || resolveUserPrimaryRole(user, profile) === "owner") {
-      return "owner";
-    }
-    // Rol turista / visitante: bloqueado explícitamente
     return null;
   }, [authLoading, userId, isSandboxOwner, user, profile]);
 
@@ -173,8 +172,6 @@ export function LiveLeadsProvider({ children }: { children: React.ReactNode }) {
   const [realtimeStatus, setRealtimeStatus] = useState<LiveRealtimeStatus>("idle");
   const [activeToast, setActiveToast] = useState<LiveLeadAlertItem | null>(null);
 
-  const ownedEstIdsRef = useRef<Set<number>>(new Set());
-  const ownedEstSlugsRef = useRef<Set<string>>(new Set());
   const estNameByIdRef = useRef<Map<number, string>>(new Map());
   const estNameBySlugRef = useRef<Map<string, string>>(new Map());
   const estSlugByIdRef = useRef<Map<number, string>>(new Map());
@@ -204,17 +201,6 @@ export function LiveLeadsProvider({ children }: { children: React.ReactNode }) {
       if (!establishmentSlug && table === "whatsapp_leads") {
         establishmentSlug =
           extractSlugFromText(row.notes) || extractSlugFromText(row.interest);
-      }
-
-      // Doble aislamiento en cliente para propietarios (respaldo adicional sobre RLS)
-      if (role === "owner") {
-        const matchesId =
-          establishmentId !== null && ownedEstIdsRef.current.has(establishmentId);
-        const matchesSlug =
-          establishmentSlug !== "" && ownedEstSlugsRef.current.has(establishmentSlug);
-        if (!matchesId && !matchesSlug) {
-          return null;
-        }
       }
 
       const resolvedEstName =
@@ -272,15 +258,10 @@ export function LiveLeadsProvider({ children }: { children: React.ReactNode }) {
   const loadEstablishmentDirectory = useCallback(async () => {
     if (!isEligible || !userId) return;
     try {
-      let query = supabase.from("establishments").select("id, slug, name");
-      if (role === "owner") {
-        query = query.eq("owner_user_id", userId);
-      } else {
-        query = query.limit(500);
-      }
-      const { data } = await query;
-      const nextOwnedIds = new Set<number>();
-      const nextOwnedSlugs = new Set<string>();
+      const { data } = await supabase
+        .from("establishments")
+        .select("id, slug, name")
+        .limit(500);
       const nextNameById = new Map<number, string>();
       const nextNameBySlug = new Map<string, string>();
       const nextSlugById = new Map<number, string>();
@@ -290,25 +271,21 @@ export function LiveLeadsProvider({ children }: { children: React.ReactNode }) {
         const slug = String((est as any).slug || "").toLowerCase().trim();
         const name = String((est as any).name || "").trim();
         if (Number.isFinite(id) && id > 0) {
-          if (role === "owner") nextOwnedIds.add(id);
           if (name) nextNameById.set(id, name);
           if (slug) nextSlugById.set(id, slug);
         }
-        if (slug) {
-          if (role === "owner") nextOwnedSlugs.add(slug);
-          if (name) nextNameBySlug.set(slug, name);
+        if (slug && name) {
+          nextNameBySlug.set(slug, name);
         }
       }
 
-      ownedEstIdsRef.current = nextOwnedIds;
-      ownedEstSlugsRef.current = nextOwnedSlugs;
       estNameByIdRef.current = nextNameById;
       estNameBySlugRef.current = nextNameBySlug;
       estSlugByIdRef.current = nextSlugById;
     } catch {
       // Fallo silencioso: RLS sigue protegiendo las lecturas
     }
-  }, [isEligible, role, userId]);
+  }, [isEligible, userId]);
 
   const refreshLeads = useCallback(async () => {
     if (!isEligible || !userId) return;

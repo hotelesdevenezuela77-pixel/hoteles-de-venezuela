@@ -41,6 +41,7 @@ import { fetchConsolidatedLeadsForEstablishments } from "@/lib/capturedLeadsStor
 import { resolveRealEstablishmentForLead } from "../components/layout/TrackedWhatsAppButton";
 import { resolvePersistableEstablishmentId } from "@/lib/ownerPersistence";
 import { OwnerOverviewRedesign } from "@/components/owner/OwnerOverviewRedesign";
+import { OwnerNotificationsBell } from "@/components/owner/OwnerNotificationsBell";
 import { AddEstablishmentWizardModal } from "@/components/owner/AddEstablishmentWizardModal";
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
 import { ParkComplexDashboard } from "@/components/park/ParkComplexDashboard";
@@ -5262,6 +5263,15 @@ export function OwnerDashboard() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 max-w-full">
+                    <OwnerNotificationsBell
+                      ownerUserId={impersonateId || user?.id || null}
+                      establishments={establishments}
+                      activeEstablishmentId={activeEstablishment?.id ?? null}
+                      activeEstablishmentName={activeEstablishment?.name}
+                      restrictToActiveOnly={Boolean(impersonateId || impersonateEstablishmentId)}
+                      onNavigateTab={(tab) => setActiveTab(tab)}
+                    />
+
                     <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-500 text-white text-[11px] font-black shadow-xs">
                       <span className="w-1.5 h-1.5 rounded-full bg-white" />
                       <span>0% Comisiones HDV</span>

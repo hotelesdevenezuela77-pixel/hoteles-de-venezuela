@@ -31,6 +31,8 @@ import { AgencyNewQuoteModal } from "./AgencyNewQuoteModal";
 import { AgencyQuickActions } from "./AgencyQuickActions";
 import { AgencyReferralsMembershipPanel } from "./AgencyReferralsMembershipPanel";
 import { DashboardAgendaCalendar } from "../agenda/DashboardAgendaCalendar";
+import { OwnerNotificationsBell } from "../owner/OwnerNotificationsBell";
+import { useAuth } from "../../lib/auth";
 
 interface AgencyDashboardProps {
   establishment?: {
@@ -65,9 +67,24 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
   establishment,
   onSwitchToTraditionalDashboard,
 }) => {
+  const { user } = useAuth();
   const estId = establishment?.id || 1;
   const estName = establishment?.name || "Agencia de Viajes & Operador Turístico";
   const estSlug = establishment?.slug;
+
+  const agencyNotifEstablishments = useMemo(
+    () =>
+      establishment
+        ? [
+            {
+              id: establishment.id,
+              slug: establishment.slug || "",
+              name: establishment.name,
+            },
+          ]
+        : [],
+    [establishment]
+  );
 
   const {
     packages,
@@ -421,6 +438,20 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = ({
                       })}
                     </span>
                   </button>
+
+                  <OwnerNotificationsBell
+                    ownerUserId={user?.id || null}
+                    establishments={agencyNotifEstablishments}
+                    activeEstablishmentId={establishment?.id ?? null}
+                    activeEstablishmentName={estName}
+                    restrictToActiveOnly={true}
+                    onNavigateTab={(tab) => {
+                      if (tab === "agenda") setActiveSection("agenda");
+                      else if (tab === "finanzas") setActiveSection("referidos");
+                      else if (tab === "operaciones") setActiveSection("itinerarios");
+                      else setActiveSection("resumen");
+                    }}
+                  />
 
                   <button
                     type="button"

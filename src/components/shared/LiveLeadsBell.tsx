@@ -54,7 +54,7 @@ export function LiveLeadsBell({
     markAllAsRead,
     refreshLeads,
   } = useLiveLeads();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -81,13 +81,13 @@ export function LiveLeadsBell({
     };
   }, [open, onOpenChange]);
 
-  // Ocultar estrictamente en rol turista y visitantes no autenticados
-  if (!isEligible || !role) {
+  // Campana global de Leads en Vivo EXCLUSIVA para administradores estrictos en /admin/*
+  const isAdminPath = location === "/admin" || location.startsWith("/admin/");
+  if (!isEligible || role !== "admin" || !isAdminPath) {
     return null;
   }
 
-  const crmTargetRoute =
-    role === "admin" ? "/admin/leads-capturados" : "/mis-negocios?tab=crm_whatsapp";
+  const crmTargetRoute = "/admin/leads-capturados";
 
   const toggleOpen = () => {
     const next = !open;
@@ -404,7 +404,7 @@ export function LiveLeadsBell({
  */
 export function LiveLeadsToastPortal() {
   const { isEligible, role, activeToast, dismissToast } = useLiveLeads();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
@@ -415,13 +415,13 @@ export function LiveLeadsToastPortal() {
     return () => clearTimeout(timer);
   }, [activeToast, paused, dismissToast]);
 
-  if (!isEligible || !role || !activeToast || typeof document === "undefined") {
+  const isAdminPath = location === "/admin" || location.startsWith("/admin/");
+  if (!isEligible || role !== "admin" || !isAdminPath || !activeToast || typeof document === "undefined") {
     return null;
   }
 
   const lead: LiveLeadAlertItem = activeToast;
-  const crmTargetRoute =
-    role === "admin" ? "/admin/leads-capturados" : "/mis-negocios?tab=crm_whatsapp";
+  const crmTargetRoute = "/admin/leads-capturados";
   const waUrl = buildDirectWhatsAppUrl(lead.phone, lead.name, lead.establishmentName);
 
   const toastNode = (

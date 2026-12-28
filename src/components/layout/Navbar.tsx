@@ -4,7 +4,6 @@ import {
   Map, Menu, X, ChevronDown, ChevronRight, ArrowUpRight, Sparkles, Briefcase, LogOut, Heart, User, Globe, ShieldAlert, Receipt, Phone, Compass, BookOpen
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
-import { LiveLeadsBell } from "../shared/LiveLeadsBell";
 import { isRestrictedSandboxOwnerEmail } from "../../lib/ownerAccessPolicy";
 import { isStrictAdminUser, resolveUserPrimaryRole } from "../../config/adminAccess";
 import { useQuery } from "@tanstack/react-query";
@@ -350,7 +349,7 @@ export function Navbar() {
   return (
     <header className="sticky top-0 w-full bg-white border-b border-gray-100 shadow-sm print:hidden hdv-print-hide" style={{ zIndex: 99990 }}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[60px] flex items-center justify-between gap-4">
-        
+
         {/* Logotipo Oficial */}
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <img
@@ -368,9 +367,8 @@ export function Navbar() {
             <div key={l.href} className="contents">
               <Link
                 href={l.href}
-                className={`px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 ${
-                  location === l.href ? "text-brand-magenta font-bold" : ""
-                }`}
+                className={`px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 ${location === l.href ? "text-brand-magenta font-bold" : ""
+                  }`}
               >
                 {l.icon}
                 {l.label}
@@ -388,16 +386,14 @@ export function Navbar() {
                     aria-expanded={guidesOpen}
                     aria-haspopup="true"
                     onClick={toggleGuidesOnClick}
-                    className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 cursor-pointer ${
-                      isGuidesActive || guidesOpen ? "text-brand-magenta font-bold" : ""
-                    }`}
+                    className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-md transition-colors whitespace-nowrap hover:text-brand-magenta hover:bg-magenta-50/10 cursor-pointer ${isGuidesActive || guidesOpen ? "text-brand-magenta font-bold" : ""
+                      }`}
                   >
                     <BookOpen className="w-3.5 h-3.5 shrink-0" />
                     <span>Guías</span>
                     <ChevronDown
-                      className={`w-3 h-3 text-gray-400 transition-transform duration-150 ${
-                        guidesOpen ? "rotate-180 text-brand-magenta" : ""
-                      }`}
+                      className={`w-3 h-3 text-gray-400 transition-transform duration-150 ${guidesOpen ? "rotate-180 text-brand-magenta" : ""
+                        }`}
                     />
                   </button>
 
@@ -405,11 +401,10 @@ export function Navbar() {
                   <div
                     onMouseEnter={openGuidesOnHover}
                     onMouseLeave={scheduleGuidesCloseOnLeave}
-                    className={`absolute left-0 top-full pt-1 w-[min(600px,calc(100vw-2rem))] transition-opacity duration-150 ${
-                      guidesOpen
+                    className={`absolute left-0 top-full pt-1 w-[min(600px,calc(100vw-2rem))] transition-opacity duration-150 ${guidesOpen
                         ? "opacity-100 visible pointer-events-auto"
                         : "opacity-0 invisible pointer-events-none"
-                    }`}
+                      }`}
                     style={{ zIndex: 99999 }}
                   >
                     <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden pointer-events-auto">
@@ -449,13 +444,12 @@ export function Navbar() {
                                 onMouseEnter={() => setActiveGuideCategoryId(category.id)}
                                 onFocus={() => setActiveGuideCategoryId(category.id)}
                                 onClick={() => setActiveGuideCategoryId(category.id)}
-                                className={`w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl transition-colors cursor-pointer pointer-events-auto ${
-                                  isCatSelected
+                                className={`w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl transition-colors cursor-pointer pointer-events-auto ${isCatSelected
                                     ? "bg-white text-brand-magenta shadow-xs border border-slate-200/80"
                                     : hasActiveChild
                                       ? "bg-pink-50/50 text-brand-magenta"
                                       : "text-slate-700 hover:bg-white/90 hover:text-brand-magenta border border-transparent"
-                                }`}
+                                  }`}
                               >
                                 <div className="min-w-0">
                                   <span className="block text-xs font-bold leading-snug truncate">
@@ -466,9 +460,8 @@ export function Navbar() {
                                   </span>
                                 </div>
                                 <ChevronRight
-                                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                                    isCatSelected ? "text-brand-magenta translate-x-0.5" : "text-slate-300"
-                                  }`}
+                                  className={`w-3.5 h-3.5 shrink-0 transition-transform ${isCatSelected ? "text-brand-magenta translate-x-0.5" : "text-slate-300"
+                                    }`}
                                 />
                               </button>
                             );
@@ -498,11 +491,10 @@ export function Navbar() {
                                     key={item.href}
                                     href={item.href}
                                     onClick={closeGuidesMenu}
-                                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl transition-colors cursor-pointer pointer-events-auto ${
-                                      location === item.href
+                                    className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl transition-colors cursor-pointer pointer-events-auto ${location === item.href
                                         ? "bg-pink-50/70 text-brand-magenta"
                                         : "text-slate-700 hover:bg-slate-50 hover:text-brand-magenta"
-                                    }`}
+                                      }`}
                                   >
                                     <div className="min-w-0">
                                       <span className="block text-xs font-bold leading-snug truncate">
@@ -530,7 +522,7 @@ export function Navbar() {
 
         {/* Sección Derecha */}
         <div className="flex items-center gap-2 shrink-0">
-          
+
           {/* Teléfono de contacto oficial para verificación */}
           <a
             href={OFFICIAL_WHATSAPP_URL}
@@ -583,16 +575,6 @@ export function Navbar() {
             <Sparkles className="w-3.5 h-3.5 text-white" />
           </Link>
 
-          {/* Campana de Leads en Vivo (solo roles admin y propietario; oculta para turista) */}
-          {user && (
-            <LiveLeadsBell
-              variant="light"
-              onOpenChange={(open) => {
-                if (open) setUserMenuOpen(false);
-              }}
-            />
-          )}
-
           {/* Autenticación */}
           {user ? (
             <div className="relative" ref={userMenuRef}>
@@ -600,7 +582,7 @@ export function Navbar() {
                 className="flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full hover:bg-gray-50 transition-colors border border-gray-100"
                 onClick={() => setUserMenuOpen((v) => !v)}
               >
-                <div 
+                <div
                   className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-black shadow-sm"
                   style={{ background: "linear-gradient(135deg, #FF0096, #9B00CC)" }}
                 >
@@ -615,61 +597,61 @@ export function Navbar() {
               {userMenuOpen && (
                 <div className="absolute right-0 top-full pt-1.5 w-52 pointer-events-auto" style={{ zIndex: 99999 }}>
                   <div className="max-h-[calc(100vh-76px)] max-h-[calc(100dvh-76px)] overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-2xl shadow-xl py-2 pointer-events-auto">
-                  <div className="px-4 py-2 border-b border-gray-50">
-                    <p className="text-xs text-gray-800 truncate font-mono font-bold">{user.email}</p>
-                    <p className="text-[10px] text-brand-magenta font-black uppercase tracking-wider mt-0.5">
+                    <div className="px-4 py-2 border-b border-gray-50">
+                      <p className="text-xs text-gray-800 truncate font-mono font-bold">{user.email}</p>
+                      <p className="text-[10px] text-brand-magenta font-black uppercase tracking-wider mt-0.5">
+                        {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) &&
+                          isStrictAdminUser(user, profile)
+                          ? "Administrador"
+                          : (profile?.role === "owner" || profile?.role === "business_owner" || user?.email?.toLowerCase().includes("ramiropf"))
+                            ? "Propietario"
+                            : "Turista"}
+                      </p>
+                    </div>
+                    <div className="py-1">
                       {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) &&
-                      isStrictAdminUser(user, profile)
-                        ? "Administrador"
-                        : (profile?.role === "owner" || profile?.role === "business_owner" || user?.email?.toLowerCase().includes("ramiropf"))
-                          ? "Propietario"
-                          : "Turista"}
-                    </p>
-                  </div>
-                  <div className="py-1">
-                    {!isRestrictedSandboxOwnerEmail(user?.email || profile?.email) &&
-                    isStrictAdminUser(user, profile) && (
-                      <>
-                        <Link href="/admin" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors font-bold text-brand-turquesa">
-                          <ShieldAlert className="w-3.5 h-3.5 text-brand-turquesa animate-pulse" /> Panel de Administración
-                        </Link>
-                        <Link href="/andromeda" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
-                          <Sparkles className="w-3.5 h-3.5 text-brand-purple" /> Panel Andromeda
-                        </Link>
-                      </>
-                    )}
+                        isStrictAdminUser(user, profile) && (
+                          <>
+                            <Link href="/admin" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors font-bold text-brand-turquesa">
+                              <ShieldAlert className="w-3.5 h-3.5 text-brand-turquesa animate-pulse" /> Panel de Administración
+                            </Link>
+                            <Link href="/andromeda" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
+                              <Sparkles className="w-3.5 h-3.5 text-brand-purple" /> Panel Andromeda
+                            </Link>
+                          </>
+                        )}
 
-                    {(profile?.role === "owner" || profile?.role === "business_owner" || isStrictAdminUser(user, profile) || user?.email?.toLowerCase().includes("ramiropf")) && (
-                      <Link href="/mis-negocios" className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-brand-magenta hover:bg-pink-50 transition-colors">
-                        <Briefcase className="w-3.5 h-3.5 text-brand-magenta" /> Mis Establecimientos / Panel
+                      {(profile?.role === "owner" || profile?.role === "business_owner" || isStrictAdminUser(user, profile) || user?.email?.toLowerCase().includes("ramiropf")) && (
+                        <Link href="/mis-negocios" className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-brand-magenta hover:bg-pink-50 transition-colors">
+                          <Briefcase className="w-3.5 h-3.5 text-brand-magenta" /> Mis Establecimientos / Panel
+                        </Link>
+                      )}
+
+                      {/* Opciones del Turista (siempre accesibles) */}
+                      <Link href="/panel-turista" className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-brand-turquesa hover:bg-pink-50 transition-colors">
+                        <User className="w-3.5 h-3.5 text-brand-turquesa" /> Mi Panel de Turista
                       </Link>
-                    )}
 
-                    {/* Opciones del Turista (siempre accesibles) */}
-                    <Link href="/panel-turista" className="flex items-center gap-2 px-4 py-2 text-xs font-bold text-brand-turquesa hover:bg-pink-50 transition-colors">
-                      <User className="w-3.5 h-3.5 text-brand-turquesa" /> Mi Panel de Turista
-                    </Link>
+                      <Link href="/perfil?tab=favoritos" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
+                        <Heart className="w-3.5 h-3.5 text-brand-magenta" /> Hoteles Preferidos
+                      </Link>
 
-                    <Link href="/perfil?tab=favoritos" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
-                      <Heart className="w-3.5 h-3.5 text-brand-magenta" /> Hoteles Preferidos
-                    </Link>
+                      <Link href="/perfil?tab=perfil" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
+                        <User className="w-3.5 h-3.5 text-gray-400" /> Datos de Perfil & Seguridad
+                      </Link>
 
-                    <Link href="/perfil?tab=perfil" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
-                      <User className="w-3.5 h-3.5 text-gray-400" /> Datos de Perfil & Seguridad
-                    </Link>
-
-                    <Link href="/reportar-pago" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
-                      <Receipt className="w-3.5 h-3.5 text-brand-magenta" /> Reportar Pago local
-                    </Link>
-                  </div>
-                  <div className="border-t border-gray-50 pt-1">
-                    <button
-                      onClick={logout}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" /> Cerrar Sesión
-                    </button>
-                  </div>
+                      <Link href="/reportar-pago" className="flex items-center gap-2 px-4 py-2 text-xs text-gray-700 hover:bg-pink-50 hover:text-brand-magenta transition-colors">
+                        <Receipt className="w-3.5 h-3.5 text-brand-magenta" /> Reportar Pago local
+                      </Link>
+                    </div>
+                    <div className="border-t border-gray-50 pt-1">
+                      <button
+                        onClick={logout}
+                        className="w-full flex items-center gap-2 px-4 py-2 text-xs text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="w-3.5 h-3.5" /> Cerrar Sesión
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -708,11 +690,10 @@ export function Navbar() {
             <div key={l.href} className="contents">
               <Link
                 href={l.href}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                  location === l.href 
-                    ? "text-brand-magenta bg-pink-50/30" 
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${location === l.href
+                    ? "text-brand-magenta bg-pink-50/30"
                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                }`}
+                  }`}
               >
                 {l.icon}
                 {l.label}
@@ -724,20 +705,18 @@ export function Navbar() {
                     type="button"
                     aria-expanded={mobileGuidesOpen}
                     onClick={() => setMobileGuidesOpen((v) => !v)}
-                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                      isGuidesActive
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${isGuidesActive
                         ? "text-brand-magenta bg-pink-50/30"
                         : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                    }`}
+                      }`}
                   >
                     <span className="flex items-center gap-2">
                       <BookOpen className="w-4 h-4 text-[#00C8D4]" />
                       <span>Guías</span>
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-gray-400 transition-transform duration-150 ${
-                        mobileGuidesOpen ? "rotate-180 text-brand-magenta" : ""
-                      }`}
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-150 ${mobileGuidesOpen ? "rotate-180 text-brand-magenta" : ""
+                        }`}
                     />
                   </button>
 
@@ -773,17 +752,15 @@ export function Navbar() {
                                   prev === category.id ? null : category.id
                                 )
                               }
-                              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-bold transition-colors ${
-                                isCatOpen
+                              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-bold transition-colors ${isCatOpen
                                   ? "text-brand-magenta bg-pink-50/40"
                                   : "text-slate-700 hover:bg-slate-50"
-                              }`}
+                                }`}
                             >
                               <span className="truncate">{category.label}</span>
                               <ChevronDown
-                                className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${
-                                  isCatOpen ? "rotate-180 text-brand-magenta" : ""
-                                }`}
+                                className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${isCatOpen ? "rotate-180 text-brand-magenta" : ""
+                                  }`}
                               />
                             </button>
 
@@ -802,11 +779,10 @@ export function Navbar() {
                                     setMobileGuidesOpen(false);
                                     setMobileOpen(false);
                                   }}
-                                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold transition-colors ${
-                                    location === item.href
+                                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs font-semibold transition-colors ${location === item.href
                                       ? "text-brand-magenta bg-pink-50/60 font-bold"
                                       : "text-slate-600 hover:bg-slate-50 hover:text-brand-magenta"
-                                  }`}
+                                    }`}
                                 >
                                   <span className="truncate">{item.label}</span>
                                   <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -822,7 +798,7 @@ export function Navbar() {
               )}
             </div>
           ))}
-          
+
           <Link
             href="/links"
             className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-brand-turquesa hover:bg-gray-50 transition-all"
@@ -830,7 +806,7 @@ export function Navbar() {
             <Sparkles className="w-4 h-4 text-brand-turquesa" />
             <span>Enlaces de Redes</span>
           </Link>
-          
+
           {!user ? (
             <div className="flex gap-2 pt-3 mt-2 border-t border-gray-100">
               <Link
