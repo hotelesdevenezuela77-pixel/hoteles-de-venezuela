@@ -6,6 +6,11 @@ import {
   shouldRenderFeaturedCardStyle,
   useFeaturedCardExceptions,
 } from "@/lib/featuredCardPolicy";
+import {
+  getExcellenceSealAward,
+  useExcellenceSeals,
+} from "@/lib/excellenceSealStore";
+import { ExcellenceSealBadge } from "@/components/shared/ExcellenceSealBadge";
 import { optimizeImageUrl } from "@/lib/utils";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 import {
@@ -164,6 +169,8 @@ export function EstablishmentCard({
     : realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
   const realPrice = isThemeParkZoo ? null : getRealEstablishmentPrice(establishment);
   const featuredExceptions = useFeaturedCardExceptions();
+  const excellenceSeals = useExcellenceSeals();
+  const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
   const isPriority = shouldRenderFeaturedCardStyle(establishment, {
     isPriority: isPriorityProp,
     exceptions: featuredExceptions,
@@ -232,16 +239,27 @@ export function EstablishmentCard({
               )}
             </div>
 
-            {/* Official HDV Seal Image (replaces "desde moderado / noche" button) */}
-            {establishment.has_hdv_seal && (
-              <img
-                src="/images/sello-hdv.png"
-                alt="Sello de Calidad Hoteles de Venezuela"
-                className="absolute bottom-2.5 right-2.5 w-14 h-14 object-contain z-10 drop-shadow-md hover:scale-110 transition-transform duration-300 pointer-events-none"
-                loading="lazy"
-                width="56"
-                height="56"
-              />
+            {/* Sellos Oficiales HDV (Verificado y/o Certificado de Excelencia 2027) */}
+            {(establishment.has_hdv_seal || excellenceAward) && (
+              <div className="absolute bottom-2.5 right-2.5 flex items-end gap-1.5 z-10 pointer-events-none">
+                {establishment.has_hdv_seal && (
+                  <img
+                    src="/images/sello-hdv.png"
+                    alt="Sello de Calidad Hoteles de Venezuela"
+                    className="w-12 h-12 object-contain drop-shadow-md"
+                    loading="lazy"
+                    width="48"
+                    height="48"
+                  />
+                )}
+                {excellenceAward && (
+                  <ExcellenceSealBadge
+                    award={excellenceAward}
+                    variant="card-emblem"
+                    className="w-14 h-14"
+                  />
+                )}
+              </div>
             )}
 
             {/* Compare Checkbox */}
@@ -498,6 +516,8 @@ export function EstablishmentListItem({
     : realTags.hasPowerPlant || realTags.hasWater247 || realTags.hasStarlink || realTags.isPetFriendly;
   const realPrice = isThemeParkZoo ? null : getRealEstablishmentPrice(establishment);
   const featuredExceptions = useFeaturedCardExceptions();
+  const excellenceSeals = useExcellenceSeals();
+  const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
   const isPriority = shouldRenderFeaturedCardStyle(establishment, {
     isPriority: isPriorityProp,
     exceptions: featuredExceptions,
@@ -541,16 +561,27 @@ export function EstablishmentListItem({
             )}
           </div>
 
-          {/* Official HDV Seal Image */}
-          {establishment.has_hdv_seal && (
-            <img
-              src="/images/sello-hdv.png"
-              alt="Sello de Calidad Hoteles de Venezuela"
-              className="absolute bottom-2.5 right-2.5 w-12 h-12 object-contain z-10 drop-shadow-md hover:scale-110 transition-transform duration-300 pointer-events-none"
-              loading="lazy"
-              width="48"
-              height="48"
-            />
+          {/* Sellos Oficiales HDV (Vista Lista) */}
+          {(establishment.has_hdv_seal || excellenceAward) && (
+            <div className="absolute bottom-2.5 right-2.5 flex items-end gap-1.5 z-10 pointer-events-none">
+              {establishment.has_hdv_seal && (
+                <img
+                  src="/images/sello-hdv.png"
+                  alt="Sello de Calidad Hoteles de Venezuela"
+                  className="w-11 h-11 object-contain drop-shadow-md"
+                  loading="lazy"
+                  width="44"
+                  height="44"
+                />
+              )}
+              {excellenceAward && (
+                <ExcellenceSealBadge
+                  award={excellenceAward}
+                  variant="card-emblem"
+                  className="w-13 h-13"
+                />
+              )}
+            </div>
           )}
 
           {/* Compare Checkbox */}

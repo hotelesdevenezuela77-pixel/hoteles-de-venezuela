@@ -10,7 +10,7 @@ import {
   Search, ChevronLeft, ChevronRight, X, ShieldAlert, Menu,
   ArrowUpDown, Receipt, MessageSquare, Star, Mail, Link2, LogOut, ChevronDown,
   Calendar, TrendingUp, Activity, Edit3, Briefcase, HelpCircle, BookOpen, Cpu, LifeBuoy, Scale, Layers,
-  ArrowRight, Pin, PinOff
+  ArrowRight, Pin, PinOff, Award
 } from "lucide-react";
 import { LiveLeadsBell } from "@/components/shared/LiveLeadsBell";
 import { useBcvExchangeRate } from "@/hooks/useBcvExchangeRate";
@@ -184,6 +184,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         { label: "Resumen", href: "/admin", icon: LayoutDashboard },
         { label: "Dashboards Alfa HDV", href: "/admin/dashboards-alfa", icon: Layers },
         { label: "Establecimientos", href: "/admin/establecimientos", icon: Building2 },
+        { label: "Certificado de Excelencia 2027", href: "/admin/certificado-excelencia", icon: Award },
         { label: "Auditoría de Pre-Registros", href: "/admin/pre-registros", icon: ClipboardList },
         { label: "Formulario /pre-registro (V13)", href: "/pre-registro", icon: Sparkles },
         { label: "Asistencia Propietario", href: "/admin/asistencia", icon: HelpCircle },

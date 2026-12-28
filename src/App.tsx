@@ -291,6 +291,7 @@ const GuiaDetallePage = lazyNamed(() => import("./pages/GuiaDetallePage"), "Guia
 const AvesDeVenezuelaPorZona = lazyNamed(() => import("./pages/AvesDeVenezuelaPorZona"), "AvesDeVenezuelaPorZona");
 const EditorialReportPage = lazyNamed(() => import("./pages/EditorialReportPage"), "EditorialReportPage");
 const AdminEditorialReports = lazyNamed(() => import("./pages/admin/AdminEditorialReports"), "AdminEditorialReports");
+const AdminCertificadoExcelencia = lazyNamed(() => import("./pages/admin/AdminCertificadoExcelencia"), "AdminCertificadoExcelencia");
 const ZoologicosYAcuarios = lazyNamed(() => import("./pages/ZoologicosYAcuarios"), "ZoologicosYAcuarios");
 const ExcelenciaLanding = lazyNamed(() => import("./pages/ExcelenciaLanding"), "ExcelenciaLanding");
 const Top10Hoteles = lazyNamed(() => import("./pages/Top10Hoteles"), "Top10Hoteles");
@@ -330,6 +331,7 @@ function AdminShell() {
         <Route path="/admin/" component={AdminDashboard} />
         <Route path="/admin/aprobaciones" component={AdminAprobaciones} />
         <Route path="/admin/establecimientos" component={AdminEstablecimientos} />
+        <Route path="/admin/certificado-excelencia" component={AdminCertificadoExcelencia} />
         <Route path="/admin/establecimientos/nuevo" component={AdminEstablecimientoNuevo} />
         <Route path="/admin/establecimientos/:id/editar" component={AdminEstablecimientoNuevo} />
         <Route path="/admin/prioridades" component={AdminPrioridades} />

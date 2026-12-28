@@ -10,6 +10,11 @@ import {
   shouldRenderFeaturedCardStyle,
   useFeaturedCardExceptions,
 } from "@/lib/featuredCardPolicy";
+import {
+  getExcellenceSealAward,
+  useExcellenceSeals,
+} from "@/lib/excellenceSealStore";
+import { ExcellenceSealBadge } from "@/components/shared/ExcellenceSealBadge";
 import { TrackedWhatsAppButton } from "../layout/TrackedWhatsAppButton";
 import { OFFICIAL_WHATSAPP_NUMBER } from "@/config/whatsapp";
 
@@ -72,6 +77,8 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
   // - rating <= 4.4: ficha normal/blanca por defecto (salvo excepción explícita)
   // - rating >= 4.5: habilitada para estilo destacado según lógica del catálogo/destacados
   const featuredExceptions = useFeaturedCardExceptions();
+  const excellenceSeals = useExcellenceSeals();
+  const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
   const isFeaturedCard = shouldRenderFeaturedCardStyle(establishment, {
     exceptions: featuredExceptions,
   });
@@ -129,8 +136,8 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
           </>
         )}
 
-        {/* Top Badges (Esquina Superior Izquierda: Solo Sello HDV para no tapar la foto) */}
-        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-20 max-w-[85%]">
+        {/* Top Badges (Esquina Superior Izquierda: Sello HDV y/o Certificado de Excelencia 2027) */}
+        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-20 max-w-[65%]">
           {establishment.has_hdv_seal && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black bg-[#FF0096] text-white shadow-md">
               <div className="w-3.5 h-3.5 rounded-full bg-white/20 flex items-center justify-center">
@@ -139,7 +146,19 @@ export function BoutiqueEstablishmentCard({ establishment }: BoutiqueEstablishme
               <span>RECOMENDADO HDV</span>
             </span>
           )}
+          {excellenceAward && (
+            <ExcellenceSealBadge award={excellenceAward} variant="card-pill" />
+          )}
         </div>
+
+        {/* Emblema Oficial Certificado de Excelencia 2027 (Esquina Inferior Derecha) */}
+        {excellenceAward && (
+          <ExcellenceSealBadge
+            award={excellenceAward}
+            variant="card-emblem"
+            className="absolute bottom-2.5 right-2.5 w-14 h-14 z-20"
+          />
+        )}
 
         {/* Rating Badge — Valoración de Google (Esquina Superior Derecha) */}
         {Number(establishment.rating_avg) > 0 && (

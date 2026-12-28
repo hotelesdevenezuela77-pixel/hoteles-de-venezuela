@@ -37,6 +37,11 @@ import {
 } from "../lib/ownerAccessPolicy";
 import { SeoHead } from "@/components/seo/SeoHead";
 import {
+  getExcellenceSealAward,
+  useExcellenceSeals,
+} from "@/lib/excellenceSealStore";
+import { ExcellenceSealBadge } from "@/components/shared/ExcellenceSealBadge";
+import {
   LocationMapBlock,
   resolveFirstValidCoordinates,
 } from "@/components/shared/LocationMapBlock";
@@ -158,6 +163,7 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
   const [isFavorite, setIsFavorite] = useState(false);
   const [hasTrackedView, setHasTrackedView] = useState(false);
   const [surroundings, setSurroundings] = useState<any[]>([]);
+  const excellenceSeals = useExcellenceSeals();
 
   // Room Inventory & Area Photo Galleries States
   const [rooms, setRooms] = useState<any[]>([]);
@@ -1571,6 +1577,17 @@ export function EstablecimientoDetalle(props?: { tenantSlug?: string;[key: strin
           </div>
         </div>
       </section>
+
+      {/* ── Distinción Oficial: Certificado de Excelencia 2027 (si el establecimiento fue galardonado en /admin/certificado-excelencia) ── */}
+      {(() => {
+        const excellenceAward = getExcellenceSealAward(establishment, excellenceSeals);
+        if (!excellenceAward) return null;
+        return (
+          <div className="max-w-7xl mx-auto px-6 relative z-20 mb-10">
+            <ExcellenceSealBadge award={excellenceAward} variant="detail-showcase" />
+          </div>
+        );
+      })()}
 
       {/* ── Showcase de Galería Fotográfica Modernizada (50% Visor Completo Izquierda / 50% Mosaico de Miniaturas Derecha) ── */}
       <div className="max-w-7xl mx-auto px-6 relative z-20 mb-12">
