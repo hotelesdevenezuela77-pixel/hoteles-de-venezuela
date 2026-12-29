@@ -26,10 +26,10 @@ import {
 } from "lucide-react";
 import {
   V16_SHARED_KITCHEN_AMENITY_CODES,
-  V16_SHARED_KITCHEN_TOGGLE_CODE,
   composeSegmentedPostalAddress,
   getCategoryUnitNomenclature,
   getServiceCategoryMetaV16,
+  isEstablishmentSharedKitchenEnabledV16,
   readV16EstablishmentConfigLocal,
   type V16UnitKind,
 } from "@/lib/v16PortfolioService";
@@ -152,8 +152,9 @@ export function PortfolioEstablishmentCardV16({
     tags["C00.3.1.6"] || tags["C00.3.2.6"] || establishment.whatsapp || ""
   ).trim();
 
-  const sharedKitchenEnabled = Boolean(
-    tags[V16_SHARED_KITCHEN_TOGGLE_CODE] ?? establishment.v16_shared_kitchen?.enabled
+  const sharedKitchenEnabled = isEstablishmentSharedKitchenEnabledV16(
+    tags,
+    establishment.v16_shared_kitchen
   );
   const sharedKitchenCount = sharedKitchenEnabled
     ? V16_SHARED_KITCHEN_AMENITY_CODES.filter((c) => Boolean(tags[c])).length
@@ -315,7 +316,7 @@ export function PortfolioEstablishmentCardV16({
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#00C8D4]/12 border border-[#00C8D4]/30 text-[#008f99] text-[10.5px] font-extrabold cursor-pointer hover:bg-[#00C8D4]/20"
               >
                 <Utensils className="w-3 h-3" />
-                <span>Cocina Compartida (C05.19): {sharedKitchenCount}/14 equipamientos</span>
+                <span>Cocina Compartida (C05.20): {sharedKitchenCount}/14 equipamientos</span>
               </button>
             )}
             {poiCount > 0 && (

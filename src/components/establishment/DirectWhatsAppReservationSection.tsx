@@ -40,6 +40,7 @@ import {
   EstablishmentWhatsAppCaptureModal,
   recordEstablishmentWhatsAppLead
 } from "@/components/layout/TrackedWhatsAppButton";
+import { extractRoomC0531Choice } from "@/lib/v16UnitsCatalog";
 
 export interface DirectWhatsAppReservationSectionProps {
   establishment: {
@@ -79,6 +80,8 @@ export function DirectWhatsAppReservationSection({
 
   // Cantidades seleccionadas por habitación real (room.id -> cantidad)
   const [roomQuantities, setRoomQuantities] = useState<Record<string, number>>({});
+  // Preferencia C05.31 elegida por el huésped por habitación (room.id -> etiqueta legible)
+  const [roomBedChoicesC0531, setRoomBedChoicesC0531] = useState<Record<string, string>>({});
 
   // Composición de personas: Adultos, Niños y Total calculado en tiempo real
   const [adults, setAdults] = useState<number>(2);
@@ -214,6 +217,16 @@ export function DirectWhatsAppReservationSection({
       .filter((v, i, arr) => arr.indexOf(v) === i)
       .join(", ");
 
+    const c0531NotesParts = selectedRoomItems
+      .map((item) => {
+        const picked = roomBedChoicesC0531[String(item.room.id)];
+        return picked ? `[C05.31 ${item.room.name}: ${picked}]` : "";
+      })
+      .filter(Boolean);
+    const mergedOrderNotes = [c0531NotesParts.join(" · "), notes.trim()]
+      .filter(Boolean)
+      .join(" · ");
+
     const order = getOrCreateUniqueReservationOrder({
       establishmentId: establishment.id,
       establishmentSlug: establishment.slug,
@@ -229,7 +242,7 @@ export function DirectWhatsAppReservationSection({
       touristName: touristName || undefined,
       touristPhone: touristPhone || undefined,
       touristEmail: touristEmail || undefined,
-      notes: notes || undefined
+      notes: mergedOrderNotes || undefined
     });
 
     setActiveOrder(order);
@@ -475,6 +488,44 @@ export function DirectWhatsAppReservationSection({
                               </span>
                             )}
                           </div>
+
+                          {/* C05.31 Preferencia elegible por el huésped si la habitación/recámara la habilita */}
+                          {(() => {
+                            const rawMatch = (rawRooms || []).find(
+                              (r: any) => String(r?.id) === String(room.id)
+                            );
+                            const c0531 = rawMatch ? extractRoomC0531Choice(rawMatch) : null;
+                            if (!c0531?.enabled) return null;
+                            const picked = roomBedChoicesC0531[String(room.id)] || "";
+                            return (
+                              <div className="pt-2 space-y-1.5">
+                                <span className="text-[10px] font-black uppercase tracking-wider text-[#008f99] block">
+                                  C05.31 · Elige tu configuración de camas{c0531.recamaraContext ? ` (${c0531.recamaraContext})` : ""}:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {[c0531.labelTwoSingles, c0531.labelOneDouble].map((optLabel) => (
+                                    <button
+                                      key={optLabel}
+                                      type="button"
+                                      onClick={() =>
+                                        setRoomBedChoicesC0531((prev) => ({
+                                          ...prev,
+                                          [String(room.id)]: optLabel,
+                                        }))
+                                      }
+                                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                                        picked === optLabel
+                                          ? "bg-[#FF0096] text-white border-[#FF0096]"
+                                          : "bg-white text-slate-700 border-slate-200 hover:border-[#00C8D4]"
+                                      }`}
+                                    >
+                                      {optLabel}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })()}
 
                           {room.description && (
                             <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">

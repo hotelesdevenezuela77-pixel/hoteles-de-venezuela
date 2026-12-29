@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import { extractRoomC0531Choice } from "../lib/v16UnitsCatalog";
 import { jsPDF } from "jspdf";
 import { 
   Calendar, Users, BedDouble, CalendarCheck, MessageSquare, 
@@ -21,6 +22,8 @@ interface RoomAvailability {
   quantity: number;
   price_per_night: number;
   available: number;
+  v16_unit_spec?: any;
+  unit_kind?: string;
 }
 
 interface SeasonalPricing {
@@ -55,6 +58,7 @@ export function BookingWidget({
   const [checkOut, setCheckOut] = useState("");
   const [guests, setGuests] = useState(2);
   const [selectedRoom, setSelectedRoom] = useState<number | null>(null);
+  const [bedChoiceC0531, setBedChoiceC0531] = useState<"two_singles" | "one_double" | "">("");
   const [notes, setNotes] = useState("");
   
   // Guest Modal state
@@ -186,7 +190,9 @@ export function BookingWidget({
           name: room.name,
           quantity: room.quantity,
           price_per_night: room.price_per_night,
-          available
+          available,
+          v16_unit_spec: room.v16_unit_spec || null,
+          unit_kind: room.unit_kind || undefined
         };
       });
 
@@ -509,28 +515,50 @@ export function BookingWidget({
     try {
       const code = "HDV-" + Math.floor(100000 + Math.random() * 900000);
       const roomData = rooms.find(r => r.id === selectedRoom);
+      const c0531Opt = roomData ? extractRoomC0531Choice(roomData) : null;
+      const bedChoiceLabel =
+        c0531Opt?.enabled && bedChoiceC0531
+          ? bedChoiceC0531 === "two_singles"
+            ? c0531Opt.labelTwoSingles
+            : c0531Opt.labelOneDouble
+          : null;
+      const mergedNotes = [
+        bedChoiceLabel ? `[C05.31 Elección de camas: ${bedChoiceLabel}]` : "",
+        notes.trim()
+      ]
+        .filter(Boolean)
+        .join(" · ") || null;
 
       let dbInsertFailed = false;
       try {
-        const { error: resError } = await supabase
+        const baseReservationRow = {
+          establishment_id: establishmentId,
+          room_id: selectedRoom,
+          guest_name: guestName,
+          guest_email: guestEmail || null,
+          guest_phone: guestPhone || null,
+          guest_user_id: user?.id || null,
+          check_in_date: checkIn,
+          check_out_date: checkOut,
+          guests_count: guests,
+          room_type: roomData?.name || "Standard",
+          total_price: totalPrice,
+          notes: mergedNotes,
+          status: "pending",
+          source: "website",
+          confirmation_code: code
+        };
+        let { error: resError } = await supabase
           .from("reservations")
-          .insert([{
-            establishment_id: establishmentId,
-            room_id: selectedRoom,
-            guest_name: guestName,
-            guest_email: guestEmail || null,
-            guest_phone: guestPhone || null,
-            guest_user_id: user?.id || null,
-            check_in_date: checkIn,
-            check_out_date: checkOut,
-            guests_count: guests,
-            room_type: roomData?.name || "Standard",
-            total_price: totalPrice,
-            notes: notes || null,
-            status: "pending",
-            source: "website",
-            confirmation_code: code
-          }]);
+          .insert([
+            bedChoiceLabel
+              ? { ...baseReservationRow, bed_preference: bedChoiceLabel }
+              : baseReservationRow
+          ]);
+        if (resError && String(resError.message || "").includes("bed_preference")) {
+          const retry = await supabase.from("reservations").insert([baseReservationRow]);
+          resError = retry.error;
+        }
 
         if (resError) {
           console.warn("Real database insert failed, using mock reservation:", resError);
@@ -575,7 +603,8 @@ export function BookingWidget({
           guests_count: guests,
           room_type: roomData?.name || "Standard",
           total_price: totalPrice,
-          notes: notes || null,
+          notes: mergedNotes,
+          bed_preference: bedChoiceLabel,
           status: "pending",
           source: "website",
           confirmation_code: code,
@@ -973,7 +1002,10 @@ export function BookingWidget({
                       type="button"
                       key={room.id}
                       disabled={!isAvailable}
-                      onClick={() => setSelectedRoom(room.id)}
+                      onClick={() => {
+                        setSelectedRoom(room.id);
+                        setBedChoiceC0531("");
+                      }}
                       className={`w-full p-3.5 rounded-xl border text-left transition-all ${
                         isSelected
                           ? "border-brand-magenta bg-brand-magenta/5 ring-2 ring-brand-magenta/10"
@@ -1013,6 +1045,43 @@ export function BookingWidget({
               <p className="text-xs text-gray-400 italic text-center py-4 bg-gray-50/50 rounded-2xl border border-dashed border-gray-200">Selecciona fechas para ver disponibilidad</p>
             )}
           </div>
+
+          {/* C05.31 Elección de camas por el huésped (cuando la habitación/recámara lo habilita) */}
+          {selectedRoomData && (() => {
+            const c0531 = extractRoomC0531Choice(selectedRoomData);
+            if (!c0531.enabled) return null;
+            return (
+              <div className="p-3.5 rounded-2xl bg-cyan-50/60 border border-[#00C8D4]/40 space-y-2 text-left">
+                <label className="block text-[10px] uppercase font-black text-[#008f99] tracking-wider">
+                  Elección de Camas (C05.31){c0531.recamaraContext ? ` · ${c0531.recamaraContext}` : ""}
+                </label>
+                <div className="grid grid-cols-1 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBedChoiceC0531("two_singles")}
+                    className={`px-3 py-2 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
+                      bedChoiceC0531 === "two_singles"
+                        ? "bg-[#00C8D4] text-white border-[#00C8D4]"
+                        : "bg-white text-slate-700 border-slate-200 hover:border-[#00C8D4]"
+                    }`}
+                  >
+                    {c0531.labelTwoSingles}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBedChoiceC0531("one_double")}
+                    className={`px-3 py-2 rounded-xl border text-left text-xs font-bold cursor-pointer transition-all ${
+                      bedChoiceC0531 === "one_double"
+                        ? "bg-[#FF0096] text-white border-[#FF0096]"
+                        : "bg-white text-slate-700 border-slate-200 hover:border-[#FF0096]"
+                    }`}
+                  >
+                    {c0531.labelOneDouble}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Discount code section */}
           {nights > 0 && selectedRoomData && (

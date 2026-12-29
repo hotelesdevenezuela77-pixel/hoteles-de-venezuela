@@ -22,6 +22,8 @@ import {
   SERVICE_SUBCATEGORIES_V15,
   TAG_GROUPS_V15,
   TIPOS_DE_VIA_V15,
+  TIPO_VIA_OTRO_VALUE,
+  resolveTipoViaSelectionV16,
   getWizardStepsForSubcategoryV15,
   isTagAllowedForSubcategoryAndCountry,
   type CountryCodeV15,
@@ -32,6 +34,7 @@ import {
   V16_SHARED_KITCHEN_TOGGLE_CODE,
   composeSegmentedPostalAddress,
   getServiceCategoryMetaV16,
+  isEstablishmentSharedKitchenEnabledV16,
   patchEstablishmentV16Section,
   readV16EstablishmentConfigLocal,
   type V16StoredEstablishmentConfig,
@@ -413,8 +416,62 @@ export function GranularSectionEditorModal({
       );
     }
 
-    if (tag.code === "C00.1.18.1" || tag.code === "C00.1.18.12") {
-      const options = tag.code === "C00.1.18.1" ? TIPOS_DE_VIA_V15 : ESTADOS_VENEZUELA_V15;
+    if (tag.code === "C00.1.18.1") {
+      const viaState = resolveTipoViaSelectionV16(String(val ?? ""));
+      const customText =
+        String(val ?? "") === TIPO_VIA_OTRO_VALUE
+          ? String(tagValues["C00.1.18.1_custom"] ?? "")
+          : viaState.customValue;
+      return (
+        <div key={tag.code} className="space-y-1.5">
+          <label className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-600">
+            <span className="font-mono text-[10px] text-[#9B00CC] bg-[#9B00CC]/10 px-1.5 py-0.5 rounded">
+              {tag.code}
+            </span>
+            <span>{tag.name}</span>
+            {tag.isRequired && <span className="text-[#FF0096]">*</span>}
+          </label>
+          <select
+            value={viaState.selectValue}
+            onChange={(e) => {
+              const picked = e.target.value;
+              if (picked === TIPO_VIA_OTRO_VALUE) {
+                handleTagChange(tag.code, TIPO_VIA_OTRO_VALUE);
+              } else {
+                handleTagChange("C00.1.18.1_custom", "");
+                handleTagChange(tag.code, picked);
+              }
+            }}
+            className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/30 focus:border-[#00C8D4]"
+          >
+            <option value="">Seleccionar...</option>
+            {TIPOS_DE_VIA_V15.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+          {viaState.isCustom && (
+            <input
+              type="text"
+              value={customText}
+              placeholder="Escribe el tipo de vía manualmente..."
+              onChange={(e) => {
+                const typed = e.target.value;
+                handleTagChange("C00.1.18.1_custom", typed);
+                handleTagChange(
+                  tag.code,
+                  typed.trim() ? typed : TIPO_VIA_OTRO_VALUE
+                );
+              }}
+              className="w-full px-3.5 py-2 bg-cyan-50/50 border border-[#00C8D4] rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/30"
+            />
+          )}
+        </div>
+      );
+    }
+
+    if (tag.code === "C00.1.18.12") {
       return (
         <div key={tag.code} className="space-y-1">
           <label className="flex items-center gap-1.5 text-[11px] font-extrabold text-slate-600">
@@ -430,7 +487,7 @@ export function GranularSectionEditorModal({
             className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/30 focus:border-[#00C8D4]"
           >
             <option value="">Seleccionar...</option>
-            {options.map((opt) => (
+            {ESTADOS_VENEZUELA_V15.map((opt) => (
               <option key={opt} value={opt}>
                 {opt}
               </option>
@@ -440,7 +497,13 @@ export function GranularSectionEditorModal({
       );
     }
 
-    if (tag.code === "C00.1.9" || tag.code === "C00.1.19" || tag.code === "C00.2.4") {
+    if (
+      tag.code === "C00.1.9" ||
+      tag.code === "C00.1.19" ||
+      tag.code === "C00.2.4" ||
+      tag.code === "C00.2.5" ||
+      tag.code === "C00.2.6"
+    ) {
       return (
         <div key={tag.code} className="space-y-1 sm:col-span-2">
           <div className="flex items-center justify-between gap-2">
@@ -451,15 +514,16 @@ export function GranularSectionEditorModal({
               <span>{tag.name}</span>
               {tag.isRequired && <span className="text-[#FF0096]">*</span>}
             </label>
-            {tag.code === "C00.2.4" && tagValues["C00.1.19"] && (
-              <button
-                type="button"
-                onClick={() => handleTagChange("C00.2.4", tagValues["C00.1.19"])}
-                className="text-[10px] font-black text-[#008f99] hover:underline cursor-pointer"
-              >
-                Usar misma dirección postal (C00.1.19)
-              </button>
-            )}
+            {(tag.code === "C00.2.4" || tag.code === "C00.2.5" || tag.code === "C00.2.6") &&
+              tagValues["C00.1.19"] && (
+                <button
+                  type="button"
+                  onClick={() => handleTagChange(tag.code, tagValues["C00.1.19"])}
+                  className="text-[10px] font-black text-[#008f99] hover:underline cursor-pointer"
+                >
+                  Usar misma dirección postal (C00.1.19)
+                </button>
+              )}
           </div>
           <textarea
             rows={2}
@@ -503,7 +567,10 @@ export function GranularSectionEditorModal({
     );
   };
 
-  const sharedKitchenEnabled = Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]);
+  const sharedKitchenEnabled = isEstablishmentSharedKitchenEnabledV16(
+    tagValues,
+    establishment.v16_shared_kitchen
+  );
 
   return createPortal(
     <div

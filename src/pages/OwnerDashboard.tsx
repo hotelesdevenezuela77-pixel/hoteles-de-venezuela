@@ -46,6 +46,16 @@ import { AddEstablishmentWizardModal } from "@/components/owner/AddEstablishment
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
 import { GranularSectionEditorModal } from "@/components/owner/GranularSectionEditorModal";
 import { PortfolioEstablishmentCardV16 } from "@/components/owner/PortfolioEstablishmentCardV16";
+import { V16RoomModal, type V16RoomSubmitPayload } from "@/components/owner/V16RoomModal";
+import { V16SuiteModal, type SuiteSubPanelMode } from "@/components/owner/V16SuiteModal";
+import { V16InventoryUnitCard } from "@/components/owner/V16InventoryUnitCards";
+import {
+  buildFlattenedRoomAmenitiesString,
+  normalizeRoomV16Spec,
+  patchV16UnitSpecSection,
+  type V16RoomSectionKey,
+  type V16UnitSpec,
+} from "@/lib/v16UnitsCatalog";
 import {
   getCategoryUnitNomenclature,
   type V16UnitKind,
@@ -1023,6 +1033,30 @@ export function OwnerDashboard() {
   const [granularEditorEst, setGranularEditorEst] = useState<Establishment | null>(null);
   const [granularEditorSectionId, setGranularEditorSectionId] = useState<string | null>(null);
   const [portfolioRoomsByEst, setPortfolioRoomsByEst] = useState<Record<number, any[]>>({});
+  const [v16RoomModalState, setV16RoomModalState] = useState<{
+    isOpen: boolean;
+    mode: "create" | "edit_section";
+    editingRoom: any | null;
+    sectionToEdit: V16RoomSectionKey | null;
+    defaultUnitKind: V16UnitKind;
+  }>({
+    isOpen: false,
+    mode: "create",
+    editingRoom: null,
+    sectionToEdit: null,
+    defaultUnitKind: "habitacion",
+  });
+  const [v16SuiteModalState, setV16SuiteModalState] = useState<{
+    isOpen: boolean;
+    editingSuite: any | null;
+    initialSubPanel: SuiteSubPanelMode;
+    initialEditRecamaraId: string | null;
+  }>({
+    isOpen: false,
+    editingSuite: null,
+    initialSubPanel: null,
+    initialEditRecamaraId: null,
+  });
   const [roomFormData, setRoomFormData] = useState<{
     name: string;
     description: string;
@@ -2542,7 +2576,24 @@ export function OwnerDashboard() {
         }
       }
 
-      const combined = [...dbRooms, ...localRooms];
+      const combined = [...dbRooms, ...localRooms].map((r: any) => {
+        if (r.v16_unit_spec && typeof r.v16_unit_spec === "object") return r;
+        try {
+          const specMap = JSON.parse(localStorage.getItem(`hdv_v16_room_specs_${targetEstId}`) || "{}");
+          const savedSpec = specMap[String(r.id)];
+          if (savedSpec) {
+            return {
+              ...r,
+              v16_unit_spec: savedSpec,
+              unit_kind: r.unit_kind || savedSpec.unitKind,
+              recamaras_count: r.recamaras_count || savedSpec.recamarasCount,
+            };
+          }
+        } catch {
+          // noop
+        }
+        return r;
+      });
 
       // Si no hay habitaciones reales registradas para este establecimiento, dejar estrictamente vacío []
       setRooms(combined);
@@ -2602,7 +2653,24 @@ export function OwnerDashboard() {
         } catch {
           // noop
         }
-        nextMap[estId] = [...estDbRooms, ...localOnly];
+        nextMap[estId] = [...estDbRooms, ...localOnly].map((r: any) => {
+          if (r.v16_unit_spec && typeof r.v16_unit_spec === "object") return r;
+          try {
+            const specMap = JSON.parse(localStorage.getItem(`hdv_v16_room_specs_${estId}`) || "{}");
+            const savedSpec = specMap[String(r.id)];
+            if (savedSpec) {
+              return {
+                ...r,
+                v16_unit_spec: savedSpec,
+                unit_kind: r.unit_kind || savedSpec.unitKind,
+                recamaras_count: r.recamaras_count || savedSpec.recamarasCount,
+              };
+            }
+          } catch {
+            // noop
+          }
+          return r;
+        });
       }
 
       if (!cancelled) {
@@ -2786,6 +2854,240 @@ export function OwnerDashboard() {
       updated = [...current, key];
     }
     setRoomFormData(prev => ({ ...prev, amenities: updated.join(",") }));
+  };
+
+  // Guardar Habitación o Suite V16 (creación o PATCH parcial de sección)
+  const handleSaveV16UnitSubmit = async (payload: V16RoomSubmitPayload) => {
+    const targetEstId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    if (!targetEstId) return;
+
+    const isCreate = !payload.id;
+    if (isCreate && isRoomLimitReached) {
+      setRoomLimitErrorMsg(
+        `Límite de habitaciones alcanzado para tu plan actual (máx. ${maxRoomsLimit} unidades). Activa tu membresía para liberar la capacidad completa.`
+      );
+      setRoomLimitModalOpen(true);
+      return;
+    }
+
+    const targetEstObj = establishments.find(est => Number(est.id) === targetEstId) || activeEstablishment;
+    const resolvedEst = await resolveRealEstablishmentForLead({
+      establishmentId: targetEstId,
+      establishmentSlug: targetEstObj?.slug,
+      establishmentName: targetEstObj?.name
+    });
+    const dbEstId = resolvedEst.id && resolvedEst.id > 0 ? resolvedEst.id : targetEstId;
+
+    const flattenedAmenities = buildFlattenedRoomAmenitiesString(payload.v16_unit_spec);
+    const imgUrl = payload.primary_image || null;
+    const baseDbRow = {
+      establishment_id: dbEstId,
+      name: payload.name,
+      description: payload.description,
+      capacity: Number(payload.capacity) || 2,
+      price_per_night: Number(payload.price_per_night) || 100,
+      quantity: Number(payload.quantity) || 1,
+      amenities: flattenedAmenities,
+      is_active: payload.is_active,
+      room_number: payload.room_number,
+      primary_image: imgUrl,
+      cover_image: imgUrl,
+      photos: imgUrl ? [imgUrl] : []
+    };
+    const extendedDbRow = {
+      ...baseDbRow,
+      unit_kind: payload.unit_kind,
+      recamaras_count: Number(payload.recamaras_count || 1),
+      v16_unit_spec: payload.v16_unit_spec
+    };
+
+    const persistSpecLocal = (roomId: number | string, specObj: V16UnitSpec) => {
+      try {
+        const key = `hdv_v16_room_specs_${targetEstId}`;
+        const existing = JSON.parse(localStorage.getItem(key) || "{}");
+        localStorage.setItem(key, JSON.stringify({ ...existing, [String(roomId)]: specObj }));
+      } catch {
+        // noop
+      }
+    };
+
+    if (isCreate) {
+      let savedRoom: any = null;
+      let savedInSupabase = false;
+      try {
+        let { data, error } = await supabase.from("rooms").insert([extendedDbRow]).select();
+        if (
+          error &&
+          (String(error.message || "").includes("v16_unit_spec") ||
+            String(error.message || "").includes("unit_kind") ||
+            String(error.message || "").includes("recamaras_count"))
+        ) {
+          const retry = await supabase.from("rooms").insert([baseDbRow]).select();
+          data = retry.data;
+          error = retry.error;
+        }
+        if (!error && data && data.length > 0) {
+          savedRoom = { ...data[0], v16_unit_spec: payload.v16_unit_spec, unit_kind: payload.unit_kind, recamaras_count: payload.recamaras_count };
+          savedInSupabase = true;
+        } else if (error) {
+          const errMsg = String(error.message || "");
+          if (error.code === "P0001" || errMsg.toLowerCase().includes("límite de habitaciones") || errMsg.toLowerCase().includes("limite de habitaciones")) {
+            setRoomLimitErrorMsg(errMsg);
+            setRoomLimitModalOpen(true);
+            return;
+          }
+          console.warn("Supabase V16 room insert fallback:", error.message);
+        }
+      } catch (err) {
+        console.warn("Supabase V16 room insert exception:", err);
+      }
+
+      if (!savedInSupabase) {
+        savedRoom = {
+          id: Date.now(),
+          ...extendedDbRow,
+          establishment_id: targetEstId,
+          is_example: false
+        };
+        const scopedKey = getScopedCustomRoomsKey(targetEstId);
+        const existing = JSON.parse(localStorage.getItem(scopedKey) || "[]");
+        localStorage.setItem(scopedKey, JSON.stringify([savedRoom, ...(Array.isArray(existing) ? existing : [])]));
+      }
+
+      if (savedRoom?.id) {
+        persistSpecLocal(savedRoom.id, payload.v16_unit_spec);
+      }
+      window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
+      fetchRooms(targetEstId);
+      return;
+    }
+
+    // UPDATE parcial o completo de habitación / suite existente
+    const roomId = Number(payload.id);
+    const existingRoom = rooms.find(r => Number(r.id) === roomId) || (portfolioRoomsByEst[targetEstId] || []).find(r => Number(r.id) === roomId);
+    const existingPhotos = roomPhotos[roomId] || (Array.isArray(existingRoom?.photos) ? existingRoom.photos : []);
+    const finalPhotos = imgUrl && !existingPhotos.includes(imgUrl) ? [imgUrl, ...existingPhotos] : existingPhotos;
+
+    const updateBase = {
+      name: payload.name,
+      description: payload.description,
+      capacity: Number(payload.capacity) || 2,
+      price_per_night: Number(payload.price_per_night) || 100,
+      quantity: Number(payload.quantity) || 1,
+      amenities: flattenedAmenities,
+      is_active: payload.is_active,
+      room_number: payload.room_number,
+      primary_image: finalPhotos[0] || imgUrl || null,
+      cover_image: finalPhotos[0] || imgUrl || null,
+      photos: finalPhotos
+    };
+    const updateExtended = {
+      ...updateBase,
+      unit_kind: payload.unit_kind,
+      recamaras_count: Number(payload.recamaras_count || 1),
+      v16_unit_spec: payload.v16_unit_spec
+    };
+
+    try {
+      let { error } = await supabase.from("rooms").update(updateExtended).eq("id", roomId);
+      if (
+        error &&
+        (String(error.message || "").includes("v16_unit_spec") ||
+          String(error.message || "").includes("unit_kind") ||
+          String(error.message || "").includes("recamaras_count"))
+      ) {
+        await supabase.from("rooms").update(updateBase).eq("id", roomId);
+      }
+    } catch (err) {
+      console.warn("Supabase V16 room update exception:", err);
+    }
+
+    persistSpecLocal(roomId, payload.v16_unit_spec);
+
+    const applyLocalRoomUpdate = (list: any[]) =>
+      list.map(r => (Number(r.id) === roomId ? { ...r, ...updateExtended } : r));
+
+    setRooms(prev => applyLocalRoomUpdate(prev));
+    setPortfolioRoomsByEst(prev => ({
+      ...prev,
+      [targetEstId]: applyLocalRoomUpdate(prev[targetEstId] || [])
+    }));
+    window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
+  };
+
+  const handleDeleteRoomBathroomV16 = async (room: any) => {
+    if (!confirm("¿Eliminar la configuración de baño de esta habitación?")) return;
+    const spec = normalizeRoomV16Spec(room);
+    const updatedSpec = patchV16UnitSpecSection(spec, "bathroom", {
+      bathroom: { mode: "none", amenityCodes: [], adaptedCodes: [] }
+    });
+    await handleSaveV16UnitSubmit({
+      id: room.id,
+      name: room.name,
+      description: room.description || "",
+      capacity: Number(room.capacity || 2),
+      price_per_night: Number(room.price_per_night || 100),
+      quantity: Number(room.quantity || 1),
+      room_number: room.room_number || "",
+      primary_image: room.primary_image || "",
+      is_active: Boolean(room.is_active),
+      unit_kind: updatedSpec.unitKind,
+      recamaras_count: updatedSpec.recamarasCount,
+      v16_unit_spec: updatedSpec,
+      sectionEdited: "bathroom"
+    });
+  };
+
+  const handleDeleteRoomKitchenV16 = async (room: any) => {
+    if (!confirm("¿Eliminar la cocina privada de esta habitación?")) return;
+    const spec = normalizeRoomV16Spec(room);
+    const updatedSpec = patchV16UnitSpecSection(spec, "kitchen", {
+      kitchen: { mode: "none", amenityCodes: [] }
+    });
+    await handleSaveV16UnitSubmit({
+      id: room.id,
+      name: room.name,
+      description: room.description || "",
+      capacity: Number(room.capacity || 2),
+      price_per_night: Number(room.price_per_night || 100),
+      quantity: Number(room.quantity || 1),
+      room_number: room.room_number || "",
+      primary_image: room.primary_image || "",
+      is_active: Boolean(room.is_active),
+      unit_kind: updatedSpec.unitKind,
+      recamaras_count: updatedSpec.recamarasCount,
+      v16_unit_spec: updatedSpec,
+      sectionEdited: "kitchen"
+    });
+  };
+
+  const handleDeleteSuiteRecamaraV16 = async (room: any, recamaraId: string) => {
+    if (!confirm("¿Eliminar esta recámara de la Suite?")) return;
+    const spec = normalizeRoomV16Spec(room);
+    const nextRecs = spec.recamaras
+      .filter(rec => rec.id !== recamaraId)
+      .map((rec, i) => ({
+        ...rec,
+        index: i + 1,
+        name: /^Recámara \d+$/.test(rec.name) ? `Recámara ${i + 1}` : rec.name
+      }));
+    const updatedSpec = patchV16UnitSpecSection(spec, "suite_recamaras", {
+      recamaras: nextRecs
+    });
+    await handleSaveV16UnitSubmit({
+      id: room.id,
+      name: room.name,
+      description: room.description || "",
+      capacity: Number(room.capacity || 4),
+      price_per_night: Number(room.price_per_night || 160),
+      quantity: Number(room.quantity || 1),
+      room_number: room.room_number || "",
+      primary_image: room.primary_image || "",
+      is_active: Boolean(room.is_active),
+      unit_kind: "suite",
+      recamaras_count: Math.max(2, updatedSpec.recamarasCount),
+      v16_unit_spec: updatedSpec,
+    });
   };
 
   // Create Room type handler
@@ -5729,26 +6031,44 @@ export function OwnerDashboard() {
                           setRoomLimitModalOpen(true);
                           return;
                         }
-                        setRoomFormData({
-                          name: "",
-                          description: "",
-                          capacity: unitKind === "suite" ? 4 : 2,
-                          price_per_night: unitKind === "suite" ? 160 : 100,
-                          quantity: 1,
-                          amenities: "",
-                          is_active: false,
-                          room_number: "",
-                          primary_image: "",
-                          unit_kind: unitKind,
-                          recamaras_count: unitKind === "suite" ? 2 : 1,
-                        });
-                        setNewRoomModalOpen(true);
+                        if (unitKind === "suite") {
+                          setV16SuiteModalState({
+                            isOpen: true,
+                            editingSuite: null,
+                            initialSubPanel: null,
+                            initialEditRecamaraId: null,
+                          });
+                        } else {
+                          setV16RoomModalState({
+                            isOpen: true,
+                            mode: "create",
+                            editingRoom: null,
+                            sectionToEdit: null,
+                            defaultUnitKind: unitKind,
+                          });
+                        }
                       }}
                       onEditUnit={(target, unit) => {
                         if (Number(selectedCalendarEst) !== Number(target.id)) {
                           handleSelectEstablishment(target.id);
                         }
-                        handleOpenEditRoomModal(unit);
+                        const unitSpec = normalizeRoomV16Spec(unit);
+                        if (unitSpec.unitKind === "suite") {
+                          setV16SuiteModalState({
+                            isOpen: true,
+                            editingSuite: unit,
+                            initialSubPanel: null,
+                            initialEditRecamaraId: null,
+                          });
+                        } else {
+                          setV16RoomModalState({
+                            isOpen: true,
+                            mode: "edit_section",
+                            editingRoom: unit,
+                            sectionToEdit: "basic",
+                            defaultUnitKind: unitSpec.unitKind,
+                          });
+                        }
                       }}
                       onDeleteUnit={(target, unit) => {
                         handleDeleteRoom(Number(unit.id), Number(target.id));
@@ -6715,8 +7035,12 @@ export function OwnerDashboard() {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Unidades Operativas y Catálogo de Habitaciones</h3>
-                <p className="text-xs text-gray-400 mt-1">Crea, activa/desactiva y gestiona las especificaciones y galerías fotográficas por unidad.</p>
+                <h3 className="text-md font-black text-slate-700 tracking-tight font-serif">
+                  {activeEstNomenclature.inventoryButtonLabel}
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Crea, activa/desactiva y edita por sección cada ficha de habitación, suite, recámara y galería fotográfica.
+                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
@@ -6736,7 +7060,7 @@ export function OwnerDashboard() {
                   title="Sincronizar imágenes reales de las habitaciones de este establecimiento con Supabase"
                 >
                   {isSyncingPhotos ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-white" />}
-                  <span>Publicar Fotos de Habitaciones</span>
+                  <span>Publicar Fotos</span>
                 </button>
 
                 <button
@@ -6748,38 +7072,69 @@ export function OwnerDashboard() {
                       setRoomLimitModalOpen(true);
                       return;
                     }
-                    setRoomFormData({
-                      name: "",
-                      description: "",
-                      capacity: 2,
-                      price_per_night: 100,
-                      quantity: 5,
-                      amenities: "",
-                      is_active: false, // 4. Por defecto desactivado al crear
-                      room_number: "",
-                      primary_image: "",
-                      unit_kind: activeEstNomenclature.primaryUnitKind,
-                      recamaras_count: 1
+                    setV16RoomModalState({
+                      isOpen: true,
+                      mode: "create",
+                      editingRoom: null,
+                      sectionToEdit: null,
+                      defaultUnitKind: activeEstNomenclature.primaryUnitKind,
                     });
-                    setNewRoomModalOpen(true);
                   }}
                   title={
                     isRoomLimitReached
                       ? `Límite de ${maxRoomsLimit} unidades alcanzado. Activa tu membresía para liberar la capacidad completa.`
-                      : "Agregar nueva unidad operativa"
+                      : activeEstNomenclature.primaryAddLabel
                   }
-                  className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md hover:scale-102 transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  className="btn-cyan-gradient text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md hover:scale-102 transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
                   {isRoomLimitReached ? <Lock className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                  <span>{isRoomLimitReached ? `Límite Alcanzado (${currentUnitsCount}/${maxRoomsLimit})` : "Agregar Unidad Operativa"}</span>
+                  <span>
+                    {isRoomLimitReached
+                      ? `Límite Alcanzado (${currentUnitsCount}/${maxRoomsLimit})`
+                      : activeEstNomenclature.primaryAddLabel}
+                  </span>
                 </button>
+
+                {activeEstNomenclature.secondaryAddLabel && activeEstNomenclature.secondaryUnitKind && (
+                  <button
+                    type="button"
+                    disabled={isRoomLimitReached}
+                    onClick={() => {
+                      if (isRoomLimitReached) {
+                        setRoomLimitErrorMsg(null);
+                        setRoomLimitModalOpen(true);
+                        return;
+                      }
+                      if (activeEstNomenclature.secondaryUnitKind === "suite") {
+                        setV16SuiteModalState({
+                          isOpen: true,
+                          editingSuite: null,
+                          initialSubPanel: null,
+                          initialEditRecamaraId: null,
+                        });
+                      } else {
+                        setV16RoomModalState({
+                          isOpen: true,
+                          mode: "create",
+                          editingRoom: null,
+                          sectionToEdit: null,
+                          defaultUnitKind: activeEstNomenclature.secondaryUnitKind!,
+                        });
+                      }
+                    }}
+                    className="bg-[#9B00CC] hover:bg-[#8200ad] text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md hover:scale-102 transition-all shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{activeEstNomenclature.secondaryAddLabel}</span>
+                  </button>
+                )}
               </div>
             </div>
 
             {loadingRooms ? (
               <div className="text-center py-20">
                 <Loader2 className="w-10 h-10 animate-spin text-brand-magenta mx-auto mb-2" />
-                <p className="text-xs text-gray-400 font-bold">Obteniendo unidades operativas...</p>
+                <p className="text-xs text-gray-400 font-bold">Obteniendo fichas del inventario...</p>
               </div>
             ) : establishmentRooms.length === 0 ? (
               <div className="text-center py-16 bg-white border border-dashed border-slate-200 rounded-3xl p-6 space-y-3">
@@ -6788,36 +7143,56 @@ export function OwnerDashboard() {
                 </div>
                 <div className="space-y-1 max-w-md mx-auto">
                   <h4 className="font-serif font-black text-sm sm:text-base text-slate-700">
-                    Sin habitaciones ni unidades cargadas
+                    Sin {activeEstNomenclature.unitsPlural.toLowerCase()} cargados
                   </h4>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Aún no se han registrado habitaciones o unidades para <strong>{activeEstablishment?.name}</strong>. Agrega tu primera unidad operativa para gestionar tarifas, disponibilidad y reservas.
+                    Aún no se han registrado {activeEstNomenclature.unitsPlural.toLowerCase()} para <strong>{activeEstablishment?.name}</strong>. Usa los botones inferiores para crear tu primera ficha.
                   </p>
                 </div>
-                <div className="pt-1">
+                <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setRoomFormData({
-                        name: "",
-                        description: "",
-                        capacity: 2,
-                        price_per_night: 100,
-                        quantity: 1,
-                        amenities: "",
-                        is_active: false,
-                        room_number: "",
-                        primary_image: "",
-                        unit_kind: activeEstNomenclature.primaryUnitKind,
-                        recamaras_count: 1
-                      });
-                      setNewRoomModalOpen(true);
-                    }}
+                    onClick={() =>
+                      setV16RoomModalState({
+                        isOpen: true,
+                        mode: "create",
+                        editingRoom: null,
+                        sectionToEdit: null,
+                        defaultUnitKind: activeEstNomenclature.primaryUnitKind,
+                      })
+                    }
                     className="btn-cyan-gradient text-xs font-bold px-5 py-2.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>Agregar Primera Unidad</span>
+                    <span>{activeEstNomenclature.primaryAddLabel}</span>
                   </button>
+                  {activeEstNomenclature.secondaryAddLabel && activeEstNomenclature.secondaryUnitKind && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeEstNomenclature.secondaryUnitKind === "suite") {
+                          setV16SuiteModalState({
+                            isOpen: true,
+                            editingSuite: null,
+                            initialSubPanel: null,
+                            initialEditRecamaraId: null,
+                          });
+                        } else {
+                          setV16RoomModalState({
+                            isOpen: true,
+                            mode: "create",
+                            editingRoom: null,
+                            sectionToEdit: null,
+                            defaultUnitKind: activeEstNomenclature.secondaryUnitKind!,
+                          });
+                        }
+                      }}
+                      className="bg-[#9B00CC] hover:bg-[#8200ad] text-white text-xs font-bold px-5 py-2.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer uppercase font-sans tracking-wide shadow-md"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>{activeEstNomenclature.secondaryAddLabel}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -6831,251 +7206,143 @@ export function OwnerDashboard() {
                     : [];
 
                   const isDragOver = Boolean(dragActive[room.id]);
-                  const isExample = !!room.is_example;
-                  const mainThumb = room.primary_image || room.image_url || (Array.isArray(room.photos) ? room.photos[0] : typeof room.photos === "string" ? room.photos : null);
 
-                  return (
-                    <div key={room.id} className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm grid grid-cols-1 lg:grid-cols-3 gap-8">
-
-                      {/* Room properties details */}
-                      <div className="lg:col-span-1 space-y-4">
-                        {/* Thumbnail principal de la habitación */}
-                        {mainThumb && (
-                          <div className="relative rounded-2xl overflow-hidden h-36 border border-gray-200 shadow-xs">
-                            <img
-                              src={mainThumb}
-                              alt={room.name || "Habitación"}
-                              className="w-full h-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditRoomModal(room)}
-                              className="absolute top-2 right-2 px-2.5 py-1 bg-black/60 hover:bg-black/80 text-white rounded-lg text-[9px] font-black uppercase backdrop-blur-xs flex items-center gap-1 cursor-pointer"
-                            >
-                              <Edit3 className="w-3 h-3 text-[#00C8D4]" />
-                              <span>Cambiar Foto</span>
-                            </button>
-                          </div>
-                        )}
-
-                        <div className="flex justify-between items-start gap-2">
-                          <div>
-                            <h4 className="font-black text-slate-500 text-lg leading-tight font-serif">{room.name}</h4>
-                            {isExample && (
-                              <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#9B00CC] text-white shadow-2xs">
-                                Unidad de Ejemplo (Solo Lectura)
-                              </span>
-                            )}
-                          </div>
-
-                          {/* 4. Estado de Activo o Desactivado */}
-                          <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider text-white shadow-2xs shrink-0 ${room.is_active ? "bg-emerald-500" : "bg-[#FF0096]"}`}>
-                            {room.is_active ? "Activa" : "Desactivada"}
+                  const galleryNode = (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gray-100">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] uppercase font-extrabold text-gray-500 tracking-wider">
+                            Galería Fotográfica
                           </span>
-                        </div>
-
-                        <p className="text-xs text-gray-500 font-medium leading-relaxed">{room.description}</p>
-
-                        <div className="grid grid-cols-2 gap-4 text-xs font-semibold text-slate-400">
-                          <div className="p-3 bg-gray-50 rounded-xl">
-                            <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Tarifa Base</span>
-                            <span className="text-md font-black text-brand-magenta">${room.price_per_night} USD</span>
-                          </div>
-                          <div className="p-3 bg-gray-50 rounded-xl">
-                            <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Capacidad Máx</span>
-                            <span className="text-md font-black text-slate-400">{room.capacity} Personas</span>
-                          </div>
-                          <div className="p-3 bg-gray-50 rounded-xl">
-                            <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Cantidad Total</span>
-                            <span className="text-md font-black text-slate-400">{room.quantity} Unidades</span>
-                          </div>
-                          <div className="p-3 bg-gray-50 rounded-xl">
-                            <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Código / Núm</span>
-                            <span className="text-md font-black text-slate-400">{room.room_number || "A-101"}</span>
-                          </div>
-                        </div>
-
-                        {room.amenities && (
-                          <div>
-                            <span className="text-[9px] uppercase font-bold text-gray-400 tracking-wider block mb-1">Comodidades</span>
-                            <div className="flex gap-1.5 flex-wrap">
-                              {(Array.isArray(room.amenities)
-                                ? room.amenities
-                                : typeof room.amenities === "string"
-                                ? room.amenities.split(",")
-                                : []
-                              ).map((am: any) => {
-                                const trimmed = String(am || "").trim();
-                                if (!trimmed) return null;
-                                return (
-                                  <span key={trimmed} className="px-2.5 py-0.5 bg-[#00C8D4] text-white rounded-full text-[9px] font-black uppercase shadow-2xs">
-                                    {getRoomAmenityLabel(trimmed)}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Botones de acción según el tipo de unidad */}
-                        <div className="pt-4 border-t border-gray-100 flex flex-wrap gap-2">
-                          {!isExample ? (
-                            <>
-                              {/* 4. Botón Activar / Desactivar */}
-                              <button
-                                onClick={() => handleToggleRoomActive(room)}
-                                className={`flex-1 min-w-[120px] px-3 py-2.5 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer text-white shadow-xs ${room.is_active
-                                    ? "bg-amber-500 hover:bg-amber-600"
-                                    : "bg-emerald-500 hover:bg-emerald-600"
-                                  }`}
-                              >
-                                {room.is_active ? (
-                                  <>
-                                    <XCircle className="w-3.5 h-3.5 text-white" />
-                                    <span>Desactivar</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle className="w-3.5 h-3.5 text-white" />
-                                    <span>Activar Unidad</span>
-                                  </>
-                                )}
-                              </button>
-
-                              {/* 3. Botón Editar (Solo para unidades creadas por el propietario) */}
-                              <button
-                                onClick={() => handleOpenEditRoomModal(room)}
-                                className="px-3.5 py-2.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-white" />
-                                <span>Editar</span>
-                              </button>
-
-                              {/* Botón Eliminar */}
-                              <button
-                                onClick={() => handleDeleteRoom(room.id)}
-                                className="px-3 py-2.5 bg-[#FF0096] hover:bg-[#e00084] text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-white" />
-                                <span>Eliminar</span>
-                              </button>
-                            </>
-                          ) : (
-                            <span className="text-[10px] text-gray-400 font-bold italic py-2">
-                              📌 2. Unidad de Ejemplo (Solo Lectura - Inmutable).
+                          {!isMembershipUnlocked && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[9px] font-black tabular-nums ${
+                                photos.length >= maxPhotosPerRoom
+                                  ? "bg-amber-100 text-amber-800 border border-amber-200"
+                                  : "bg-slate-100 text-slate-500 border border-slate-200"
+                              }`}
+                            >
+                              {photos.length} / {maxPhotosPerRoom} fotos
                             </span>
                           )}
                         </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const roomPhotosList = roomPhotos[room.id] || (room.primary_image ? [room.primary_image] : []);
+                            if (roomPhotosList.length === 0) {
+                              alert("Primero arrastra o selecciona al menos una fotografía para esta ficha.");
+                              return;
+                            }
+                            await syncRoomPhotosToSupabase(room.id, roomPhotosList);
+                            alert(`Fotos guardadas y publicadas exitosamente para "${room.name}".`);
+                          }}
+                          className="px-3 py-1.5 bg-[#00C8D4] hover:bg-[#00b3be] text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1.5 cursor-pointer transition-all"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>Guardar & Publicar Fotos</span>
+                        </button>
                       </div>
 
-                      {/* Photo manager Drag and Drop */}
-                      <div className="lg:col-span-2 space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-gray-100">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] uppercase font-extrabold text-gray-500 tracking-wider">
-                              Galería Fotográfica de Habitación
-                            </span>
-                            {!isMembershipUnlocked && (
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[9px] font-black tabular-nums ${
-                                  photos.length >= maxPhotosPerRoom
-                                    ? "bg-amber-100 text-amber-800 border border-amber-200"
-                                    : "bg-slate-100 text-slate-500 border border-slate-200"
-                                }`}
-                              >
-                                {photos.length} / {maxPhotosPerRoom} fotos
-                              </span>
-                            )}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {photos.map((ph: string, idx: number) => (
+                          <div key={idx} className="relative aspect-video sm:aspect-square bg-gray-100 rounded-2xl overflow-hidden group">
+                            <img src={ph} alt={`Foto ${idx}`} className="w-full h-full object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePhoto(room.id, idx)}
+                              className="absolute top-2 right-2 w-6 h-6 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center shadow-md cursor-pointer transition-colors opacity-0 group-hover:opacity-100"
+                            >
+                              <Trash className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const roomPhotosList = roomPhotos[room.id] || (room.primary_image ? [room.primary_image] : []);
-                              if (roomPhotosList.length === 0) {
-                                alert("⚠️ Primero arrastra o selecciona al menos una fotografía para esta unidad.");
-                                return;
-                              }
-                              await syncRoomPhotosToSupabase(room.id, roomPhotosList);
-                              alert(`✅ ¡Fotos guardadas y publicadas exitosamente para "${room.name}"!\n\nSe han actualizado en la nube y son visibles en el dominio oficial.`);
-                            }}
-                            className="px-3.5 py-1.5 bg-[#00C8D4] hover:bg-[#00b3be] text-white rounded-xl text-[10px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                          >
-                            <Save className="w-3.5 h-3.5" />
-                            <span>💾 Guardar & Publicar Fotos</span>
-                          </button>
-                        </div>
+                        ))}
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                          {photos.map((ph: string, idx: number) => (
-                            <div key={idx} className="relative aspect-video sm:aspect-square bg-gray-100 rounded-2xl overflow-hidden group">
-                              <img src={ph} alt={`Foto ${idx}`} className="w-full h-full object-cover" />
-                              <button
-                                onClick={() => handleRemovePhoto(room.id, idx)}
-                                className="absolute top-2 right-2 w-6 h-6 bg-red-600 hover:bg-red-700 text-white rounded-full flex items-center justify-center shadow-md cursor-pointer transition-colors opacity-0 group-hover:opacity-100"
-                              >
-                                <Trash className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          ))}
-
-                          {/* Uploader Box Drag and Drop */}
-                          <div
-                            onDragEnter={e => handleDrag(e, room.id)}
-                            onDragLeave={e => handleDrag(e, room.id)}
-                            onDragOver={e => handleDrag(e, room.id)}
-                            onDrop={e => handleDrop(e, room.id)}
-                            className={`aspect-video sm:aspect-square border-2 border-dashed rounded-2xl flex flex-col items-center justify-center p-4 transition-colors relative cursor-pointer ${isDragOver
-                                ? "border-brand-turquesa bg-brand-turquesa/5 text-brand-turquesa"
-                                : "border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-500"
-                              }`}
-                          >
-                            <Upload className="w-6 h-6 mb-1" />
-                            <span className="text-[9px] font-black uppercase text-center tracking-wider leading-relaxed">Arrastrar Fotos aquí</span>
-                            <span className="text-[8px] text-gray-400 text-center mt-1">O haz clic para explorar</span>
-                            <input
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              onChange={e => {
-                                if (e.target.files && e.target.files[0]) {
-                                  if (!isMembershipUnlocked && photos.length >= maxPhotosPerRoom) {
-                                    setRoomLimitErrorMsg(
-                                      `Has alcanzado el límite de ${maxPhotosPerRoom} fotos por habitación para tu plan actual. Activa tu membresía para ampliar tu galería sin restricciones.`
-                                    );
-                                    setRoomLimitModalOpen(true);
-                                    e.target.value = "";
-                                    return;
-                                  }
-                                  const file = e.target.files[0];
-                                  const reader = new FileReader();
-                                  reader.onload = () => {
-                                    const base64 = reader.result as string;
-                                    setRoomPhotos(prev => {
-                                      const current = prev[room.id] || [];
-                                      if (!isMembershipUnlocked && current.length >= maxPhotosPerRoom) {
-                                        return prev;
-                                      }
-                                      const updated = [...current, base64];
-                                      localStorage.setItem("hdv_room_photos", JSON.stringify({ ...prev, [room.id]: updated }));
-                                      syncRoomPhotosToSupabase(room.id, updated);
-                                      if (typeof window !== "undefined") {
-                                        window.dispatchEvent(new Event("hdv_room_photos_updated"));
-                                        window.dispatchEvent(new Event("hdv_custom_rooms_updated"));
-                                      }
-                                      return { ...prev, [room.id]: updated };
-                                    });
-                                  };
-                                  reader.readAsDataURL(file);
+                        {/* Uploader Box Drag and Drop */}
+                        <div
+                          onDragEnter={e => handleDrag(e, room.id)}
+                          onDragLeave={e => handleDrag(e, room.id)}
+                          onDragOver={e => handleDrag(e, room.id)}
+                          onDrop={e => handleDrop(e, room.id)}
+                          className={`aspect-video sm:aspect-square border-2 border-dashed rounded-2xl flex flex-col items-center justify-center p-4 transition-colors relative cursor-pointer ${isDragOver
+                              ? "border-brand-turquesa bg-brand-turquesa/5 text-brand-turquesa"
+                              : "border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-500"
+                            }`}
+                        >
+                          <Upload className="w-6 h-6 mb-1" />
+                          <span className="text-[9px] font-black uppercase text-center tracking-wider leading-relaxed">Arrastrar Fotos aquí</span>
+                          <span className="text-[8px] text-gray-400 text-center mt-1">O haz clic para explorar</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={e => {
+                              if (e.target.files && e.target.files[0]) {
+                                if (!isMembershipUnlocked && photos.length >= maxPhotosPerRoom) {
+                                  setRoomLimitErrorMsg(
+                                    `Has alcanzado el límite de ${maxPhotosPerRoom} fotos por habitación para tu plan actual. Activa tu membresía para ampliar tu galería sin restricciones.`
+                                  );
+                                  setRoomLimitModalOpen(true);
+                                  e.target.value = "";
+                                  return;
                                 }
-                              }}
-                              className="absolute inset-0 opacity-0 cursor-pointer"
-                            />
-                          </div>
+                                const file = e.target.files[0];
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                  const base64 = reader.result as string;
+                                  setRoomPhotos(prev => {
+                                    const current = prev[room.id] || [];
+                                    if (!isMembershipUnlocked && current.length >= maxPhotosPerRoom) {
+                                      return prev;
+                                    }
+                                    const updated = [...current, base64];
+                                    localStorage.setItem("hdv_room_photos", JSON.stringify({ ...prev, [room.id]: updated }));
+                                    syncRoomPhotosToSupabase(room.id, updated);
+                                    if (typeof window !== "undefined") {
+                                      window.dispatchEvent(new Event("hdv_room_photos_updated"));
+                                      window.dispatchEvent(new Event("hdv_custom_rooms_updated"));
+                                    }
+                                    return { ...prev, [room.id]: updated };
+                                  });
+                                };
+                                reader.readAsDataURL(file);
+                              }
+                            }}
+                            className="absolute inset-0 opacity-0 cursor-pointer"
+                          />
                         </div>
-
                       </div>
-
                     </div>
+                  );
+
+                  return (
+                    <V16InventoryUnitCard
+                      key={room.id}
+                      room={room}
+                      onToggleActive={handleToggleRoomActive}
+                      onDeleteRoom={(id) => handleDeleteRoom(id)}
+                      onEditRoomSection={(targetRoom, sectionKey) =>
+                        setV16RoomModalState({
+                          isOpen: true,
+                          mode: "edit_section",
+                          editingRoom: targetRoom,
+                          sectionToEdit: sectionKey,
+                          defaultUnitKind: normalizeRoomV16Spec(targetRoom).unitKind,
+                        })
+                      }
+                      onDeleteRoomBathroom={handleDeleteRoomBathroomV16}
+                      onDeleteRoomKitchen={handleDeleteRoomKitchenV16}
+                      onOpenSuitePanel={(targetSuite, panel, recId) =>
+                        setV16SuiteModalState({
+                          isOpen: true,
+                          editingSuite: targetSuite,
+                          initialSubPanel: panel,
+                          initialEditRecamaraId: recId || null,
+                        })
+                      }
+                      onDeleteSuiteRecamara={handleDeleteSuiteRecamaraV16}
+                      gallerySlot={galleryNode}
+                    />
                   );
                 })}
               </div>
@@ -9540,6 +9807,43 @@ export function OwnerDashboard() {
           </div>
         </div>
       )}
+      {/* Modales V16 de Habitaciones (C05.1) y Suites (C05.2 + Recámaras) */}
+      <V16RoomModal
+        isOpen={v16RoomModalState.isOpen}
+        mode={v16RoomModalState.mode}
+        editingRoom={v16RoomModalState.editingRoom}
+        sectionToEdit={v16RoomModalState.sectionToEdit}
+        defaultUnitKind={v16RoomModalState.defaultUnitKind}
+        isLoveHotelSubcategory={Number(activeEstablishment?.subcategory_id) === 6}
+        onClose={() =>
+          setV16RoomModalState(prev => ({
+            ...prev,
+            isOpen: false,
+            editingRoom: null,
+            sectionToEdit: null,
+          }))
+        }
+        onCompressImage={(file) => compressImage(file, 1200, 0.82)}
+        onSubmit={handleSaveV16UnitSubmit}
+      />
+
+      <V16SuiteModal
+        isOpen={v16SuiteModalState.isOpen}
+        editingSuite={v16SuiteModalState.editingSuite}
+        initialSubPanel={v16SuiteModalState.initialSubPanel}
+        initialEditRecamaraId={v16SuiteModalState.initialEditRecamaraId}
+        isLoveHotelSubcategory={Number(activeEstablishment?.subcategory_id) === 6}
+        onClose={() =>
+          setV16SuiteModalState({
+            isOpen: false,
+            editingSuite: null,
+            initialSubPanel: null,
+            initialEditRecamaraId: null,
+          })
+        }
+        onSubmit={handleSaveV16UnitSubmit}
+      />
+
       {/* Modal de Edición Granular V16 por Sección / Etiqueta (Guardado Parcial PATCH) */}
       <GranularSectionEditorModal
         isOpen={Boolean(granularEditorEst)}

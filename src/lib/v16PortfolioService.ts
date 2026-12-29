@@ -13,10 +13,34 @@ import { supabase } from "./supabase";
 import {
   SERVICE_CATEGORIES_V15,
   SERVICE_SUBCATEGORIES_V15,
+  TIPO_VIA_OTRO_VALUE,
   type CountryCodeV15,
 } from "./v15MasterCatalog";
 
-export const V16_SHARED_KITCHEN_TOGGLE_CODE = "C05.19";
+// DOC 77 V16_2: C05.18 Cocina grande privada | C05.19 Mini cocina privada | C05.20 Cocina compartida con otros huéspedes
+export const V16_SHARED_KITCHEN_TOGGLE_CODE = "C05.20";
+export const V16_SHARED_KITCHEN_LEGACY_CODE = "C05.19";
+
+/**
+ * Lee de forma retrocompatible el estado de Cocina Compartida en el establecimiento:
+ * prioriza el código normalizado DOC 77 V16_2 (`C05.20`) y conserva compatibilidad
+ * con registros previos guardados bajo `C05.19` o `v16_shared_kitchen.enabled`.
+ */
+export function isEstablishmentSharedKitchenEnabledV16(
+  tagValues?: Record<string, any> | null,
+  fallbackSharedKitchen?: { enabled?: boolean } | null
+): boolean {
+  if (tagValues && V16_SHARED_KITCHEN_TOGGLE_CODE in tagValues) {
+    return Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]);
+  }
+  if (fallbackSharedKitchen && typeof fallbackSharedKitchen.enabled === "boolean") {
+    return fallbackSharedKitchen.enabled;
+  }
+  if (tagValues && V16_SHARED_KITCHEN_LEGACY_CODE in tagValues) {
+    return Boolean(tagValues[V16_SHARED_KITCHEN_LEGACY_CODE]);
+  }
+  return false;
+}
 
 export const V16_SHARED_KITCHEN_AMENITY_CODES = [
   "C06.3.3.1",
@@ -191,7 +215,13 @@ export function composeSegmentedPostalAddress(
 ): string {
   const clean = (k: string) => String(tagValues?.[k] ?? "").trim();
 
-  const streetPart = [clean("C00.1.18.1"), clean("C00.1.18.2"), clean("C00.1.18.3")]
+  const rawTipoVia = clean("C00.1.18.1");
+  const effectiveTipoVia =
+    rawTipoVia.toUpperCase() === TIPO_VIA_OTRO_VALUE
+      ? clean("C00.1.18.1_custom")
+      : rawTipoVia;
+
+  const streetPart = [effectiveTipoVia, clean("C00.1.18.2"), clean("C00.1.18.3")]
     .filter(Boolean)
     .join(" ");
 
@@ -296,11 +326,30 @@ export function mergeV16PartialSectionPayload(
     }
   }
 
-  // Consistencia condicional de Cocina Compartida (C05.19 -> C06.3.3.1..C06.3.3.14)
-  const sharedKitchenEnabled = Boolean(mergedTags[V16_SHARED_KITCHEN_TOGGLE_CODE]);
+  // Consistencia condicional de Cocina Compartida (DOC 77 V16_2: C05.20 -> C06.3.3.1..C06.3.3.14)
+  // Mantiene retrocompatibilidad si un caller antiguo envía C05.19 en el patch del establecimiento
+  const hasExplicitV16Toggle = Boolean(
+    patch.partialTagValues && V16_SHARED_KITCHEN_TOGGLE_CODE in patch.partialTagValues
+  );
+  const hasLegacyToggle = Boolean(
+    patch.partialTagValues &&
+      !hasExplicitV16Toggle &&
+      V16_SHARED_KITCHEN_LEGACY_CODE in patch.partialTagValues &&
+      patch.sectionId.includes("paso-3")
+  );
+  if (hasLegacyToggle) {
+    mergedTags[V16_SHARED_KITCHEN_TOGGLE_CODE] = Boolean(
+      patch.partialTagValues![V16_SHARED_KITCHEN_LEGACY_CODE]
+    );
+  }
+
+  const sharedKitchenEnabled = isEstablishmentSharedKitchenEnabledV16(
+    mergedTags,
+    existing?.sharedKitchen
+  );
   if (!sharedKitchenEnabled) {
     for (const code of V16_SHARED_KITCHEN_AMENITY_CODES) {
-      if (patch.partialTagValues && V16_SHARED_KITCHEN_TOGGLE_CODE in patch.partialTagValues) {
+      if (hasExplicitV16Toggle || hasLegacyToggle) {
         mergedTags[code] = false;
       }
     }

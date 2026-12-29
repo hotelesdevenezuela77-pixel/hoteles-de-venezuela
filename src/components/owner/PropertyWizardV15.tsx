@@ -8,6 +8,8 @@ import {
   TAG_GROUPS_V15,
   MASTER_TAGS_V15,
   TIPOS_DE_VIA_V15,
+  TIPO_VIA_OTRO_VALUE,
+  resolveTipoViaSelectionV16,
   ESTADOS_VENEZUELA_V15,
   DEFAULT_ROOMS_DISTRIBUTION_JSONB_V15,
   isTagAllowedForSubcategoryAndCountry,
@@ -18,6 +20,7 @@ import {
 } from "@/lib/v15MasterCatalog";
 import {
   composeSegmentedPostalAddress,
+  isEstablishmentSharedKitchenEnabledV16,
   V16_SHARED_KITCHEN_AMENITY_CODES,
   V16_SHARED_KITCHEN_TOGGLE_CODE,
 } from "@/lib/v16PortfolioService";
@@ -307,7 +310,7 @@ export function PropertyWizardV15({
     const activeCatId = overrideCatId ?? selectedCategoryId ?? 1;
     const activeSubId = overrideSubcatId ?? selectedSubcategoryId ?? 1;
 
-    const sharedKitchenEnabled = Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]);
+    const sharedKitchenEnabled = isEstablishmentSharedKitchenEnabledV16(tagValues);
     const sharedKitchenAmenities = sharedKitchenEnabled
       ? V16_SHARED_KITCHEN_AMENITY_CODES.filter((code) => Boolean(tagValues[code]))
       : [];
@@ -986,8 +989,13 @@ export function PropertyWizardV15({
                   {inputTags.map((tag: MasterTagV15) => {
                     const val = tagValues[tag.code] ?? "";
 
-                    // Desplegable especial para Tipo de Vía (C00.1.18.1)
+                    // Desplegable especial para Tipo de Vía (C00.1.18.1 — V16 Oficial + AÑADIR OTRO manual)
                     if (tag.code === "C00.1.18.1") {
+                      const viaState = resolveTipoViaSelectionV16(val);
+                      const customText =
+                        val === TIPO_VIA_OTRO_VALUE
+                          ? String(tagValues["C00.1.18.1_custom"] ?? "")
+                          : viaState.customValue;
                       return (
                         <div key={tag.tagId} className="space-y-1.5">
                           <label className="block text-xs font-extrabold text-slate-400">
@@ -1000,10 +1008,16 @@ export function PropertyWizardV15({
                             </span>
                           </label>
                           <select
-                            value={val}
-                            onChange={(e) =>
-                              handleTagChange(tag.code, e.target.value)
-                            }
+                            value={viaState.selectValue}
+                            onChange={(e) => {
+                              const picked = e.target.value;
+                              if (picked === TIPO_VIA_OTRO_VALUE) {
+                                handleTagChange(tag.code, TIPO_VIA_OTRO_VALUE);
+                              } else {
+                                handleTagChange("C00.1.18.1_custom", "");
+                                handleTagChange(tag.code, picked);
+                              }
+                            }}
                             className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
                           >
                             <option value="">Selecciona tipo de vía...</option>
@@ -1013,6 +1027,22 @@ export function PropertyWizardV15({
                               </option>
                             ))}
                           </select>
+                          {viaState.isCustom && (
+                            <input
+                              type="text"
+                              value={customText}
+                              placeholder="Escribe el tipo de vía manualmente..."
+                              onChange={(e) => {
+                                const typed = e.target.value;
+                                handleTagChange("C00.1.18.1_custom", typed);
+                                handleTagChange(
+                                  tag.code,
+                                  typed.trim() ? typed : TIPO_VIA_OTRO_VALUE
+                                );
+                              }}
+                              className="w-full px-3.5 py-2 rounded-xl bg-cyan-50/50 border border-[#00C8D4] text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/30"
+                            />
+                          )}
                         </div>
                       );
                     }
@@ -1048,8 +1078,8 @@ export function PropertyWizardV15({
                       );
                     }
 
-                    // Campo C00.2.4 Dirección Fiscal con atajo para copiar C00.1.19
-                    if (tag.code === "C00.2.4") {
+                    // Campos C00.2.4 / C00.2.5 / C00.2.6 con atajo para copiar C00.1.19
+                    if (tag.code === "C00.2.4" || tag.code === "C00.2.5" || tag.code === "C00.2.6") {
                       const postalResumen = composeSegmentedPostalAddress(
                         tagValues,
                         countryIso,
@@ -1063,7 +1093,9 @@ export function PropertyWizardV15({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <label className="block text-xs font-extrabold text-slate-400">
                               {tag.name}{" "}
-                              <span className="text-[#FF0096] font-black">*</span>
+                              {tag.isRequired && (
+                                <span className="text-[#FF0096] font-black">*</span>
+                              )}
                               <span className="text-[10px] text-slate-400 ml-1">
                                 ({tag.code})
                               </span>
@@ -1071,7 +1103,7 @@ export function PropertyWizardV15({
                             {postalResumen && (
                               <button
                                 type="button"
-                                onClick={() => handleTagChange("C00.2.4", postalResumen)}
+                                onClick={() => handleTagChange(tag.code, postalResumen)}
                                 className="text-[10px] font-black text-[#008f99] hover:text-[#FF0096] underline cursor-pointer"
                               >
                                 Usar misma dirección postal (C00.1.19)
@@ -1198,16 +1230,18 @@ export function PropertyWizardV15({
           );
         })}
 
-        {/* Cocina Compartida Condicional V16 (C05.19 -> C06.3.3.1 a C06.3.3.14) en Paso 3 */}
-        {currentStep?.includesSharedKitchen && (
+        {/* Cocina Compartida Condicional V16_2 (C05.20 -> C06.3.3.1 a C06.3.3.14) en Paso 3 */}
+        {currentStep?.includesSharedKitchen && (() => {
+          const isSharedKitchenActive = isEstablishmentSharedKitchenEnabledV16(tagValues);
+          return (
           <div className="border-2 border-[#FF0096]/30 rounded-2xl p-6 bg-fuchsia-50/25 space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="px-2.5 py-1 rounded-lg bg-[#FF0096] text-white text-[10px] font-black uppercase tracking-wider">
-                  C05.19 · INFRAESTRUCTURA CONDICIONAL V16
+                  C05.20 · INFRAESTRUCTURA CONDICIONAL V16
                 </span>
                 <h4 className="text-base font-black text-slate-700 mt-1.5">
-                  ¿Dispone de cocina compartida con otros huéspedes? (C05.19)
+                  ¿Dispone de cocina compartida con otros huéspedes? (C05.20)
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
                   La cocina comunitaria es una infraestructura del establecimiento. Solo si respondes SÍ se desplegarán sus 14 amenidades (C06.3.3.1 a C06.3.3.14).
@@ -1219,7 +1253,7 @@ export function PropertyWizardV15({
                   type="button"
                   onClick={() => handleTagChange(V16_SHARED_KITCHEN_TOGGLE_CODE, false)}
                   className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                    !tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]
+                    !isSharedKitchenActive
                       ? "bg-[#0e011f] text-white shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
@@ -1230,7 +1264,7 @@ export function PropertyWizardV15({
                   type="button"
                   onClick={() => handleTagChange(V16_SHARED_KITCHEN_TOGGLE_CODE, true)}
                   className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                    Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE])
+                    isSharedKitchenActive
                       ? "bg-[#FF0096] text-white shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
@@ -1240,7 +1274,7 @@ export function PropertyWizardV15({
               </div>
             </div>
 
-            {Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]) && (
+            {isSharedKitchenActive && (
               <div className="pt-3 border-t border-[#FF0096]/20 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-black text-slate-700">
@@ -1281,7 +1315,8 @@ export function PropertyWizardV15({
               </div>
             )}
           </div>
-        )}
+          );
+        })()}
 
         {/* Constructor Dinámico de Lugares de Interés Cercanos (C00.6.1, C00.6.2 y C00.6.3) en Paso 2 */}
         {currentStep?.includesPoiBuilder && (
