@@ -474,7 +474,7 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 6, tagGroupId: 2, code: "C00.1.6", name: "Enlace INSTAGRAM", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "https://instagram.com/..." },
   { tagId: 7, tagGroupId: 2, code: "C00.1.7", name: "Enlace TIKTOK", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "https://tiktok.com/@..." },
   { tagId: 8, tagGroupId: 2, code: "C00.1.8", name: "Enlace YOUTUBE", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "https://youtube.com/..." },
-  { tagId: 9, tagGroupId: 2, code: "C00.1.9", name: "Descripción o Reseña Comercial (Máx 500 caracteres)", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Describe la experiencia única de tu alojamiento..." },
+  { tagId: 9, tagGroupId: 2, code: "C00.1.9", name: "Descripción o Reseña Comercial (Máx 500 caracteres)", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Describe la experiencia única de tu alojamiento..." },
   { tagId: 10, tagGroupId: 2, code: "C00.1.10", name: "Año de construcción", dataType: "integer", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. 2018" },
   { tagId: 11, tagGroupId: 2, code: "C00.1.11", name: "Año de última reforma", dataType: "integer", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. 2025" },
   { tagId: 12, tagGroupId: 2, code: "C00.1.12", name: "Capacidad total en Plazas / Plazas de Cama", dataType: "integer", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. 60" },
@@ -484,19 +484,26 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 16, tagGroupId: 2, code: "C00.1.16", name: "Capacidad en Unidades habitacionales (casas, apartamentos, cabañas)", dataType: "integer", countries: "ALL", allowedSubcategories: "7-10", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. 18" },
   { tagId: 17, tagGroupId: 2, code: "C00.1.17", name: "Número máximo de comensales (Restaurantes)", dataType: "integer", countries: "ALL", allowedSubcategories: "31, 32, 33", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. 120" },
 
-  // C00.1.18 DIRECCIÓN POSTAL (tag_group_id: 3)
+  // C00.1.18 DIRECCIÓN POSTAL SEGMENTADA (C00.1.18.1 a C00.1.18.18 -> compone C00.1.19) (tag_group_id: 3)
   { tagId: 18, tagGroupId: 3, code: "C00.1.18.1", name: "Tipo de Vía", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true },
   { tagId: 19, tagGroupId: 3, code: "C00.1.18.2", name: "Nombre de la Vía", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Av. Don Eugenio Mendoza" },
   { tagId: 20, tagGroupId: 3, code: "C00.1.18.3", name: "Número / Km", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Nro. 14" },
+  { tagId: 21, tagGroupId: 3, code: "C00.1.18.4", name: "Portal", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Portal A" },
+  { tagId: 22, tagGroupId: 3, code: "C00.1.18.5", name: "Bloque", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Bloque 2" },
+  { tagId: 23, tagGroupId: 3, code: "C00.1.18.6", name: "Escalera", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Esc. Izq." },
+  { tagId: 24, tagGroupId: 3, code: "C00.1.18.7", name: "Piso / Planta", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Piso 3 / PB" },
+  { tagId: 25, tagGroupId: 3, code: "C00.1.18.8", name: "Puerta / Oficina / Apto", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Apto 3B" },
+  { tagId: 26, tagGroupId: 3, code: "C00.1.18.9", name: "Provincia (España)", dataType: "string", countries: "ES", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Madrid / Islas Baleares / Málaga" },
   { tagId: 27, tagGroupId: 3, code: "C00.1.18.10", name: "Municipio", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Chacao / Madrid" },
   { tagId: 28, tagGroupId: 3, code: "C00.1.18.11", name: "Localidad / Ciudad", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Caracas / Barcelona" },
-  { tagId: 26, tagGroupId: 3, code: "C00.1.18.9", name: "Provincia (España)", dataType: "string", countries: "ES", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Madrid / Islas Baleares / Málaga" },
   { tagId: 29, tagGroupId: 3, code: "C00.1.18.12", name: "Estado (Venezuela)", dataType: "string", countries: "VE", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Miranda / Nueva Esparta" },
   { tagId: 30, tagGroupId: 3, code: "C00.1.18.13", name: "Parroquia", dataType: "string", countries: "VE", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Chacao" },
   { tagId: 31, tagGroupId: 3, code: "C00.1.18.14", name: "Sector / Urbanización", dataType: "string", countries: "VE", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. La Castellana" },
+  { tagId: 32, tagGroupId: 3, code: "C00.1.18.15", name: "Barrio / Comunidad / Casco", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Casco Histórico" },
   { tagId: 33, tagGroupId: 3, code: "C00.1.18.16", name: "Nombre de edificación / Quinta / Torre", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Edificio Cayena" },
   { tagId: 34, tagGroupId: 3, code: "C00.1.18.17", name: "Punto de referencia / Complemento dirección", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Entre calles El Bosque y José Ángel Lamas" },
   { tagId: 35, tagGroupId: 3, code: "C00.1.18.18", name: "Código Postal", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. 1060" },
+  { tagId: 501, tagGroupId: 3, code: "C00.1.19", name: "Dirección Postal Completa de la Propiedad (Resumen C00.1.18.1–18)", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, placeholder: "Se compone automáticamente desde C00.1.18.1–18 o ingresa dirección completa" },
 
   // C00.1.20 PUERTO / EMBARCACIÓN (tag_group_id: 5)
   { tagId: 36, tagGroupId: 5, code: "C00.1.20.2", name: "Nombre del Puerto Deportivo, Marina o Club Náutico", dataType: "string", countries: "ALL", allowedSubcategories: "15, 16", isSearchFilter: true, searchWeight: 60, isRequired: true, placeholder: "Ej. Marina Americo Vespucio / Tucacas" },
@@ -541,6 +548,7 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 67, tagGroupId: 10, code: "C00.2.1", name: "Razón Social", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Inversora Hotelera C.A. / S.L." },
   { tagId: 68, tagGroupId: 10, code: "C00.2.2", name: "Nombre del Titular / Representante Legal", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. Juan Pérez García" },
   { tagId: 69, tagGroupId: 10, code: "C00.2.3", name: "RIF (Venezuela) / NIF-CIF (España) — Identificación Fiscal", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Ej. J-40123456-7 (VE) / B-12345678 (ES)" },
+  { tagId: 502, tagGroupId: 10, code: "C00.2.4", name: "Dirección Fiscal de la Sociedad (De C00.1.18.1 a C00.1.18.18)", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "Dirección fiscal completa o usar la postal (C00.1.19)" },
   { tagId: 70, tagGroupId: 10, code: "C00.2.6", name: "Email para facturación administrativa", dataType: "string", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true, placeholder: "administracion@hotel.com" },
 
   // C00.3.1 CONTACTO CON HDV (tag_group_id: 14)
@@ -602,7 +610,13 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 128, tagGroupId: 22, code: "C01.2.7", name: "Parque acuático", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 85 },
   { tagId: 129, tagGroupId: 22, code: "C01.2.8", name: "Toboganes de agua", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 80 },
   { tagId: 131, tagGroupId: 22, code: "C01.2.10", name: "Canchas de tenis / Pádel", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 60 },
+  { tagId: 132, tagGroupId: 22, code: "C01.2.11", name: "Mesa de Ping Pong", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 133, tagGroupId: 22, code: "C01.2.12", name: "Minigolf", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 134, tagGroupId: 22, code: "C01.2.13", name: "Granja educativa", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 135, tagGroupId: 22, code: "C01.2.14", name: "Bolos", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 136, tagGroupId: 22, code: "C01.2.15", name: "Área de fitness", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 55 },
   { tagId: 137, tagGroupId: 22, code: "C01.2.16", name: "Acceso directo a la playa", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 95 },
+  { tagId: 138, tagGroupId: 22, code: "C01.2.17", name: "Cajero automático (ATM)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
 
   // C01.3 NEGOCIOS Y EVENTOS (tag_group_id: 23)
   { tagId: 139, tagGroupId: 23, code: "C01.3.1", name: "Salas de reuniones ejecutivas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 50 },
@@ -618,9 +632,12 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 146, tagGroupId: 26, code: "C02.1.2", name: "Servicio de conserjería", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 60 },
   { tagId: 147, tagGroupId: 26, code: "C02.1.3", name: "Guarda-equipaje", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 60 },
   { tagId: 148, tagGroupId: 26, code: "C02.1.4", name: "Registro de entrada / salida exprés", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 65 },
+  { tagId: 149, tagGroupId: 26, code: "C02.1.5", name: "Mostrador de información turística", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: false, searchWeight: 0 },
   { tagId: 150, tagGroupId: 26, code: "C02.1.6", name: "Cuna adicional en la habitación bajo petición", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 70 },
+  { tagId: 151, tagGroupId: 26, code: "C02.1.7", name: "Cobro 100% anónimo", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: false, searchWeight: 0 },
 
   // C02.2 IDIOMAS (tag_group_id: 27)
+  { tagId: 153, tagGroupId: 27, code: "C02.2.1", name: "Atención en Alemán", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-42", isSearchFilter: true, searchWeight: 40 },
   { tagId: 152, tagGroupId: 27, code: "C02.2.2", name: "Atención en Inglés", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-42", isSearchFilter: true, searchWeight: 80 },
   { tagId: 154, tagGroupId: 27, code: "C02.2.4", name: "Atención en Francés", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-42", isSearchFilter: true, searchWeight: 40 },
   { tagId: 155, tagGroupId: 27, code: "C02.2.5", name: "Atención en Portugués", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-42", isSearchFilter: true, searchWeight: 40 },
@@ -632,12 +649,18 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 159, tagGroupId: 28, code: "C02.3.4", name: "Servicio de habitaciones (Room Service)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 70 },
   { tagId: 160, tagGroupId: 28, code: "C02.3.5", name: "Menús para dietas especiales (Vegetariano/Sin Gluten)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 60 },
   { tagId: 161, tagGroupId: 28, code: "C02.3.6", name: "Desayuno en la habitación", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 60 },
+  { tagId: 162, tagGroupId: 28, code: "C02.3.7", name: "Máquina expendedora (aperitivos)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 163, tagGroupId: 28, code: "C02.3.8", name: "Máquina expendedora (bebidas)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: false, searchWeight: 0 },
   { tagId: 164, tagGroupId: 28, code: "C02.3.9", name: "Menú infantil disponible", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: true, searchWeight: 70 },
 
   // C02.4 LIMPIEZA Y LAVANDERÍA (tag_group_id: 29)
   { tagId: 165, tagGroupId: 29, code: "C02.4.1", name: "Servicio de limpieza diaria", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 60 },
   { tagId: 166, tagGroupId: 29, code: "C02.4.2", name: "Servicio de Lavandería", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 50 },
+  { tagId: 167, tagGroupId: 29, code: "C02.4.3", name: "Servicio de Limpieza en seco", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
   { tagId: 168, tagGroupId: 29, code: "C02.4.4", name: "Servicio de Planchado", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 169, tagGroupId: 29, code: "C02.4.5", name: "Servicio de Auto-lavandería (de monedas / Guest Laundry)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 170, tagGroupId: 29, code: "C02.4.6", name: "Venta de jabón de lavar (mini bolsas de 1 lavado)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 171, tagGroupId: 29, code: "C02.4.7", name: "Venta de suavizante (mini bote)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: false, searchWeight: 0 },
 
   // C02.5 INTERNET (tag_group_id: 30)
   { tagId: 172, tagGroupId: 30, code: "C02.5.1", name: "Wi-Fi Gratis de alta velocidad / Starlink", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 100 },
@@ -646,24 +669,41 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   // C02.6 MOVILIDAD Y PARKING (tag_group_id: 31)
   { tagId: 174, tagGroupId: 31, code: "C02.6.1", name: "Parking privado cubierto gratis", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: true, searchWeight: 95 },
   { tagId: 175, tagGroupId: 31, code: "C02.6.2", name: "Parking privado descubierto gratis", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: true, searchWeight: 90 },
+  { tagId: 176, tagGroupId: 31, code: "C02.6.3", name: "Parking privado cubierto de pago", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 177, tagGroupId: 31, code: "C02.6.4", name: "Parking privado descubierto de pago", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 178, tagGroupId: 31, code: "C02.6.5", name: "Posibilidad de reservar Parking (en reserva)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: false, searchWeight: 0 },
   { tagId: 180, tagGroupId: 31, code: "C02.6.7", name: "Parking adaptado para movilidad reducida (PMR)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: true, searchWeight: 60 },
   { tagId: 181, tagGroupId: 31, code: "C02.6.8", name: "Estación de carga de vehículos eléctricos", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: true, searchWeight: 85 },
   { tagId: 182, tagGroupId: 31, code: "C02.6.9", name: "Servicio de traslado al aeropuerto (Shuttle)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 75 },
-  { tagId: 184, tagGroupId: 31, code: "C02.6.11", name: "Servicio de alquiler de vehículos", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: true, searchWeight: 60 },
+  { tagId: 183, tagGroupId: 31, code: "C02.6.10", name: "Alquiler de vehículos", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16, 31-36", isSearchFilter: true, searchWeight: 60 },
 
   // C02.7 ACTIVIDADES Y EXPERIENCIAS (tag_group_id: 32)
   { tagId: 185, tagGroupId: 32, code: "C02.7.1", name: "Rutas de senderismo y excursiones", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 50 },
+  { tagId: 186, tagGroupId: 32, code: "C02.7.2", name: "Clases de cocina", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 187, tagGroupId: 32, code: "C02.7.3", name: "Visitas guiadas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 55 },
   { tagId: 188, tagGroupId: 32, code: "C02.7.4", name: "Deportes acuáticos (Kitesurf, Windsurf, Paddle)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 60 },
+  { tagId: 189, tagGroupId: 32, code: "C02.7.5", name: "Rutas a pie", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 190, tagGroupId: 32, code: "C02.7.6", name: "Rutas en bici (Alquiler de bicicletas)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 191, tagGroupId: 32, code: "C02.7.7", name: "Noches de cine", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 192, tagGroupId: 32, code: "C02.7.8", name: "Música y espectáculos en vivo", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 65 },
   { tagId: 193, tagGroupId: 32, code: "C02.7.9", name: "Club infantil", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 80 },
+  { tagId: 194, tagGroupId: 32, code: "C02.7.10", name: "Club de adolescentes y actividades", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 195, tagGroupId: 32, code: "C02.7.11", name: "Equitación", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 196, tagGroupId: 32, code: "C02.7.12", name: "Pesca", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 197, tagGroupId: 32, code: "C02.7.13", name: "Golf", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 198, tagGroupId: 32, code: "C02.7.14", name: "Escalada de árboles", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 199, tagGroupId: 32, code: "C02.7.15", name: "Kayak / Canoa", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 65 },
   { tagId: 200, tagGroupId: 32, code: "C02.7.16", name: "Paseos en lancha a cayos / Snorkel", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70 },
+  { tagId: 201, tagGroupId: 32, code: "C02.7.17", name: "Ruta gastronómica / Catas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 60 },
 
   // C03.1 ACCESIBILIDAD (tag_group_id: 34)
   { tagId: 202, tagGroupId: 34, code: "C03.1.1", name: "Todo el alojamiento accesible en silla de ruedas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 90 },
   { tagId: 203, tagGroupId: 34, code: "C03.1.2", name: "Acceso a pisos superiores en ascensor", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 80 },
   { tagId: 204, tagGroupId: 34, code: "C03.1.3", name: "Unidades íntegramente en planta baja", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70 },
+  { tagId: 205, tagGroupId: 34, code: "C03.1.4", name: "Lavamanos público más bajo", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 206, tagGroupId: 34, code: "C03.1.5", name: "WC público con barras de apoyo", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 207, tagGroupId: 34, code: "C03.1.6", name: "Señalización en braille", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 208, tagGroupId: 34, code: "C03.1.7", name: "Guiado auditivo", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
 
   // C03.2 SEGURIDAD (tag_group_id: 35)
   { tagId: 209, tagGroupId: 35, code: "C03.2.1", name: "Cámaras de seguridad CCTV en zonas comunes", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
@@ -677,22 +717,28 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 215, tagGroupId: 37, code: "C04.1.1", name: "Horario de Check-In (Admisión)", dataType: "range", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0, placeholder: "De 15:00 a 22:00" },
   { tagId: 216, tagGroupId: 37, code: "C04.1.2", name: "Horario de Check-Out (Salida)", dataType: "range", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0, placeholder: "De 11:00 a 12:30" },
   { tagId: 217, tagGroupId: 37, code: "C04.1.3", name: "Early Check-In sujeto a disponibilidad gratis", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 50 },
+  { tagId: 218, tagGroupId: 37, code: "C04.1.4", name: "Early Check-In sujeto a disponibilidad con recargo", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 219, tagGroupId: 37, code: "C04.1.5", name: "Late Check-Out sujeto a disponibilidad gratis", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 50 },
+  { tagId: 220, tagGroupId: 37, code: "C04.1.6", name: "Late Check-Out sujeto a disponibilidad con recargo", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 221, tagGroupId: 37, code: "C04.1.7", name: "Recepción de Check-In 24/7", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 75 },
+  { tagId: 222, tagGroupId: 37, code: "C04.1.8", name: "Check-in / Check-out discreto o automatizado (solo para SCS-06)", dataType: "boolean", countries: "ALL", allowedSubcategories: "6", isSearchFilter: true, searchWeight: 85 },
   { tagId: 223, tagGroupId: 37, code: "C04.1.9", name: "Cédula de Identidad / Pasaporte vigente obligatorio en Check-In", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 224, tagGroupId: 37, code: "C04.1.10", name: "Ingreso de menores requiere Partida de Nacimiento o Autorización LOPNNA", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
 
   // C04.2 MASCOTAS (tag_group_id: 38)
   { tagId: 225, tagGroupId: 38, code: "C04.2.1", name: "Admisión de mascotas gratis (Pet Friendly)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 100 },
   { tagId: 226, tagGroupId: 38, code: "C04.2.2", name: "Admisión de mascotas bajo suplemento", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 227, tagGroupId: 38, code: "C04.2.3", name: "Disponibilidad de camas para mascotas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 228, tagGroupId: 38, code: "C04.2.4", name: "No se admiten mascotas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70 },
 
   // C04.3 PERFIL DE HUÉSPED (tag_group_id: 39)
   { tagId: 229, tagGroupId: 39, code: "C04.3.1", name: "Habitaciones Familiares (Apto para niños)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-5, 7-12", isSearchFilter: true, searchWeight: 90 },
-  { tagId: 230, tagGroupId: 39, code: "C04.3.2", name: "Solo para adultos / Parejas (+18)", dataType: "boolean", countries: "ALL", allowedSubcategories: "6", isSearchFilter: true, searchWeight: 90 },
+  { tagId: 230, tagGroupId: 39, code: "C04.3.2", name: "Solo para adultos / Parejas / Alquiler por horas (solo SCS-06)", dataType: "boolean", countries: "ALL", allowedSubcategories: "6", isSearchFilter: true, searchWeight: 90 },
+  { tagId: 231, tagGroupId: 39, code: "C04.3.3", name: "Travel Proud (LGBT+ friendly)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 60 },
 
   // C04.4 TABACO Y FIESTAS (tag_group_id: 40)
   { tagId: 232, tagGroupId: 40, code: "C04.4.1", name: "Espacio 100% Libre de Humo (Prohibido fumar en interiores)", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 60 },
+  { tagId: 233, tagGroupId: 40, code: "C04.4.2", name: "Zonas habilitadas para fumadores", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
   { tagId: 234, tagGroupId: 40, code: "C04.4.3", name: "No se permiten fiestas ni eventos no autorizados", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70 },
   { tagId: 235, tagGroupId: 40, code: "C04.4.4", name: "Horario de silencio y descanso nocturno", dataType: "range", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0, placeholder: "23:00 a 07:00" },
 
@@ -732,23 +778,32 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 271, tagGroupId: 47, code: "C04.8.10", name: "Criptomonedas (TPVs regulados MiCA)", dataType: "boolean", countries: "ES", allowedSubcategories: "ALL", isSearchFilter: true, searchWeight: 50 },
 
   // C04.9 CONDICIONES DE LA RESERVA (tag_group_id: 48)
-  { tagId: 272, tagGroupId: 48, code: "C04.9.1", name: "Prepago 50% para garantizar la reserva", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0, isRequired: true },
+  { tagId: 272, tagGroupId: 48, code: "C04.9.1", name: "Prepago 50% para garantizar la reserva", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
   { tagId: 273, tagGroupId: 48, code: "C04.9.2", name: "Prepago 100% para garantizar la reserva", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
   { tagId: 274, tagGroupId: 48, code: "C04.9.3", name: "Depósito de garantía reembolsable requerido", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 275, tagGroupId: 48, code: "C04.9.4", name: "Tarjeta como garantía (sin cobro adelantado)", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
   { tagId: 276, tagGroupId: 48, code: "C04.9.5", name: "Cambio de fecha sin costo sujeto a disponibilidad", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: true, searchWeight: 70 },
   { tagId: 277, tagGroupId: 48, code: "C04.9.6", name: "Cancelación gratuita hasta 24h antes", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: true, searchWeight: 100 },
   { tagId: 278, tagGroupId: 48, code: "C04.9.7", name: "Cancelación gratuita hasta 48h antes", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: true, searchWeight: 95 },
   { tagId: 279, tagGroupId: 48, code: "C04.9.8", name: "Cancelación gratuita hasta 3 días antes", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: true, searchWeight: 90 },
+  { tagId: 280, tagGroupId: 48, code: "C04.9.9", name: "Cancelación gratuita hasta 4 días antes", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 281, tagGroupId: 48, code: "C04.9.10", name: "Cancelación gratuita hasta 5 días antes", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 282, tagGroupId: 48, code: "C04.9.11", name: "Cancelación gratuita hasta 6 días antes", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
   { tagId: 283, tagGroupId: 48, code: "C04.9.12", name: "Cancelación gratuita hasta 7 días antes", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: true, searchWeight: 70 },
+  { tagId: 284, tagGroupId: 48, code: "C04.9.13", name: "No reembolsable (sin derecho a devolución)", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
   { tagId: 285, tagGroupId: 48, code: "C04.9.14", name: "Nota de crédito a favor válida hasta por 3 meses", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 286, tagGroupId: 48, code: "C04.9.15", name: "Nota de crédito a favor válida hasta por 6 meses", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 287, tagGroupId: 48, code: "C04.9.16", name: "Penalización No Show del 50%", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 288, tagGroupId: 48, code: "C04.9.17", name: "Penalización No Show del 100%", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: false, searchWeight: 0 },
   { tagId: 289, tagGroupId: 48, code: "C04.9.18", name: "Reservas directas sin tarjeta de crédito", dataType: "boolean", countries: "ALL", allowedSubcategories: "ALL", isSearchFilter: true, searchWeight: 90 },
 
   // C04.10 CONDICIONES DE NIÑOS (tag_group_id: 49)
-  { tagId: 291, tagGroupId: 49, code: "C04.10.1", name: "Se pueden alojar niños de cualquier edad", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-5, 7-16", isSearchFilter: true, searchWeight: 60, isRequired: true },
+  { tagId: 291, tagGroupId: 49, code: "C04.10.1", name: "Se pueden alojar niños de cualquier edad", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-5, 7-16", isSearchFilter: true, searchWeight: 60 },
   { tagId: 292, tagGroupId: 49, code: "C04.10.2", name: "Edad a partir de la cual los niños pagan como adultos", dataType: "integer", countries: "ALL", allowedSubcategories: "1-5, 7-16", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. 12 años" },
 
   // C05 DISTRIBUCIÓN DE LA UNIDAD (tag_group_id: 50)
-  { tagId: 293, tagGroupId: 50, code: "C05.1", name: "Nombre comercial de la Habitación / Unidad", dataType: "string", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Suite Ejecutiva con Vista al Ávila" },
+  { tagId: 293, tagGroupId: 50, code: "C05.1", name: "Nombre comercial de la Habitación / Unidad", dataType: "string", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Habitación Doble Estándar" },
+  { tagId: 294, tagGroupId: 50, code: "C05.2", name: "Nombre comercial de la Suite (2 o más estancias / recámaras)", dataType: "string", countries: "ALL", allowedSubcategories: "1-10", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. Suite Junior / Suite Presidencial" },
   { tagId: 297, tagGroupId: 50, code: "C05.5", name: "Ocupación máxima (Huéspedes)", dataType: "integer", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70, placeholder: "Ej. 4" },
   { tagId: 298, tagGroupId: 50, code: "C05.6", name: "Tamaño de la unidad en m²", dataType: "integer", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0, placeholder: "Ej. 55" },
   { tagId: 300, tagGroupId: 50, code: "C05.8", name: "Número de dormitorios independientes", dataType: "integer", countries: "ALL", allowedSubcategories: "11-14", isSearchFilter: true, searchWeight: 90, placeholder: "Ej. 3" },
@@ -756,6 +811,7 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 303, tagGroupId: 50, code: "C05.11", name: "Baño privado dentro de la unidad", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 40 },
   { tagId: 309, tagGroupId: 50, code: "C05.17", name: "Cocina grande privada equipada", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 40 },
   { tagId: 310, tagGroupId: 50, code: "C05.18", name: "Kitchenette / Mini cocina privada", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-14", isSearchFilter: true, searchWeight: 40 },
+  { tagId: 311, tagGroupId: 50, code: "C05.19", name: "Cocina compartida con otros huéspedes", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 55 },
   { tagId: 314, tagGroupId: 50, code: "C05.23", name: "Camas dobles King Size (2,00 x 2,00 m)", dataType: "integer", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 85, placeholder: "1" },
   { tagId: 315, tagGroupId: 50, code: "C05.24", name: "Camas dobles Queen Size (2,00 x 1,80 m)", dataType: "integer", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 80, placeholder: "1" },
   { tagId: 313, tagGroupId: 50, code: "C05.22", name: "Camas individuales (2,00 x 1,00 m)", dataType: "integer", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70, placeholder: "2" },
@@ -779,8 +835,21 @@ export const MASTER_TAGS_V15: MasterTagV15[] = [
   { tagId: 373, tagGroupId: 59, code: "C06.3.1.8", name: "Secador de pelo profesional", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70 },
   { tagId: 376, tagGroupId: 59, code: "C06.3.1.11", name: "Artículos de aseo gratuitos de cortesía", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 50 },
   { tagId: 377, tagGroupId: 59, code: "C06.3.1.12", name: "Bidet en cuarto de baño", dataType: "boolean", countries: "ES", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 55 },
-  { tagId: 389, tagGroupId: 61, code: "C06.3.3.2", name: "Cafetera Espresso", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 60 },
-  { tagId: 396, tagGroupId: 61, code: "C06.3.3.9", name: "Nevera ejecutiva / Minibar", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 65 },
+  // C06.3.3 AMENIDADES EN COCINA COMPARTIDA / COCINA (tag_group_id: 61 — C06.3.3.1 a C06.3.3.14)
+  { tagId: 388, tagGroupId: 61, code: "C06.3.3.1", name: "Mesa de comedor", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 389, tagGroupId: 61, code: "C06.3.3.2", name: "Cafetera", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 60 },
+  { tagId: 390, tagGroupId: 61, code: "C06.3.3.3", name: "Tostadora", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 391, tagGroupId: 61, code: "C06.3.3.4", name: "Hervidor eléctrico", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 392, tagGroupId: 61, code: "C06.3.3.5", name: "Placa vitro de cocina", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 50 },
+  { tagId: 393, tagGroupId: 61, code: "C06.3.3.6", name: "Microondas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 55 },
+  { tagId: 394, tagGroupId: 61, code: "C06.3.3.7", name: "Horno", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 395, tagGroupId: 61, code: "C06.3.3.8", name: "Nevera completa", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 70 },
+  { tagId: 396, tagGroupId: 61, code: "C06.3.3.9", name: "Nevera / minibar", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 65 },
+  { tagId: 397, tagGroupId: 61, code: "C06.3.3.10", name: "Lavavajillas", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 398, tagGroupId: 61, code: "C06.3.3.11", name: "Lavadora", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: true, searchWeight: 55 },
+  { tagId: 399, tagGroupId: 61, code: "C06.3.3.12", name: "Utensilios de cocina", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 400, tagGroupId: 61, code: "C06.3.3.13", name: "Vajilla", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
+  { tagId: 401, tagGroupId: 61, code: "C06.3.3.14", name: "Productos de limpieza", dataType: "boolean", countries: "ALL", allowedSubcategories: "1-16", isSearchFilter: false, searchWeight: 0 },
 
   // C07 AGRUPACIÓN DE UNIDADES HABITACIONALES (tag_group_id: 62)
   { tagId: 402, tagGroupId: 62, code: "C07.1", name: "Panadería / Café en el recinto", dataType: "boolean", countries: "ALL", allowedSubcategories: "7-10", isSearchFilter: true, searchWeight: 50 },
@@ -868,6 +937,7 @@ export interface WizardStepDefinitionV15 {
   subtitle: string;
   tagGroupIds: number[];
   includesPoiBuilder?: boolean;
+  includesSharedKitchen?: boolean;
   includesPivotUnits?: boolean;
   includesRoomsDistributionJsonb?: boolean;
 }
@@ -897,10 +967,11 @@ export function getWizardStepsForSubcategoryV15(
     {
       stepNumber: 3,
       id: "paso-3-infraestructura",
-      title: "Paso 3 · Propiedad: Equipamiento, Infraestructura y Energía 24/7",
+      title: "Paso 3 · Propiedad: Equipamiento, Infraestructura, Energía y Cocina Compartida",
       subtitle:
-        "Bienestar y piscinas (C01.1), ocio (C01.2), eventos (C01.3) y Respaldo Crítico en Venezuela: Planta Eléctrica 24/7 (C01.4.1) y Tanque de Agua Continuo (C01.4.2).",
+        "Bienestar y piscinas (C01.1), ocio (C01.2), eventos (C01.3), respaldo energético 24/7 (C01.4) y cocina compartida condicional (C05.19 / C06.3.3.1–14).",
       tagGroupIds: [21, 22, 23, 24],
+      includesSharedKitchen: true,
     },
     {
       stepNumber: 4,
@@ -920,29 +991,17 @@ export function getWizardStepsForSubcategoryV15(
     },
   ];
 
-  // CS-01: Hoteles y Hospedajes con recepción
+  // CS-01 (Directriz V16): Pasos 1 a 5 para SCS-01..SCS-05; Paso 6 condicional SOLO para SCS-06 (Love hotels y Moteles).
+  // Las Habitaciones (C05.1) y Suites (C05.2) se administran desde la Ficha Post-Wizard en "Mi portafolio".
   if (serviceCategoryId === 1) {
     if (subcategoryId === 6) {
-      // SOLO PARA SCS-06: LOVE HOTELS Y MOTELES
       baseSteps.push({
         stepNumber: 6,
         id: "paso-6-love-hotels",
-        title: "Paso 6 · Propiedad: Instalaciones Específicas para Love Hotels y Moteles",
+        title: "Paso 6 · Propiedad: Love Hotels y Moteles (Exclusivo SCS-06)",
         subtitle:
-          "Mobiliario especial, iluminación LED por escenas, garaje privado con auto-check-in, privacidad total (C08) y unidades JSONB (C05-C06).",
-        tagGroupIds: [63, 50, 53, 54, 55, 59, 61],
-        includesRoomsDistributionJsonb: true,
-      });
-    } else {
-      // Distribución y equipamiento de habitaciones/suites para hoteles y posadas
-      baseSteps.push({
-        stepNumber: 6,
-        id: "paso-6-unidades-hotel",
-        title: "Paso 6 · Distribución y Equipamiento de Habitaciones / Suites (JSONB)",
-        subtitle:
-          "Configuración de tipologías de habitaciones en `rooms_distribution` (JSONB), camas King/Queen, aire acondicionado, lencería y amenidades (C05 y C06).",
-        tagGroupIds: [50, 53, 54, 55, 56, 57, 59, 61],
-        includesRoomsDistributionJsonb: true,
+          "Mobiliario especial, iluminación LED por escenas, garaje privado con auto-check-in y privacidad total (C08).",
+        tagGroupIds: [63],
       });
     }
     return baseSteps;

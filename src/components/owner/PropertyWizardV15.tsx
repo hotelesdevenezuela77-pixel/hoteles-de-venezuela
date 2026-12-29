@@ -17,6 +17,11 @@ import {
   type RoomDistributionUnitJsonbV15,
 } from "@/lib/v15MasterCatalog";
 import {
+  composeSegmentedPostalAddress,
+  V16_SHARED_KITCHEN_AMENITY_CODES,
+  V16_SHARED_KITCHEN_TOGGLE_CODE,
+} from "@/lib/v16PortfolioService";
+import {
   Building2,
   Tent,
   Home,
@@ -67,6 +72,7 @@ interface PropertyWizardV15Props {
   establishmentId?: number | string;
   initialName?: string;
   initialCategoryId?: number;
+  initialSubcategoryId?: number;
   autoStartWizard?: boolean;
   onBackToCategories?: () => void;
   onSaveComplete?: (payload: Record<string, any>) => void;
@@ -84,19 +90,20 @@ export function PropertyWizardV15({
   establishmentId = "default",
   initialName = "",
   initialCategoryId,
+  initialSubcategoryId,
   autoStartWizard = false,
   onBackToCategories,
   onSaveComplete,
 }: PropertyWizardV15Props) {
   const storageKey = `hdv_wizard_v15_${establishmentId}`;
 
-  // Estado principal del Wizard V15
+  // Estado principal del Wizard V16
   const [countryIso, setCountryIso] = useState<CountryCodeV15>("VE");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
     initialCategoryId || 1
   );
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<number>(() =>
-    getDefaultSubcategoryIdForCategory(initialCategoryId)
+    initialSubcategoryId || getDefaultSubcategoryIdForCategory(initialCategoryId)
   );
   const [wizardStarted, setWizardStarted] = useState<boolean>(autoStartWizard);
   const [currentStepIdx, setCurrentStepIdx] = useState<number>(0);
@@ -272,10 +279,24 @@ export function PropertyWizardV15({
 
   const handleTagChange = (code: string, value: any) => {
     setValidationError(null);
-    setTagValues((prev) => ({
-      ...prev,
-      [code]: value,
-    }));
+    setTagValues((prev) => {
+      const next: Record<string, any> = {
+        ...prev,
+        [code]: value,
+      };
+      // Auto-componer C00.1.19 cuando cambia cualquier segmento C00.1.18.1..18
+      if (code.startsWith("C00.1.18.")) {
+        const composed = composeSegmentedPostalAddress(next, countryIso, prev["C00.1.19"]);
+        if (composed) next["C00.1.19"] = composed;
+      }
+      // Si se desactiva C05.19 (Cocina compartida = NO), limpiar amenidades C06.3.3.1..14
+      if (code === V16_SHARED_KITCHEN_TOGGLE_CODE && !value) {
+        for (const kCode of V16_SHARED_KITCHEN_AMENITY_CODES) {
+          next[kCode] = false;
+        }
+      }
+      return next;
+    });
   };
 
   const handleSaveStepProgress = async (
@@ -286,16 +307,34 @@ export function PropertyWizardV15({
     const activeCatId = overrideCatId ?? selectedCategoryId ?? 1;
     const activeSubId = overrideSubcatId ?? selectedSubcategoryId ?? 1;
 
+    const sharedKitchenEnabled = Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]);
+    const sharedKitchenAmenities = sharedKitchenEnabled
+      ? V16_SHARED_KITCHEN_AMENITY_CODES.filter((code) => Boolean(tagValues[code]))
+      : [];
+    const composedPostal = composeSegmentedPostalAddress(
+      tagValues,
+      countryIso,
+      tagValues["C00.1.19"]
+    );
+    const enrichedTags = composedPostal
+      ? { ...tagValues, "C00.1.19": composedPostal }
+      : tagValues;
+
     const payload = {
       countryIso,
       countryCategoryId: countryIso === "VE" ? 1 : 2,
       selectedCategoryId: activeCatId,
       selectedSubcategoryId: activeSubId,
       currentStepIdx,
-      tagValues,
+      tagValues: enrichedTags,
       roomsDistribution,
       selectedPivotUnitIds,
       poiList,
+      sharedKitchen: {
+        enabled: sharedKitchenEnabled,
+        amenities: [...sharedKitchenAmenities],
+      },
+      version: "V16",
       updatedAt: new Date().toISOString(),
     };
     try {
@@ -303,11 +342,18 @@ export function PropertyWizardV15({
       // Sincronizar en la clave global para que la Ficha de Detalle pública lo lea en tiempo real
       localStorage.setItem("hdv_v15_active_property_config", JSON.stringify(payload));
     } catch (e) {
-      console.warn("Error guardando progreso local Wizard V15:", e);
+      console.warn("Error guardando progreso local Wizard V16:", e);
     }
 
     // Persistencia asíncrona en Supabase (JSONB nativo: rooms_distribution, v15_tags_values, points_of_interest)
-    if (establishmentId && establishmentId !== "default") {
+    const numericEstId = Number(establishmentId);
+    if (
+      establishmentId &&
+      establishmentId !== "default" &&
+      Number.isFinite(numericEstId) &&
+      numericEstId > 0 &&
+      numericEstId < 900000
+    ) {
       try {
         await supabase
           .from("establishments")
@@ -316,15 +362,17 @@ export function PropertyWizardV15({
             service_category_id: activeCatId,
             subcategory_id: activeSubId,
             rooms_distribution: roomsDistribution,
-            v15_tags_values: tagValues,
+            v15_tags_values: enrichedTags,
             points_of_interest: poiList,
             v15_wizard_state: {
               currentStepIdx,
               selectedPivotUnitIds,
+              sharedKitchen: payload.sharedKitchen,
+              version: "V16",
               updatedAt: payload.updatedAt,
             },
           })
-          .eq("id", establishmentId);
+          .eq("id", numericEstId);
       } catch (dbErr) {
         console.warn("Persistencia local activa (sincronización Supabase diferida):", dbErr);
       }
@@ -345,6 +393,15 @@ export function PropertyWizardV15({
     const missingRequired: string[] = [];
     for (const groupBlock of currentStepTagsByGroup) {
       for (const tag of groupBlock.tags) {
+        // Los grupos C04.7 / C04.8, C04.9 y C04.10 se validan como grupo ("marcar al menos alguna")
+        if (
+          tag.code.startsWith("C04.7.") ||
+          tag.code.startsWith("C04.8.") ||
+          tag.code.startsWith("C04.9.") ||
+          tag.code.startsWith("C04.10.")
+        ) {
+          continue;
+        }
         if (tag.isRequired) {
           const val = tagValues[tag.code];
           if (
@@ -357,6 +414,45 @@ export function PropertyWizardV15({
         }
       }
     }
+
+    // Validación de grupos obligatorios en Paso 5 (Directriz V16 pág. 15)
+    if (currentStep?.id === "paso-5-politicas-pagos") {
+      const paymentPrefix = countryIso === "VE" ? "C04.7." : "C04.8.";
+      const hasAnyPayment = Object.entries(tagValues).some(
+        ([code, val]) => code.startsWith(paymentPrefix) && Boolean(val)
+      );
+      if (!hasAnyPayment) {
+        missingRequired.push(
+          countryIso === "VE"
+            ? "Métodos de Pago Aceptados (marca al menos 1 opción en C04.7)"
+            : "Métodos de Pago Aceptados (marca al menos 1 opción en C04.8)"
+        );
+      }
+
+      const hasAnyBookingCondition = Object.entries(tagValues).some(
+        ([code, val]) => code.startsWith("C04.9.") && Boolean(val)
+      );
+      if (!hasAnyBookingCondition) {
+        missingRequired.push(
+          "Condiciones de la Reserva (marca al menos 1 opción en C04.9)"
+        );
+      }
+
+      // C04.10 aplica a todas las subcategorías excepto SCS-06 (Solo adultos)
+      if (selectedSubcategoryId !== 6) {
+        const hasChildPolicy =
+          Boolean(tagValues["C04.10.1"]) ||
+          (tagValues["C04.10.2"] !== undefined &&
+            tagValues["C04.10.2"] !== null &&
+            String(tagValues["C04.10.2"]).trim() !== "");
+        if (!hasChildPolicy) {
+          missingRequired.push(
+            "Condiciones para Estancia de Niños (completa o marca C04.10)"
+          );
+        }
+      }
+    }
+
     if (missingRequired.length > 0) {
       setValidationError(
         `Por favor completa los campos obligatorios (*) antes de avanzar: ${missingRequired
@@ -952,6 +1048,47 @@ export function PropertyWizardV15({
                       );
                     }
 
+                    // Campo C00.2.4 Dirección Fiscal con atajo para copiar C00.1.19
+                    if (tag.code === "C00.2.4") {
+                      const postalResumen = composeSegmentedPostalAddress(
+                        tagValues,
+                        countryIso,
+                        tagValues["C00.1.19"]
+                      );
+                      return (
+                        <div
+                          key={tag.tagId}
+                          className="space-y-1.5 md:col-span-2 lg:col-span-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label className="block text-xs font-extrabold text-slate-400">
+                              {tag.name}{" "}
+                              <span className="text-[#FF0096] font-black">*</span>
+                              <span className="text-[10px] text-slate-400 ml-1">
+                                ({tag.code})
+                              </span>
+                            </label>
+                            {postalResumen && (
+                              <button
+                                type="button"
+                                onClick={() => handleTagChange("C00.2.4", postalResumen)}
+                                className="text-[10px] font-black text-[#008f99] hover:text-[#FF0096] underline cursor-pointer"
+                              >
+                                Usar misma dirección postal (C00.1.19)
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={val}
+                            placeholder={tag.placeholder}
+                            onChange={(e) => handleTagChange(tag.code, e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-500 focus:outline-none focus:border-[#00C8D4]"
+                          />
+                        </div>
+                      );
+                    }
+
                     // Textarea para Descripción Comercial (C00.1.9)
                     if (tag.code === "C00.1.9") {
                       return (
@@ -1060,6 +1197,91 @@ export function PropertyWizardV15({
             </div>
           );
         })}
+
+        {/* Cocina Compartida Condicional V16 (C05.19 -> C06.3.3.1 a C06.3.3.14) en Paso 3 */}
+        {currentStep?.includesSharedKitchen && (
+          <div className="border-2 border-[#FF0096]/30 rounded-2xl p-6 bg-fuchsia-50/25 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span className="px-2.5 py-1 rounded-lg bg-[#FF0096] text-white text-[10px] font-black uppercase tracking-wider">
+                  C05.19 · INFRAESTRUCTURA CONDICIONAL V16
+                </span>
+                <h4 className="text-base font-black text-slate-700 mt-1.5">
+                  ¿Dispone de cocina compartida con otros huéspedes? (C05.19)
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  La cocina comunitaria es una infraestructura del establecimiento. Solo si respondes SÍ se desplegarán sus 14 amenidades (C06.3.3.1 a C06.3.3.14).
+                </p>
+              </div>
+
+              <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1 shrink-0 self-start sm:self-center shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => handleTagChange(V16_SHARED_KITCHEN_TOGGLE_CODE, false)}
+                  className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                    !tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]
+                      ? "bg-[#0e011f] text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  NO
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTagChange(V16_SHARED_KITCHEN_TOGGLE_CODE, true)}
+                  className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                    Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE])
+                      ? "bg-[#FF0096] text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  SÍ · Activar Amenidades
+                </button>
+              </div>
+            </div>
+
+            {Boolean(tagValues[V16_SHARED_KITCHEN_TOGGLE_CODE]) && (
+              <div className="pt-3 border-t border-[#FF0096]/20 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-slate-700">
+                    C06.3.3 · Amenidades en Cocina Compartida (C06.3.3.1 a C06.3.3.14)
+                  </span>
+                  <span className="text-[10px] font-extrabold text-[#FF0096] bg-white px-2.5 py-1 rounded-full border border-[#FF0096]/25">
+                    {V16_SHARED_KITCHEN_AMENITY_CODES.filter((c) => Boolean(tagValues[c])).length} / 14 activas
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {V16_SHARED_KITCHEN_AMENITY_CODES.map((code) => {
+                    const tagDef = MASTER_TAGS_V15.find((t) => t.code === code);
+                    const label = tagDef?.name || code;
+                    const checked = Boolean(tagValues[code]);
+                    return (
+                      <label
+                        key={code}
+                        className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
+                          checked
+                            ? "bg-[#00C8D4]/10 border-[#00C8D4] text-slate-800"
+                            : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => handleTagChange(code, e.target.checked)}
+                          className="w-4 h-4 accent-[#00C8D4] shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold block leading-tight">{label}</span>
+                          <span className="text-[10px] text-slate-400 font-semibold">{code}</span>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Constructor Dinámico de Lugares de Interés Cercanos (C00.6.1, C00.6.2 y C00.6.3) en Paso 2 */}
         {currentStep?.includesPoiBuilder && (
@@ -1533,7 +1755,7 @@ export function PropertyWizardV15({
             >
               <span>
                 {currentStepIdx === steps.length - 1
-                  ? "Finalizar y Publicar Configuración V15"
+                  ? "Finalizar y Publicar Configuración V16"
                   : `Guardar y Avanzar al Paso ${currentStepIdx + 2}`}
               </span>
               <ArrowRight className="w-4 h-4" />

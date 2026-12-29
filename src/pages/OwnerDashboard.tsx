@@ -44,6 +44,12 @@ import { OwnerOverviewRedesign } from "@/components/owner/OwnerOverviewRedesign"
 import { OwnerNotificationsBell } from "@/components/owner/OwnerNotificationsBell";
 import { AddEstablishmentWizardModal } from "@/components/owner/AddEstablishmentWizardModal";
 import { PropertyWizardV15 } from "@/components/owner/PropertyWizardV15";
+import { GranularSectionEditorModal } from "@/components/owner/GranularSectionEditorModal";
+import { PortfolioEstablishmentCardV16 } from "@/components/owner/PortfolioEstablishmentCardV16";
+import {
+  getCategoryUnitNomenclature,
+  type V16UnitKind,
+} from "@/lib/v16PortfolioService";
 import { ParkComplexDashboard } from "@/components/park/ParkComplexDashboard";
 import { isTouristComplexOrWaterPark } from "@/types/parkComplex";
 import { AgencyDashboard } from "@/components/agency/AgencyDashboard";
@@ -107,6 +113,12 @@ interface Establishment {
   max_rooms_limit?: number | null;
   max_photos_per_room?: number | null;
   membership_unlocked?: boolean;
+  service_category_id?: number | null;
+  subcategory_id?: number | null;
+  country_category_id?: number | null;
+  v15_tags_values?: Record<string, any> | null;
+  points_of_interest?: any[] | null;
+  v16_shared_kitchen?: { enabled?: boolean; amenities?: string[] } | null;
 }
 
 interface Reservation {
@@ -1008,7 +1020,22 @@ export function OwnerDashboard() {
   const [newRoomModalOpen, setNewRoomModalOpen] = useState(false);
   const [editingRoomModalOpen, setEditingRoomModalOpen] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<number | null>(null);
-  const [roomFormData, setRoomFormData] = useState({
+  const [granularEditorEst, setGranularEditorEst] = useState<Establishment | null>(null);
+  const [granularEditorSectionId, setGranularEditorSectionId] = useState<string | null>(null);
+  const [portfolioRoomsByEst, setPortfolioRoomsByEst] = useState<Record<number, any[]>>({});
+  const [roomFormData, setRoomFormData] = useState<{
+    name: string;
+    description: string;
+    capacity: number;
+    price_per_night: number;
+    quantity: number;
+    amenities: string;
+    is_active: boolean;
+    room_number: string;
+    primary_image: string;
+    unit_kind: V16UnitKind;
+    recamaras_count: number;
+  }>({
     name: "",
     description: "",
     capacity: 2,
@@ -1017,7 +1044,9 @@ export function OwnerDashboard() {
     amenities: "",
     is_active: false, // 4. Por defecto desactivado al crear
     room_number: "",
-    primary_image: ""
+    primary_image: "",
+    unit_kind: "habitacion",
+    recamaras_count: 1
   });
 
   // Drag and drop image states
@@ -1787,6 +1816,14 @@ export function OwnerDashboard() {
             is_circuito_excelencia: !!e.is_circuito_excelencia,
             hours: e.hours || "",
             category_metadata: e.category_metadata || null,
+            rif: e.rif || "",
+            razon_social: e.razon_social || "",
+            service_category_id: e.service_category_id ?? null,
+            subcategory_id: e.subcategory_id ?? null,
+            country_category_id: e.country_category_id ?? null,
+            v15_tags_values: e.v15_tags_values && typeof e.v15_tags_values === "object" ? e.v15_tags_values : null,
+            points_of_interest: Array.isArray(e.points_of_interest) ? e.points_of_interest : null,
+            v16_shared_kitchen: e.v16_shared_kitchen && typeof e.v16_shared_kitchen === "object" ? e.v16_shared_kitchen : null,
             max_rooms_limit:
               e.max_rooms_limit === null
                 ? null
@@ -2509,6 +2546,7 @@ export function OwnerDashboard() {
 
       // Si no hay habitaciones reales registradas para este establecimiento, dejar estrictamente vacío []
       setRooms(combined);
+      setPortfolioRoomsByEst(prev => ({ ...prev, [targetEstId]: combined }));
     } catch (err) {
       console.error("Error fetching rooms:", err);
       setRooms([]);
@@ -2516,6 +2554,67 @@ export function OwnerDashboard() {
       setLoadingRooms(false);
     }
   };
+
+  // Cargar resumen aislado de unidades reales por establecimiento para "Mi Portafolio" (cero mocks / cero cruce entre propiedades)
+  useEffect(() => {
+    if (establishments.length === 0) {
+      setPortfolioRoomsByEst({});
+      return;
+    }
+    let cancelled = false;
+
+    async function loadPortfolioUnits() {
+      const nextMap: Record<number, any[]> = {};
+      const validDbIds = establishments
+        .map(e => Number(e.id))
+        .filter(id => Number.isFinite(id) && id > 0 && id < 900000);
+
+      let dbRows: any[] = [];
+      if (validDbIds.length > 0) {
+        try {
+          const { data } = await supabase
+            .from("rooms")
+            .select("*")
+            .in("establishment_id", validDbIds);
+          if (Array.isArray(data)) {
+            dbRows = data.filter(r => !isTemplateOrMockRoom(r));
+          }
+        } catch (err) {
+          console.warn("Notice loading portfolio rooms summary:", err);
+        }
+      }
+
+      for (const est of establishments) {
+        const estId = Number(est.id);
+        const estDbRooms = dbRows.filter(r => Number(r.establishment_id) === estId);
+        const dbIds = new Set(estDbRooms.map(r => Number(r.id)));
+        let localOnly: any[] = [];
+        try {
+          const parsed = JSON.parse(localStorage.getItem(getScopedCustomRoomsKey(estId)) || "[]");
+          if (Array.isArray(parsed)) {
+            localOnly = parsed.filter(
+              (r: any) =>
+                !isTemplateOrMockRoom(r) &&
+                Number(r.establishment_id) === estId &&
+                !dbIds.has(Number(r.id))
+            );
+          }
+        } catch {
+          // noop
+        }
+        nextMap[estId] = [...estDbRooms, ...localOnly];
+      }
+
+      if (!cancelled) {
+        setPortfolioRoomsByEst(nextMap);
+      }
+    }
+
+    loadPortfolioUnits();
+    return () => {
+      cancelled = true;
+    };
+  }, [establishments]);
 
   useEffect(() => {
     if (selectedCalendarEst && establishments.length > 0) {
@@ -2714,7 +2813,7 @@ export function OwnerDashboard() {
       const dbEstId = resolvedEst.id && resolvedEst.id > 0 ? resolvedEst.id : Number(selectedCalendarEst);
 
       const imgUrl = roomFormData.primary_image || null;
-      const payload = {
+      const basePayload = {
         establishment_id: dbEstId,
         name: roomFormData.name,
         description: roomFormData.description,
@@ -2728,11 +2827,21 @@ export function OwnerDashboard() {
         cover_image: imgUrl,
         photos: imgUrl ? [imgUrl] : []
       };
+      const payload = {
+        ...basePayload,
+        unit_kind: roomFormData.unit_kind || "habitacion",
+        recamaras_count: Number(roomFormData.recamaras_count || (roomFormData.unit_kind === "suite" ? 2 : 1))
+      };
 
       let savedInSupabase = false;
       let insertedRoom = null;
       try {
-        const { data, error } = await supabase.from("rooms").insert([payload]).select();
+        let { data, error } = await supabase.from("rooms").insert([payload]).select();
+        if (error && (String(error.message || "").includes("unit_kind") || String(error.message || "").includes("recamaras_count"))) {
+          const retry = await supabase.from("rooms").insert([basePayload]).select();
+          data = retry.data;
+          error = retry.error;
+        }
         if (!error && data && data.length > 0) {
           insertedRoom = data[0];
           savedInSupabase = true;
@@ -2789,11 +2898,13 @@ export function OwnerDashboard() {
         amenities: "",
         is_active: true,
         room_number: "",
-        primary_image: ""
+        primary_image: "",
+        unit_kind: "habitacion",
+        recamaras_count: 1
       });
 
       fetchRooms(Number(selectedCalendarEst));
-      alert("🎉 ¡Unidad Operativa creada con éxito!");
+      alert("Unidad operativa creada con éxito.");
     } catch (err) {
       console.warn("Error creando habitación:", err);
     }
@@ -2802,6 +2913,9 @@ export function OwnerDashboard() {
   // 3. Abrir modal para Editar Unidad Operativa
   const handleOpenEditRoomModal = (room: any) => {
     setEditingRoomId(room.id);
+    const inferredKind: V16UnitKind =
+      room.unit_kind ||
+      (String(room.name || "").toLowerCase().includes("suite") ? "suite" : "habitacion");
     setRoomFormData({
       name: room.name,
       description: room.description || "",
@@ -2811,7 +2925,9 @@ export function OwnerDashboard() {
       amenities: room.amenities || "",
       is_active: room.is_active ?? true,
       room_number: room.room_number || "",
-      primary_image: room.primary_image || room.cover_image || (room.photos && room.photos[0]) || ""
+      primary_image: room.primary_image || room.cover_image || (room.photos && room.photos[0]) || "",
+      unit_kind: inferredKind,
+      recamaras_count: Number(room.recamaras_count || (inferredKind === "suite" ? 2 : 1))
     });
     setEditingRoomModalOpen(true);
   };
@@ -2830,7 +2946,7 @@ export function OwnerDashboard() {
       finalPhotos = [imgUrl, ...finalPhotos];
     }
 
-    const payload = {
+    const basePayload = {
       name: roomFormData.name,
       description: roomFormData.description,
       capacity: Number(roomFormData.capacity),
@@ -2843,10 +2959,19 @@ export function OwnerDashboard() {
       cover_image: finalPhotos[0] || imgUrl || null,
       photos: finalPhotos
     };
+    const payload = {
+      ...basePayload,
+      unit_kind: roomFormData.unit_kind || "habitacion",
+      recamaras_count: Number(roomFormData.recamaras_count || (roomFormData.unit_kind === "suite" ? 2 : 1))
+    };
 
     let updatedInSupabase = false;
     try {
-      const { error } = await supabase.from("rooms").update(payload).eq("id", editingRoomId);
+      let { error } = await supabase.from("rooms").update(payload).eq("id", editingRoomId);
+      if (error && (String(error.message || "").includes("unit_kind") || String(error.message || "").includes("recamaras_count"))) {
+        const retry = await supabase.from("rooms").update(basePayload).eq("id", editingRoomId);
+        error = retry.error;
+      }
       if (!error) {
         updatedInSupabase = true;
       } else {
@@ -2886,9 +3011,15 @@ export function OwnerDashboard() {
     }
 
     setRooms(prev => prev.map(r => r.id === editingRoomId ? { ...r, ...payload } : r));
+    if (targetEstId) {
+      setPortfolioRoomsByEst(prev => ({
+        ...prev,
+        [targetEstId]: (prev[targetEstId] || []).map(r => (Number(r.id) === Number(editingRoomId) ? { ...r, ...payload } : r))
+      }));
+    }
     setEditingRoomModalOpen(false);
     setEditingRoomId(null);
-    alert("🎉 Unidad Operativa actualizada e imágenes guardadas correctamente.");
+    alert("Unidad operativa actualizada e imágenes guardadas correctamente.");
   };
 
   const handlePublishPhotosToLiveDomain = async () => {
@@ -3023,8 +3154,8 @@ export function OwnerDashboard() {
   };
 
   // Delete Room type handler
-  const handleDeleteRoom = async (id: number) => {
-    if (!confirm("¿Estás seguro de que deseas eliminar este tipo de habitación?")) return;
+  const handleDeleteRoom = async (id: number, explicitEstId?: number) => {
+    if (!confirm("¿Estás seguro de que deseas eliminar esta unidad operativa?")) return;
     try {
       await supabase.from("rooms").delete().eq("id", id);
     } catch (err) {
@@ -3032,20 +3163,24 @@ export function OwnerDashboard() {
     }
 
     // Delete from scoped localStorage key for this establishment
-    const targetEstId = Number(selectedCalendarEst || activeEstablishment?.id || 0);
+    const targetEstId = Number(explicitEstId || selectedCalendarEst || activeEstablishment?.id || 0);
     if (targetEstId) {
       const scopedKey = getScopedCustomRoomsKey(targetEstId);
       const existing = JSON.parse(localStorage.getItem(scopedKey) || "[]");
       if (Array.isArray(existing)) {
         localStorage.setItem(scopedKey, JSON.stringify(existing.filter((r: any) => Number(r.id) !== Number(id))));
       }
+      setPortfolioRoomsByEst(prev => ({
+        ...prev,
+        [targetEstId]: (prev[targetEstId] || []).filter(r => Number(r.id) !== Number(id))
+      }));
     }
     window.dispatchEvent(new CustomEvent("hdv_custom_rooms_updated"));
 
     if (selectedCalendarEst) {
       fetchRooms(Number(selectedCalendarEst));
     }
-    alert("Habitación eliminada correctamente.");
+    alert("Unidad eliminada correctamente.");
   };
 
   // Helper para sincronizar fotos de habitaciones con la base de datos Supabase
@@ -5000,6 +5135,8 @@ export function OwnerDashboard() {
         const isPosEnabled =
           effectiveModules?.pos === true || (effectiveModules?.pos !== false && isRestaurantType);
 
+        // V16: "Inventario de Habitaciones" se retira del menú lateral izquierdo y se accede
+        // directamente desde la ficha de cada establecimiento en "Mi Portafolio".
         const navTabs = [
           { id: "resumen", label: "Dashboard Ejecutivo", icon: BarChart3, enabled: true },
           {
@@ -5009,7 +5146,6 @@ export function OwnerDashboard() {
             enabled: true,
             badge: `${establishments.length}`,
           },
-          { id: "inventario", label: "Inventario de Habitaciones", icon: ListFilter, enabled: true },
           {
             id: "crm_whatsapp",
             label: "CRM Leads WhatsApp",
@@ -5054,7 +5190,20 @@ export function OwnerDashboard() {
           { id: "soporte", label: "Soporte Técnico 24/7", icon: Wrench, enabled: true },
         ].filter(tab => tab.enabled);
 
-        const currentTabMeta = navTabs.find(t => t.id === activeTab) || navTabs[0];
+        const activeEstNomenclature = getCategoryUnitNomenclature(
+          activeEstablishment?.service_category_id,
+          activeEstablishment?.category_name
+        );
+
+        const currentTabMeta =
+          activeTab === "inventario"
+            ? {
+                id: "inventario",
+                label: activeEstNomenclature.inventoryButtonLabel,
+                icon: ListFilter,
+                enabled: true,
+              }
+            : navTabs.find(t => t.id === activeTab) || navTabs[0];
 
         return (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
@@ -5485,12 +5634,21 @@ export function OwnerDashboard() {
         )}
 
 
-        {/* MI PORTAFOLIO TAB */}
+        {/* MI PORTAFOLIO TAB — FICHA POST-WIZARD V16 CON EDICIÓN GRANULAR Y UNIDADES POR CATEGORÍA */}
         {activeTab === "portafolio" && (
           <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <h3 className="text-md font-black text-slate-500 tracking-tight font-serif">Mis Establecimientos Registrados</h3>
-              <span className="px-3 py-1 rounded-full bg-[#9B00CC] text-white text-xs font-black shadow-xs">{establishments.length} Negocios</span>
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <div className="text-left">
+                <h3 className="text-md font-black text-slate-700 tracking-tight font-serif">
+                  Mis Establecimientos Registrados
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Edita cualquier sección o etiqueta sin reabrir el asistente completo y gestiona habitaciones, suites, dormitorios o camarotes directamente desde cada ficha.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#9B00CC] text-white text-xs font-black shadow-xs">
+                {establishments.length} Negocio{establishments.length === 1 ? "" : "s"}
+              </span>
             </div>
 
             {establishments.length === 0 ? (
@@ -5508,138 +5666,99 @@ export function OwnerDashboard() {
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 {establishments.map(est => {
                   const badgeInfo = getEstablishmentCategoryBadge(est);
-                  const IconComponent = badgeInfo.icon;
+                  const mode = getEstablishmentDashboardMode(est);
+                  const estUnits =
+                    Number(est.id) === Number(selectedCalendarEst)
+                      ? establishmentRooms
+                      : portfolioRoomsByEst[Number(est.id)] || [];
+
                   return (
-                    <div key={est.id} className="bg-white border border-gray-200 rounded-3xl p-6 shadow-sm flex flex-col justify-between text-left hover:border-gray-300 transition-all">
-                      <div>
-                        <div className="flex justify-between items-start gap-4 mb-2">
-                          <div>
-                            <h4 className="font-black text-slate-500 text-lg leading-tight font-serif">{est.name}</h4>
-                            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${badgeInfo.badgeClass}`}>
-                                <IconComponent className="w-3 h-3" />
-                                <span>{badgeInfo.label}</span>
-                              </span>
-                              <span className="text-[10px] font-bold text-gray-400">• {est.destination_name}</span>
-                            </div>
-                          </div>
-                          {getStatusBadge(est.status)}
-                        </div>
-
-                        <div className="space-y-1.5 text-xs text-gray-500 mb-4 mt-3">
-                          {est.address && <p><span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider block">Dirección:</span> {est.address}</p>}
-                          {est.phone && <p><span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider block">Contacto:</span> {est.phone}</p>}
-                          {est.website && <p><span className="font-bold text-gray-400 uppercase text-[9px] tracking-wider block">Sitio Web:</span> <a href={est.website} target="_blank" className="text-brand-turquesa underline">{est.website}</a></p>}
-                        </div>
-
-                        {/* Valoración de Google (Solo Lectura) */}
-                        {Number(est.rating_avg) > 0 && (
-                          <div className="mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 block">
-                                Valoración de Google
-                              </span>
-                              <span className="text-[10px] text-slate-500 font-medium block mt-0.5 leading-snug">
-                                Verificada y actualizada únicamente por Hoteles de Venezuela
-                              </span>
-                            </div>
-                            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 shrink-0">
-                              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                              <span className="text-xs font-black tabular-nums">{Number(est.rating_avg).toFixed(1)}</span>
-                              {Number(est.review_count) > 0 && (
-                                <span className="text-[10px] font-bold text-amber-700/80 tabular-nums">({est.review_count})</span>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Verification Status & Action Box */}
-                        {est.status === "approved" ? (
-                          <div className="bg-green-50 border border-green-200 rounded-2xl p-3.5 mb-5 flex items-center justify-between gap-3">
-                            <div className="text-left">
-                              <span className="text-[10px] font-black text-green-900 uppercase block flex items-center gap-1">
-                                <CheckCircle className="w-3.5 h-3.5 text-green-600" />
-                                Verificación Comercial Completa
-                              </span>
-                              <span className="text-[9px] text-green-700 block font-semibold mt-0.5">Sello de garantía y ficha pública activos en plataforma.</span>
-                            </div>
-                            <span className="text-[9px] font-black uppercase text-white bg-emerald-500 px-2.5 py-1 rounded-full shadow-2xs">Oficial</span>
-                          </div>
-                        ) : est.status === "under_review" ? (
-                          <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 mb-5 flex items-center justify-between gap-3">
-                            <div className="text-left">
-                              <span className="text-[10px] font-black text-blue-900 uppercase block flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5 text-blue-600 animate-pulse" />
-                                Documentos en Auditoría Legal
-                              </span>
-                              <span className="text-[9px] text-blue-700 block font-semibold mt-0.5">El equipo comercial está validando RIF y Licencia consignados.</span>
-                            </div>
-                            <button
-                              onClick={() => handleOpenVerificationModal(est)}
-                              className="text-[9px] font-black uppercase text-white bg-blue-600 hover:bg-blue-700 px-3 py-1.5 rounded-xl cursor-pointer transition-all shrink-0"
-                            >
-                              Actualizar Recaudos
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-5 flex items-center justify-between gap-3">
-                            <div className="text-left">
-                              <span className="text-[10px] font-black text-amber-900 uppercase block flex items-center gap-1">
-                                <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                                Proceso Pre-Aprobado (Pendiente Documentación)
-                              </span>
-                              <span className="text-[9px] text-amber-700 block font-semibold mt-0.5">Consigna tu RIF y Registro Mercantil para validación oficial.</span>
-                            </div>
-                            <button
-                              onClick={() => handleOpenVerificationModal(est)}
-                              className="text-[9px] font-black uppercase text-white bg-amber-600 hover:bg-amber-700 px-3 py-1.5 rounded-xl cursor-pointer transition-all shrink-0 shadow-xs"
-                            >
-                              Consignar Documentos
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-2 pt-4 border-t border-gray-100">
-                        {/* Botón Principal para Abrir el Dashboard Especializado correspondiente */}
-                        <button
-                          onClick={() => {
-                            const mode = getEstablishmentDashboardMode(est);
-                            handleSelectEstablishment(est.id, { forceMode: mode });
-                            if (mode === 'hotel') setActiveTab('inventario');
-                          }}
-                          className={`w-full ${badgeInfo.btnClass} font-black text-xs py-3 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all hover:scale-[1.01]`}
-                        >
-                          <IconComponent className="w-4 h-4" />
-                          <span>{badgeInfo.actionLabel}</span>
-                        </button>
-
-                        <div className="flex gap-2 flex-wrap">
-                          <button
-                            onClick={() => handleOpenEditEstModal(est)}
-                            className="px-3.5 bg-[#00C8D4] hover:bg-[#00b0bd] text-white font-black text-xs py-2 rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
-                          >
-                            <Edit3 className="w-3.5 h-3.5 text-white" />
-                            <span>Editar</span>
-                          </button>
-                          <Link href={`/establecimiento/${est.slug}`} className="flex-1 min-w-[110px]">
-                            <button className="w-full bg-[#9B00CC] hover:bg-[#8200ad] text-white font-black text-xs py-2 rounded-xl shadow-xs transition-colors cursor-pointer">
-                              Ficha Pública
-                            </button>
-                          </Link>
-                          <button
-                            onClick={() => handleOpenVerificationModal(est)}
-                            className="px-3 bg-[#FF0096] hover:bg-[#e00084] text-white font-bold text-xs py-2 rounded-xl shadow-xs transition-colors cursor-pointer"
-                            title="Consignación de Documentos y Verificación"
-                          >
-                            <FileText className="w-4 h-4 text-white" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                    <PortfolioEstablishmentCardV16
+                      key={est.id}
+                      establishment={{
+                        id: est.id,
+                        name: est.name,
+                        slug: est.slug,
+                        status: est.status,
+                        category_name: est.category_name || "",
+                        category_id: est.category_id || 1,
+                        destination_name: est.destination_name || "",
+                        rating_avg: est.rating_avg || 0,
+                        review_count: est.review_count || 0,
+                        address: est.address,
+                        phone: est.phone,
+                        whatsapp: est.whatsapp,
+                        website: est.website,
+                        description: est.description,
+                        rif: est.rif,
+                        razon_social: est.razon_social,
+                        service_category_id: est.service_category_id,
+                        subcategory_id: est.subcategory_id,
+                        country_category_id: est.country_category_id,
+                        v15_tags_values: est.v15_tags_values,
+                        points_of_interest: est.points_of_interest,
+                        v16_shared_kitchen: est.v16_shared_kitchen,
+                      }}
+                      units={estUnits}
+                      statusBadge={getStatusBadge(est.status)}
+                      specializedAction={
+                        mode !== "hotel"
+                          ? {
+                              label: badgeInfo.actionLabel,
+                              btnClass: badgeInfo.btnClass,
+                              onClick: () => handleSelectEstablishment(est.id, { forceMode: mode }),
+                            }
+                          : null
+                      }
+                      onOpenGranularEditor={(target, sectionId) => {
+                        const fullEst = establishments.find(item => Number(item.id) === Number(target.id)) || est;
+                        setGranularEditorEst(fullEst);
+                        setGranularEditorSectionId(sectionId || null);
+                      }}
+                      onOpenVerificationModal={(target) => {
+                        const fullEst = establishments.find(item => Number(item.id) === Number(target.id)) || est;
+                        handleOpenVerificationModal(fullEst);
+                      }}
+                      onAddUnit={(target, unitKind) => {
+                        handleSelectEstablishment(target.id);
+                        if (isRoomLimitReached && Number(target.id) === Number(selectedCalendarEst)) {
+                          setRoomLimitErrorMsg(null);
+                          setRoomLimitModalOpen(true);
+                          return;
+                        }
+                        setRoomFormData({
+                          name: "",
+                          description: "",
+                          capacity: unitKind === "suite" ? 4 : 2,
+                          price_per_night: unitKind === "suite" ? 160 : 100,
+                          quantity: 1,
+                          amenities: "",
+                          is_active: false,
+                          room_number: "",
+                          primary_image: "",
+                          unit_kind: unitKind,
+                          recamaras_count: unitKind === "suite" ? 2 : 1,
+                        });
+                        setNewRoomModalOpen(true);
+                      }}
+                      onEditUnit={(target, unit) => {
+                        if (Number(selectedCalendarEst) !== Number(target.id)) {
+                          handleSelectEstablishment(target.id);
+                        }
+                        handleOpenEditRoomModal(unit);
+                      }}
+                      onDeleteUnit={(target, unit) => {
+                        handleDeleteRoom(Number(unit.id), Number(target.id));
+                      }}
+                      onOpenInventory={(target) => {
+                        handleSelectEstablishment(target.id, { forceMode: "hotel" });
+                        setActiveTab("inventario");
+                        scrollToModuleTop();
+                      }}
+                    />
                   );
                 })}
               </div>
@@ -6401,9 +6520,36 @@ export function OwnerDashboard() {
           </div>
         )}
 
-        {/* INVENTARIO DE HABITACIONES TAB */}
+        {/* INVENTARIO DE UNIDADES TAB (Accesible desde cada ficha en Mi Portafolio — V16) */}
         {activeTab === "inventario" && (
           <div className="space-y-6 text-left">
+            {/* Barra de regreso a Mi Portafolio + Nomenclatura V16 */}
+            <div className="bg-white border border-slate-200/90 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("portafolio");
+                    scrollToModuleTop();
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Volver a Mi Portafolio</span>
+                </button>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#008f99] block">
+                    {activeEstNomenclature.categoryCode} · {activeEstNomenclature.categoryLabel}
+                  </span>
+                  <span className="text-xs font-bold text-slate-700">
+                    {activeEstNomenclature.inventoryButtonLabel} — {activeEstablishment?.name}
+                  </span>
+                </div>
+              </div>
+              <span className="text-[11px] font-medium text-slate-500">
+                {activeEstNomenclature.unitExplanation}
+              </span>
+            </div>
 
             {/* 5. Notificación obligatoria */}
             <div className="bg-gradient-to-r from-[#00C8D4]/10 via-pink-500/10 to-purple-500/10 border border-[#00C8D4]/30 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-xs">
@@ -6611,7 +6757,9 @@ export function OwnerDashboard() {
                       amenities: "",
                       is_active: false, // 4. Por defecto desactivado al crear
                       room_number: "",
-                      primary_image: ""
+                      primary_image: "",
+                      unit_kind: activeEstNomenclature.primaryUnitKind,
+                      recamaras_count: 1
                     });
                     setNewRoomModalOpen(true);
                   }}
@@ -6659,7 +6807,9 @@ export function OwnerDashboard() {
                         amenities: "",
                         is_active: false,
                         room_number: "",
-                        primary_image: ""
+                        primary_image: "",
+                        unit_kind: activeEstNomenclature.primaryUnitKind,
+                        recamaras_count: 1
                       });
                       setNewRoomModalOpen(true);
                     }}
@@ -8263,6 +8413,44 @@ export function OwnerDashboard() {
             <form onSubmit={handleCreateRoom} className="p-6 md:p-8 max-h-[82vh] overflow-y-auto space-y-6 text-left custom-scrollbar">
               {/* Grilla de Datos de la Unidad */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div className="md:col-span-6">
+                  <label className="block text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1.5 font-bold">
+                    Tipo de Unidad (Nomenclatura V16)
+                  </label>
+                  <select
+                    value={roomFormData.unit_kind}
+                    onChange={e => {
+                      const nextKind = e.target.value as V16UnitKind;
+                      setRoomFormData(prev => ({
+                        ...prev,
+                        unit_kind: nextKind,
+                        recamaras_count: nextKind === "suite" ? Math.max(2, prev.recamaras_count || 2) : 1
+                      }));
+                    }}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                  >
+                    <option value="habitacion">Habitación (C05.1 · 1 estancia)</option>
+                    <option value="suite">Suite / Recámaras (C05.2 · 2 o más estancias)</option>
+                    <option value="dormitorio">Dormitorio (Inmueble vacacional CS-03)</option>
+                    <option value="camarote">Camarote (Embarcación CS-04)</option>
+                    <option value="cabana">Cabaña / Bungalow / Mobilhome (CS-02)</option>
+                  </select>
+                </div>
+
+                <div className="md:col-span-6">
+                  <label className="block text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1.5 font-bold">
+                    Estancias / Recámaras de la Unidad
+                  </label>
+                  <input
+                    type="number"
+                    min={roomFormData.unit_kind === "suite" ? 2 : 1}
+                    max={12}
+                    value={roomFormData.recamaras_count}
+                    onChange={e => setRoomFormData(prev => ({ ...prev, recamaras_count: Math.max(1, Number(e.target.value) || 1) }))}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                  />
+                </div>
+
                 <div className="md:col-span-8">
                   <label className="block text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1.5 font-bold">
                     Nombre de la Unidad / Habitación *
@@ -8483,6 +8671,44 @@ export function OwnerDashboard() {
             <form onSubmit={handleSaveEditRoom} className="p-6 md:p-8 max-h-[82vh] overflow-y-auto space-y-6 text-left custom-scrollbar">
               {/* Grilla de Datos de la Unidad */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div className="md:col-span-6">
+                  <label className="block text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1.5 font-bold">
+                    Tipo de Unidad (Nomenclatura V16)
+                  </label>
+                  <select
+                    value={roomFormData.unit_kind}
+                    onChange={e => {
+                      const nextKind = e.target.value as V16UnitKind;
+                      setRoomFormData(prev => ({
+                        ...prev,
+                        unit_kind: nextKind,
+                        recamaras_count: nextKind === "suite" ? Math.max(2, prev.recamaras_count || 2) : 1
+                      }));
+                    }}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                  >
+                    <option value="habitacion">Habitación (C05.1 · 1 estancia)</option>
+                    <option value="suite">Suite / Recámaras (C05.2 · 2 o más estancias)</option>
+                    <option value="dormitorio">Dormitorio (Inmueble vacacional CS-03)</option>
+                    <option value="camarote">Camarote (Embarcación CS-04)</option>
+                    <option value="cabana">Cabaña / Bungalow / Mobilhome (CS-02)</option>
+                  </select>
+                </div>
+
+                <div className="md:col-span-6">
+                  <label className="block text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1.5 font-bold">
+                    Estancias / Recámaras de la Unidad
+                  </label>
+                  <input
+                    type="number"
+                    min={roomFormData.unit_kind === "suite" ? 2 : 1}
+                    max={12}
+                    value={roomFormData.recamaras_count}
+                    onChange={e => setRoomFormData(prev => ({ ...prev, recamaras_count: Math.max(1, Number(e.target.value) || 1) }))}
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#00C8D4]/20 focus:border-[#00C8D4]"
+                  />
+                </div>
+
                 <div className="md:col-span-8">
                   <label className="block text-[10px] uppercase font-black text-slate-500 tracking-wider mb-1.5 font-bold">
                     Nombre de la Unidad *
@@ -9314,6 +9540,47 @@ export function OwnerDashboard() {
           </div>
         </div>
       )}
+      {/* Modal de Edición Granular V16 por Sección / Etiqueta (Guardado Parcial PATCH) */}
+      <GranularSectionEditorModal
+        isOpen={Boolean(granularEditorEst)}
+        establishment={granularEditorEst}
+        initialSectionId={granularEditorSectionId}
+        onClose={() => {
+          setGranularEditorEst(null);
+          setGranularEditorSectionId(null);
+        }}
+        onSectionSaved={(updatedConfig) => {
+          if (!granularEditorEst) return;
+          const editedId = granularEditorEst.id;
+          setEstablishments(prev =>
+            prev.map(item =>
+              Number(item.id) === Number(editedId)
+                ? {
+                    ...item,
+                    name: String(updatedConfig.tagValues["C00.1.1"] || item.name),
+                    website: String(updatedConfig.tagValues["C00.1.4"] ?? item.website ?? ""),
+                    address: String(updatedConfig.tagValues["C00.1.19"] ?? item.address ?? ""),
+                    razon_social: String(updatedConfig.tagValues["C00.2.1"] ?? item.razon_social ?? ""),
+                    rif: String(updatedConfig.tagValues["C00.2.2"] ?? item.rif ?? ""),
+                    phone: String(updatedConfig.tagValues["C00.2.3"] ?? item.phone ?? ""),
+                    whatsapp: String(
+                      updatedConfig.tagValues["C00.3.2.6"] ??
+                        updatedConfig.tagValues["C00.3.1.6"] ??
+                        item.whatsapp ??
+                        ""
+                    ),
+                    service_category_id: updatedConfig.selectedCategoryId,
+                    subcategory_id: updatedConfig.selectedSubcategoryId,
+                    country_category_id: updatedConfig.countryCategoryId,
+                    v15_tags_values: updatedConfig.tagValues,
+                    points_of_interest: updatedConfig.poiList,
+                    v16_shared_kitchen: updatedConfig.sharedKitchen,
+                  }
+                : item
+            )
+          );
+        }}
+      />
         </>
       )}
 
